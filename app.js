@@ -23,7 +23,11 @@ function technique(l) {
   return (l.crouch ? 'Crouch, ' + b.toLowerCase() : b);
 }
 const startOf = l => l.runup && Math.hypot(l.runup[0] - l.stand[0], l.runup[1] - l.stand[1]) < 260 ? l.runup : l.stand;
-const command = l => { const s = startOf(l); return `setpos ${s[0].toFixed(1)} ${s[1].toFixed(1)} ${(s[2] + 64).toFixed(1)}; setang ${l.pitch.toFixed(2)} ${l.yaw.toFixed(2)} 0`; };
+// the one-click button needs the helper in helper/, which serves the site on localhost
+const LOCAL = location.protocol === 'http:' && location.hostname === 'localhost', PLAY_NOTE = 'Starts CS2 if it is closed, loads the map and puts you on the spot with the grenade.';
+// where to teleport: a spot the game accepted (spots.js), or just above the floor. Pros press against walls, and rounding can put you inside one.
+const spotOf = l => { const s = startOf(l), t = (window.SPOTS || {})[l.id]; return t && Math.hypot(t[0] - s[0], t[1] - s[1]) < 9 && Math.abs(t[2] - s[2]) < 45 ? t : [s[0], s[1], s[2] + 1]; };
+const command = l => { const s = spotOf(l); return `setpos ${s.map(v => v.toFixed(2)).join(' ')}; setang ${l.pitch.toFixed(2)} ${l.yaw.toFixed(2)} 0`; };
 const quality = l => l.players >= 5 && l.spread <= 30 ? 'Exact' : l.players >= 3 && l.spread <= 60 ? 'Repeatable' : 'Rough';
 const QTXT = {Exact:'many pros use this same spot and aim, and it lands in the same place', Repeatable:'several pros throw it nearly this way', Rough:'pros vary this one, so expect to adjust it'};
 const edge = l => Math.abs(l.lift) > l.ci ? (l.lift > 0 ? 'above usual' : 'below usual') : 'no clear edge';
@@ -87,7 +91,7 @@ function drawMethod() {
   <div><h3>How positions are ranked</h3><p>Player locations 20 seconds into full-buy rounds, grouped by spot. The order blends how often pros use it (40%), rounds won (35%, pulled toward average when the sample is small) and kills per death (25%).</p></div>
   <div><h3>How lineups are ranked</h3><p>How often players from that position throw it (50%), rounds won when they do (25%), and how many different pros repeat the same spot and aim (25%). The aim shown is a real throw from a match. "Thrown in" counts rounds where someone started here and that grenade landed at that spot within 75 seconds, from any aim.</p></div>
   <div><h3>What the numbers can't tell you</h3><p>Most win rate gaps are smaller than their margin of error, so treat them as a hint. Good teams also pick good spots, so a high win rate doesn't prove the spot caused it. Names and aim tips were written by AI from the pictures and coordinates, and the lineups haven't been tested in the game. Later map updates can break a lineup.</p></div>
-  <div><h3>Practise a lineup</h3><p>Start a private match on the map with cheats on, open the console and paste a lineup's command.<br><code>sv_cheats 1; mp_warmup_end; mp_freezetime 0; mp_roundtime_defuse 60; sv_infinite_ammo 1; sv_grenade_trajectory_prac_pipreview 1</code></p></div>
+  <div><h3>Practise a lineup</h3><p>On your own PC, open the site with <code>Start Opening Book.cmd</code> and press Open in CS2 on any lineup. That copy of CS2 is for local play only, so restart the game before you queue online.</p><p>By hand: start a private match on the map and open the console. Type <code>exec practice</code> once, then paste a lineup's command.<br><code>nades</code> gives you grenades, <code>again</code> rethrows the last one, <code>clearnades</code> removes smoke and fire, and <code>noclip</code> lets you fly.<br>On another PC, copy <a href="practice.cfg" download>practice.cfg</a> into CS2's <code>game/csgo/cfg</code> folder first.</p></div>
   <div><h3>About the pictures</h3><p>Rendered from the map files in your CS2 install, so lighting and sky differ from the game. The green cross marks the exact aim. Match data: weyoung-open-lab/cs2-s-tier-demos. Not affiliated with Valve, HLTV or any team. Non-commercial, research use only.</p></div></div>`;
 }
 /* ---- lineup dialog ---- */
@@ -97,11 +101,12 @@ function openLineup(id, push = true) {
   const l = LU(id), q = P().lineups.find(x => x.id === id); if (!l || !q) return;
   const list = typesHere().map(x => x.id), at = list.indexOf(id), dlg = $('#dlg'), ql = quality(l), e = l.ex;
   const mv = l.move === 'stand' ? (l.crouch ? 'Hold crouch the whole time.' : 'Stand still before you throw.') : `Start here, then ${l.move} ${l.dir || 'forward'} as you throw.`;
+  dlg.dataset.id = id;
   dlg.innerHTML = `<div class="dh"><i class="ic ${l.type}"></i><h2 id="dlg-title">${esc(l.name)}</h2>${list.length > 1 ? `<button class="btn" data-go="${list[(at + list.length - 1) % list.length]}">Previous</button><button class="btn" data-go="${list[(at + 1) % list.length]}">Next</button>` : ''}<button class="btn" data-x>Close</button></div>
   <div class="db"><div class="big"><figure><span class="aim"><img src="${img(id + '-aim')}" alt="First-person aim view"></span><figcaption>Your view. Put the crosshair on the green cross.</figcaption></figure>
   <div class="two"><figure><img src="${img(id + '-stand')}" alt="Where to stand"><figcaption>Stand on the white ring</figcaption></figure><figure><span class="aim"><img src="${img(id + '-zoom')}" alt="Aim point, zoomed in"></span><figcaption>Aim point, zoomed in</figcaption></figure></div></div>
   <div><ol class="steps"><li><div><b>${esc(l.where)}</b><span>${mv}</span></div></li><li><div><b>${esc(l.aim)}</b><span>Pitch ${l.pitch.toFixed(1)}, yaw ${l.yaw.toFixed(1)}</span></div></li><li><div><b>${esc(technique(l))}</b><span>Lands after ${l.fly.toFixed(1)} seconds</span></div></li></ol>
-  <code class="cmd" id="cmd">${command(l)}</code><button class="btn main" data-copy>Copy command</button><p class="note">Works in a private match with sv_cheats 1.</p>
+  <code class="cmd" id="cmd">${command(l)}</code>${LOCAL ? '<button class="btn main" data-play>Open in CS2</button> <button class="btn" data-copy>Copy command</button>' : '<button class="btn main" data-copy>Copy command</button>'}<p class="note" id="play" role="status">${LOCAL ? PLAY_NOTE : 'Type exec practice in a private match first, then paste this.' + (location.protocol === 'file:' ? ' For a one-click button, open the site with Start Opening Book.cmd.' : '')}</p>
   <p style="margin-top:16px">${esc(l.why)}</p>
   <div class="crop" style="margin-top:16px">${cropSVG(l)}</div>
   <dl><dt>Thrown from this position</dt><dd>${pct(q.share)} of rounds (${q.uses} times)</dd><dt>Usual time</dt><dd>${clock(q.t25)} to ${clock(q.t75)}</dd><dt>Rounds won when thrown</dt><dd>${pct(q.win)} ${pm(q.ci)}, ${edge(q)}</dd><dt>Same spot and aim</dt><dd>${l.players} pros, ${l.repeat} throws</dd><dt>Consistency</dt><dd>${ql}</dd>${e.teams ? `<dt>This throw</dt><dd>${esc(e.player || 'Unknown')}, ${esc(e.teams[0])} vs ${esc(e.teams[1])}, ${esc(e.event)}</dd>` : ''}</dl><p class="note">${ql}: ${QTXT[ql]}.</p></div></div>`;
@@ -116,6 +121,19 @@ function pickPos(i) { st.pos = i; st.type = 'all'; level(); draw(); hash(); }
 function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 1800); }
 async function copy() { const t = $('#cmd').textContent; let ok = false; try { await navigator.clipboard.writeText(t); ok = true; } catch { const r = document.createRange(); r.selectNodeContents($('#cmd')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); ok = document.execCommand('copy'); } toast(ok ? 'Command copied' : 'Press Ctrl+C to copy the selected command'); }
 
+/* ---- one click into the game ---- */
+async function play(id) {
+  const l = LU(id), s = spotOf(l), say = (t, busy) => { const n = $('#play'), b = $('[data-play]'); if (n && b && $('#dlg').dataset.id === id) { n.textContent = t; b.disabled = !!busy; } };
+  const run = play.run = {}; say('Checking CS2', true);
+  try {
+    const r = await fetch('/api/play', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({id, map:short(st.map), side:st.side, type:l.type, x:s[0], y:s[1], z:s[2], floor:startOf(l)[2], pitch:l.pitch, yaw:l.yaw})});
+    if (!r.ok) throw 0;
+    for (;;) { await new Promise(k => setTimeout(k, 700)); if (play.run !== run) return say(PLAY_NOTE);
+      const q = await (await fetch('/api/status')).json(); if (q.id !== id) return say(PLAY_NOTE);
+      say(q.msg + (q.state === 'busy' ? '...' : ''), q.state === 'busy'); if (q.state !== 'busy') return; }
+  } catch { say('The helper is not running. Start it with Start Opening Book.cmd, then click again.'); }
+}
+
 document.addEventListener('click', ev => {
   const t = ev.target, c = s => t.closest(s); let e;
   if (t.id === 'dlg') return $('#dlg').close();
@@ -126,6 +144,7 @@ document.addEventListener('click', ev => {
   else if ((e = c('[data-go]'))) openLineup(e.dataset.go);
   else if (c('[data-x]')) $('#dlg').close();
   else if (c('[data-copy]')) copy();
+  else if (c('[data-play]')) play($('#dlg').dataset.id);
   else if ((e = c('[data-p]'))) { const row = !!c('.row'); pickPos(+e.dataset.p); document.querySelector(`${row ? '.row' : '.pin'}[data-p="${e.dataset.p}"]`)?.focus({preventScroll:true}); }
   else if ((e = c('[data-l]'))) openLineup(e.dataset.l);
 });

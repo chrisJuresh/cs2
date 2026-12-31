@@ -2,3 +2,5 @@
 /.claude
 /.gitignore
 /.worktreeinclude
+/helper
+/*.cmd
