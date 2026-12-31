@@ -20,7 +20,7 @@ def film():
             if side is None and not os.environ.get('NOLOAD'): load(c,m,l['side'])
             else: team(c,l['side'])
             if p is None: p=cs2.record(f'data/capture/{TAG}.mkv'); time.sleep(1.5)
-            c('firstperson; r_drawviewmodel 0' if G else 'thirdperson; cam_collision 0; cam_snapto 1'); side=l['side']; duck=False; time.sleep(4)          # let the match titles go
+            c('firstperson; r_drawviewmodel 0' if G else 'thirdperson; cam_collision 0; cam_snapto 1'); c('fps_max 60'); side=l['side']; duck=False; time.sleep(4)          # let the match titles go
         y,el,d,_=l['cams'][min(N,len(l['cams'])-1)]; at=l['at']; turn=(y-l['yaw']+180)%360-180
         if l['duck']!=duck: c('+duck' if l['duck'] else '-duck'); duck=l['duck']
         if G: l={**l,'pitch':89}
@@ -32,7 +32,7 @@ def film():
         if not c.alive: print('connection lost at',i,flush=True); break
         if len(log)%50==0: print(len(log),'of',len(L),flush=True)
     time.sleep(.6)          # keep filming a moment, so the last spot isn't lost at the very end
-    c('firstperson; -duck; r_drawviewmodel 1; cam_snapto 0; cam_collision 1; cam_idealpitch 0; cam_idealyaw 0; cam_idealdist 150'); time.sleep(.3)
+    c('fps_max 240; firstperson; -duck; r_drawviewmodel 1; cam_snapto 0; cam_collision 1; cam_idealpitch 0; cam_idealyaw 0; cam_idealdist 150'); time.sleep(.3)
     cs2.stop(p); json.dump(log,open(f'data/capture/{TAG}_log.json','w')); print(m,'recorded',len(log),KIND,'pictures')
 def cut(out):
     import sync
