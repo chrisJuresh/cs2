@@ -26,11 +26,12 @@ def film():
         if G: l={**l,'pitch':89}
         else: c(f"{SLOT[l['type']]}; cam_idealdist {d}; cam_idealpitch {el-l['pitch']:.2f}; cam_idealyaw {turn:.2f}")
         bad=any('into world' in x for x in c.ask(f"setpos {at[0]:.2f} {at[1]:.2f} {at[2]+1:.2f}; setang {l['pitch']:.3f} {l['yaw']:.3f} 0; echo OBMARK",pat='OBMARK',limit=1)); cut=time.time()
-        if bad: at=spot(c,l['at']); at and place(c,at,l['pitch'],l['yaw']); cut=time.time()
+        if bad: at=spot(c,l['at']) or l['at']; place(c,at,l['pitch'],l['yaw']); cut=time.time()
         if not at: print('no room to stand',i,flush=True); continue
         time.sleep(.5 if G else .75); log.append(dict(id=i,cuts=[cut],t=time.time()-.08))
         if not c.alive: print('connection lost at',i,flush=True); break
         if len(log)%50==0: print(len(log),'of',len(L),flush=True)
+    time.sleep(.6)          # keep filming a moment, so the last spot isn't lost at the very end
     c('firstperson; -duck; r_drawviewmodel 1; cam_snapto 0; cam_collision 1; cam_idealpitch 0; cam_idealyaw 0; cam_idealdist 150'); time.sleep(.3)
     cs2.stop(p); json.dump(log,open(f'data/capture/{TAG}_log.json','w')); print(m,'recorded',len(log),KIND,'pictures')
 def cut(out):
