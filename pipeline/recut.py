@@ -6,7 +6,7 @@ import cut,sync
 out=sys.argv[1]; w=int(sys.argv[2]) if len(sys.argv)>2 else 2; limit=int(sys.argv[3]) if len(sys.argv)>3 else 10**9
 best=json.load(open('data/capture/results.json')); state=f'data/capture/recut_{os.path.basename(out)}.json'; done=json.load(open(state)) if os.path.exists(state) else {}
 wait=set()
-for h in('held1','held2','held3'):
+for h in('held1','held2','held3','held4'):
     for i in json.load(open(f'data/capture/{h}.json'))['all']:
         if not os.path.exists(f"data/capture/{i.split('-')[0]}_retry_{h}.done"): wait.add(i)
 key=lambda b:[b['tag'],b['alt'],b['miss']]; G=collections.defaultdict(list)
