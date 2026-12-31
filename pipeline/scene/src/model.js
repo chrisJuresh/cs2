@@ -1,0 +1,86 @@
+// One map: GPU meshes, height maps for floor lookups, and the soft contact shade under the slab.
+import { CustomBlending, FloatType, FrontSide, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Matrix3, Matrix4, Mesh, NearestFilter, NoColorSpace, OrthographicCamera, RGBAFormat, RedFormat, SRGBColorSpace, Scene, ShaderMaterial, Texture, Vector2, Vector3, WebGLRenderTarget } from 'three';
+import * as X from './shaders.js';
+import { S } from './util.js';
+import { PM } from './throws.js';
+import { parseGLB, unbase64 } from './glb.js';
+
+const U = value => ({ value }), HN = 768;
+const TAPS = [[0, 0], [.16, 0], [-.16, 0], [0, .16], [0, -.16]];
+const NOSKIRT = U(new Vector2(-1, 1));
+let blank; const none = () => blank || (blank = Object.assign(new Texture(), { name: 'none' }));
+
+export async function buildModel(id, b64, env) {
+  const { meshes, extras, images } = await parseGLB(unbase64(b64));
+  const b = extras.bounds, mn = b.min, mx = b.max, floor = extras.floor ?? mn[2];
+  // every map is moved so that its slab stands at the origin
+  const off = new Vector3(-(mn[0] + mx[0]) / 2 * S, -floor * S, (mn[1] + mx[1]) / 2 * S);
+  const half = new Vector3((mx[0] - mn[0]) / 2 * S, (mx[2] - floor) * S, (mx[1] - mn[1]) / 2 * S), rad = Math.hypot(half.x, half.z);
+  const M = { id, off, half, rad, floor, extras, levels: {}, uSize: U(1), uTall: U(3), disposables: [], toWorld: (x, y, z, v = new Vector3()) => v.set(x * S + off.x, z * S + off.y, -y * S + off.z) };
+  const move = new Matrix4().makeTranslation(off.x, off.y, off.z), textures = new Map(), own = x => (M.disposables.push(x), x);
+  const tex = t => { if (!t) return null; if (!textures.has(t.image)) { const x = own(new Texture(t.image)); x.colorSpace = SRGBColorSpace; x.flipY = false; x.generateMipmaps = true; x.minFilter = LinearMipmapLinearFilter; x.magFilter = LinearFilter; x.anisotropy = env.aniso; x.needsUpdate = true; textures.set(t.image, x); } return textures.get(t.image); };
+  for (const m of meshes) {
+    const name = m.path.includes('lower') ? 'lower' : 'upper', part = m.path.find(p => /^(detail|walls|caps|decks)/.test(p)) || 'detail';
+    const kind = part.replace(/_.*/, ''), L = M.levels[name] || (M.levels[name] = { name, meshes: [], pre: [], casts: [], uLift: U(0), uSkirt: U(new Vector2(-1, 1)), foot: 1e9, uAlpha: U(1), tHigh: U(null) }), t = tex(m.texture), uv = new Matrix3();
+    if (m.texture && m.texture.transform) { const { offset: o = [0, 0], scale: s = [1, 1], rotation: r = 0 } = m.texture.transform; uv.setUvTransform(o[0], o[1], s[0], s[1], -r, 0, 0); }
+    const g = m.geometry; own(g); if (!g.attributes.uv) g.setAttribute('uv', g.attributes.position);
+    const shared = { uLift: L.uLift, uSkirt: kind === 'walls' ? L.uSkirt : NOSKIRT, uAlpha: L.uAlpha }, side = FrontSide, plain = { ...PM, blending: CustomBlending, side };
+    const mat = own(new ShaderMaterial({ vertexShader: X.MODEL_VS, fragmentShader: X.MODEL_FS, defines: { ...env.defines }, ...plain, uniforms: { ...env.u.light, ...shared, tMap: U(t || none()), uHasMap: U(t ? 1 : 0), uUvM: U(uv), uTint: env.u[kind] || env.u.caps, uPlaster: U(kind === 'detail' ? 0 : 1), uRim: kind === 'caps' ? env.u.rim : U(0), uSat: U(.55), uLiftC: env.u.liftC, tHigh: L.tHigh, uSize: M.uSize, uLow: env.u.low, uTall: M.uTall } }));
+    const dep = own(new ShaderMaterial({ vertexShader: X.DEPTH_VS, fragmentShader: X.DEPTH_FS, side: 2, uniforms: shared })), pre = own(new ShaderMaterial({ vertexShader: X.DEPTH_VS, fragmentShader: X.HEIGHT_FS, side, colorWrite: false, uniforms: shared }));
+    if (kind === 'walls') { g.computeBoundingBox(); L.foot = Math.min(L.foot, g.boundingBox.clone().applyMatrix4(m.matrix).min.y + off.y); }
+    // where both storeys share an outline, the upper one wins cleanly
+    if (name === 'lower') for (const x of [mat, pre]) { x.polygonOffset = true; x.polygonOffsetFactor = 1; x.polygonOffsetUnits = 2; }
+    const mk = (mt, list, order) => { const o = new Mesh(g, mt); o.matrixAutoUpdate = false; o.matrix.copy(m.matrix).premultiply(move); o.matrixWorldNeedsUpdate = true; o.frustumCulled = false; o.renderOrder = order; list.push(o); return o; };
+    mk(mat, L.meshes, name === 'lower' ? 2 : 4); mk(pre, L.pre, name === 'lower' ? 1 : 3).visible = false; mk(dep, L.casts, 0);
+  }
+  M.all = Object.values(M.levels).flatMap(l => [...l.meshes, ...l.pre]); M.casts = Object.values(M.levels).flatMap(l => l.casts);
+  M.hasLower = !!M.levels.lower;
+  if (M.levels.upper && M.levels.lower && M.levels.upper.foot > .1 && M.levels.upper.foot < 1e8) M.levels.upper.uSkirt.value.set(M.levels.upper.foot + .03, 0);
+  survey(M, env);
+  // the image is on the GPU now, so the decoded copies can be kept small: they stay only for context restores
+  M.dispose = () => { for (const d of M.disposables) d.dispose(); for (const i of images) i.close && i.close(); M.contact && M.contact.dispose(); M.contact2 && M.contact2.dispose(); for (const l of Object.values(M.levels)) { l.height = null; l.high && l.high.dispose(); } };
+  return M;
+}
+
+// Looks straight down once to learn the floor height everywhere, the outline, and the contact shade.
+export function survey(M, env) {
+  const { renderer: R } = env, size = Math.max(M.half.x, M.half.z) * 2 + 9; M.size = size;
+  const cam = new OrthographicCamera(-size / 2, size / 2, size / 2, -size / 2, .1, 200); cam.position.set(0, 100, 0); cam.up.set(0, 0, -1); cam.lookAt(0, 0, 0); cam.updateMatrixWorld();
+  const rt = new WebGLRenderTarget(HN, HN, { type: FloatType, format: RGBAFormat, RedFormat, minFilter: NearestFilter, magFilter: NearestFilter, generateMipmaps: false, colorSpace: NoColorSpace }), sc = new Scene();
+  M.uSize.value = size; const mats = {}, keep = {};
+  for (const l of Object.values(M.levels)) { keep[l.name] = l.uLift.value; l.uLift.value = 0; for (const c of l.casts) { sc.add(c); mats[l.name] = 1; } }
+  const h = new ShaderMaterial({ vertexShader: X.DEPTH_VS, fragmentShader: X.HEIGHT_FS, side: 2, uniforms: { uLift: U(0), uSkirt: NOSKIRT } });
+  const draw = (rt_ = rt) => { const old = R.getRenderTarget(); R.setRenderTarget(rt_); R.setClearColor(0, 0); R.clear(); sc.overrideMaterial = h; R.render(sc, cam); R.setRenderTarget(old); };
+  for (const l of Object.values(M.levels)) {
+    for (const o of Object.values(M.levels)) for (const c of o.casts) c.visible = o === l;
+    l.high && l.high.dispose(); l.high = new WebGLRenderTarget(2048, 2048, { type: HalfFloatType, format: RedFormat, minFilter: LinearFilter, magFilter: LinearFilter, generateMipmaps: false }); draw(l.high); l.high.depthBuffer = false; l.tHigh.value = l.high.texture;
+    if (l.height) continue; draw(); const px = new Float32Array(HN * HN * 4); R.readRenderTargetPixels(rt, 0, 0, HN, HN, px); const y = new Float32Array(HN * HN); for (let i = 0; i < y.length; i++) y[i] = px[i * 4 + 1] > .5 ? px[i * 4] : -1; l.height = y;
+  }
+  M.hasLower = !!(M.levels.lower && M.levels.upper); const contact = () => {
+    draw(); const o = { type: HalfFloatType, depthBuffer: false }, A = new WebGLRenderTarget(512, 512, o), B = new WebGLRenderTarget(512, 512, o), st = 2.8 / 9 / size;
+    env.pass(X.BLUR_FS, { tSrc: rt.texture, uDir: [st, 0], uFirst: 1 }, A); env.pass(X.BLUR_FS, { tSrc: A.texture, uDir: [0, st], uFirst: 0 }, B); A.dispose(); return B;
+  };
+  M.contact && M.contact.dispose(); M.contact2 && M.contact2.dispose(); M.contact2 = null;
+  for (const c of M.casts) c.visible = true; M.contact = contact(); if (M.hasLower) { for (const c of M.levels.upper.casts) c.visible = false; M.contact2 = contact(); for (const c of M.levels.upper.casts) c.visible = true; }
+  rt.dispose(); h.dispose(); for (const c of M.casts) sc.remove(c);
+  for (const l of Object.values(M.levels)) l.uLift.value = keep[l.name];
+  const at = (H, x, z) => { const i = Math.floor((x / size + .5) * HN), j = Math.floor((-z / size + .5) * HN); return i < 0 || j < 0 || i >= HN || j >= HN ? -1 : H[j * HN + i]; };
+  M.heightAt = (name, x, z) => at(M.levels[name].height, x, z);
+  // nearest floor to a hinted height, over both storeys
+  M.floorAt = (x, z, y) => { let best = null; for (const l of Object.values(M.levels)) { const f = at(l.height, x, z); if (f >= 0 && (best == null || Math.abs(f - y) < Math.abs(best - y))) best = f; } return best; };
+  M.levelAt = (x, z, y) => { let b = null, d = 1e9; for (const l of Object.values(M.levels)) { const f = at(l.height, x, z), e = f < 0 ? 1e6 : Math.abs(f - y); if (e < d) { d = e; b = l; } } return { size: M.uSize, tHigh: (b || Object.values(M.levels)[0]).tHigh }; };
+  // Is a point of the lower storey hidden under the upper one? Five looks at the upper outline, so walls and edges do not decide alone.
+  // the highest surface in a view: both storeys, or the lower one alone
+  M.topAt = (x, z, lower) => { const a = M.levels.lower ? at(M.levels.lower.height, x, z) : -1; return lower && M.levels.lower ? a : Math.max(a, M.levels.upper ? at(M.levels.upper.height, x, z) : -1); };
+  M.coveredAt = (x, y, z) => { if (!M.hasLower) return false; const low = at(M.levels.lower.height, x, z); if (low < 0 || y > low + 1.6) return false; let n = 0; const H = M.levels.upper.height; for (const [a, b] of TAPS) if (at(H, x + a, z + b) - y > .6) n++; return n > 2; };
+  if (!M.hull) { // silhouette samples for framing, and which ground is covered
+    M.solid = (x, z) => Object.values(M.levels).some(l => at(l.height, x, z) >= 0);
+    const dirs = 40, hull = {}; for (const l of Object.values(M.levels)) {
+      const best = Array.from({ length: dirs }, () => [-1e9, 0, 0]); let top = 0;
+      for (let j = 0; j < HN; j += 3) for (let i = 0; i < HN; i += 3) { const y = l.height[j * HN + i]; if (y < 0) continue; top = Math.max(top, y); const x = ((i + .5) / HN - .5) * size, z = -((j + .5) / HN - .5) * size; for (let d = 0; d < dirs; d++) { const a = d / dirs * 6.28319, k = x * Math.cos(a) + z * Math.sin(a); if (k > best[d][0]) best[d] = [k, x, z, y]; } }
+      hull[l.name] = best.flatMap(b => [new Vector3(b[1], 0, b[2]), new Vector3(b[1], b[3], b[2])]); l.top = top;
+    }
+    M.hull = hull; if (hull.upper && hull.lower) hull.upper = [...hull.upper, ...hull.lower]; // the upper view shows the whole building
+    M.uTall.value = Math.min(5, .8 * M.levels[M.levels.upper ? 'upper' : 'lower'].top);
+  }
+}

@@ -1,0 +1,40 @@
+# Scene
+
+The 3D map behind the page. `src/` is bundled with three.js into one classic script, `scene.js`, that defines `window.Maquette`.
+
+    npm install
+    npm run build                    # writes ../../scene.js  (add --sizes after `node build.mjs ../../scene.js` to see what takes space)
+    node build.mjs test/scene.js     # writes a private build for test/test.html
+    npm run standin                  # rough stand-in models in F:/cs2-data/maquette/standin
+
+`node test/shots.mjs <prefix> "open <query> 1440x900[@2]" "js;;name" ...` runs a list of steps in headless Chrome and saves each picture to F:/cs2-data/maquette/scene-review.
+
+| File | What it does |
+| --- | --- |
+| `index.js` | The public API, map changes, selection, the frame loop |
+| `studio.js` | Theme, key light and shadow map, ground, the frame pipeline |
+| `model.js`, `glb.js` | Reads a map model, learns floor heights and outline, sets up its materials |
+| `camera.js` | Camera poses, framing inside the free area, pointer, touch and wheel input |
+| `throws.js` | Arcs, marks, footprint, smoke, fire and bursts |
+| `markers.js` | The DOM buttons and how they avoid each other |
+| `shaders.js` | All GLSL |
+
+How a frame works: nothing is drawn unless something changes. While things move, one frame is drawn at a time. When everything rests, 20 more frames with tiny offsets are averaged, which smooths edges and soft shadows, and then drawing stops. Slow machines draw moving frames at a lower resolution.
+
+`build.mjs` leaves out parts of three.js that a scene with only custom shaders never reaches (standard material shaders, XR, environment maps). If a built-in three.js material is ever added, remove those stubs.
+
+## API
+
+As in the contract, plus:
+
+- `create({theme, models, standCentre})` and `setTheme(theme)`. Theme: `ground, line, shadow, shadowOpacity, exposure, key, fill`, and optionally `rim, wall, deck` (plaster colours) and `pool` (strength of the light on the floor).
+- `standCentre: 'free'` puts the first-person view in the middle of the free area; by default it is the middle of the canvas.
+- `name` and `ground` in `loadMap` are accepted and ignored.
+- A marker with `minor: true` is a dot from the start; its name shows on hover or focus.
+- `state` events also carry `level`.
+- `setLevel('upper')` shows the whole building, the lower storey in its true place under the upper one. `setLevel('lower')` lifts the upper storey off. The skirt of the upper storey is stretched down to the ground so it never floats; both views share the same ground.
+- `covered(x, y, z)` (game units) is true when a point of the lower storey is hidden under the upper one. It reads a height grid made at load. False on maps with one storey and until the model has loaded.
+- A selected landing that walls or the upper storey would hide is drawn through them, and the hidden part of its arc is dashed.
+- In the top view, dragging pans. In first person, zoom narrows the view and `reset()` looks back at the aim point.
+- A label that has no room gets the class `mini` (a dot). `dim`, `active` and `has-yaw` are set too. `--yaw` is the facing on screen in degrees, clockwise, 0 pointing right. `--wedge` colours the wedge.
+- Labels contain `.mk-label` and `.mk-n`; positions show only the number and carry the name in `title` and `aria-label`.

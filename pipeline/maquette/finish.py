@@ -1,0 +1,130 @@
+"""Simplify, colour-grade, bake ambient occlusion and pack models/<map>.js."""
+import json, os, pickle, subprocess, sys, time
+import cv2, numpy as np
+from scipy import ndimage as ndi
+from scipy.spatial import cKDTree
+from common import *
+from config import cfg
+from plan import Grid
+from cut import scene, normals, hemi, components
+NODE = "node"; T2 = 2048
+
+def srgb(a): a = np.clip(a, 0, 1); return np.where(a <= .0031308, a * 12.92, 1.055 * a ** (1 / 2.4) - .055)
+def grade(c, gain, sat): c = c * gain; l = (c * [.2126, .7152, .0722]).sum(-1, keepdims=True); c = l + (c - l) * sat; return np.clip(c / (1 + np.maximum(c - .55, 0) * .8), .05, .82)
+
+def weld(P, *keys):
+    """Triangle corners to an index buffer. Corners merge where position and keys agree."""
+    k = np.concatenate([np.round(P.reshape(-1, 3) * 16)] + [np.asarray(a).reshape(len(P) * 3, -1) for a in keys], 1).astype(np.int64); k = np.ascontiguousarray(k)
+    _, first, inv = np.unique(k.view(np.dtype((np.void, k.dtype.itemsize * k.shape[1]))).ravel(), return_index=True, return_inverse=True); return first, inv.reshape(-1, 3)
+
+def simplify(P, C, cls, target, err, tag):
+    q = np.round(srgb(C) * 16); first, F = weld(P, np.repeat(q, 3, 0), np.repeat(cls, 3)); F = F[(F[:, 0] != F[:, 1]) & (F[:, 1] != F[:, 2]) & (F[:, 0] != F[:, 2])]
+    V = P.reshape(-1, 3)[first].astype(np.float32); A = srgb(np.repeat(C, 3, 0)[first]).astype(np.float32); f = f"{WORK}/simp_{tag}"
+    np.c_[V, A].astype(np.float32).tofile(f + ".v"); F.astype(np.uint32).tofile(f + ".i"); np.repeat(cls, 3)[first].astype(np.uint8).tofile(f + ".c"); json.dump(dict(nv=len(V), ni=F.size, target=int(target), err=err), open(f + ".json", "w"))
+    subprocess.run([NODE, f"{HERE}/simplify.mjs", f], check=True); I = np.fromfile(f + ".o", np.uint32).reshape(-1, 3)
+    for e in (".v", ".i", ".o", ".c", ".json"): os.remove(f + e)
+    return V[I], np.repeat(C, 3, 0)[first][I], np.repeat(cls, 3)[first][I[:, 0]]
+
+def refine(P, C, longest):
+    """Split long edges so baked shade has corners to live on. The rule depends on the edge only, so no cracks open."""
+    for r in range(6):
+        L = np.linalg.norm(P[:, [1, 2, 0]] - P, axis=2); mx = L.max(1, keepdims=True); s = (L > longest) & (L >= mx * .999); go = s.any(1)
+        if not go.any(): break
+        # longest-edge bisection, then neighbours follow because they test the same edge in the next round
+        i = np.nonzero(go)[0]; e = s[i].argmax(1); a, b, c = P[i, e], P[i, (e + 1) % 3], P[i, (e + 2) % 3]; m = (a + b) / 2
+        P = np.concatenate([P[~go], np.stack([a, m, c], 1), np.stack([m, b, c], 1)]); C = np.concatenate([C[~go], C[i], C[i]])
+    return P, C
+
+def crease(P, deg=38):
+    """Corner normals, smooth across edges flatter than deg."""
+    n, a = normals(P); first, F = weld(P); c = np.cos(np.radians(deg)); co = F.ravel(); tri = np.repeat(np.arange(len(P)), 3); o = np.argsort(co, kind="stable"); st = np.r_[np.searchsorted(co[o], np.arange(co.max() + 2))]; N = np.repeat(n[:, None], 3, 1).reshape(-1, 3).copy(); cnt = np.diff(st)
+    for m in np.unique(cnt):
+        if m < 2: continue
+        g = np.nonzero(cnt == m)[0]
+        for s in range(0, len(g), 200000 // m + 1):
+            gg = g[s:s + 200000 // m + 1]; ix = o[st[gg][:, None] + np.arange(m)]; t = tri[ix]; nn = n[t]; w = (np.einsum("gik,gjk->gij", nn, nn) > c) * np.minimum(a[t], 4000)[:, None, :]; r = np.einsum("gij,gjk->gik", w, nn); N[ix] = r / np.maximum(np.linalg.norm(r, axis=2, keepdims=True), 1e-9)
+    return N.reshape(-1, 3, 3)
+
+def occl(S, O, N, n, rng, chunk=400000):
+    """Share of the sky dome seen, cosine weighted. O origins, N normals."""
+    base = hemi(n, 3); acc = np.zeros(len(O)); wt = np.zeros(len(O))
+    for d in base:
+        dd = np.broadcast_to(d, N.shape); w = np.maximum((N * dd).sum(1), 0); i = np.nonzero(w > .02)[0]
+        if len(i): h = S.run(O[i], np.ascontiguousarray(dd[i]), query="OCCLUDED"); acc[i] += w[i] * (h < 0)
+        wt += w
+    wt = np.maximum(wt, n * .25); return acc / wt
+
+def soften(P, N, a, r=44):
+    """Blend shade between close corners that face the same way."""
+    q = np.c_[P, N * 90].astype(np.float32); k = np.round(np.c_[P, N * 6]).astype(np.int64); _, f, g = np.unique(np.ascontiguousarray(k).view(np.dtype((np.void, 48))).ravel(), return_index=True, return_inverse=True); m = np.bincount(g, a) / np.bincount(g); u = q[f]
+    d, i = cKDTree(u).query(u, k=min(14, len(u)), distance_upper_bound=r, workers=5); ok = np.isfinite(d); i = np.where(ok, i, 0); w = ok * np.exp(-(np.where(ok, d, 0) / (r * .5)) ** 2); return ((m[i] * w).sum(1) / w.sum(1))[g]
+
+def mend(P, C, cls, Q, QC, ZB, rgb, frame, F, R, G, g=16):
+    """Simplifying can drop loose floor pieces. Lay small quads where the floor is now open, also beneath trains and cars."""
+    X0, Y0, side = frame; n4 = ZB.shape[0]; h = 4; n = int(side // g); k = g // h; a = (np.arange(n * k) + .5) * h; xx, yy = np.meshgrid(X0 + a, Y0 + a); z0 = ZB[((yy - Y0) / side * n4).astype(int), ((xx - X0) / side * n4).astype(int)]
+    gi, gj = G.ij(xx, yy); near = ndi.minimum_filter(np.where(R, F, 1e5), 61); S0, S1 = scene(Q.astype(np.float32)), scene(P.astype(np.float32)); nq, np_ = normals(Q)[0][:, 2], normals(P)[0][:, 2]; T, CT, cT = [], [], []
+    for f in (F, near):
+        jj, ii = np.nonzero((R & ((f is near) | (F < near + 60)))[gj, gi]); fz = f[gj[jj, ii], gi[jj, ii]]; o = np.c_[xx[jj, ii], yy[jj, ii], fz + 30].astype(np.float32); d = np.tile(np.array([0, 0, -1], np.float32), (len(o), 1)); r0 = S0.run(o, d, output=True); r1 = S1.run(o, d, output=True)
+        t0, t1 = r0["primID"], r1["primID"]; ok = (t0 >= 0) & (r0["tfar"] < 70) & (nq[np.maximum(t0, 0)] > .5); bad = ok & ((t1 < 0) | (r1["tfar"] > r0["tfar"] + 14) | (np_[np.maximum(t1, 0)] < 0)); z = o[:, 2] - r0["tfar"]
+        hole = np.zeros(xx.shape, bool); hole[jj[bad], ii[bad]] = True; zz = np.full(xx.shape, np.nan); zz[jj[bad], ii[bad]] = z[bad]; tt = np.full(xx.shape, -1); tt[jj[bad], ii[bad]] = t0[bad]; cell = lambda a: a.reshape(n, k, n, k).transpose(0, 2, 1, 3).reshape(n, n, -1); J, I = np.nonzero(cell(hole).any(2))
+        if not len(J): continue
+        v = np.nanmedian(cell(zz)[J, I], 1); top = np.median(cell(z0)[J, I], 1); hid = top > v + 20; v = v - .6; s = np.zeros((n + 1, n + 1)); w = np.zeros((n + 1, n + 1))
+        for dj in (0, 1):
+            for di in (0, 1): np.add.at(s, (J + dj, I + di), v); np.add.at(w, (J + dj, I + di), 1)
+        s /= np.maximum(w, 1); p = lambda dj, di: np.c_[X0 + (I + di) * g, Y0 + (J + dj) * g, np.where(np.abs(s[J + dj, I + di] - v) < 12, s[J + dj, I + di], v)]; a_, b_, c_, d_ = p(0, 0), p(0, 1), p(1, 1), p(1, 0)
+        q = lambda x: ((x + .5) * g / side * len(rgb)).astype(int); col = np.where(hid[:, None], QC[cell(tt)[J, I].max(1)], rgb[q(J), q(I)]); new = np.concatenate([np.stack([a_, b_, c_], 1), np.stack([a_, c_, d_], 1)]).astype(P.dtype)
+        T.append(new); CT.append(np.repeat(np.tile(col, (2, 1))[:, None], 3, 1)); cT.append(np.tile(~hid, 2).astype(cls.dtype)); print("   mended", len(J), "open floor cells,", int(hid.sum()), "of them under props", flush=True); S1 = scene(np.concatenate([P, *T]).astype(np.float32)); np_ = np.r_[np_, np.ones(len(new))]
+    # nothing at all below, mostly under trains: one plain sheet at the lowest floor nearby
+    flat = R & ((F < near + 12) | (F > near + 60)); q = (np.arange(n) + .5) * g; xx, yy = np.meshgrid(X0 + q, Y0 + q); gi, gj = G.ij(xx, yy); J, I = np.nonzero(flat[gj, gi])
+    if len(J):
+        v = near[gj[J, I], gi[J, I]] - 2.; r = S1.run(np.c_[xx[J, I], yy[J, I], v + 32].astype(np.float32), np.tile(np.array([0, 0, -1], np.float32), (len(J), 1)), output=True); e = (r["primID"] < 0) | (r["tfar"] > 80); J, I, v = J[e], I[e], v[e]
+        if len(J):
+            p = lambda dj, di: np.c_[X0 + (I + di) * g, Y0 + (J + dj) * g, v]; a_, b_, c_, d_ = p(0, 0), p(0, 1), p(1, 1), p(1, 0); new = np.concatenate([np.stack([a_, b_, c_], 1), np.stack([a_, c_, d_], 1)]).astype(P.dtype); fl = (cls == 1); col = np.median(C[fl].reshape(-1, 3), 0) * .8
+            T.append(new); CT.append(np.broadcast_to(col, new.shape)); cT.append(np.zeros(len(new), cls.dtype)); print("   sheet under", len(J), "cells", flush=True)
+    return (np.concatenate([P, *T]), np.concatenate([C, *CT]).astype(C.dtype), np.concatenate([cls, *cT])) if T else (P, C, cls)
+
+def main(m, lvs):
+    c = cfg(m); parts = []; t0 = time.time(); rng = np.random.default_rng(0); budget = c.get("tris", 80000); Z = {lv: np.load(f"{WORK}/cut_{m}_{lv}.npz") for lv in lvs}; tot = sum(len(z["Q"]) for z in Z.values()); lo = np.array([1e9] * 3); hi = -lo
+    for lv in lvs:
+        z = Z[lv]; Q, C = z["Q"], z["C"]; X0, Y0, side = z["frame"]; ZB = z["Z4"]; have = z["have"]; caps, walls, decks, inside, ic = z["caps"], z["walls"], z["decks"], z["inside"], z["ic"]; n4 = ZB.shape[0]
+        rgb = z["rgb"].astype(np.float64); lum = (rgb[have] * [.2126, .7152, .0722]).sum(1); gain = c.get("gain") or float(np.clip(min(c.get("mid", .46) / np.median(lum), .74 / np.percentile(lum, 92)), .7, 4)); sat = c.get("sat", 1.1)
+        rgb = grade(rgb, gain, sat); C = grade(C.astype(np.float64), gain, sat)
+        # which triangles own the texture beneath them
+        nn, _ = normals(Q); own = np.zeros(len(Q)); bs = [(1/3, 1/3, 1/3), (.8, .1, .1), (.1, .8, .1), (.1, .1, .8), (.45, .45, .1), (.1, .45, .45), (.45, .1, .45)]
+        for b in bs: p = np.einsum("k,tkc->tc", np.array(b), Q); i = np.clip(((p[:, 0] - X0) / side * n4).astype(int), 0, n4 - 1); j = np.clip(((p[:, 1] - Y0) / side * n4).astype(int), 0, n4 - 1); own += np.abs(ZB[j, i] - p[:, 2]) < 2.5
+        cls = ((nn[:, 2] > .55) & (own >= 4)).astype(int)
+        C0 = C; P, C, cls = simplify(Q, C, cls, budget * len(Q) / tot, c.get("err", 1.2), f"{m}_{lv}"); print(" ", m, lv, "simplified", len(Q), "->", len(P), f"{time.time()-t0:.0f}s gain {gain:.2f}", flush=True)
+        pl = pickle.load(open(f"{WORK}/plan_{m}_{lv}.pkl", "rb")); P, C, cls = mend(P, C, cls, Q, C0, ZB, rgb, z["frame"], pl["F"], pl["R"], Grid(pl["ov"]))
+        S = scene(np.concatenate([P, caps, walls, inside, decks]).astype(np.float32)); S0 = scene(np.concatenate([Q, caps, walls, inside, decks]).astype(np.float32)); N = crease(P)
+        # sky share on the floors, kept in the texture
+        A2 = 1024; k = n4 // A2; zz = ZB.reshape(A2, k, A2, k).max((1, 3)); jj, ii = np.nonzero(zz > -1e8); px = side / A2
+        gx = np.zeros_like(zz); fill = np.where(zz > -1e8, zz, np.nan); dx = (np.roll(fill, -1, 1) - np.roll(fill, 1, 1)) / (2 * px); dy = (np.roll(fill, -1, 0) - np.roll(fill, 1, 0)) / (2 * px); bad = ~(np.abs(dx) < .8) | ~(np.abs(dy) < .8); dx = np.where(bad, 0, dx); dy = np.where(bad, 0, dy)
+        nv = np.stack([-dx, -dy, np.ones_like(dx)], 2)[jj, ii]; nv /= np.linalg.norm(nv, axis=1, keepdims=True); O = np.c_[X0 + (ii + .5) * px, Y0 + (jj + .5) * px, zz[jj, ii] + 1.2].astype(np.float32); ao = np.zeros((A2, A2), np.float32); ao[jj, ii] = occl(S0, O, nv.astype(np.float32), 72, rng)
+        w = (zz > -1e8).astype(np.float32); ao = cv2.GaussianBlur(ao * w, (0, 0), .8) / np.maximum(cv2.GaussianBlur(w, (0, 0), .8), 1e-3)
+        ao = cv2.resize(ao, (T2, T2), interpolation=cv2.INTER_LINEAR); tone = lambda a: .4 + .6 * np.clip(a, 0, 1) ** .8
+        img = rgb * tone(ao)[..., None]; ih = have & (ao > .001); from scipy import ndimage as ni
+        ix = ni.distance_transform_edt(~ih, return_distances=False, return_indices=True); img = img[ix[0], ix[1]]; png = (srgb(img)[::-1, :, ::-1] * 255 + .5).astype(np.uint8); cv2.imwrite(f"{WORK}/tex_{m}_{lv}.png", png)
+        # vertex shade everywhere else
+        def shade(P, N): cen = P.mean(1, keepdims=True); d = cen - P; d /= np.maximum(np.linalg.norm(d, axis=2, keepdims=True), 1e-6); O = P + N * 2.5 + d * 4.; return tone(soften(P.reshape(-1, 3), N.reshape(-1, 3), occl(S, O.reshape(-1, 3).astype(np.float32), N.reshape(-1, 3).astype(np.float32), 64, rng))).reshape(-1, 3)
+        def merge(P, N, C, A, uv=False):
+            first, F = weld(P, np.round(N * 12), np.round(srgb(np.broadcast_to(C, P.shape)) * 30)); f = F.ravel(); a = np.bincount(f, A.ravel()) / np.maximum(np.bincount(f), 1); V = P.reshape(-1, 3)[first]
+            return dict(P=V, N=N.reshape(-1, 3)[first], C=np.c_[np.broadcast_to(C, P.shape).reshape(-1, 3)[first], a], I=F, UV=np.c_[(V[:, 0] - X0) / side, (Y0 + side - V[:, 1]) / side] if uv else None)
+        t = cls == 1; PS, CS = refine(P[~t], C[~t], c.get("edge", 110)); NS = crease(PS); out = {"detail_1": merge(P[t], N[t], C[t], np.ones((t.sum(), 3)), True), "detail_2": merge(PS, NS, CS, shade(PS, NS))}
+        wn = np.repeat(normals(walls)[0][:, None], 3, 1); cn = np.zeros_like(caps); cn[..., 2] = 1
+        ins = np.repeat(normals(inside)[0][:, None], 3, 1); wc = np.concatenate([np.broadcast_to(np.array(c.get("side", (.70, .655, .58))), walls.shape), np.repeat(grade(ic.astype(np.float64), gain, sat)[:, None], 3, 1)]); wn = np.concatenate([wn, ins]); wp = np.concatenate([walls, inside])
+        out["walls"] = merge(wp, wn, wc, shade(wp, wn))
+        if len(decks): dp = refine(decks, np.zeros((len(decks), 3)), 170)[0]; dn = np.zeros_like(dp); dn[..., 2] = 1; out["decks"] = merge(dp, dn, np.array(c.get("deckc", (.25, .225, .19))), shade(dp, dn))
+        out["caps"] = merge(caps, cn, np.array(c.get("cap", (.83, .80, .735))), np.ones(caps.shape[:2])); parts.append((lv, out))
+        for a in (P, caps, walls): lo = np.minimum(lo, a.min((0, 1))); hi = np.maximum(hi, a.max((0, 1)))
+        print("   shaded", f"{time.time()-t0:.0f}s", flush=True)
+    # hand over to the packer
+    d = f"{WORK}/pack_{m}"; os.makedirs(d, exist_ok=True); man = dict(map=m, bounds=dict(min=lo.round(1).tolist(), max=hi.round(1).tolist()), floor=float(min(z["base"] for z in Z.values())), levels=[])
+    for lv, out in parts:
+        L = dict(name=lv, tex=f"{WORK}/tex_{m}_{lv}.png", meshes=[])
+        for nm, g in out.items():
+            f = f"{d}/{lv}_{nm}"; np.c_[g["P"], g["N"], g["C"], g["UV"] if g["UV"] is not None else np.zeros((len(g["P"]), 2))].astype(np.float32).tofile(f + ".v"); I = g["I"]; I = I[(I[:, 0] != I[:, 1]) & (I[:, 1] != I[:, 2]) & (I[:, 0] != I[:, 2])]; I.astype(np.uint32).tofile(f + ".i"); L["meshes"].append(dict(name=nm, file=f, uv=g["UV"] is not None, nv=len(g["P"]), ni=I.size))
+        man["levels"].append(L)
+    json.dump(man, open(f"{d}/man.json", "w")); subprocess.run([NODE, f"{HERE}/pack.mjs", f"{d}/man.json", f"{SITE}/models/{m}.js"], check=True); print(m, "done", f"{time.time()-t0:.0f}s", flush=True)
+
+if __name__ == "__main__":
+    for m in sys.argv[1:]: main(m, list(cfg(m)["z"]))

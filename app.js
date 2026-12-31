@@ -1,139 +1,422 @@
 'use strict';
-const D = window.OPENING_BOOK, $ = s => document.querySelector(s);
-const NAME = {de_ancient:'Ancient',de_anubis:'Anubis',de_cache:'Cache',de_dust2:'Dust II',de_inferno:'Inferno',de_mirage:'Mirage',de_nuke:'Nuke',de_overpass:'Overpass',de_train:'Train',de_vertigo:'Vertigo'};
-const POOL = ['de_mirage','de_dust2','de_inferno','de_nuke','de_ancient','de_anubis','de_cache'], OLD = ['de_overpass','de_train','de_vertigo'];
-const TYPES = {smoke:'Smoke',molotov:'Molotov',flash:'Flash',he:'HE'}, SIDE = {ct:'CT',t:'T'};
-const st = {map:'de_mirage', side:'t', pos:0, type:'all', level:'upper', hot:null};
-const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const pct = v => Math.round(v * 100) + '%', pm = v => '±' + Math.max(1, Math.round(v * 100));
-const M = () => D.maps[st.map], S = () => M().sides[st.side], P = () => S().pos[st.pos], LU = id => M().lineups.find(l => l.id === id);
-const short = m => m.slice(3), img = f => `img/${short(st.map)}/${f}.webp`;
-const px = (x, y) => { const o = M().ov; return [(x - o.x) / o.s, (o.y - y) / o.s]; };
-const isLow = z => M().ov.low != null && z < M().ov.low;
-const typesHere = () => P().lineups.filter(l => st.type === 'all' || LU(l.id).type === st.type);
-const clock = s => { const r = Math.max(0, 115 - Math.round(s)); return `${Math.floor(r / 60)}:${String(r % 60).padStart(2, '0')}`; };
+const D = window.OPENING_BOOK, $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 
-/* ---- how to throw it, in words ---- */
-const BTN = {left:'Left click', right:'Right click', both:'Left + right click together'};
+const MAPS = {
+  mirage:   {name:'Mirage'},
+  dust2:    {name:'Dust II'},
+  inferno:  {name:'Inferno'},
+  nuke:     {name:'Nuke'},
+  ancient:  {name:'Ancient'},
+  anubis:   {name:'Anubis'},
+  cache:    {name:'Cache'},
+  overpass: {name:'Overpass', old:true},
+  train:    {name:'Train', old:true},
+  vertigo:  {name:'Vertigo', old:true},
+};
+const TYPES = {smoke:'Smoke', molotov:'Molotov', flash:'Flash', he:'HE'}, MANY = {smoke:'Smokes', molotov:'Molotovs', flash:'Flashes', he:'HEs'};
+const SIDES = {t:'T', ct:'CT'};
+const FULL = 'demos' in D.totals; // the larger data set: every repeated lineup, first-contact positions, clips
+
+const st = {map:'mirage', side:'t', view:'lineups', pos:null, place:null, id:null, type:'all', q:'', spawn:false, level:'upper', want:'upper', cam:'3d', hot:null};
+const M = () => D.maps['de_' + st.map], S = () => M().sides[st.side], P = () => S().pos[st.pos], LU = id => lineups().find(l => l.id === id);
+
+/* ---- small helpers ---- */
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const num = n => n.toLocaleString('en'), pct = v => Math.round(v * 100) + '%', pm = v => '±' + Math.max(1, Math.round(v * 100));
+const clock = s => { const r = Math.max(0, 115 - Math.round(s)); return `${Math.floor(r / 60)}:${String(r % 60).padStart(2, '0')}`; };
+const words = s => s.toLowerCase().normalize('NFD').replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter(Boolean);
+const slug = s => words(s).join('-'), cap = s => s[0].toUpperCase() + s.slice(1);
+const plural = (n, one, many = one + 's') => `${num(n)} ${n === 1 ? one : many}`;
+const isLow = z => M().ov.low != null && z < M().ov.low;
+// Two-floor maps: "upper" is the whole building, "lower" lifts the top floor off. Only points you can see on that floor are drawn.
+const under = (x, y, z) => isLow(z) && (scene?.covered ? scene.covered(x, y, z) : true);
+const onFloor = (x, y, z) => flat || M().ov.low == null || (st.level === 'lower' ? isLow(z) : !under(x, y, z));
+// the floor to open on: the lower one only when everything chosen is down there and some of it is hidden from above
+function autoFloor() {
+  if (M().ov.low == null) return 'upper';
+  const l = st.id && LU(st.id), p = !l && st.view === 'positions' && st.pos != null ? P() : null, g = !l && !p && st.place ? places().find(o => o.key === st.place) : null;
+  const pts = l ? [l.stand, l.land] : p ? [[p.x, p.y, p.z]] : g ? [[g.x, g.y, g.z]] : [];
+  if (flat && pts.length) return isLow(pts[pts.length - 1][2]) ? 'lower' : 'upper';
+  return !pts.length ? st.want : pts.every(q => isLow(q[2])) && pts.some(q => under(...q)) ? 'lower' : 'upper';
+}
+
+// the data set writes team names in lower case; these are the ones a capital letter per word gets wrong
+const TEAMS = {'1win':'1win','3dmax':'3DMAX','9z':'9z',b8:'B8',betboom:'BetBoom',big:'BIG',faze:'FaZe',flyquest:'FlyQuest',fnatic:'fnatic',furia:'FURIA',fut:'FUT',g2:'G2',gamerlegion:'GamerLegion',heroic:'HEROIC',m80:'M80',mibr:'MIBR',mouz:'MOUZ','ninjas in pyjamas':'Ninjas in Pyjamas',nrg:'NRG',pain:'paiN',parivision:'PARIVISION','passion ua':'Passion UA','red canids':'RED Canids','the mongolz':'The MongolZ',tyloo:'TYLOO','virtus pro':'Virtus.pro'};
+const team = s => TEAMS[s] || s.replace(/(^|\s)[a-z]/g, c => c.toUpperCase());
+
+/* ---- one shape for every lineup, whichever data set is loaded ----
+   place: where it lands, from: where it is thrown, uses: rounds it was thrown in */
+const ready = {};
+function lineups(map = st.map) {
+  if (ready[map]) return ready[map];
+  const m = D.maps['de_' + map], uses = {}, best = {};
+  if (!m.targets) for (const s of Object.values(m.sides)) for (const p of s.pos) for (const q of p.lineups) {
+    uses[q.id] = (uses[q.id] || 0) + q.uses;
+    if (!best[q.id] || q.uses > best[q.id].uses) best[q.id] = q;
+  }
+  for (const l of m.lineups) {
+    const x = l.name.match(/^(.*?) (smoke|molotov|flash|HE)( lob)?\b,?\s*(.*)$/i) || [, l.name, TYPES[l.type], '', ''];
+    l.place = m.targets ? m.targets[l.target] : x[1];
+    l.from = cap((x[4] || '').replace(/^from (the )?/i, '').replace(/\s*\(\d+\)$/, '') || (m.origins ? m.origins[l.origin] : l.place));
+    if (!m.targets) { const b = best[l.id], most = b && b.uses >= uses[l.id] * .6; // the clock only when one group of players throws most of them
+      l.t25 = most ? b.t25 : null; l.t75 = most ? b.t75 : null; }
+    l.count = m.targets ? l.uses : l.repeat;
+    l.hay = [...words([l.name, l.place, l.from, SAID[l.type], l.spawn ? 'instant spawn' : ''].join(' ')), words(l.place).join(''), words(l.from).join('')];
+  }
+  return ready[map] = m.lineups.slice().sort((a, b) => b.count - a.count);
+}
+const SAID = {smoke:'smokes', molotov:'molotovs fire moly molly mollies incendiary', flash:'flashes flashbangs', he:'hes grenades nades'}; // what players type
+// one letter wrong, missing, extra or swapped
+function near(x, h) {
+  if (x.length < 4) return false; h = h.length > x.length + 1 ? h.slice(0, x.length) : h; if (Math.abs(h.length - x.length) > 1) return false;
+  let i = 0; while (i < x.length && x[i] === h[i]) i++;
+  const a = x.slice(i), b = h.slice(i); return a.slice(1) === b.slice(1) || a.slice(1) === b || a === b.slice(1) || (a[0] === b[1] && a[1] === b[0] && a.slice(2) === b.slice(2));
+}
+function find(map, side, loose) { const w = words(st.q);
+  return lineups(map).filter(l => l.side === side && (st.type === 'all' || l.type === st.type) && (!st.spawn || l.spawn) && w.every(x => l.hay.some(h => h.startsWith(x) || loose && near(x, h)))); }
+const matches = () => { const f = find(st.map, st.side); return f.length || !st.q ? f : find(st.map, st.side, true); };
+// nothing here: say which side or map does have it
+const elsewhere = () => st.q ? Object.keys(MAPS).flatMap(m => Object.keys(SIDES).map(s => ({m, s, n:find(m, s).length}))).filter(x => x.n).sort((a, b) => (b.m === st.map) - (a.m === st.map) || b.n - a.n).slice(0, 5) : [];
+/* lineups on show: a position's own, a place's, or everything that matches */
+function shown() {
+  if (st.view === 'positions') return st.pos == null ? [] : P().lineups.map(q => LU(q.id)).filter(l => st.type === 'all' || l.type === st.type);
+  const f = matches(); return st.place ? f.filter(l => slug(l.place) === st.place) : f;
+}
+function places(ls = matches()) {
+  const g = new Map();
+  for (const l of ls) { const k = slug(l.place); if (!g.has(k)) g.set(k, {key:k, name:l.place, ls:[]}); g.get(k).ls.push(l); }
+  for (const o of g.values()) { // stand the label on the most thrown landing, so it never floats between two spots
+    const l = o.ls[0]; [o.x, o.y, o.z] = l.land; }
+  return [...g.values()].sort((a, b) => b.ls[0].count - a.ls[0].count); // by the most thrown lineup, as the page says
+}
+
+/* ---- how to throw it ---- */
+const BTN = {left:'Left click', right:'Right click', both:'Left and right click together'};
 function technique(l) {
-  const b = BTN[l.btn], run = l.move !== 'stand', d = l.dir || 'forward';
-  if (l.jump && run) return `${l.move === 'run' ? 'Run' : 'Walk'} ${d}, jump throw`;
-  if (l.jump) return l.btn === 'left' ? 'Jump throw' : `Jump throw, ${b.toLowerCase()}`;
-  if (run) return `${l.move === 'run' ? 'Run' : 'Walk'} ${d}, ${b.toLowerCase()}`;
-  return (l.crouch ? 'Crouch, ' + b.toLowerCase() : b);
+  const b = BTN[l.btn], run = l.move !== 'stand', d = l.dir || 'forward', go = l.move === 'run' ? 'Run' : 'Walk';
+  if (l.air) return `Jump throw holding ${l.dir}${l.btn === 'left' ? '' : ', ' + b.toLowerCase()}`;
+  if (l.jump) return (run ? `${go} ${d}, jump throw` : 'Jump throw') + (l.btn === 'left' ? '' : `, ${b.toLowerCase()}`);
+  return run ? `${go} ${d}, ${b.toLowerCase()}` : l.crouch ? `Crouch, ${b.toLowerCase()}` : b;
 }
 const startOf = l => l.runup && Math.hypot(l.runup[0] - l.stand[0], l.runup[1] - l.stand[1]) < 260 ? l.runup : l.stand;
-const command = l => { const s = startOf(l); return `setpos ${s[0].toFixed(1)} ${s[1].toFixed(1)} ${(s[2] + 64).toFixed(1)}; setang ${l.pitch.toFixed(2)} ${l.yaw.toFixed(2)} 0`; };
+// spots.js, when present, holds teleport spots the game accepted: pros press against walls, and rounding can put you inside one
+const spotOf = l => { const s = startOf(l), t = (window.SPOTS || {})[l.id]; return t && Math.hypot(t[0] - s[0], t[1] - s[1]) < 9 && Math.abs(t[2] - s[2]) < 45 ? t : [s[0], s[1], s[2] + 1]; };
+const command = l => `setpos ${spotOf(l).map(v => v.toFixed(2)).join(' ')}; setang ${l.pitch.toFixed(2)} ${l.yaw.toFixed(2)} 0`;
 const quality = l => l.players >= 5 && l.spread <= 30 ? 'Exact' : l.players >= 3 && l.spread <= 60 ? 'Repeatable' : 'Rough';
-const QTXT = {Exact:'many pros use this same spot and aim, and it lands in the same place', Repeatable:'several pros throw it nearly this way', Rough:'pros vary this one, so expect to adjust it'};
-const edge = l => Math.abs(l.lift) > l.ci ? (l.lift > 0 ? 'above usual' : 'below usual') : 'no clear edge';
+const QTXT = {Exact:'Many pros use this same spot and aim, and it lands in the same place.', Repeatable:'Several pros throw it nearly this way.', Rough:'Pros vary this one, so expect to adjust it.'};
 
-/* ---- radar ---- */
-// drawn extent of each radar image (left, right, top, bottom), so the crop never cuts the map
-const BOX = {ancient:[127,872,77,936], anubis:[153,885,27,985], cache:[31,965,176,875], dust2:[54,973,15,1004], inferno:[70,971,66,948], mirage:[78,988,95,927], nuke:[0,1023,0,1023], overpass:[163,934,20,1023], train:[29,1005,69,955], vertigo:[128,817,145,865]};
-function viewBox() {
-  const [a, b, c, d] = BOX[short(st.map)], w = Math.min(1024, Math.max(b - a, d - c) + 40);
-  const at = m => Math.max(0, Math.min(1024 - w, m - w / 2));
-  return [at((a + b) / 2), at((c + d) / 2), w, w];
-}
-const line = l => { let s = ''; for (let i = 0; i < l.path.length; i += 3) { const [x, y] = px(l.path[i], l.path[i + 1]); s += `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`; } return s; };
-const NADE = (l, k = 1) => { const [x, y] = px(l.land[0], l.land[1]), r = {smoke:144, molotov:110, flash:50, he:60}[l.type] / M().ov.s;
-  return `<circle class="${l.type}" cx="${x}" cy="${y}" r="${Math.max(r * (l.type === 'smoke' ? 1 : .8), 10 * k)}" fill="currentColor" fill-opacity=".26" stroke-width="${2 * k}"/>`; };
-function radarSVG() {
-  const vb = viewBox(), low = st.level === 'lower', k = vb[2] / 1024;
-  let g = '';
-  typesHere().forEach(q => { const l = LU(q.id), s = px(l.stand[0], l.stand[1]);
-    g += `<g class="nade ${st.hot ? (st.hot === l.id ? 'hot' : 'dim') : ''}" data-l="${l.id}"><title>${esc(l.name)}</title><path class="hit" d="${line(l)}"/><path class="arc ${l.type}" d="${line(l)}"/>${NADE(l)}<circle class="from ${l.type}" cx="${s[0]}" cy="${s[1]}" r="6"/></g>`; });
-  S().pos.forEach((p, i) => { const [x, y] = px(p.x, p.y), away = M().ov.low != null && isLow(p.z) !== low;
-    g += `<g class="pin ${i === st.pos ? 'on' : ''} ${away ? 'away' : ''}" data-p="${i}" tabindex="0" role="button" aria-label="Position ${i + 1}: ${esc(p.name)}" transform="translate(${x} ${y}) scale(${Math.max(.78, k)})"><title>${esc(p.name)}</title><circle r="26" fill="transparent"/><circle class="b" r="18"/><text y="1">${i + 1}</text></g>`; });
-  return `<svg viewBox="${vb.join(' ')}" role="group" aria-label="${NAME[st.map]} radar"><image href="assets/${short(st.map)}-${low ? 'lower' : 'radar'}.png" width="1024" height="1024"/>${g}</svg>`;
-}
-function drawRadar() { $('#radar').innerHTML = radarSVG(); }
-function setHot(id) { st.hot = id; document.querySelectorAll('.nade').forEach(n => { n.classList.toggle('hot', n.dataset.l === id); n.classList.toggle('dim', !!id && n.dataset.l !== id); });
-  document.querySelectorAll('.card').forEach(c => c.classList.toggle('hot', c.dataset.l === id)); }
+/* ---- pictures ---- */
+const file = f => `img/${st.map}/${f}.webp`, clip = f => `clips/${st.map}/${f}.mp4`;
+const pics = l => FULL ? {aim:file(l.id)} : {aim:file(l.id + '-aim'), stand:file(l.id + '-stand'), zoom:file(l.id + '-zoom')};
+const icon = t => `<i class="ic ${t}" aria-hidden="true"></i>`;
 
-/* ---- panels ---- */
-function drawNav() {
-  const b = m => `<button data-m="${m}" aria-pressed="${m === st.map}"><img src="assets/${short(m)}.svg" alt="">${NAME[m]}</button>`;
-  $('#maps').innerHTML = POOL.map(b).join('') + '<span class="old">Out of the pool</span>' + OLD.map(b).join('');
-  $('#sides').innerHTML = ['ct','t'].map(s => `<button data-s="${s}" aria-pressed="${s === st.side}">${SIDE[s]} side</button>`).join('');
-  const lv = $('#levels'); lv.hidden = M().ov.low == null;
-  lv.innerHTML = ['upper','lower'].map(s => `<button data-v="${s}" aria-pressed="${s === st.level}">${s === 'upper' ? 'Upper' : 'Lower'}</button>`).join('');
-  document.body.dataset.side = st.side;
-  $('#sample').textContent = `${M().games} pro games from ${M().events} S-tier events, ${M().first} to ${M().last}. Positions use ${S().rounds.toLocaleString('en')} full-buy rounds that were still 5v5 at 20 seconds.`;
+/* ---- the slab ---- */
+const slab = $('#slab');
+const typeBar = has => `<div class="types" role="group" aria-label="Grenade type"><button data-type="all" aria-pressed="${st.type === 'all'}">All</button>${Object.keys(TYPES).map(k => `<button data-type="${k}" aria-pressed="${st.type === k}" ${has(k) ? '' : 'disabled'}>${icon(k)}${MANY[k]}</button>`).join('')}</div>`;
+function row(l, title, stat) {
+  return `<li><button class="row" data-l="${l.id}"><span class="shot aim"><img loading="lazy" decoding="async" src="${pics(l).aim}" alt=""></span><span class="txt"><b>${icon(l.type)}${esc(title)}</b><span>${esc(technique(l))}</span><span class="dim">${stat}</span></span></button></li>`;
 }
-function drawPositions() {
+const used = l => FULL && l.uses ? `Thrown in ${plural(l.uses, 'round')}` : `${plural(l.repeat, 'throw')} by ${l.players} pros`;
+
+function lineupsHTML() {
+  const g = st.place && places().find(o => o.key === st.place);
+  if (g) return placeHTML(g);
+  const mine = lineups().filter(l => l.side === st.side), any = k => mine.some(l => l.type === k);
+  return `<header class="sh"><h1 tabindex="-1">${MAPS[st.map].name}</h1><p>${plural(mine.length, 'lineup')} pros repeat, most thrown first.</p></header>
+  <div class="find"><input id="q" type="search" placeholder="Find a place or grenade" aria-label="Find a place or grenade" value="${esc(st.q)}" autocomplete="off" spellcheck="false"><kbd aria-hidden="true">/</kbd><button class="wipe" data-wipe aria-label="Clear the search"></button></div>
+  ${typeBar(any)}${mine.some(l => l.spawn) ? `<button class="tick" data-spawn aria-pressed="${st.spawn}">Only instant throws from spawn</button>` : ''}
+  <div id="found">${foundHTML()}</div>`;
+}
+function foundHTML() {
+  const gs = places();
+  if (!gs.length) { const e = elsewhere();
+    return `<p class="none">${e.length ? `Not on the ${SIDES[st.side]} side of ${MAPS[st.map].name}, but it is here:` : 'Nothing matches. Check the spelling or try another grenade.'}</p>${e.length ? `<ul class="else">${e.map(x => `<li><button data-jump="${x.m}/${x.s}"><b>${MAPS[x.m].name}, ${SIDES[x.s]} side</b><span>${plural(x.n, 'lineup')}</span></button></li>`).join('')}</ul>` : ''}<button class="btn" data-clear>Clear the search</button>`; }
+  const few = st.q || st.type !== 'all' || st.spawn ? 6 : 3;
+  return gs.map(g => groupHTML(g, few)).join('');
+}
+function groupHTML(g, max) {
+  const more = g.ls.length - max;
+  return `<section class="group" data-g="${g.key}"><h2><button data-place="${g.key}">${esc(g.name)}</button><span>${g.ls.length}</span></h2>
+  <ul>${g.ls.slice(0, more > 0 ? max : 999).map(l => row(l, 'From ' + low1(l.from), used(l))).join('')}</ul>${more > 0 ? `<button class="more" data-place="${g.key}">${more} more to ${esc(g.name)}</button>` : ''}</section>`;
+}
+function placeHTML(g) {
+  const all = lineups().filter(l => l.side === st.side && slug(l.place) === g.key), has = k => all.some(l => l.type === k), cut = words(st.q).length || st.spawn;
+  return `<nav class="step"><button class="back" data-place="">All of ${MAPS[st.map].name}</button></nav>
+  <header class="sh"><h1 tabindex="-1">${esc(g.name)}</h1><p>${plural(g.ls.length, 'lineup')} from the ${SIDES[st.side]} side${g.ls.length > 1 ? ', most thrown first' : ''}.</p></header>
+  ${Object.keys(TYPES).filter(has).length > 1 ? typeBar(has) : ''}${cut && g.ls.length < all.length ? `<button class="more" data-all>Your search is still on. Show all ${all.length}</button>` : ''}
+  <ul class="rows">${g.ls.map(l => row(l, 'From ' + low1(l.from), used(l))).join('')}</ul>`;
+}
+// "Top mid" reads "top mid" inside a sentence; "T spawn", "CT", "A ramp" keep their capitals
+const low1 = s => /^[A-Z]([A-Z\d]|\s|$)/.test(s) ? esc(s) : esc(s[0].toLowerCase() + s.slice(1));
+
+function positionsHTML() {
   const s = S();
-  $('#positions').innerHTML = `<h2>${NAME[st.map]}, ${SIDE[st.side]} side: where to be 20 seconds in</h2>
-  <p class="lead">Ranked from pro rounds. ${SIDE[st.side]} sides win ${pct(s.base)} of these rounds overall.</p>
-  <div class="head"><span></span><span>Position</span><span>Rounds used</span><span>Rounds won</span><span>K/D</span></div>
-  <div class="rows">${s.pos.map((p, i) => `<button class="row" data-p="${i}" aria-pressed="${i === st.pos}"><span class="n">${i + 1}</span><span><span class="nm">${esc(p.name)}</span><span class="ds">${esc(p.role)}</span></span><span class="v">${pct(p.pick)}</span><span class="v">${pct(p.win)}</span><span class="v">${p.kd.toFixed(2)}</span></button>`).join('')}</div>`;
+  return `<header class="sh"><h1 tabindex="-1">${MAPS[st.map].name}</h1><p>${FULL ? 'Where pros stand when the first enemy comes into view' : 'Where pros stand 20 seconds into a round'} on the ${SIDES[st.side]} side. Ranked by use, rounds won and kills.</p></header>
+  <p class="heads" aria-hidden="true"><span>Of rounds</span><span>Won</span></p>
+  <ol class="ranks">${s.pos.map((p, i) => `<li><button class="rank" data-p="${i}"><span class="n">${i + 1}</span><b>${esc(p.name)}</b><span class="v">${pct(p.pick)}<span class="vh"> of rounds</span></span><span class="v">${pct(p.win)}<span class="vh"> won</span></span><span class="role">${esc(p.role)}</span></button></li>`).join('')}</ol>
+  <p class="fine">${SIDES[st.side]} sides win ${pct(s.base)} of all these rounds.</p>`;
 }
-function cardHTML(q) { const l = LU(q.id);
-  return `<button class="card" data-l="${l.id}"><span class="aim"><img loading="lazy" src="${img(l.id + '-aim')}" alt="Aim point for ${esc(l.name)}"></span><span class="t"><span class="nm"><i class="ic ${l.type}"></i>${esc(l.name)}</span><span class="how">${esc(technique(l))}</span><span class="st">Thrown in ${pct(q.share)} of rounds, usually by ${clock(q.t)} on the clock</span></span></button>`; }
-function drawDetail() {
-  const p = P(), has = t => p.lineups.some(l => LU(l.id).type === t), op = p.ok + p.od;
+function positionHTML() {
+  const p = P(), id = `pos-${st.side}-${p.c}`, has = k => p.lineups.some(q => LU(q.id).type === k), won = p.fk ?? p.ok, lost = p.fd ?? p.od, duels = won + lost, n = S().pos.length;
   if (st.type !== 'all' && !has(st.type)) st.type = 'all';
-  $('#detail').innerHTML = `<section class="pos"><h2>${st.pos + 1}. ${esc(p.name)}</h2><p class="lead">${esc(p.role)}</p>
-  <div class="shots"><figure><img src="${img(`pos-${st.side}-${p.c}-stand`)}" alt="Where to stand at ${esc(p.name)}"><figcaption>The most common spot</figcaption></figure>
-  <figure><img src="${img(`pos-${st.side}-${p.c}-view`)}" alt="View from ${esc(p.name)}"><figcaption>${p.yaw == null ? 'View from the spot' : 'Facing where most kills from here happen'}</figcaption></figure></div>
-  <ul class="facts"><li><b>${pct(p.win)} ${pm(p.ci)}</b> rounds won (${pct(S().base)} is average)</li><li><b>${pct(p.surv)}</b> survive the round</li>${op >= 20 ? `<li><b>${pct(p.ok / op)}</b> of opening duels won</li>` : ''}<li><b>${p.n.toLocaleString('en')}</b> rounds in the sample</li></ul>
-  <div class="lh"><h3>Best lineups from here</h3><div class="filt" role="group" aria-label="Grenade type"><button data-t="all" aria-pressed="${st.type === 'all'}">All</button>${Object.entries(TYPES).map(([k, v]) => `<button data-t="${k}" aria-pressed="${st.type === k}" ${has(k) ? '' : 'disabled'}><i class="ic ${k}"></i>${v}</button>`).join('')}</div></div>
-  ${p.lineups.length ? `<div class="cards">${typesHere().map(cardHTML).join('')}</div>` : '<p class="lead">Not enough repeated throws from here to recommend a lineup.</p>'}</section>`;
+  return `<nav class="step"><button class="back" data-pos="">All positions</button><span><button data-p="${(st.pos + n - 1) % n}" aria-label="Previous position">Previous</button><button data-p="${(st.pos + 1) % n}" aria-label="Next position">Next</button></span></nav>
+  <header class="sh"><h1 tabindex="-1">${esc(p.name)}</h1><p>${esc(p.role)}</p><p class="lead"><b>${pct(p.win)}</b> ${pm(p.ci)} of rounds won from here. The ${SIDES[st.side]} side average is ${pct(S().base)}.</p></header>
+  <button class="shot big" data-pic="${file(id + '-view')}|${file(id + '-stand')}" data-cap="Your view|Where to stand" aria-label="Enlarge the view from ${esc(p.name)}">${p.clip ? `<video muted loop playsinline autoplay poster="${file(id + '-view')}" src="${clip(id + '-view')}"></video>` : `<img src="${file(id + '-view')}" alt="View from ${esc(p.name)}">`}</button>
+  <p class="cap">${FULL ? 'Your view as the first enemy appears' : p.yaw == null ? 'The view from here' : 'Facing where most kills from here happen'}</p>
+  <button class="shot big" data-pic="${file(id + '-stand')}|${file(id + '-view')}" data-cap="Where to stand|Your view" aria-label="Enlarge where to stand"><img src="${file(id + '-stand')}" alt="Where to stand at ${esc(p.name)}"></button>
+  <p class="cap">The most common spot</p>
+  <dl class="facts"><div><dt>Survive the round</dt><dd>${pct(p.surv)}</dd></div>${duels >= 20 ? `<div><dt>${FULL ? 'Win the first fight' : 'Win the opening duel'}</dt><dd>${pct(won / duels)}</dd></div>` : ''}${p.sees ? `<div><dt>First enemy at</dt><dd>${clock(p.t25)} to ${clock(p.t75)}</dd></div>` : ''}<div><dt>Rounds in the sample</dt><dd>${num(p.n)}</dd></div></dl>
+  <section class="group"><h2>What they throw<span>${p.lineups.length}</span></h2>${p.lineups.length ? '<p class="cap">Grenades these players use during the round, some thrown before they get here.</p>' + typeBar(has) + `<ul>${shown().map(l => { const q = p.lineups.find(x => x.id === l.id); return row(l, l.place, `From ${low1(l.from)}, in ${pct(q.share)} of rounds`); }).join('')}</ul>` : '<p class="none">Too few repeated throws from here to recommend one.</p>'}</section>`;
 }
-function drawMethod() {
-  $('#method').innerHTML = `<h2>How this is worked out</h2><div class="g">
-  <div><h3>Where the data comes from</h3><p>${D.totals.games.toLocaleString('en')} professional games from S-tier events, from the CS2 S-Tier Demos dataset. Current maps use 2026 games up to November (Cache since its July return). Overpass, Train and Vertigo use the last seasons they were played, so they may have changed since.</p></div>
-  <div><h3>How positions are ranked</h3><p>Player locations 20 seconds into full-buy rounds, grouped by spot. The order blends how often pros use it (40%), rounds won (35%, pulled toward average when the sample is small) and kills per death (25%).</p></div>
-  <div><h3>How lineups are ranked</h3><p>How often players from that position throw it (50%), rounds won when they do (25%), and how many different pros repeat the same spot and aim (25%). The aim shown is a real throw from a match. "Thrown in" counts rounds where someone started here and that grenade landed at that spot within 75 seconds, from any aim.</p></div>
-  <div><h3>What the numbers can't tell you</h3><p>Most win rate gaps are smaller than their margin of error, so treat them as a hint. Good teams also pick good spots, so a high win rate doesn't prove the spot caused it. Names and aim tips were written by AI from the pictures and coordinates, and the lineups haven't been tested in the game. Later map updates can break a lineup.</p></div>
-  <div><h3>Practise a lineup</h3><p>Start a private match on the map with cheats on, open the console and paste a lineup's command.<br><code>sv_cheats 1; mp_warmup_end; mp_freezetime 0; mp_roundtime_defuse 60; sv_infinite_ammo 1; sv_grenade_trajectory_prac_pipreview 1</code></p></div>
-  <div><h3>About the pictures</h3><p>Rendered from the map files in your CS2 install, so lighting and sky differ from the game. The green cross marks the exact aim. Match data: weyoung-open-lab/cs2-s-tier-demos. Not affiliated with Valve, HLTV or any team. Non-commercial, research use only.</p></div></div>`;
-}
-/* ---- lineup dialog ---- */
-function cropSVG(l) { const a = px(...startOf(l)), b = px(l.land[0], l.land[1]), w = Math.min(1024, Math.max(230, Math.abs(a[0] - b[0]) + 130, Math.abs(a[1] - b[1]) + 130)), x = (a[0] + b[0]) / 2 - w / 2, y = (a[1] + b[1]) / 2 - w / 2, k = w / 420;
-  return `<svg viewBox="${x} ${y} ${w} ${w}" role="img" aria-label="Flight path"><image href="assets/${short(st.map)}-${isLow(l.land[2]) ? 'lower' : 'radar'}.png" width="1024" height="1024"/><path class="arc ${l.type}" style="opacity:1;stroke-width:${3 * k}" d="${line(l)}"/>${NADE(l, k)}<circle class="from ${l.type}" cx="${a[0]}" cy="${a[1]}" r="${7 * k}" style="stroke-width:${3 * k}"/></svg>`; }
-function openLineup(id, push = true) {
-  const l = LU(id), q = P().lineups.find(x => x.id === id); if (!l || !q) return;
-  const list = typesHere().map(x => x.id), at = list.indexOf(id), dlg = $('#dlg'), ql = quality(l), e = l.ex;
-  const mv = l.move === 'stand' ? (l.crouch ? 'Hold crouch the whole time.' : 'Stand still before you throw.') : `Start here, then ${l.move} ${l.dir || 'forward'} as you throw.`;
-  dlg.innerHTML = `<div class="dh"><i class="ic ${l.type}"></i><h2 id="dlg-title">${esc(l.name)}</h2>${list.length > 1 ? `<button class="btn" data-go="${list[(at + list.length - 1) % list.length]}">Previous</button><button class="btn" data-go="${list[(at + 1) % list.length]}">Next</button>` : ''}<button class="btn" data-x>Close</button></div>
-  <div class="db"><div class="big"><figure><span class="aim"><img src="${img(id + '-aim')}" alt="First-person aim view"></span><figcaption>Your view. Put the crosshair on the green cross.</figcaption></figure>
-  <div class="two"><figure><img src="${img(id + '-stand')}" alt="Where to stand"><figcaption>Stand on the white ring</figcaption></figure><figure><span class="aim"><img src="${img(id + '-zoom')}" alt="Aim point, zoomed in"></span><figcaption>Aim point, zoomed in</figcaption></figure></div></div>
-  <div><ol class="steps"><li><div><b>${esc(l.where)}</b><span>${mv}</span></div></li><li><div><b>${esc(l.aim)}</b><span>Pitch ${l.pitch.toFixed(1)}, yaw ${l.yaw.toFixed(1)}</span></div></li><li><div><b>${esc(technique(l))}</b><span>Lands after ${l.fly.toFixed(1)} seconds</span></div></li></ol>
-  <code class="cmd" id="cmd">${command(l)}</code><button class="btn main" data-copy>Copy command</button><p class="note">Works in a private match with sv_cheats 1.</p>
-  <p style="margin-top:16px">${esc(l.why)}</p>
-  <div class="crop" style="margin-top:16px">${cropSVG(l)}</div>
-  <dl><dt>Thrown from this position</dt><dd>${pct(q.share)} of rounds (${q.uses} times)</dd><dt>Usual time</dt><dd>${clock(q.t25)} to ${clock(q.t75)}</dd><dt>Rounds won when thrown</dt><dd>${pct(q.win)} ${pm(q.ci)}, ${edge(q)}</dd><dt>Same spot and aim</dt><dd>${l.players} pros, ${l.repeat} throws</dd><dt>Consistency</dt><dd>${ql}</dd>${e.teams ? `<dt>This throw</dt><dd>${esc(e.player || 'Unknown')}, ${esc(e.teams[0])} vs ${esc(e.teams[1])}, ${esc(e.event)}</dd>` : ''}</dl><p class="note">${ql}: ${QTXT[ql]}.</p></div></div>`;
-  if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0; setHot(id); if (push) hash(id);
-}
-/* ---- state ---- */
-function hash(id) { history.replaceState(null, '', `#${short(st.map)}/${st.side}/${st.pos + 1}${id ? '/' + id : ''}`); }
-function read() { const [m, s, p, l] = location.hash.slice(1).split('/'); if (D.maps['de_' + m]) st.map = 'de_' + m; if (SIDE[s]) st.side = s; st.pos = Math.min(Math.max(0, (+p || 1) - 1), S().pos.length - 1); level(); draw(); if (l) openLineup(l, false); }
-function level() { st.level = isLow(P().z) ? 'lower' : 'upper'; }
-function draw() { st.hot = null; drawNav(); drawRadar(); drawPositions(); drawDetail(); document.title = `${NAME[st.map]} ${SIDE[st.side]}: Opening Book`; }
-function pickPos(i) { st.pos = i; st.type = 'all'; level(); draw(); hash(); }
-function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 1800); }
-async function copy() { const t = $('#cmd').textContent; let ok = false; try { await navigator.clipboard.writeText(t); ok = true; } catch { const r = document.createRange(); r.selectNodeContents($('#cmd')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); ok = document.execCommand('copy'); } toast(ok ? 'Command copied' : 'Press Ctrl+C to copy the selected command'); }
 
+const LOCAL = location.protocol === 'http:' && location.hostname === 'localhost' && !!window.SPOTS;
+const PLAY_NOTE = 'Starts CS2 if it is closed, loads the map and puts you on the spot with the grenade.';
+function lineupHTML(l) {
+  const list = shown().map(x => x.id), at = list.indexOf(l.id), go = d => list[(at + d + list.length) % list.length], x = pics(l), all = Object.entries(x), ql = quality(l), kind = l.type === 'he' ? 'HE' : TYPES[l.type].toLowerCase();
+  const caps = {aim:'Your view', stand:'Where to stand', zoom:'Aim point up close'};
+  const pic = k => { const order = [k, ...Object.keys(x).filter(o => o !== k)]; return `data-pic="${order.map(o => x[o]).join('|')}" data-cap="${order.map(o => caps[o]).join('|')}"`; };
+  const move = l.move === 'stand' ? (l.crouch ? 'Hold crouch the whole time.' : l.air ? `Stand still, then hold ${l.dir} as you jump.` : 'Stand still before you throw.') : l.runup ? `Start here, then ${l.move} ${l.dir || 'forward'} as you throw.` : `The grenade leaves your hand here, so start a few steps back and ${l.move} ${l.dir || 'forward'} through this spot.`;
+  const line = s => esc(String(s).replace(/\.$/, ''));
+  const step = (k, title, text) => `<li>${x[k] ? `<button class="shot ${k === 'stand' ? '' : 'aim'}" ${pic(k)} aria-label="Enlarge: ${caps[k]}"><img src="${x[k]}" alt="${caps[k]}"></button>` : ''}<div><b>${line(title)}</b><span>${text}</span></div></li>`;
+  const q = st.view === 'positions' ? P()?.lineups.find(o => o.id === l.id) : null;
+  return `<nav class="step"><button class="back" data-close>${st.view === 'positions' ? esc(P().name) : st.place ? esc(l.place) : 'All of ' + MAPS[st.map].name}</button>${list.length > 1 && at >= 0 ? `<span><button data-l="${go(-1)}" aria-label="Previous lineup">Previous</button><button data-l="${go(1)}" aria-label="Next lineup">Next</button></span>` : ''}</nav>
+  <header class="sh"><h1 tabindex="-1">${icon(l.type)}${esc(l.place)} ${kind}</h1><p>From ${low1(l.from)}</p></header>
+  <button class="shot big aim" ${pic('aim')} aria-label="Enlarge the aim picture"><img src="${x.aim}" alt="What you see when you aim this lineup"></button>
+  <p class="cap">Put your crosshair on the mark</p>
+  <ol class="how">${step('stand', l.where || (l.spawn ? 'Spawn on this spot' : 'Stand at ' + l.from), move)}${step('zoom', l.aim || 'Match the picture above', `Pitch ${l.pitch.toFixed(1)}, yaw ${l.yaw.toFixed(1)}`)}${step('', technique(l), `Lands after ${l.fly.toFixed(1)} seconds`)}</ol>
+  ${l.unsure ? '<p class="fine">This one missed when it was thrown in the game to test it, so try it in practice first.</p>' : ''}
+  ${l.clip ? `<div class="shot big"><video controls muted loop playsinline poster="${x.aim}" src="${clip(l.id)}" aria-label="The throw, recorded in the game"></video></div>` : ''}
+  <div class="game">${LOCAL ? `<button class="btn main" data-play>Open in CS2</button>` : ''}<button class="btn ${LOCAL ? '' : 'main'}" data-copy>Copy console command</button><code id="cmd">${command(l).split(/(?<=; )/).map(x => `<span>${x}</span>`).join('')}</code><p id="play" role="status">${LOCAL ? PLAY_NOTE : window.SPOTS ? 'In a private match, type exec practice first, then paste this.' : 'In a private match, enter sv_cheats 1 in the console first, then paste this.'}</p></div>
+  ${l.why ? `<p class="why">${esc(l.why)}</p>` : ''}
+  <dl class="facts">${q?.uses ? `<div><dt>Used by players at ${esc(P().name)}</dt><dd>${pct(q.share)} of rounds</dd></div>` : ''}${FULL ? '' : `<div><dt>This spot and aim</dt><dd>${plural(l.repeat, 'throw')} by ${l.players} pros</dd></div><div><dt>Consistency</dt><dd>${ql}</dd></div>`}${FULL && l.uses ? `<div><dt>Thrown in</dt><dd>${plural(l.uses, 'round')}</dd></div>` : ''}${l.t25 == null ? '' : `<div><dt>Usually on the clock at</dt><dd>${clock(l.t25)} to ${clock(l.t75)}</dd></div>`}${FULL && l.uses >= 20 ? `<div><dt>Rounds won when thrown</dt><dd>${pct(l.win)} <small>${pm(l.ci)}</small></dd></div>` : ''}${FULL ? `<div><dt>Same spot and aim</dt><dd>${l.players} pros, ${l.repeat} throws</dd></div><div><dt>Consistency</dt><dd>${ql}</dd></div>` : ''}</dl>
+  <p class="fine">${QTXT[ql]}${FULL ? '' : ' It hasn\'t been tested in the game yet.'}${l.ex?.teams ? ` The aim shown is a real throw${l.ex.player ? ' by ' + esc(l.ex.player) : ''}, ${esc(team(l.ex.teams[0]))} against ${esc(team(l.ex.teams[1]))}, ${esc(l.ex.event)}.` : ''}</p>`;
+}
+const foot = () => `<footer class="foot"><button data-about>Where the numbers come from</button><button data-theme-to>${theme() === 'light' ? 'Dusk' : 'Daylight'}</button></footer>`;
+function drawSlab() {
+  const l = st.id && LU(st.id);
+  slab.dataset.page = l ? 'lineup' : st.view === 'positions' && st.pos != null ? 'position' : st.view;
+  slab.innerHTML = `<div class="page">${l ? lineupHTML(l) : st.view === 'lineups' ? lineupsHTML() : st.pos == null ? positionsHTML() : positionHTML()}${foot()}</div>`;
+}
+
+/* ---- header, tray, tools ---- */
+function drawChrome() {
+  const seg = (o, cur, k) => Object.entries(o).map(([v, n]) => `<button data-${k}="${v}" aria-pressed="${v === cur}">${n}</button>`).join('');
+  $('#views').innerHTML = seg({lineups:'Lineups', positions:'Positions'}, st.view, 'view');
+  $('#sides').innerHTML = seg({t:'T<span> side</span>', ct:'CT<span> side</span>'}, st.side, 'side');
+  const tile = ([k, m]) => `<button data-m="${k}" aria-pressed="${k === st.map}" >${m.name}</button>`;
+  const all = Object.entries(MAPS), tray = $('#tray');
+  if (!tray.firstChild) tray.innerHTML = `<div class="pool">${all.filter(x => !x[1].old).map(tile).join('')}</div><div class="pool old" role="group" aria-label="Older data"><span class="old-note">Older data</span>${all.filter(x => x[1].old).map(tile).join('')}</div>`;
+  $$('#tray button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === st.map));
+  const on = $(`#tray [data-m=${st.map}]`); if (tray.scrollWidth > tray.clientWidth) tray.scrollTo({left:on.offsetLeft - tray.clientWidth / 2 + on.offsetWidth / 2, behavior:still.matches ? 'auto' : 'smooth'});
+  drawTools();
+}
+function drawTools() {
+  const seg = (o, cur, k, name) => `<div class="seg" role="group" aria-label="${name}">${Object.entries(o).map(([v, n]) => `<button data-${k}="${v}" aria-pressed="${v === cur}">${n}</button>`).join('')}</div>`;
+  $('#tools').innerHTML = `${st.id && !flat ? `<div class="seg act"><button data-replay>Replay throw</button></div>` : ''}
+  ${flat ? '' : seg({'3d':'3D', top:'Top down'}, st.cam, 'cam', 'Camera')}${M().ov.low != null ? seg({upper:'Upper', lower:'Lower'}, st.level, 'level', 'Floor') : ''}${flat ? '' : '<div class="seg zoom"><button data-zoom="1.35" aria-label="Zoom in">+</button><button data-zoom=".74" aria-label="Zoom out">−</button><button data-reset>Reset</button></div>'}`;
+}
+
+/* ---- the map ---- */
+let scene = null, flat = false, loaded = null;
+const THEMES = {
+  dark:{ground:'#1b2430', line:'#fff6e6', shadow:'#070b12', shadowOpacity:.6, exposure:1.05, key:'#ffe2b8', fill:'#8fb0d8', deck:'#1c2530', wall:'#4a5058', rim:'#e6dac6'},
+  light:{ground:'#d3d6d6', line:'#17191a', shadow:'#3a3f45', shadowOpacity:.4, exposure:1.08, key:'#fff2dc', fill:'#c4d2e2', deck:'#39434e', wall:'#8f979e', rim:'#fbf8f1'}};
+const theme = () => document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
+function setTheme(t) {
+  document.documentElement.dataset.theme = t; $('meta[name=theme-color]').content = THEMES[t].ground;
+  try { localStorage.setItem('theme', t); } catch {}
+  if (scene && !flat) scene.setTheme(THEMES[t]);
+}
+const still = matchMedia('(prefers-reduced-motion: reduce)'), narrow = matchMedia('(max-width: 899px)');
+const eyeOf = l => { const s = l.stand; return {eye:[s[0], s[1], s[2] + (l.crouch ? 46 : 64)], pitch:l.pitch, yaw:l.yaw}; };
+function markers() {
+  if (st.view === 'positions') return st.id ? [] : S().pos.map((p, i) => ({key:String(i), kind:'position', x:p.x, y:p.y, z:p.z, label:p.name, n:i + 1, yaw:p.yaw ?? undefined, active:i === st.pos, dim:st.pos != null && i !== st.pos})).filter(m => onFloor(m.x, m.y, m.z));
+  if (st.id) { const l = LU(st.id); return [{key:slug(l.place), kind:'place', x:l.land[0], y:l.land[1], z:l.land[2], label:l.place, active:true}]; }
+  const gs = places(); if (st.place) gs.sort((a, b) => (b.key === st.place) - (a.key === st.place));
+  const named = narrow.matches ? 5 : 9; // the busiest places carry their name, the rest are dots until you point at them
+  return gs.map((g, i) => ({key:g.key, kind:'place', x:g.x, y:g.y, z:g.z, label:g.name, n:g.ls.length, active:g.key === st.place, dim:!!st.place && g.key !== st.place, minor:i >= named || (!!st.place && g.key !== st.place)})).filter(m => onFloor(m.x, m.y, m.z));
+}
+// at rest the model carries the eight most thrown lineups, so it explains itself; more would be a tangle
+function throws() {
+  if (st.id) return [LU(st.id)];
+  const s = shown().filter(l => onFloor(...l.land)); return st.view === 'positions' ? s.slice(0, 12) : st.place ? s.slice(0, 40) : s.slice(0, narrow.matches ? 4 : 8);
+}
+function pads() {
+  if (narrow.matches) return {left:8, right:8, top:8, bottom:$('#tools').offsetHeight + (st.id ? 22 : 12)};
+  return {left:28, right:slab.getBoundingClientRect().width + 24, top:78, bottom:128};
+}
+// a picture of the model stands in while the model itself is on its way; on a quick switch it never shows
+function showStill(id) {
+  const e = $('#still'), pic = e.firstElementChild; clearTimeout(showStill.t); if (!id) return e.classList.remove('on');
+  showStill.t = setTimeout(() => { pic.style.backgroundImage = `url(assets/still/${id}-${theme()}.webp)`; e.classList.add('on'); }, e.classList.contains('on') ? 0 : 450);
+}
+async function drawMap() {
+  if (flat && scene && loaded !== st.map) { flat = false; drawFlat(); drawTools(); } // one map failed to load: try again on the next
+  if (flat || !scene) { if (!st.level) { st.level = autoFloor(); drawTools(); } return drawFlat(); }
+  const id = st.map;
+  if (loaded !== id) {
+    loaded = id; $('#wait').textContent = `Setting up ${MAPS[id].name}`; showStill(id);
+    scene.setMarkers([]); scene.setThrows([]);
+    try { await scene.loadMap(id, {ov:M().ov, name:MAPS[id].name, ground:THEMES[theme()].ground}); }
+    catch (e) { console.error(e); if (loaded === id) { flat = true; $('#wait').textContent = ''; showStill(null); drawTools(); drawMap(); } return; }
+    if (loaded !== id) return; $('#wait').textContent = ''; showStill(null);
+  }
+  if (!st.level) { st.level = autoFloor(); if (M().ov.low != null) drawTools(); }
+  scene.setPads(pads()); scene.setView(st.cam); scene.setLevel(st.level); scene.setMarkers(markers()); scene.setThrows(throws());
+  const l = st.id && LU(st.id); scene.select(l || null, l ? eyeOf(l) : undefined);
+}
+function setHot(id) { if (st.hot === id) return; st.hot = id; scene && !flat && scene.setHot(id); $$('.row').forEach(r => r.classList.toggle('hot', r.dataset.l === id)); $$('.nade').forEach(n => n.classList.toggle('hot', n.dataset.l === id)); }
+
+/* flat radar, for browsers without WebGL */
+const BOX = {ancient:[127,872,77,936], anubis:[153,885,27,985], cache:[31,965,176,875], dust2:[54,973,15,1004], inferno:[70,971,66,948], mirage:[78,988,95,927], nuke:[0,1023,0,1023], overpass:[163,934,20,1023], train:[29,1005,69,955], vertigo:[128,817,145,865]};
+function drawFlat() {
+  const box = $('#flat'); box.hidden = !flat; $('#scene').hidden = flat; if (!flat) return;
+  const o = M().ov, px = (x, y) => [(x - o.x) / o.s, (o.y - y) / o.s], [a, b, c, d] = BOX[st.map], lowr = st.level === 'lower';
+  const path = l => { let s = ''; for (let i = 0; i < l.path.length; i += 3) s += (i ? 'L' : 'M') + px(l.path[i], l.path[i + 1]).map(v => v.toFixed(1)).join(' '); return s; };
+  const R = {smoke:144, molotov:110, flash:50, he:60};
+  const pad = pads(); box.style.inset = `${pad.top}px ${pad.right}px ${pad.bottom}px ${pad.left}px`;
+  box.innerHTML = `<svg viewBox="${a - 10} ${c - 10} ${b - a + 20} ${d - c + 20}" role="group" aria-label="${MAPS[st.map].name} radar"><image href="assets/${st.map}-${lowr ? 'lower' : 'radar'}.png" width="1024" height="1024"/>
+  ${throws().map(l => { const [x, y] = px(l.land[0], l.land[1]); return `<g class="nade ${l.type}" data-l="${l.id}"><path class="hit" d="${path(l)}"/><path class="arc" d="${path(l)}"/><circle cx="${x}" cy="${y}" r="${st.id ? R[l.type] / o.s : 8}"/></g>`; }).join('')}
+  ${markers().slice(0, 14).map(m => { const [x, y] = px(m.x, m.y); return `<g class="pin ${m.active ? 'on' : ''} ${isLow(m.z) !== lowr && o.low != null ? 'away' : ''}" ${m.kind === 'place' ? `data-place="${m.key}"` : `data-p="${m.key}"`} tabindex="0" role="button" aria-label="${esc(m.label)}" transform="translate(${x} ${y})"><circle r="17"/><text>${m.n ?? ''}</text></g>`; }).join('')}</svg>`;
+}
+
+/* ---- state and address ---- */
+const filter = () => ({type:st.type, q:st.q, spawn:st.spawn}); // kept with the history entry, so Back returns to the same search
+function address() { return `#${st.map}/${st.side}/${st.view === 'positions' ? 'positions/' + (st.pos == null ? 'all' : st.pos + 1) : 'lineups/' + (st.place || 'all')}${st.id ? '/' + st.id : ''}`; }
+function go(change, {push = true, focus = true} = {}) {
+  const before = {...st}; Object.assign(st, change, {hot:null});
+  if (st.id && !LU(st.id)) st.id = null;
+  if (before.map !== st.map) st.want = 'upper'; // want: the floor you chose yourself, which you come back to
+  if (['map', 'side', 'view', 'id', 'place', 'pos'].some(k => before[k] !== st[k])) st.level = null; // drawMap picks the floor once the model is there
+  if (push && address() !== location.hash) history.pushState(filter(), '', address()); else history.replaceState(filter(), '');
+  const l = st.id && LU(st.id);
+  document.title = `${l ? l.name : `${MAPS[st.map].name} ${SIDES[st.side]} ${st.view}`}: Opening Book`;
+  const samePage = before.map === st.map && before.side === st.side && before.view === st.view && before.id === st.id && before.pos === st.pos;
+  drawChrome(); drawSlab(); drawMap();
+  const samePlace = samePage && before.place === st.place;
+  if (!samePlace) { slab.scrollTop = 0; if (push && narrow.matches && (st.id || st.place || st.pos != null)) slab.scrollIntoView({behavior:still.matches ? 'auto' : 'smooth', block:'start'}); }
+  if (!focus || samePlace) return;
+  const back = before.id && !st.id && $(`.row[data-l="${before.id}"]`) || (before.pos != null && st.pos == null && !st.id && $(`.rank[data-p="${before.pos}"]`)) || (before.place && !st.place && !st.id && $(`.group h2 [data-place="${before.place}"]`));
+  if (back) { back.focus({preventScroll:true}); back.scrollIntoView({block:'center'}); }
+  else if (st.id || st.place || st.pos != null) slab.querySelector('h1')?.focus({preventScroll:true});
+}
+function read(ev) {
+  let h = location.hash.slice(1); try { h = decodeURIComponent(h); } catch {}
+  const a = h.split('/'), n = {map:'mirage', side:'t', view:'lineups', pos:null, place:null, id:null, type:'all', q:'', spawn:false, ...(ev?.state || history.state || {})};
+  if (MAPS[a[0]]) n.map = a[0]; if (SIDES[a[1]]) n.side = a[1];
+  const last = a[a.length - 1], own = a.length > 3 && last.match(/-(t|ct)-/); if (own) n.side = own[1]; // a lineup belongs to one side
+  const sd = D.maps['de_' + n.map].sides[n.side];
+  if (a[2] === 'positions' || /^\d+$/.test(a[2])) { const k = a[2] === 'positions' ? a[3] : a[2]; n.view = 'positions'; if (sd.pos[k - 1]) n.pos = k - 1; } // the old links had just the number
+  else if (a[3] && a[3] !== 'all' && !/^\d+$/.test(a[3])) n.place = a[3];
+  if (own) n.id = last;
+  go(n, {push:false, focus:!!ev});
+  if (st.place && !places().some(g => g.key === st.place)) go({place:null}, {push:false, focus:false});
+  if (location.hash.length > 1 && address() !== location.hash) history.replaceState(filter(), '', address()); // a link that no longer exists shows where it really led
+}
+/* results change under the search box without redrawing it, so typing keeps its place */
+function refind() { history.replaceState(filter(), ''); $('#found').innerHTML = foundHTML(); drawMap(); }
+
+/* ---- dialogs ---- */
+const pic = $('#pic'), about = $('#about');
+function openPic(list, caps, i = 0) {
+  const l = st.id && LU(st.id), note = !l ? '' : /stand/i.test(caps[i]) ? l.where : l.aim;
+  pic.innerHTML = `<div class="shot ${/view|up close/i.test(caps[i]) && st.id ? 'aim' : ''}"><img src="${list[i]}" alt="${esc(caps[i])}"></div><div class="bar">${list.length > 1 ? `<div class="seg">${caps.map((c, k) => `<button data-show="${k}" aria-pressed="${k === i}">${esc(c)}</button>`).join('')}</div>` : ''}<p>${esc(note)}</p><button class="btn" data-x>Close</button></div>`;
+  pic.list = list; pic.caps = caps; if (!pic.open) pic.showModal(); else pic.querySelector(`[data-show="${i}"]`)?.focus();
+}
+function openAbout() {
+  const t = D.totals, sec = (h, p) => `<section><h3>${h}</h3>${p}</section>`;
+  about.innerHTML = `<header><h2 id="about-title" tabindex="-1">Where the numbers come from</h2><button class="btn" data-x>Close</button></header><p class="fact"><b>${num(t.games)}</b> professional games from S-tier events</p><div class="cols">
+  ${sec('The games', `<p>From the CS2 S-Tier Demos data set. ${FULL ? `Exact aims and first contacts need full recordings, which cover ${num(t.demos)} of them. ` : ''}Current maps use 2026 games up to November (Cache since its July return). Overpass, Train and Vertigo use the last seasons they were played, so they may have changed since. The aim shown for a lineup can come from an older match, such as the 2024 and 2025 Majors.</p><p>On ${MAPS[st.map].name}: ${num(M().games)} games from ${M().events} events, ${esc(M().first)} to ${esc(M().last)}.</p>`)}
+  ${sec('What they can\'t tell you', `<p>Most win rate gaps are smaller than their margin of error, so treat them as a hint. Good teams also pick good spots, so a high win rate doesn't prove the spot caused it. Names and aim tips were written by AI from pictures and coordinates${FULL ? '' : ', and the lineups haven\'t been tested in the game'}. A map update can break a lineup.</p>`)}
+  ${sec('Positions', FULL ? '<p>For every player in every full-buy round, the first moment an enemy is on their screen with nothing in between. Those moments are grouped by where the player stands and looks. The order blends how often it happens (50%), rounds won (25%, pulled toward average when the sample is small) and kills per death afterwards (25%).</p>' : '<p>Player locations 20 seconds into full-buy rounds, grouped by spot. The order blends how often pros use it (40%), rounds won (35%, pulled toward average when the sample is small) and kills per death (25%).</p>')}
+  ${sec('Lineups', FULL ? '<p>Every throw that at least five different pros repeat from the same spot with the same aim (three on Cache, Overpass, Train and Vertigo, and for instant smokes). Only near copies are merged. The order is how often it is thrown.</p>' : '<p>Throws that pros repeat from the best positions. Each aim is a real throw from a match, and the order is how many throws share that spot and aim. The share next to a position is wider: it counts rounds where a player from that position landed that grenade there within 75 seconds, from any aim.</p>')}
+  ${sec('Practising', window.SPOTS ? `<p>Start a private match on the map and open the console. Type <code>exec practice</code> once, then paste a lineup's command. <code>nades</code> gives you grenades, <code>again</code> rethrows the last one, <code>clearnades</code> removes smoke and fire, and <code>noclip</code> lets you fly. On another PC, copy <a href="practice.cfg" download>practice.cfg</a> into CS2's <code>game/csgo/cfg</code> folder first.</p><p>On your own PC, open the site with <code>Start Opening Book.cmd</code> for a one-click button. That copy of CS2 is for local play only, so restart the game before you queue online.</p>` : '<p>Start a private match on the map, open the console and paste this once, then paste a lineup\'s command.</p><p><code>sv_cheats 1; mp_warmup_end; mp_freezetime 0; mp_roundtime_defuse 60; sv_infinite_ammo 1; sv_grenade_trajectory_prac_pipreview 1</code></p>')}
+  ${sec('The models and pictures', `<p>Built from the map files in a CS2 install, with the roofs cut off. ${t.ingame ? 'Pictures and clips were recorded in CS2.' : 'The pictures are rendered from the same files, so lighting and sky differ from the game.'} Smoke and fire are drawn at their real size, and each flight path comes from a match.</p><p>Match data: weyoung-open-lab/cs2-s-tier-demos. Not affiliated with Valve, HLTV or any team. Non-commercial, research use only.</p>`)}</div>`;
+  about.showModal(); about.scrollTop = 0;
+}
+function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 2200); }
+async function copy() {
+  const c = $('#cmd'); let ok = false;
+  try { await navigator.clipboard.writeText(c.textContent); ok = true; }
+  catch { const r = document.createRange(), s = getSelection(); r.selectNodeContents(c); s.removeAllRanges(); s.addRange(r); ok = document.execCommand('copy'); }
+  toast(ok ? 'Command copied' : 'Press Ctrl+C to copy the selected command');
+}
+/* one click into the game, through the local helper */
+async function play(id) {
+  const l = LU(id), s = spotOf(l), say = (t, busy) => { const n = $('#play'), b = $('[data-play]'); if (n && b && st.id === id) { n.textContent = t; b.disabled = !!busy; } };
+  const run = play.run = {}; say('Checking CS2', true);
+  try {
+    const r = await fetch('/api/play', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({id, map:st.map, side:st.side, type:l.type, x:s[0], y:s[1], z:s[2], floor:startOf(l)[2], pitch:l.pitch, yaw:l.yaw})});
+    if (!r.ok) throw 0;
+    for (;;) { await new Promise(k => setTimeout(k, 700)); if (play.run !== run) return say(PLAY_NOTE);
+      const q = await (await fetch('/api/status')).json(); if (q.id !== id) return say(PLAY_NOTE);
+      say(q.msg + (q.state === 'busy' ? '...' : ''), q.state === 'busy'); if (q.state !== 'busy') return; }
+  } catch { say('The helper is not running. Start it with Start Opening Book.cmd, then click again.'); }
+}
+
+/* ---- input ---- */
+const FRESH = {pos:null, place:null, id:null, type:'all', q:'', spawn:false};
+const closeLineup = () => go({id:null});
 document.addEventListener('click', ev => {
-  const t = ev.target, c = s => t.closest(s); let e;
-  if (t.id === 'dlg') return $('#dlg').close();
-  if ((e = c('[data-m]'))) { st.map = e.dataset.m; pickPos(0); }
-  else if ((e = c('[data-s]'))) { st.side = e.dataset.s; pickPos(0); }
-  else if ((e = c('[data-v]'))) { st.level = e.dataset.v; drawNav(); drawRadar(); }
-  else if ((e = c('[data-t]'))) { st.type = e.dataset.t; drawRadar(); drawDetail(); }
-  else if ((e = c('[data-go]'))) openLineup(e.dataset.go);
-  else if (c('[data-x]')) $('#dlg').close();
+  const c = s => ev.target.closest?.(s); let e;
+  if (ev.target === pic || ev.target === about) return ev.target.close();
+  if (c('.skip')) { ev.preventDefault(); slab.querySelector('h1')?.focus(); }
+  else if ((e = c('[data-m]'))) e.dataset.m !== st.map && go({...FRESH, map:e.dataset.m}, {focus:false});
+  else if ((e = c('[data-side]'))) go({...FRESH, side:e.dataset.side}, {focus:false}), $(`[data-side=${st.side}]`).focus();
+  else if ((e = c('[data-view]'))) go({...FRESH, view:e.dataset.view}, {focus:false}), $(`[data-view=${st.view}]`).focus();
+  else if ((e = c('[data-cam]'))) { st.cam = e.dataset.cam; scene.setView(st.cam); drawTools(); $(`[data-cam="${st.cam}"]`).focus(); }
+  else if ((e = c('[data-level]'))) { st.level = e.dataset.level; if (!st.id && !st.place && st.pos == null) st.want = st.level; drawMap(); drawTools(); $(`[data-level=${st.level}]`).focus(); }
+  else if ((e = c('[data-zoom]'))) scene.zoom(+e.dataset.zoom);
+  else if (c('[data-reset]')) scene.reset();
+  else if ((e = c('[data-theme-to]'))) setTheme(theme() === 'light' ? 'dark' : 'light'), e.textContent = theme() === 'light' ? 'Dusk' : 'Daylight';
+  else if (c('[data-replay]')) scene.replay();
+  else if ((e = c('[data-type]'))) { go({type:e.dataset.type}, {push:false, focus:false}); $(`[data-type=${st.type}]`)?.focus({preventScroll:true}); }
+  else if (c('[data-spawn]')) { go({spawn:!st.spawn, place:null}); $('[data-spawn]').focus(); }
+  else if (c('[data-all]')) go({q:'', spawn:false, type:'all'}, {focus:false}), $('.sh h1')?.focus();
+  else if ((e = c('[data-jump]'))) { const [map, side] = e.dataset.jump.split('/'); go({map, side, place:null, id:null}, {focus:false}); $('#q').focus(); }
+  else if (c('[data-wipe]')) { $('#q').value = st.q = ''; refind(); $('#q').focus(); }
+  else if (c('[data-clear]')) { go({q:'', type:'all', spawn:false}); $('#q').focus(); }
+  else if (c('[data-close]')) closeLineup();
+  else if ((e = c('[data-pic]'))) openPic(e.dataset.pic.split('|'), e.dataset.cap.split('|'));
+  else if ((e = c('[data-show]'))) openPic(pic.list, pic.caps, +e.dataset.show);
+  else if (c('[data-x]')) c('dialog').close();
+  else if (c('[data-about]')) openAbout();
   else if (c('[data-copy]')) copy();
-  else if ((e = c('[data-p]'))) { const row = !!c('.row'); pickPos(+e.dataset.p); document.querySelector(`${row ? '.row' : '.pin'}[data-p="${e.dataset.p}"]`)?.focus({preventScroll:true}); }
-  else if ((e = c('[data-l]'))) openLineup(e.dataset.l);
+  else if (c('[data-play]')) play(st.id);
+  else if ((e = c('[data-pos]'))) go({pos:null, id:null, type:'all'});
+  else if ((e = c('[data-p]'))) go({pos:+e.dataset.p, id:null, type:'all'});
+  else if ((e = c('[data-place]'))) { const k = e.dataset.place || null; go({place:k === st.place ? null : k, id:null}); }
+  else if ((e = c('[data-l]'))) go({id:e.dataset.l});
+  else if (c('.mark')) { ev.preventDefault(); go({...FRESH, map:'mirage', side:'t', view:'lineups'}, {focus:false}); scrollTo(0, 0); }
 });
-document.addEventListener('mouseover', ev => { const e = ev.target.closest?.('.card,.nade'); if ($('#dlg').open) return; const id = e ? e.dataset.l : null; if (id !== st.hot) setHot(id); });
-document.addEventListener('keydown', ev => { const dlg = $('#dlg');
-  if (dlg.open && (ev.key === 'ArrowRight' || ev.key === 'ArrowLeft')) { const b = dlg.querySelectorAll('[data-go]')[ev.key === 'ArrowRight' ? 1 : 0]; if (b) b.click(); }
-  if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.closest?.('.pin')) { ev.preventDefault(); ev.target.closest('.pin').dispatchEvent(new MouseEvent('click', {bubbles:true})); } });
-$('#dlg').addEventListener('close', () => { setHot(null); hash(); });
-$('.mark').addEventListener('click', e => { e.preventDefault(); Object.assign(st, {map:'de_mirage', side:'t'}); pickPos(0); scrollTo(0, 0); });
-addEventListener('hashchange', read);
-drawMethod(); read();
+document.addEventListener('input', ev => { if (ev.target.id === 'q') { st.q = ev.target.value; st.place = null; clearTimeout(refind.t); refind.t = setTimeout(refind, 90); } });
+document.addEventListener('mouseover', ev => { const e = ev.target.closest?.('.row,.nade'); if (e) setHot(e.dataset.l); else if (st.hot && ev.target.closest?.('#slab')) setHot(null); });
+document.addEventListener('focusin', ev => { if (ev.target.matches?.('.row:focus-visible')) setHot(ev.target.dataset.l); });
+slab.addEventListener('mouseleave', () => setHot(null));
+document.addEventListener('keydown', ev => {
+  if (pic.open || about.open || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+  const typing = ev.target.tagName === 'INPUT';
+  if (ev.key === '/' && !typing) { ev.preventDefault(); if (!$('#q')) go({...FRESH, view:'lineups'}, {focus:false}); $('#q').focus(); $('#q').select(); }
+  else if (ev.key === 'Escape') {
+    if (st.id) closeLineup();
+    else if (typing && st.q) { ev.target.value = st.q = ''; refind(); }
+    else if (st.place) go({place:null});
+    else if (st.pos != null) go({pos:null});
+  }
+  else if (st.id && !typing && (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight')) $$('.step [data-l]')[ev.key === 'ArrowRight' ? 1 : 0]?.click();
+  else if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.closest?.('.pin')) { ev.preventDefault(); ev.target.closest('.pin').dispatchEvent(new MouseEvent('click', {bubbles:true})); }
+});
+addEventListener('popstate', read);
+addEventListener('resize', () => { if (flat) return drawFlat(); scene?.resize(); scene?.setPads(pads()); });
+
+/* ---- start ---- */
+try {
+  scene = Maquette.create({canvas:$('#scene'), labels:$('#labels'), reducedMotion:still.matches, theme:THEMES[theme()]});
+  scene.on('pick', e => { if (!e) return;
+    if (e.kind === 'place') { if (!st.id) go({place:e.key === st.place ? null : e.key}, {focus:false}); }
+    else if (e.kind === 'position') go({pos:+e.key, id:null, type:'all'});
+    else go({id:e.key}); });
+  scene.on('hover', e => { if (!st.id) setHot(e?.kind === 'throw' ? e.key : null); });
+} catch (e) { console.warn('3D is not available, showing the flat radar.', e); flat = true; }
+read();
+document.documentElement.classList.add('ready');

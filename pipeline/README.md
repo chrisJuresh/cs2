@@ -13,3 +13,11 @@ To correct a callout or aim tip, edit it in `data.js` directly, or in `names/<ma
 ## Data and terms
 Match data: weyoung-open-lab/cs2-s-tier-demos on GitHub, 5,477 maps from 65 S-tier events. Its terms allow non-commercial research and teaching only, and not profiling or contacting players.
 Map pictures, radars and icons come from the local CS2 install and belong to Valve. Keep this site non-commercial.
+
+## The 3D maps
+
+- `maquette/` cuts the roofs off each map and packs it as a small model in `models/<map>.js`. Its README has the steps and the known flaws.
+- `scene/` is the 3D engine. `npm install`, then `node build.mjs` writes `scene.js` at the root.
+- `scene/stills.mjs` takes the pictures in `assets/still` that show while a model loads. Run it for `dark` and `light` after a model or the lighting changes. It needs puppeteer-core and Chrome; point `PUPPETEER` at the `package.json` of a folder that has it.
+
+Marker heights come from the data, not the model: on Nuke some throws stand on roofs the model leaves out.

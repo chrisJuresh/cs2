@@ -1,0 +1,22 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Scene test</title>
+<style>
+@font-face{font-family:t;src:url(/fonts/zalando-sans.woff2)}
+html,body{margin:0;height:100%;background:var(--g);overflow:hidden}#c{position:fixed;inset:0;width:100%;height:100%}#l{position:fixed;inset:0;overflow:hidden}
+#p{position:fixed;right:0;top:0;bottom:0;width:0;background:color-mix(in srgb,var(--g),var(--i) 6%)}
+.mk{font:600 12px/1 t,sans-serif;border:0;padding:0 8px;min-height:24px;display:flex;align-items:center;gap:6px;background:var(--g);color:var(--i);white-space:nowrap}
+.mk[aria-pressed=true]{background:var(--i);color:var(--g)}.mk .mk-n{opacity:.6}.mk-position{border-radius:50%;width:24px;padding:0;justify-content:center;background:var(--i);color:var(--g);--wedge:var(--i)}.mk.dim{opacity:.4}.mk.mini{background:var(--i)}
+</style><canvas id="c" tabindex="0"></canvas><div id="p"></div><div id="l"></div>
+<script src="/data.js"></script><script src="/pipeline/scene/test/scene.js"></script>
+<script>
+const Q=new URLSearchParams(location.search),dark=Q.get('theme')!=='light',T=dark?{ground:'#101112',line:'#f1efeb',shadow:'#000000',shadowOpacity:.6,exposure:1,key:'#fff0dc',fill:'#b9bfc9'}:{ground:'#e3e4e3',line:'#17181a',shadow:'#23262c',shadowOpacity:.42,exposure:1,key:'#fff5e8',fill:'#cbd5e2'};
+document.documentElement.style.setProperty('--g',T.ground);document.documentElement.style.setProperty('--i',T.line);
+const pads=Q.get('pads')?JSON.parse(Q.get('pads')):{right:460,top:72,bottom:110,left:24};document.getElementById('p').style.width=(pads.right>100?pads.right-24:0)+'px';
+const s=Maquette.create({canvas:c,labels:l,theme:T,models:Q.get('models')||'/standin/',reducedMotion:Q.has('still')});s.setPads(pads);
+const D=OPENING_BOOK,LU=(m,side)=>D.maps['de_'+m].lineups.filter(x=>x.side===side),places=(m,side)=>{const g={};for(const x of LU(m,side)){const k=x.land_place;(g[k]=g[k]||{key:k,kind:'place',label:k.replace(/([a-z])([A-Z])/g,'$1 $2'),x:0,y:0,z:0,n:0});const o=g[k];o.x+=x.land[0];o.y+=x.land[1];o.z+=x.land[2];o.n++}return Object.values(g).map(o=>({...o,x:o.x/o.n,y:o.y/o.n,z:o.z/o.n})).sort((a,b)=>b.n-a.n)};
+const pos=(m,side)=>D.maps['de_'+m].sides[side].pos.map((p,i)=>({key:''+i,kind:'position',x:p.x,y:p.y,z:p.z,n:i+1,label:p.place,yaw:p.yaw??undefined}));
+const ev=[];for(const e of['pick','hover','state'])s.on(e,v=>ev.push([e,v]));
+const wait=ms=>new Promise(r=>setTimeout(r,ms)),rest=async()=>{for(let i=0;i<200;i++){await wait(50);if(s.info.idle)return s.info}return s.info};
+window.go=async(m,side='t',n=8)=>{await s.loadMap(m,{ov:D.maps['de_'+m].ov,name:m});s.setMarkers(places(m,side));s.setThrows(LU(m,side).slice(0,n))};
+window.pick=id=>{const x=LU(id.split('-')[0],id.split('-')[1]).find(q=>q.id===id);s.setMarkers([]);s.setThrows([x]);s.select(x,{eye:[x.stand[0],x.stand[1],x.stand[2]+64],pitch:x.pitch,yaw:x.yaw});return x.fly};
+window.ready=1;
+</script>
