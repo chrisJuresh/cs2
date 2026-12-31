@@ -12,4 +12,4 @@ To correct a callout or aim tip, edit it in `data.js` directly, or in `names/<ma
 
 ## Data and terms
 Match data: weyoung-open-lab/cs2-s-tier-demos on GitHub, 5,477 maps from 65 S-tier events. Its terms allow non-commercial research and teaching only, and not profiling or contacting players.
-Map pictures, radars and icons come from the local CS2 install and belong to Valve. Keep this site private and non-commercial.
+Map pictures, radars and icons come from the local CS2 install and belong to Valve. Keep this site non-commercial.
