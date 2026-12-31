@@ -1,0 +1,209 @@
+{
+ "targets": [
+  "B connector entrance",
+  "B entrance",
+  "Bridge",
+  "A main entrance",
+  "A connector",
+  "Mid doors",
+  "B connector",
+  "A main",
+  "Bridge exit",
+  "A main",
+  "Palace",
+  "T stairs",
+  "Under bridge",
+  "B main",
+  "Over bridge",
+  "Back of B",
+  "Heaven",
+  "Over canal",
+  "B site",
+  "Bottom B connector",
+  "Walkway",
+  "Canal",
+  "Front of B site",
+  "Under heaven",
+  "Fountain",
+  "B pillar",
+  "A site steps",
+  "Palace mid stairs",
+  "CT alley",
+  "T upper",
+  "Canal, A main side",
+  "Below mid doors",
+  "T upper",
+  "B main corner",
+  "T side bridge",
+  "Over B site",
+  "Over B main",
+  "Top T stairs",
+  "Over bridge",
+  "Canal, bridge side",
+  "B site, connector side",
+  "Over T upper",
+  "Mid doors",
+  "Over A site",
+  "Bottom A main",
+  "Over B entrance",
+  "Over mid doors",
+  "Walkway"
+ ],
+ "origins": [
+  "Top B connector",
+  "T upper",
+  "Top mid",
+  "A main",
+  "Canal",
+  "T spawn",
+  "B site",
+  "Ruins",
+  "T side bridge",
+  "T stairs",
+  "Ruins",
+  "A connector",
+  "CT spawn",
+  "Top mid by A connector",
+  "Heaven",
+  "A main entrance",
+  "B connector",
+  "B main",
+  "Ruins",
+  "Ruins",
+  "Ruins",
+  "Mid boxes",
+  "Heaven",
+  "A site pillar",
+  "CT alley",
+  "Bridge exit",
+  "Back of B",
+  "Bottom of CT alley",
+  "Top of T stairs",
+  "Ruins",
+  "Canal by B connector",
+  "T side bridge",
+  "T spawn",
+  "Canal",
+  "Canal",
+  "Canal",
+  "Canal",
+  "Ruins",
+  "Ruins above B main",
+  "T street",
+  "Back of mid",
+  "A main",
+  "Mid",
+  "Back of B",
+  "Back of B",
+  "Under heaven",
+  "Palace",
+  "Top of CT alley",
+  "B connector stairs",
+  "B site",
+  "Top mid boxes",
+  "A site steps",
+  "B site",
+  "T street",
+  "T spawn",
+  "T street",
+  "Ruins",
+  "T street",
+  "B main corner",
+  "T spawn",
+  "B main",
+  "T street",
+  "Bottom A main",
+  "T spawn",
+  "Canal",
+  "T upper",
+  "Mid doors",
+  "T spawn",
+  "B main",
+  "T spawn",
+  "Canal",
+  "T spawn",
+  "Ruins"
+ ],
+ "positions": {
+  "ct-0": {
+   "name": "B connector, watching canal",
+   "role": "Holds the long view down the canal; the first enemy is usually by the bottom of T stairs."
+  },
+  "ct-3": {
+   "name": "Back of mid",
+   "role": "Holds mid from the back; the first enemy usually comes off the bridge or through mid doors."
+  },
+  "ct-2": {
+   "name": "Bridge exit, watching bridge",
+   "role": "Holds the CT end of the bridge; the first enemy is usually crossing it."
+  },
+  "ct-1": {
+   "name": "B site, watching B main",
+   "role": "Holds the B entrance from the site; the first enemy is in B main or just entering the site."
+  },
+  "ct-12": {
+   "name": "Top mid by A connector",
+   "role": "Holds mid with A connector behind; the first enemy comes through mid doors or off the bridge."
+  },
+  "ct-7": {
+   "name": "Back of B",
+   "role": "Holds the site from the raised back area; the first enemy is usually at the B entrance."
+  },
+  "ct-6": {
+   "name": "Palace, watching B site",
+   "role": "Holds B from the palace exit; the first enemy is usually coming in at the B entrance."
+  },
+  "ct-4": {
+   "name": "Top B connector",
+   "role": "Holds the top of B connector; the first enemy usually comes up from the canal below."
+  },
+  "ct-5": {
+   "name": "A main entrance",
+   "role": "Looks over the canal from A main; the first enemy is usually in the canal or on T stairs."
+  },
+  "ct-8": {
+   "name": "B entrance, watching ruins",
+   "role": "Plays forward at the mouth of B main; the first enemy is usually coming out of ruins."
+  },
+  "t-2": {
+   "name": "B connector entrance",
+   "role": "Enters B connector from the canal; the first enemy is usually at the top, on the B site side."
+  },
+  "t-6": {
+   "name": "A main, entering A site",
+   "role": "Enters A site from A main; the first enemy is on the site, in heaven or on the walkway."
+  },
+  "t-0": {
+   "name": "B entrance",
+   "role": "Enters B site from B main; the first enemy is usually on the site or at the back of B."
+  },
+  "t-1": {
+   "name": "B main, watching B site",
+   "role": "Peeks B site from the end of B main; the first enemy is usually on the site."
+  },
+  "t-10": {
+   "name": "T side bridge",
+   "role": "Looks across the bridge from the T side; the first enemy is usually at the bridge exit in mid."
+  },
+  "t-4": {
+   "name": "Canal, bottom of T stairs",
+   "role": "Peeks down the canal towards the bridge; the first enemy is usually in B connector."
+  },
+  "t-3": {
+   "name": "Bridge exit",
+   "role": "Comes off the bridge into mid; the first enemy is usually in mid or by mid doors."
+  },
+  "t-5": {
+   "name": "A main entrance",
+   "role": "Enters A main from the canal; the first enemy is usually further up A main or by fountain."
+  },
+  "t-8": {
+   "name": "Mid doors",
+   "role": "Pushes up through mid doors; the first enemy is usually at top mid."
+  },
+  "t-9": {
+   "name": "B main ledge",
+   "role": "Peeks B from the raised side of B main; the first enemy is on the site or in CT alley."
+  }
+ }
+}

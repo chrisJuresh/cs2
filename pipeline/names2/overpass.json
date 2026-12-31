@@ -1,0 +1,178 @@
+{
+ "targets": [
+  "Monster",
+  "Connector exit",
+  "Short pipe",
+  "Monster exit",
+  "Back of A",
+  "Connector",
+  "Heaven",
+  "Construction",
+  "Playground",
+  "Fountain stairs",
+  "B canal",
+  "Toilets entrance",
+  "Party",
+  "Van",
+  "B site",
+  "Bank",
+  "Barrels",
+  "B short",
+  "Water ledge",
+  "Toilets",
+  "Upper connector",
+  "Walkway",
+  "A short stairs",
+  "Fountain",
+  "Tunnel exit",
+  "Construction",
+  "A long",
+  "T canal",
+  "Monster",
+  "B site",
+  "Monster exit",
+  "Party",
+  "A site",
+  "Monster exit",
+  "Short pipe",
+  "B site boxes",
+  "A short",
+  "A site boxes",
+  "Party stairs",
+  "Fountain"
+ ],
+ "origins": [
+  "Barrels",
+  "Walkway",
+  "A short",
+  "Under A",
+  "CT spawn",
+  "Lower tunnels",
+  "Tunnel exit",
+  "Upper tunnels",
+  "A short",
+  "Lower park",
+  "Alley",
+  "A short",
+  "Monster exit",
+  "B water",
+  "Walkway",
+  "A short stairs",
+  "Lower tunnels",
+  "T canal",
+  "B water",
+  "A site",
+  "B site boxes",
+  "Lower park",
+  "Lower tunnels",
+  "Alley",
+  "Water",
+  "Alley",
+  "Upper park",
+  "T canal",
+  "T spawn",
+  "Alley",
+  "Back of A",
+  "Heaven",
+  "Back of A",
+  "Heaven",
+  "B water",
+  "Walkway",
+  "Back of A",
+  "A site boxes",
+  "T spawn",
+  "Upper tunnels",
+  "Lower tunnels",
+  "Upper park",
+  "Connector",
+  "T stairs",
+  "Fountain",
+  "T canal",
+  "Fountain",
+  "Alley",
+  "Fountain",
+  "T spawn"
+ ],
+ "positions": {
+  "ct-0": {
+   "name": "Walkway, watching water",
+   "role": "Looks south along the raised path; the first enemy is usually in lower tunnels or at water."
+  },
+  "ct-4": {
+   "name": "Monster exit, wide angle",
+   "role": "Holds monster from the far side of its exit; the first enemy is usually inside the pipe."
+  },
+  "ct-5": {
+   "name": "A short, by toilets",
+   "role": "Looks down A short toward T side; the first enemy is usually in lower park or at fountain."
+  },
+  "ct-3": {
+   "name": "B pillar, watching short",
+   "role": "Holds beside the pillar on B; the first enemy usually shows up in construction."
+  },
+  "ct-6": {
+   "name": "Construction, watching water",
+   "role": "Holds water from construction; the first enemy is usually at water or leaving connector."
+  },
+  "ct-1": {
+   "name": "Back of B site",
+   "role": "Holds B from the back wall; the first enemy usually comes out of monster or construction."
+  },
+  "ct-2": {
+   "name": "Monster exit, tight angle",
+   "role": "Stands by the site-side wall below B; the first enemy usually comes through monster."
+  },
+  "ct-7": {
+   "name": "Lower connector",
+   "role": "Holds the bottom of connector; the first enemy usually comes from lower tunnels."
+  },
+  "ct-8": {
+   "name": "Upper connector stairs",
+   "role": "Looks down the connector stairs; the first enemy is usually in connector or out at water."
+  },
+  "ct-9": {
+   "name": "Bottom of upper park",
+   "role": "Watches the T end of upper park; the first enemy is usually at playground or fountain."
+  },
+  "t-5": {
+   "name": "B site, by the pillar",
+   "role": "Has reached B site and looks west; the first enemy is usually in B water or on walkway."
+  },
+  "t-0": {
+   "name": "Inside monster",
+   "role": "Pushes through the monster pipe; the first enemy is usually just outside it or on B site."
+  },
+  "t-1": {
+   "name": "B short",
+   "role": "Enters construction from short; the first enemy is usually on B site."
+  },
+  "t-7": {
+   "name": "Bottom of A short",
+   "role": "Starts up A short from the park steps; the first enemy is usually up the lane or on A site."
+  },
+  "t-3": {
+   "name": "A short, by toilets",
+   "role": "Pushes up A short past the toilets; the first enemy is usually at the stairs or on A site."
+  },
+  "t-8": {
+   "name": "Upper park entrance",
+   "role": "Enters upper park from the T side; the first enemy is usually at its far end, toward A long."
+  },
+  "t-2": {
+   "name": "Monster exit",
+   "role": "Comes out of monster below B; the first enemy is usually on B site, or beyond it at water."
+  },
+  "t-6": {
+   "name": "Construction, facing walkway",
+   "role": "Looks west from construction; the first enemy is usually on walkway, at water or in heaven."
+  },
+  "t-4": {
+   "name": "Lower park, fountain side",
+   "role": "Enters lower park from the fountain steps; the first enemy is usually on A short by toilets."
+  },
+  "t-9": {
+   "name": "Lower park, by A short",
+   "role": "Moves from lower park to the A short steps; the first enemy is usually by the toilets."
+  }
+ }
+}

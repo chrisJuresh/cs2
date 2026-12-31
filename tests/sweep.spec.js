@@ -1,6 +1,11 @@
 // Opens every place, position and lineup on every map, wide and narrow, without the 3D
 import fs from 'node:fs'; import path from 'node:path'; import { test, expect, MAPS, flatOnly } from './page.js';
 const ROOT = path.resolve(import.meta.dirname, '..');
+// data.js can name a media host: ask it for every file, 20 at a time, trying twice more before calling one missing
+async function notHosted(urls) {
+  const bad = [], left = [...urls], ok = async u => { for (let i = 0; i < 3; i++) { try { const r = await fetch(u, {method:'HEAD', signal:AbortSignal.timeout(15_000)}); if (r.ok) return true; if (r.status === 404) return false; } catch {} await new Promise(k => setTimeout(k, 1000 * (i + 1))); } return false; };
+  await Promise.all(Array.from({length:20}, async () => { for (let u; (u = left.pop());) if (!await ok(u)) bad.push(u); })); return bad;
+}
 for (const map of MAPS) for (const width of [1440, 360]) test(`${map} at ${width}`, async ({ page }) => {
   await flatOnly(page);
   await page.route(/\.(webp|mp4)$/, r => r.abort()); // looked up on disk below, which is quicker
@@ -22,5 +27,7 @@ for (const map of MAPS) for (const width of [1440, 360]) test(`${map} at ${width
     return {n, bad:[...bad], files:[...files]};
   });
   expect(r.n).toBeGreaterThan(20); expect(r.bad.slice(0, 10)).toEqual([]);
-  expect(r.files.length).toBeGreaterThan(20); expect(r.files.filter(f => !fs.existsSync(path.join(ROOT, f))).slice(0, 10), 'missing pictures').toEqual([]);
+  expect(r.files.length).toBeGreaterThan(20); const hosted = r.files.filter(f => /^https:/.test(f)), local = r.files.filter(f => !/^https:/.test(f));
+  expect(local.filter(f => !fs.existsSync(path.join(ROOT, f))).slice(0, 10), 'missing pictures').toEqual([]);
+  if (width === 1440) expect((await notHosted(hosted)).slice(0, 10), 'pictures and clips missing from the media host').toEqual([]); // the narrow page names the same files
 });

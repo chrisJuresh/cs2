@@ -1,0 +1,45 @@
+"""Record each position: the pro's real movement up to the first enemy with a bot walking the enemy's real path, then a third-person picture of the spot.
+Usage (from F:/cs2-data): python code/capture_pos.py <map> [side:n,...]  ->  data/capture/pos_<map>.mkv, pos_<map>_log.json"""
+import sys; sys.path.insert(0,'code')
+import json, time, re, os, cs2, capture as K
+import numpy as np
+from scipy.interpolate import PchipInterpolator
+m=sys.argv[1]; want=set(sys.argv[2].split(',')) if len(sys.argv)>2 else None
+P={k.split('|')[1]:v for k,v in json.load(open('data/capture/paths.json')).items() if k.startswith(m+'|')}; P={k:v for k,v in P.items() if '@' not in k}; tag=f'pos_{m}'
+if os.environ.get('REDO'):                                                       # spoiled by a pop-up: same example again; enemy hidden: other real examples
+    A=json.load(open('data/capture/paths.json')); P={f'{i}@{k}':A[f'{m}|{i}'+(f'@{k}' if k else '')] for i,why in json.load(open(f'data/capture/pos_{m}_redo.json')) for k in((0,1) if why=='pop-up' else (1,2,3)) if f'{m}|{i}'+(f'@{k}' if k else '') in A}; tag+='_retake'
+if K.OPEN:                                                                       # still hidden behind a door that starts shut: every real example again, with the doors open
+    A=json.load(open('data/capture/paths.json')); P={f'{i}@{k}':A[f'{m}|{i}'+(f'@{k}' if k else '')] for i in os.environ['OPEN'].split(',') for k in range(6) if f'{m}|{i}'+(f'@{k}' if k else '') in A}; tag=f'pos_{m}_open_retake'
+CAM=json.load(open(f'data/capture/{m}_standcams.json')); CAM.update({k+'@0':v for k,v in CAM.items() if '@' not in k}); c=cs2.attach(); log=[]; side=None; rec=None
+def track(a):
+    a=np.array(a,float); a[:,4]=np.degrees(np.unwrap(np.radians(a[:,4]))); t=np.arange(len(a))/8
+    for i in range(1,len(a)): 
+        if np.hypot(*(a[i,:2]-a[i-1,:2]))<.6: a[i,:2]=a[i-1,:2]
+    f=PchipInterpolator(t,a); return lambda x:f(min(max(x,0),t[-1])),t[-1]
+def bots():
+    """entity numbers of the two bots: the enemy, and a friend who stands in for you in the third-person picture"""
+    out={}
+    for l in c.ask('ent_find cs_player_controller',wait=.4)+c.ask('ent_find player',wait=.4): 
+        q=re.search(r"'player' : '([^']*)' \(entindex (\d+)\)",l)
+        if q: out[int(q[2])]=q[1]
+    return sorted(out)
+def put(i,x,y,z): return '; '.join(f'ent_setpos {k} {x:.1f} {y:.1f} {z:.1f}' for k in i)      # the game lists a bot as two entities
+for key in sorted(P):
+    _,sd,n=key.split('@')[0].split('-'); v=P[key]
+    if want and f'{sd}:{n}' not in want: continue
+    if sd!=side:
+        c('bot_kick'); (K.load(c,m,sd) if side is None and not os.environ.get('NOLOAD') else K.team(c,sd)); side=sd; foe='t' if sd=='ct' else 'ct'
+        base=set(bots()); c('bot_quota_mode normal','bot_stop 1','bot_dont_shoot 1','bot_join_after_player 0',f'bot_add_{foe}'); time.sleep(1.2); e=[x for x in bots() if x not in base]; c(f'bot_add_{sd}'); time.sleep(1.2); a=[x for x in bots() if x not in base and x not in e]; print(side,'enemy',e,'friend',a,flush=True); E,F=e,a; c('mp_restartgame 1'); time.sleep(9); c(*[x for x in K.SETUP if not x.startswith('bot_')]); c('bot_stop 1','r_drawviewmodel 1')
+        c('give '+('weapon_m4a1_silencer' if sd=='ct' else 'weapon_ak47')); time.sleep(1.2); c('slot1')
+        if rec is None: rec=cs2.record(f'data/capture/{tag}.mkv'); time.sleep(1.5)
+    if K.OPEN: K.openup(c)
+    A,ta=track(v['me']); B,tb=track(v['foe']); K.noclip(c,True); p=A(0); q=B(0); cuts=[]; far=(0,0,3000)
+    c('r_drawviewmodel 1; slot1',put(F,*far)); K.place(c,p[:3],p[3],p[4]); cuts.append(time.time()); c(put(E,*q[:3])); time.sleep(.6); t0=time.time(); con=v['contact']/8
+    while (t:=time.time()-t0)<ta: p=A(t); q=B(t); c(f'setpos {p[0]:.2f} {p[1]:.2f} {p[2]:.2f}; setang {p[3]:.2f} {p[4]:.2f} 0; '+put(E,*q[:3])); time.sleep(.0045)
+    e1=dict(id=key,start=t0,contact=t0+con,end=time.time(),cuts=cuts); p=A(con); q=B(con); c(f'setpos {p[0]:.2f} {p[1]:.2f} {p[2]:.2f}; setang {p[3]:.2f} {p[4]:.2f} 0'); c(put(E,*q[:3])); time.sleep(.8); e1['still']=time.time(); time.sleep(.3); c(put(E,*far)); time.sleep(.3); e1['empty']=time.time(); time.sleep(.25)      # the same view without the enemy, to tell whether they can be seen
+    if key in CAM:
+        g=CAM[key]; c(f'bot_stop 0; bot_mimic 1; bot_mimic_yaw_offset {(p[4]-g[4])%360:.1f}')      # the stand-in copies the camera's angles, turned to face the way the pro looked
+        c('r_drawviewmodel 0',put(F,p[0],p[1],p[2]),f'setpos {g[0]} {g[1]} {g[2]-64:.1f}; setang {g[3]} {g[4]} 0'); cuts.append(time.time()); time.sleep(1.1); c(put(F,p[0],p[1],p[2])); time.sleep(.3); e1['stand']=time.time(); time.sleep(.3); c('bot_mimic 0; bot_stop 1')
+    K.noclip(c,False); log.append(e1); print(key,round(ta,1),'ok',flush=True); json.dump(log,open(f'data/capture/{tag}_log.json','w'))
+if rec: cs2.stop(rec)
+c('bot_kick'); print(m,'positions recorded',len(log))

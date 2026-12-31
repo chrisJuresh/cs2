@@ -1,0 +1,239 @@
+{
+ "targets": [
+  "Top banana",
+  "B entrance",
+  "Half wall",
+  "Logs",
+  "Mid",
+  "Bottom banana",
+  "Boiler",
+  "Top banana corner",
+  "Top mid corner",
+  "B CT entrance",
+  "Balcony room",
+  "A long",
+  "Coffins",
+  "Lower banana right",
+  "Short",
+  "Close left B boxes",
+  "T ramp",
+  "Sandbags",
+  "Top mid",
+  "Pit",
+  "Top mid",
+  "Mid",
+  "Lower banana",
+  "Library",
+  "Car",
+  "B site",
+  "Bottom mid",
+  "Arch",
+  "Boiler",
+  "Long corner",
+  "Top banana",
+  "Apps hallway",
+  "Apps stairs",
+  "Lower banana",
+  "Back of A site",
+  "B CT entrance",
+  "Second mid",
+  "B entrance",
+  "B entrance",
+  "Top mid",
+  "B back pillar",
+  "B back corner",
+  "Apps side room",
+  "Top banana",
+  "Underpass entrance",
+  "B entrance",
+  "Dark",
+  "Top banana",
+  "Balcony",
+  "Arch",
+  "Quad",
+  "Top mid",
+  "A site",
+  "Logs",
+  "Fountain",
+  "Balcony",
+  "Balcony",
+  "Arch",
+  "Top mid nook",
+  "B far boxes",
+  "Behind coffins",
+  "Front of arch",
+  "Top mid corner",
+  "Balcony",
+  "Short",
+  "Front of pit"
+ ],
+ "origins": [
+  "Top banana",
+  "Lower banana",
+  "Sandbags",
+  "Bottom banana",
+  "B entrance",
+  "Arch",
+  "Car",
+  "Half wall",
+  "B CT entrance",
+  "Mid",
+  "Coffins",
+  "Bottom mid",
+  "Balcony room",
+  "Boiler",
+  "Second mid bridge",
+  "B site",
+  "Top banana corner",
+  "Bottom mid",
+  "T spawn exit",
+  "Second mid",
+  "Second mid",
+  "CT spawn",
+  "Short corner",
+  "Bottom banana",
+  "Mid",
+  "Pit",
+  "Top of B boxes",
+  "Pit",
+  "CT to B road",
+  "Second mid exit",
+  "CT spawn",
+  "Balcony",
+  "B entrance",
+  "Top banana",
+  "A long",
+  "Library",
+  "T side stairs",
+  "Bottom mid",
+  "Top mid corner",
+  "Underpass",
+  "Pit",
+  "Top mid",
+  "Short",
+  "CT spawn",
+  "Arch",
+  "Sandbags",
+  "A site",
+  "Top mid",
+  "Second mid",
+  "Second mid",
+  "Top banana",
+  "Apps hallway",
+  "Second mid bridge",
+  "Second mid",
+  "CT spawn",
+  "Behind coffins",
+  "CT spawn",
+  "A site",
+  "B back pillar",
+  "CT spawn",
+  "Balcony",
+  "Fountain",
+  "Behind coffins",
+  "CT side of B site",
+  "B far boxes",
+  "A site",
+  "Behind B boxes",
+  "Under balcony",
+  "CT spawn",
+  "CT to B road",
+  "T ramp",
+  "T spawn",
+  "Mid",
+  "A site",
+  "Short",
+  "Second mid",
+  "Logs",
+  "Apps stairs",
+  "Second mid",
+  "T ramp",
+  "Apps hallway",
+  "Arch",
+  "Second mid T side",
+  "Second mid deck",
+  "Bottom mid"
+ ],
+ "positions": {
+  "ct-0": {
+   "name": "Sandbags, watching banana",
+   "role": "Holds down banana from the sandbags; the first enemy is usually near car or logs."
+  },
+  "ct-1": {
+   "name": "Top banana, B side",
+   "role": "Holds top banana from just outside B; the first enemy usually comes up past car and half wall."
+  },
+  "ct-2": {
+   "name": "CT entrance to B",
+   "role": "Holds the way into B from the CT side; the first enemy is usually at top banana."
+  },
+  "ct-3": {
+   "name": "Top mid, watching mid",
+   "role": "Looks down mid early in the round; the first enemy usually crosses bottom mid or underpass."
+  },
+  "ct-4": {
+   "name": "Arch, watching top mid",
+   "role": "Holds top mid from beside arch; the first enemy usually walks up from mid."
+  },
+  "ct-5": {
+   "name": "Short corner, watching mid",
+   "role": "Looks back through short; the first enemy is usually in mid, at top mid or in boiler."
+  },
+  "ct-6": {
+   "name": "A long, by library",
+   "role": "Watches A site from the library end of long; the first enemy is usually by short or balcony."
+  },
+  "ct-7": {
+   "name": "Top banana corner",
+   "role": "Holds a close angle beside the boxes; the first enemy usually steps in past half wall."
+  },
+  "ct-9": {
+   "name": "Under balcony, A site",
+   "role": "Holds short from under balcony; the first enemy is usually coming out of short."
+  },
+  "ct-10": {
+   "name": "Coffins",
+   "role": "Holds the B entrance from coffins; the first enemy is usually at top banana or in the site."
+  },
+  "t-0": {
+   "name": "Half wall",
+   "role": "Pushes up banana past half wall; the first enemy is usually at top banana by B entrance."
+  },
+  "t-1": {
+   "name": "Lower banana, by logs",
+   "role": "Looks up banana from beside logs; the first enemy is usually by the sandbags."
+  },
+  "t-2": {
+   "name": "Mid, looking into short",
+   "role": "Peeks from mid toward short; the first enemy is usually in the short corner by A site."
+  },
+  "t-3": {
+   "name": "Top banana, entering B",
+   "role": "Peeks into B from top banana; the first enemy is usually near the CT side of the site."
+  },
+  "t-4": {
+   "name": "Short",
+   "role": "Enters A from short; the first enemy is usually on the site, on balcony or in pit."
+  },
+  "t-5": {
+   "name": "Balcony room",
+   "role": "Comes out of apps toward balcony; the first enemy is usually on A site or in pit."
+  },
+  "t-6": {
+   "name": "On top of car",
+   "role": "Looks up banana from on top of car; the first enemy is usually at top banana by B entrance."
+  },
+  "t-7": {
+   "name": "Top mid corner",
+   "role": "Turns the corner toward long; the first enemy is usually on long, in arch or in library."
+  },
+  "t-8": {
+   "name": "Bottom mid",
+   "role": "Peeks up mid early in the round; the first enemy is usually at top mid."
+  },
+  "t-9": {
+   "name": "B entrance",
+   "role": "Enters B from banana; the first enemy is usually at coffins."
+  }
+ }
+}

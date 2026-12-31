@@ -1,0 +1,230 @@
+{
+ "targets": [
+  "Lower mid",
+  "B ramp",
+  "Top mid",
+  "Red room",
+  "T side slope",
+  "Ruins doors",
+  "B long",
+  "A site CT",
+  "Mid entrance",
+  "A main exit",
+  "Cave exit",
+  "Cave",
+  "Bottom of B ramp",
+  "Red room ledge",
+  "Mid far corner",
+  "Top of B ramp",
+  "B ramp",
+  "Donut mid exit",
+  "A site",
+  "Mid steps",
+  "Lower mid",
+  "B short",
+  "Donut A exit",
+  "A site, main side",
+  "B side of cave",
+  "Behind B pillar",
+  "Front of B site",
+  "T side slope",
+  "T side slope",
+  "B site",
+  "Lower mid",
+  "Mid",
+  "CT to A",
+  "Donut",
+  "B pillar",
+  "Behind A boxes",
+  "Donut",
+  "CT to B",
+  "Lower mid",
+  "T side slope",
+  "B ramp",
+  "Outside mid",
+  "Mid",
+  "Bottom of B ramp",
+  "B site, cave side",
+  "Mid far corner",
+  "T side slope",
+  "Behind mid boxes",
+  "Bottom of B ramp",
+  "Mid steps",
+  "Cave entrance",
+  "Mid",
+  "Behind mid boxes",
+  "Cave",
+  "Mid",
+  "Bottom of B ramp",
+  "B site, cave side",
+  "Donut",
+  "House CT side",
+  "B ramp",
+  "Temple door",
+  "A main",
+  "House",
+  "B alley",
+  "B alley",
+  "House",
+  "Temple hallway"
+ ],
+ "origins": [
+  "House",
+  "B short",
+  "Ruins doors",
+  "Mid entrance",
+  "CT spawn",
+  "House",
+  "B alley",
+  "Cave exit",
+  "T spawn",
+  "A main exit",
+  "Top mid",
+  "Cave",
+  "Ruins",
+  "Back of B site",
+  "T spawn",
+  "Red room",
+  "B long",
+  "Ruins",
+  "CT spawn",
+  "B short",
+  "CT to A",
+  "Outside A main",
+  "Cave entrance",
+  "Lower mid",
+  "B short",
+  "Donut mid exit",
+  "A site, CT side",
+  "B alley",
+  "Outside mid",
+  "Red room",
+  "A main",
+  "Mid far corner",
+  "House",
+  "Mid",
+  "Back alley",
+  "CT spawn",
+  "T spawn",
+  "T spawn",
+  "Ruins",
+  "A main",
+  "T side slope",
+  "Outside mid",
+  "Lower mid",
+  "Cave",
+  "Mid steps",
+  "Mid steps",
+  "B long",
+  "Donut A side",
+  "House",
+  "B side of cave",
+  "CT spawn",
+  "T spawn",
+  "Water",
+  "T spawn",
+  "T spawn",
+  "Outside mid",
+  "Ruins entrance",
+  "B side of cave",
+  "Bottom of B ramp",
+  "A main",
+  "Outside A main",
+  "A main",
+  "Outside mid",
+  "Bottom of B ramp",
+  "Donut",
+  "T side slope",
+  "B ramp",
+  "Lower mid",
+  "Behind mid boxes",
+  "Mid steps",
+  "B ramp",
+  "Donut",
+  "A site",
+  "Red room ledge",
+  "Mid boxes"
+ ],
+ "positions": {
+  "ct-6": {
+   "name": "Mid far corner",
+   "role": "Holds mid from the far corner; the first enemy usually comes through mid entrance."
+  },
+  "ct-4": {
+   "name": "B alley, behind short",
+   "role": "Looks down short from the alley; the first enemy usually shows up on B site."
+  },
+  "ct-2": {
+   "name": "House",
+   "role": "Watches down mid through the house doors; the first enemy is usually in lower mid."
+  },
+  "ct-11": {
+   "name": "B ramp, watching the slope",
+   "role": "Holds low on B ramp; the first enemy usually comes from red room, the slope or ruins."
+  },
+  "ct-0": {
+   "name": "Back of B site",
+   "role": "Looks straight down B ramp from the back of the site; the first enemy is usually on the ramp."
+  },
+  "ct-1": {
+   "name": "Mid, outside donut",
+   "role": "Watches down mid from beside the donut exit; the first enemy is usually in lower mid."
+  },
+  "ct-7": {
+   "name": "B short",
+   "role": "Holds across B site from short; the first enemy usually comes up B ramp."
+  },
+  "ct-8": {
+   "name": "Mid, pushed up",
+   "role": "Plays forward in mid against the T push; the first enemy usually comes through mid entrance."
+  },
+  "ct-5": {
+   "name": "B pillar",
+   "role": "Holds behind the pillar on B site; the first enemy usually arrives from the top of B ramp."
+  },
+  "ct-3": {
+   "name": "A site, CT side",
+   "role": "Holds A from the CT entrance; the first enemy is usually on the site or coming from donut."
+  },
+  "t-0": {
+   "name": "Mid entrance",
+   "role": "Enters mid from outside; the first enemy is usually across mid, sometimes in red room."
+  },
+  "t-3": {
+   "name": "Lower mid",
+   "role": "Looks up mid from the bottom; the first enemy is usually near the donut exit or in house."
+  },
+  "t-4": {
+   "name": "Bottom of B ramp",
+   "role": "Looks up B ramp before the push; the first enemy is usually at the back of B site."
+  },
+  "t-2": {
+   "name": "A main exit",
+   "role": "Enters A site from main; the first enemy is usually on the CT side of the site."
+  },
+  "t-1": {
+   "name": "Top of B ramp",
+   "role": "Enters B site from the ramp; the first enemy is usually by the pillar or in short."
+  },
+  "t-10": {
+   "name": "Red room, watching mid",
+   "role": "Looks out over mid from red room; the first enemy is usually near the donut exit."
+  },
+  "t-6": {
+   "name": "Red room, watching cave",
+   "role": "Looks into the cave entrance from red room; the first enemy is usually inside cave."
+  },
+  "t-5": {
+   "name": "Back of red room, facing mid",
+   "role": "Looks along red room towards mid; the first enemy may be in red room, mid or cave."
+  },
+  "t-8": {
+   "name": "Ruins doors, facing slope",
+   "role": "Looks up the slope just outside ruins; the first enemy is usually in red room."
+  },
+  "t-7": {
+   "name": "B site, watching long",
+   "role": "Looks into long from the front of B site; the first enemy is usually in the alley behind."
+  }
+ }
+}

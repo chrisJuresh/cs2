@@ -106,7 +106,8 @@ const quality = l => l.players >= 5 && l.spread <= 30 ? 'Exact' : l.players >= 3
 const QTXT = {Exact:'Many pros use this same spot and aim, and it lands in the same place.', Repeatable:'Several pros throw it nearly this way.', Rough:'Pros vary this one, so expect to adjust it.'};
 
 /* ---- pictures ---- */
-const file = f => `img/${st.map}/${f}.webp`, clip = f => `clips/${st.map}/${f}.mp4`;
+// data.js names the media host; without one, pictures and clips sit next to this page
+const MEDIA = window.OPENING_BOOK.media || '', file = f => `${MEDIA}img/${st.map}/${f}.webp`, clip = f => `${MEDIA}clips/${st.map}/${f}.mp4`;
 const pics = l => FULL ? {aim:file(l.id)} : {aim:file(l.id + '-aim'), stand:file(l.id + '-stand'), zoom:file(l.id + '-zoom')};
 const icon = t => `<i class="ic ${t}" aria-hidden="true"></i>`;
 

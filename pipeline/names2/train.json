@@ -1,0 +1,182 @@
+{
+ "targets": [
+  "Top lower B",
+  "T main",
+  "Back T main",
+  "Tunnels door",
+  "A site",
+  "Popdog exit",
+  "B halls",
+  "Ivy exit",
+  "Popdog stairs",
+  "T main exit",
+  "T main exit",
+  "Top B halls",
+  "B connector",
+  "T main ledge",
+  "Red train",
+  "Connector exit",
+  "Upper B entrance",
+  "Ivy entrance",
+  "Lower B",
+  "Popdog",
+  "Outside popdog",
+  "A flatbed",
+  "Locomotive",
+  "Lower B exit",
+  "Upper B exit",
+  "Ivy",
+  "Top B halls",
+  "Upper B",
+  "T upper stairs",
+  "T main corner",
+  "Above popdog exit",
+  "Ivy",
+  "Lower B exit",
+  "A site",
+  "Above A site",
+  "Above B site",
+  "B connector exit",
+  "E-box",
+  "Connector"
+ ],
+ "origins": [
+  "T main",
+  "Connector",
+  "T upper",
+  "B halls",
+  "T upper",
+  "T spawn",
+  "Dumpster",
+  "A flatbed",
+  "Connector",
+  "Lower B",
+  "Tunnels",
+  "Outside T main",
+  "T spawn",
+  "E-box",
+  "Red train",
+  "Popdog exit",
+  "T spawn",
+  "Locomotive",
+  "Lower B exit",
+  "Top of red train",
+  "CT spawn",
+  "Tunnels",
+  "B connector exit",
+  "B site",
+  "T upper",
+  "T upper",
+  "T spawn",
+  "T alley",
+  "Upper B entrance",
+  "Ivy entrance",
+  "CT spawn",
+  "A flatbed",
+  "B site",
+  "CT spawn",
+  "A flatbed",
+  "A flatbed",
+  "Top of locomotive",
+  "Red train",
+  "B site",
+  "Top of red train",
+  "E-box",
+  "Top popdog",
+  "T stairs",
+  "T spawn",
+  "T alley",
+  "Ivy entrance",
+  "B halls",
+  "Top B halls",
+  "B halls",
+  "Top B halls",
+  "T upper stairs",
+  "T upper",
+  "T main corner",
+  "T upper stairs",
+  "Popdog stairs"
+ ],
+ "positions": {
+  "ct-2": {
+   "name": "Popdog, watching stairs",
+   "role": "Holds popdog from the A end; the first enemy comes down the popdog stairs."
+  },
+  "ct-0": {
+   "name": "B connector exit",
+   "role": "Watches B from the connector platform; the first enemy is usually at the lower B exit."
+  },
+  "ct-5": {
+   "name": "Upper B entrance",
+   "role": "Holds the B halls from the upper B end; the first enemy comes down the halls from T upper."
+  },
+  "ct-3": {
+   "name": "Top popdog, facing B halls",
+   "role": "Watches the top of B halls from popdog; the first enemy is usually heading into B halls."
+  },
+  "ct-1": {
+   "name": "Tunnels, watching ivy",
+   "role": "Holds ivy from the tunnels; the first enemy appears at the ivy entrance."
+  },
+  "ct-4": {
+   "name": "Tunnels door, watching A",
+   "role": "Looks across A from the tunnels door; the first enemy is usually at the far end of red train."
+  },
+  "ct-8": {
+   "name": "T main, facing T spawn",
+   "role": "Pushes up into T main; the first enemy comes in from the T spawn side."
+  },
+  "ct-6": {
+   "name": "Connector, watching A",
+   "role": "Looks into A from connector; the first enemy is usually by the far wall past E-box."
+  },
+  "ct-7": {
+   "name": "CT side of B site",
+   "role": "Holds across B from the CT side; the first enemy is usually on the far side by upper B."
+  },
+  "ct-9": {
+   "name": "Yellow train, facing T main",
+   "role": "Holds the lane beside yellow train on A; the first enemy is usually in T main."
+  },
+  "t-1": {
+   "name": "T main, looking into A",
+   "role": "Peeks A from inside T main; the first enemy is usually on A site near yellow train."
+  },
+  "t-4": {
+   "name": "Far end of red train",
+   "role": "Enters A beside red train; the first enemy is usually across the site, at E-box or connector."
+  },
+  "t-0": {
+   "name": "Lower B",
+   "role": "Enters B at the bottom of lower B; the first enemy is usually across at the connector exit."
+  },
+  "t-2": {
+   "name": "Upper B",
+   "role": "Enters B from upper B; the first enemy is usually on or around the locomotive."
+  },
+  "t-6": {
+   "name": "T main exit",
+   "role": "Steps out of T main onto A; the first enemy is usually on site between red and yellow train."
+  },
+  "t-13": {
+   "name": "Ivy entrance",
+   "role": "Looks down ivy from the T side; the first enemy is usually in the tunnels at the far end."
+  },
+  "t-7": {
+   "name": "Ivy exit",
+   "role": "Comes out of ivy into the tunnels; the first enemy is usually close, near the way into A."
+  },
+  "t-3": {
+   "name": "Popdog stairs",
+   "role": "Looks down popdog from the stairs; the first enemy is usually at the exit towards A."
+  },
+  "t-5": {
+   "name": "Popdog exit",
+   "role": "Enters A from popdog; the first enemy is usually around red train, E-box or the tunnels door."
+  },
+  "t-8": {
+   "name": "Top B halls, facing upper B",
+   "role": "Looks down B halls from the top; the first enemy is usually at the upper B entrance."
+  }
+ }
+}

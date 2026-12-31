@@ -1,0 +1,59 @@
+"""Drive a private CS2 session over its console port and record the window.
+The player's own video settings are swapped for a high-quality 16:9 set while recording and put back by restore()."""
+import socket, threading, time, subprocess, secrets, glob, os, shutil, re, json
+STEAM='C:/Program Files (x86)/Steam/'; HOME='F:/cs2-data/data/capture/'; os.makedirs(HOME,exist_ok=True)
+VIDEO=sorted(glob.glob(STEAM+'userdata/*/730/local/cfg/cs2_video.txt')); KEEP=HOME+'player_cfg/'
+HQ={'defaultres':'1920','defaultresheight':'1080','fullscreen':'0','coop_fullscreen':'0','nowindowborder':'1','aspectratiomode':'1','mat_vsync':'0','shaderquality':'1','r_texturefilteringquality':'5','msaa_samples':'8','videocfg_shadow_quality':'3','videocfg_dynamic_shadows':'1','videocfg_texture_detail':'2','videocfg_particle_detail':'3','videocfg_ao_detail':'2','videocfg_hdr_detail':'3','videocfg_fsr_detail':'0','videocfg_parallax_detail':'1','r_low_latency':'0'}
+def running(): return 'cs2.exe' in subprocess.run(['tasklist','/FI','IMAGENAME eq cs2.exe'],capture_output=True,text=True).stdout
+def quality():
+    assert not running(),'CS2 is running'; assert len(VIDEO)==1
+    if not os.path.exists(KEEP): shutil.copytree(os.path.dirname(VIDEO[0]),KEEP)   # every config file: the game saves sound and other settings on exit too
+    t=open(KEEP+'cs2_video.txt',encoding='utf8').read()
+    for k,v in HQ.items(): t=re.sub(rf'("setting\.{k}"\s+)"[^"]*"',rf'\g<1>"{v}"',t)
+    open(VIDEO[0],'w',encoding='utf8').write(t)
+def restore():
+    """put every config file of the player's back; the copy is kept, renamed, in case it is ever needed"""
+    assert not running(),'close CS2 first, or it will write its own settings over these'
+    if not os.path.exists(KEEP): return print('nothing to restore')
+    for f in os.listdir(KEEP): shutil.copy2(KEEP+f,os.path.dirname(VIDEO[0]))
+    os.rename(KEEP,HOME+'player_cfg_restored_%d'%time.time()); print('player settings restored')
+class Con:
+    def __init__(s,port,pw):
+        s.k=socket.create_connection(('127.0.0.1',port),5); s.k.settimeout(None); s.buf=[]; s.lock=threading.Lock(); s.alive=True
+        s.k.sendall(f'PASS {pw}\r\n'.encode()); threading.Thread(target=s._rd,daemon=True).start()
+    def _rd(s):
+        r=b''
+        try:
+            while True:
+                d=s.k.recv(65536)
+                if not d: break
+                r+=d; *L,r=r.split(b'\n')
+                with s.lock: s.buf+=[(time.time(),l.decode('utf8','replace').strip()) for l in L]; s.buf=s.buf[-20000:]
+        except OSError: pass
+        s.alive=False
+    def __call__(s,*c):
+        for x in c: s.k.sendall((x+'\r\n').encode())
+        return time.time()
+    def ask(s,c,wait=.4,pat=None,limit=3):
+        with s.lock: n=len(s.buf); mark=time.time()
+        s(c); end=time.time()+(limit if pat else wait)
+        while time.time()<end:
+            time.sleep(.02); L=[l for t,l in list(s.buf) if t>=mark]
+            if pat and any(re.search(pat,l) for l in L): break
+        return [l for t,l in list(s.buf) if t>=mark]
+def launch():
+    quality(); port=27591; pw=secrets.token_hex(12); json.dump([port,pw],open(HOME+'session.json','w'))
+    subprocess.Popen([STEAM+'steam.exe','-applaunch','730','-insecure','-console','-novid','-netconport',str(port),'-netconpassword',pw])
+    return attach(150)
+def attach(wait=5):
+    port,pw=json.load(open(HOME+'session.json')); end=time.time()+wait
+    while True:
+        try: return Con(port,pw)
+        except OSError:
+            if time.time()>end: raise
+            time.sleep(1)
+def record(path,fps=60,q=19):
+    """high-bitrate working recording of the game window; returns the ffmpeg process"""
+    return subprocess.Popen(['ffmpeg','-hide_banner','-loglevel','error','-y','-filter_complex',f'gfxcapture=window_exe=cs2.exe:capture_cursor=0:max_framerate={fps},hwdownload,format=bgra,fps={fps}','-c:v','h264_nvenc','-preset','p4','-cq',str(q),'-bf','0','-g',str(fps),path],stdin=subprocess.PIPE,stderr=open(HOME+'ffmpeg.log','a'))
+def stop(p):
+    p.stdin.write(b'q'); p.stdin.flush(); p.wait(20)

@@ -1,0 +1,106 @@
+{
+ "targets": [
+  "B stairs",
+  "Scaffolding",
+  "Top B stairs",
+  "Bottom A ramp",
+  "B site boxes",
+  "A side",
+  "A ramp",
+  "B stairs landing",
+  "T side of mid",
+  "A ramp",
+  "A site",
+  "Top B stairs",
+  "B tunnel exit",
+  "B stairs",
+  "A CT side",
+  "B platform side",
+  "A site boxes",
+  "B stairs",
+  "Mid",
+  "B platform",
+  "Elevator exit",
+  "B back corner",
+  "B back rail",
+  "B CT entrance",
+  "Bridge",
+  "Elevators"
+ ],
+ "origins": [
+  "B site",
+  "Bridge",
+  "Tunnel entrance",
+  "B back rail",
+  "Elevators",
+  "Bridge",
+  "Top A ramp",
+  "B stairs",
+  "B stairs",
+  "Mid",
+  "A site boxes",
+  "A sandbags",
+  "A side",
+  "B back rail",
+  "B site",
+  "A side",
+  "Elevators",
+  "B platform",
+  "B back rail",
+  "Mid",
+  "Top mid",
+  "CT spawn",
+  "Bridge",
+  "B tunnels",
+  "Bridge",
+  "Bottom B stairs",
+  "T spawn",
+  "Upper T spawn",
+  "Upper T spawn",
+  "A ramp",
+  "Bottom B stairs",
+  "A ramp"
+ ],
+ "positions": {
+  "ct-3": {
+   "name": "Scaffolding",
+   "role": "Holds low beside A ramp; the first enemy usually comes from bridge or up the ramp."
+  },
+  "ct-1": {
+   "name": "Elevators, watching mid",
+   "role": "Watches across mid from the elevator corner; the first enemy usually comes from the T side."
+  },
+  "ct-0": {
+   "name": "A side",
+   "role": "Holds the walkway beside A ramp; the first enemy usually shows at the bottom of the ramp."
+  },
+  "ct-4": {
+   "name": "B CT entrance",
+   "role": "Holds B from the CT entrance; the first enemy is usually on the far side of the site."
+  },
+  "ct-2": {
+   "name": "B platform",
+   "role": "Watches B site from the raised platform; the first enemy is usually near the default plant."
+  },
+  "t-2": {
+   "name": "Mid",
+   "role": "Pushes into mid from the T side; the first enemy is usually in mid, top mid or on B platform."
+  },
+  "t-0": {
+   "name": "Bottom A ramp",
+   "role": "Starts up A ramp from bridge; the first enemy is often on A side, the ramp or by the crane."
+  },
+  "t-1": {
+   "name": "Bridge",
+   "role": "Looks up A ramp from the lower floor; the first enemy is usually on A side or the ramp."
+  },
+  "t-3": {
+   "name": "B site from stairs",
+   "role": "Enters B past the top of the stairs; the first enemy is usually on site or B platform."
+  },
+  "t-4": {
+   "name": "Top A ramp",
+   "role": "Enters A from the top of the ramp; the first enemy is usually at the back of the site."
+  }
+ }
+}

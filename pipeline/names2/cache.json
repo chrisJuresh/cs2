@@ -1,0 +1,212 @@
+{
+ "targets": [
+  "B main",
+  "Garage",
+  "Bottom highway",
+  "Boost",
+  "A main",
+  "Connector",
+  "Checkers",
+  "Vents",
+  "Deep B main",
+  "Back A site",
+  "Tree room",
+  "B site boxes",
+  "Sandbags",
+  "Heaven",
+  "Front A site",
+  "Checkers door",
+  "B halls",
+  "A stairs",
+  "Deep garage",
+  "Quad",
+  "B main exit",
+  "Truck side of A site",
+  "Back hall",
+  "Deep A main",
+  "Back B site",
+  "Forklift",
+  "High B site",
+  "A site corner",
+  "High A site",
+  "Behind boost",
+  "Deep A main",
+  "Above heaven",
+  "Forklift corner",
+  "Deep B halls",
+  "Sunroom door",
+  "Sunroom",
+  "Back B corner",
+  "B site",
+  "Catwalk",
+  "Catwalk",
+  "Forklift",
+  "Mid outside garage",
+  "Headshot",
+  "Electrical box",
+  "Above garage door",
+  "Boost front",
+  "Truck",
+  "High A site",
+  "Truck lane",
+  "B site east wall",
+  "Truck lane",
+  "A site",
+  "Top highway"
+ ],
+ "origins": [
+  "Connector",
+  "Sunroom",
+  "Bottom highway",
+  "Headshot",
+  "B site",
+  "Outside garage",
+  "A main",
+  "A long",
+  "A long",
+  "Sunroom door",
+  "CT spawn",
+  "Truck",
+  "Heaven stairs",
+  "Outside A",
+  "Behind boost",
+  "B main",
+  "T spawn",
+  "B halls",
+  "Squeaky",
+  "T yard",
+  "A stairs",
+  "Bottom highway",
+  "Rafters",
+  "Truck lane",
+  "Forklift",
+  "Headshot",
+  "Checkers",
+  "Tree room",
+  "Outside A",
+  "Outside A",
+  "Mid below vents",
+  "T spawn",
+  "T spawn",
+  "T truck",
+  "Checkers",
+  "CT lane",
+  "Rafters",
+  "A main exit",
+  "A site",
+  "Bottom highway",
+  "Sandbags",
+  "Checkers door",
+  "Sunroom",
+  "Garage",
+  "T truck",
+  "T yard",
+  "Cubby",
+  "T yard",
+  "Vents",
+  "Sunroom",
+  "Connector exit",
+  "Truck lane",
+  "Forklift",
+  "Truck",
+  "Connector",
+  "Under rafters",
+  "Quad",
+  "Outside A",
+  "B halls",
+  "B halls entrance",
+  "B main",
+  "B halls",
+  "T spawn",
+  "B halls",
+  "B halls",
+  "Garage",
+  "B halls",
+  "Useless room",
+  "Boost",
+  "A main",
+  "Outside garage"
+ ],
+ "positions": {
+  "ct-0": {
+   "name": "Bottom highway",
+   "role": "Holds mid from the foot of highway; the first enemy is usually in mid or at the garage door."
+  },
+  "ct-2": {
+   "name": "Sandbags",
+   "role": "Holds mid from beside the sandbags; the first enemy is usually up on boost."
+  },
+  "ct-1": {
+   "name": "Checkers, watching B main",
+   "role": "Holds B main from the checkers side; the first enemy is usually in B main or by sunroom."
+  },
+  "ct-5": {
+   "name": "Truck",
+   "role": "Holds A site from beside the truck; the first enemy usually comes out of A main."
+  },
+  "ct-3": {
+   "name": "Checkers door",
+   "role": "Looks through B main from the door into B site; the first enemy is usually in B halls."
+  },
+  "ct-6": {
+   "name": "Vents, watching mid",
+   "role": "Looks across mid from the vents; the first enemy is usually in cubby, mid or on boost."
+  },
+  "ct-7": {
+   "name": "Forklift",
+   "role": "Holds A site from behind the forklift; the first enemy usually comes from squeaky or A main."
+  },
+  "ct-10": {
+   "name": "Quad",
+   "role": "Holds A site from the quad boxes at the back; the first enemy is most often in A main."
+  },
+  "ct-8": {
+   "name": "Top highway",
+   "role": "Looks across A site from the top of highway; the first enemy is usually at squeaky."
+  },
+  "ct-4": {
+   "name": "Connector, watching mid",
+   "role": "Holds mid from inside connector; the first enemy is usually in mid or at the garage door."
+  },
+  "t-2": {
+   "name": "Boost",
+   "role": "Looks over mid from the boost; the first enemy is usually in mid, sometimes by sandbags."
+  },
+  "t-0": {
+   "name": "Garage, watching mid",
+   "role": "Holds mid from the garage door; the first enemy is usually in mid, sometimes in connector."
+  },
+  "t-1": {
+   "name": "Squeaky",
+   "role": "Enters A site through squeaky; the first enemy is usually on site or at the forklift."
+  },
+  "t-7": {
+   "name": "B halls, by sunroom",
+   "role": "Looks through B main from the sunroom end of B halls; the first enemy is usually in B site."
+  },
+  "t-4": {
+   "name": "B main exit",
+   "role": "Enters B site from B main; the first enemy is usually on site or at headshot."
+  },
+  "t-6": {
+   "name": "B main, watching checkers",
+   "role": "Moves up B main; the first enemy is usually at the checkers doorway or in B site."
+  },
+  "t-3": {
+   "name": "A main exit",
+   "role": "Enters A site from A main; the first enemy is usually at the forklift, truck or catwalk."
+  },
+  "t-5": {
+   "name": "Bottom highway",
+   "role": "Looks up highway from mid; the first enemy is usually at the edge of A site or on highway."
+  },
+  "t-8": {
+   "name": "A main, by lockers",
+   "role": "Looks into A site from the lockers side of A main; the first enemy is usually on site."
+  },
+  "t-12": {
+   "name": "Mid below vents",
+   "role": "Looks across mid from below the vents; the first enemy is usually at the foot of highway."
+  }
+ }
+}

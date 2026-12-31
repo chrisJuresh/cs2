@@ -1,0 +1,224 @@
+{
+ "targets": [
+  "Squeaky",
+  "Trophy door",
+  "Main door",
+  "A site by squeaky",
+  "Hut",
+  "Mini corner",
+  "Squeaky room",
+  "Mid yard",
+  "T red",
+  "Outside secret",
+  "T side yard",
+  "Hut roof",
+  "Secret stairs",
+  "Control",
+  "A corner by main",
+  "A site by main",
+  "Lobby",
+  "B back wall",
+  "Admin",
+  "Ramp boxes",
+  "Double doors",
+  "Crane",
+  "Silo",
+  "Hell",
+  "Secret entrance",
+  "Above A site",
+  "A site",
+  "Mini roof",
+  "Vents",
+  "Garage",
+  "Locker room",
+  "Above A site",
+  "Above hut",
+  "Heaven",
+  "Lower ramp",
+  "T side yard",
+  "Silo boxes",
+  "Secret tunnel",
+  "Lobby by hut",
+  "A site by squeaky",
+  "Ramp",
+  "Ramp by control",
+  "Crane",
+  "Above A site",
+  "CT container",
+  "CT yard corner",
+  "Behind CT container",
+  "Decon door",
+  "B site by decon",
+  "Lower ramp",
+  "Catwalk",
+  "Under B window"
+ ],
+ "origins": [
+  "Lobby",
+  "Heaven",
+  "Lobby entrance",
+  "T outside",
+  "Ramp by admin",
+  "Mini",
+  "A site",
+  "T spawn",
+  "Ramp",
+  "A site",
+  "Wall behind silo",
+  "Squeaky room",
+  "Top of A barrels",
+  "Lobby roof",
+  "Silo boxes",
+  "CT yard",
+  "T red",
+  "T spawn",
+  "Ramp boxes",
+  "Admin",
+  "Rafters",
+  "Lower ramp",
+  "Lobby roof",
+  "Lobby roof",
+  "Silo",
+  "Ramp turn",
+  "Trophy",
+  "Control",
+  "Bottom of silo",
+  "Hut roof",
+  "CT yard",
+  "A corner by main",
+  "Ramp",
+  "CT container",
+  "Outside mini",
+  "CT side",
+  "T spawn",
+  "T outside",
+  "Secret stairs",
+  "Lobby roof",
+  "Lobby roof",
+  "Vending",
+  "Rafters",
+  "A site",
+  "A site",
+  "CT yard corner",
+  "Ramp by control",
+  "Catwalk",
+  "Catwalk stairs",
+  "Vents",
+  "CT stairs",
+  "Hut roof",
+  "Rafters",
+  "CT yard",
+  "Ramp turn",
+  "T spawn",
+  "T spawn exit",
+  "Trophy",
+  "Squeaky room",
+  "Mini roof",
+  "Secret",
+  "T spawn",
+  "Secret tunnel",
+  "T outside",
+  "Bottom of ramp",
+  "Trophy",
+  "Lobby",
+  "Lobby by hut",
+  "Trophy",
+  "Secret tunnel",
+  "T spawn",
+  "A site by squeaky",
+  "Wall behind silo",
+  "A site",
+  "Wall behind silo",
+  "Lobby roof",
+  "Decon tunnel",
+  "B window",
+  "Garage",
+  "Between silo and mini",
+  "B back wall",
+  "Lower ramp",
+  "Bottom of ramp",
+  "Lobby roof edge"
+ ],
+ "positions": {
+  "ct-0": {
+   "name": "Rafters",
+   "role": "Holds A from above; the first enemy is usually below by squeaky or main, or coming out of hut."
+  },
+  "ct-3": {
+   "name": "Secret stairs",
+   "role": "Holds the top of secret from the stairs; the first enemy is usually outside around T red."
+  },
+  "ct-6": {
+   "name": "Garage",
+   "role": "Looks out of garage across the yard; the first enemy is usually by the silo boxes or on silo."
+  },
+  "ct-1": {
+   "name": "Admin",
+   "role": "Looks across the top of ramp; the first enemy usually shows in the control doorway."
+  },
+  "ct-7": {
+   "name": "Ramp boxes",
+   "role": "Holds the top of ramp from the boxes; the first enemy usually comes through control."
+  },
+  "ct-10": {
+   "name": "Catwalk",
+   "role": "Looks down on the yard from outside heaven; the first enemy is usually crossing toward secret."
+  },
+  "ct-2": {
+   "name": "By main, watching squeaky",
+   "role": "Holds the main side of A; the first enemy usually comes through squeaky."
+  },
+  "ct-4": {
+   "name": "A site, watching hut",
+   "role": "Holds the hut exit from the far side of A; the first enemy is usually in hut or lobby."
+  },
+  "ct-5": {
+   "name": "Mini, watching outside",
+   "role": "Holds the mini doorway; the first enemy is usually just outside in the yard."
+  },
+  "ct-8": {
+   "name": "A site, watching squeaky",
+   "role": "Holds squeaky from across A; the first enemy is usually in the squeaky doorway or room."
+  },
+  "t-4": {
+   "name": "Outside mini",
+   "role": "Enters mini from the yard; the first enemy is usually in mini or just inside A."
+  },
+  "t-0": {
+   "name": "Hut",
+   "role": "Enters A through hut; the first enemy is usually on site or up in rafters."
+  },
+  "t-2": {
+   "name": "Squeaky door",
+   "role": "Enters A through squeaky; the first enemy is usually on site near main."
+  },
+  "t-10": {
+   "name": "Squeaky room",
+   "role": "Looks from the squeaky room into A; the first enemy is usually on site near main."
+  },
+  "t-3": {
+   "name": "A site by squeaky",
+   "role": "Already inside A by main; the first enemy is usually on site or up in heaven and rafters."
+  },
+  "t-5": {
+   "name": "Past T red, facing CT yard",
+   "role": "Crosses the yard toward secret; the first enemy is usually in CT yard or up on catwalk."
+  },
+  "t-6": {
+   "name": "Hut exit, watching main",
+   "role": "Steps out of hut onto A; the first enemy is usually on site toward main."
+  },
+  "t-9": {
+   "name": "Trophy",
+   "role": "Looks through control toward ramp; the first enemy is usually by the ramp boxes."
+  },
+  "t-1": {
+   "name": "Control",
+   "role": "Pushes from control onto ramp; the first enemy is usually at the top of ramp or in admin."
+  },
+  "t-7": {
+   "name": "Behind T red",
+   "role": "Moves up behind T red; the first enemy is usually at the far end of red or by secret."
+  }
+ }
+}
