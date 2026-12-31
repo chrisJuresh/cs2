@@ -1,0 +1,41 @@
+"""Third-person pictures of where to stand, one per lineup: a player on the spot with the grenade in hand, seen from behind and a little above.
+Usage (from F:/cs2-data): python code/stands.py <map>            film every spot -> data/capture/stand_<map>.mkv, stand_<map>_log.json
+                          python code/stands.py <map> cut <site>  write <site>/img/<map>/<id>-stand.webp
+Needs data/capture/<map>_stand.json from render/standcams.mjs. IDS=a,b,c does only those (and CAM=1 or 2 takes the second or third viewpoint)."""
+import sys; sys.path.insert(0,'code')
+import json,os,time,subprocess,io,cs2
+from concurrent.futures import ThreadPoolExecutor
+from PIL import Image
+m=sys.argv[1]; ids=os.environ.get('IDS'); TAG=os.environ.get('TAG') or 'stand_'+m; N=int(os.environ.get('CAM',0))
+def film():
+    from capture import load,team,place,spot,SLOT
+    D=json.load(open(f'data/capture/{m}_stand.json')); c=cs2.attach(); log=[]; p=None
+    L=[(i,l) for i,l in D.items() if l['cams'] and (not ids or i in ids.split(','))]; L.sort(key=lambda x:(x[1]['side'],x[1]['type'],x[1]['at']))
+    side=None
+    for i,l in L:
+        if l['side']!=side:
+            c('firstperson; -duck')
+            if side is None and not os.environ.get('NOLOAD'): load(c,m,l['side'])
+            else: team(c,l['side'])
+            if p is None: p=cs2.record(f'data/capture/{TAG}.mkv'); time.sleep(1.5)
+            c('thirdperson; cam_collision 0; cam_snapto 1'); side=l['side']; duck=False
+        y,el,d,_=l['cams'][min(N,len(l['cams'])-1)]; at=l['at']; turn=(y-l['yaw']+180)%360-180
+        if l['duck']!=duck: c('+duck' if l['duck'] else '-duck'); duck=l['duck']
+        c(f"{SLOT[l['type']]}; cam_idealdist {d}; cam_idealpitch {el-l['pitch']:.2f}; cam_idealyaw {turn:.2f}")
+        bad=any('into world' in x for x in c.ask(f"setpos {at[0]:.2f} {at[1]:.2f} {at[2]+1:.2f}; setang {l['pitch']:.3f} {l['yaw']:.3f} 0; echo OBMARK",pat='OBMARK',limit=1)); cut=time.time()
+        if bad: at=spot(c,l['at']); at and place(c,at,l['pitch'],l['yaw']); cut=time.time()
+        if not at: print('no room to stand',i,flush=True); continue
+        time.sleep(.75); log.append(dict(id=i,cuts=[cut],t=time.time()-.08))
+        if not c.alive: print('connection lost at',i,flush=True); break
+        if len(log)%50==0: print(len(log),'of',len(L),flush=True)
+    c('firstperson; -duck; cam_snapto 0; cam_collision 1; cam_idealpitch 0; cam_idealyaw 0; cam_idealdist 150'); time.sleep(.3)
+    cs2.stop(p); json.dump(log,open(f'data/capture/{TAG}_log.json','w')); print(m,'recorded',len(log),'where-to-stand pictures')
+def cut(out):
+    import sync
+    log=json.load(open(f'data/capture/{TAG}_log.json')); t0=sync.cached(TAG); src=f'data/capture/{TAG}.mkv'; os.makedirs(f'{out}/img/{m}',exist_ok=True)
+    def one(e):
+        raw=subprocess.run(['ffmpeg','-hide_banner','-loglevel','error','-threads','2','-ss',f"{e['t']-t0:.3f}",'-i',src,'-frames:v','1','-vf','scale=1280:720:flags=lanczos','-f','image2pipe','-c:v','png','-'],capture_output=True).stdout
+        f=f"{out}/img/{m}/{e['id']}-stand.webp"; Image.open(io.BytesIO(raw)).convert('RGB').save(f,quality=66,method=6); return os.path.getsize(f)
+    with ThreadPoolExecutor(3) as ex: S=list(ex.map(one,log))
+    print(m,len(S),'pictures, KB avg %.0f'%(sum(S)/len(S)/1024))
+if __name__=='__main__': cut(sys.argv[3]) if len(sys.argv)>2 else film()
