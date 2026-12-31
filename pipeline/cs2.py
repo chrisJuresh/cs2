@@ -56,4 +56,6 @@ def record(path,fps=60,q=19):
     """high-bitrate working recording of the game window; returns the ffmpeg process"""
     return subprocess.Popen(['ffmpeg','-hide_banner','-loglevel','error','-y','-filter_complex',f'gfxcapture=window_exe=cs2.exe:capture_cursor=0:max_framerate={fps},hwdownload,format=bgra,fps={fps}','-c:v','h264_nvenc','-preset','p4','-cq',str(q),'-bf','0','-g',str(fps),path],stdin=subprocess.PIPE,stderr=open(HOME+'ffmpeg.log','a'))
 def stop(p):
-    p.stdin.write(b'q'); p.stdin.flush(); p.wait(20)
+    try: p.stdin.write(b'q'); p.stdin.flush()
+    except OSError: pass          # the game closed first and took the recorder with it: the takes are still logged
+    p.wait(20)
