@@ -1,9 +1,9 @@
 """Join numbers, place names and media into the site's data.js. Usage (from F:/cs2-data): python code/publish.py <site folder>
 A lineup is only published once its picture exists; a clip is linked when the file is there."""
 import json, os, sys, numpy as np
-from lift import lift
+from lift import lift,settle
 OUT=sys.argv[1].rstrip('/\\')+'/'; S=json.load(open('data/site3.json')); OLD=json.load(open('data/old_words.json')); bad=[]; tested=json.load(open('data/capture/results.json')) if os.path.exists('data/capture/results.json') else {}; ALT=json.load(open('data/capture/alts.json')); unsure=0; PICK=json.load(open('data/capture/pos_pick.json')) if os.path.exists('data/capture/pos_pick.json') else {}
-REL=json.load(open('data/capture/release.json')); flat=0
+REL=json.load(open('data/capture/release.json')); flat=moved=0
 TY=dict(smoke='smoke',molotov='molotov',flash='flash',he='HE'); miss=clips=0
 cap=lambda s:s[0].upper()+s[1:]
 for mk,M in S.items():
@@ -20,7 +20,10 @@ for mk,M in S.items():
         v=tested.get(l['id'])
         if v and v.get('alt') is not None: x=ALT[l['id']][v['alt']]; l.update(x['rec']); l['dir']=x['run']['keys'] if x['run'] else None; l['air']=bool(l['dir'] and l['move']=='stand')     # the take used another pro's throw
         # some throws were logged beside a jump that gave them no lift: thrown from the ground, so the page must not say jump
-        rel=ALT[l['id']][v['alt']]['rel'] if v and v.get('alt') is not None else REL[l['id']]
+        x=ALT[l['id']][v['alt']] if v and v.get('alt') is not None else dict(rel=REL[l['id']],run=REL[l['id']]['run']); rel=x['rel']; was=(l['jump'],l['move'])
+        if v and v.get('how'): l.update(v['how'],**({'move':'stand','dir':None} if v['ok'] and not v['start'] and not v['how']['air'] else {}))                                      # thrown this way in the game
+        elif not(v and v['ok']): q=settle(l,x['run'],rel)[0]; l.update({k:q.get(k) for k in('move','jump','dir','air')})
+        moved+=(l['jump'],l['move'])!=was
         if l['jump'] and lift(l)<70 and rel['z0']-l['stand'][2]<88: l['jump']=False; l['air']=False; flat+=1
         if v: l['runup']=v['start']
         l['unsure']=not(v and v['ok']); unsure+=l['unsure']
@@ -55,4 +58,4 @@ r=lambda o:round(o,3) if isinstance(o,float) else {k:r(v) for k,v in o.items()} 
 demos=sum(max(s['demos'] for s in M['sides'].values()) for M in S.values())
 D=dict(maps=S,totals=dict(games=sum(M['games'] for M in S.values()),demos=demos,lineups=sum(len(M['lineups']) for M in S.values()),tested=clips,ingame=True),**({'media':os.environ['MEDIA']} if os.environ.get('MEDIA') else {}))
 js=json.dumps(r(D),ensure_ascii=False,separators=(',',':')); open(OUT+'data.js','w',encoding='utf8',newline='\n').write('window.OPENING_BOOK='+js.replace('<','\\u003c')+';\n')
-print('jump label removed',flat); print('lineups',D['totals']['lineups'],'without picture',miss,'clips',clips,'not confirmed in the game',unsure,'KB',len(js)//1024,'problems',len(bad)); [print(' ',b) for b in bad[:20]]
+print('jump label removed',flat,'movement corrected',moved); print('lineups',D['totals']['lineups'],'without picture',miss,'clips',clips,'not confirmed in the game',unsure,'KB',len(js)//1024,'problems',len(bad)); [print(' ',b) for b in bad[:20]]

@@ -1,5 +1,6 @@
 """Throw every lineup of a map in the real game and record it in one long take, with a time log for cutting.
 Usage (from F:/cs2-data): python code/capture.py <map> [first] [count]   ->  data/capture/<map>.mkv, <map>_log.json"""
+from lift import settle
 import sys; sys.path.insert(0,'code')
 import json, time, math, os, re
 import cs2
@@ -58,10 +59,11 @@ def run_speed(l,V,u):
 def throw(c,l,cam,log,run=None,want=None,again=False):
     """Aim picture from the exact release spot, then (for moving throws) the real run-in, the throw, and the landing camera.
     The game logs each grenade's release point and speed. A take that leaves the pro's release point is dropped, corrected and thrown again."""
+    l,run,want=settle(l,run,want)
     run0=run; cuts=[]; go=lambda s,p,y: (place(c,s,p,y),cuts.append(time.time()))
     c('-attack; -attack2; -jump; -duck; -forward; -back; -left; -right; -sprint; r_drawviewmodel 1; ent_remove_all smokegrenade_projectile; ent_remove_all inferno; ent_remove_all molotov_projectile'); at=spot(c,l['stand'])
     if not at: log.append(dict(id=l['id'],stuck=True)); return
-    c(SLOT[l['type']]); go(at,l['pitch'],l['yaw']); e=dict(id=l['id'],spot=at,cuts=cuts)
+    c(SLOT[l['type']]); go(at,l['pitch'],l['yaw']); e=dict(id=l['id'],spot=at,cuts=cuts,how=dict(move=l['move'],jump=l['jump'],dir=l['dir'],air=bool(l.get('air'))))
     if l['crouch']: c('+duck')
     time.sleep(.85); c(f"setang {l['pitch']:.3f} {l['yaw']:.3f} 0"); e['aim']=time.time(); time.sleep(.45)
     B={'left':['attack'],'right':['attack2'],'both':['attack','attack2']}[l['btn']]; rel='; '.join('-'+b for b in B); start=None

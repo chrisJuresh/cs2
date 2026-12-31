@@ -183,7 +183,7 @@ function lineupHTML(l) {
   return `<nav class="step"><button class="back" data-close>${st.view === 'positions' ? esc(P().name) : st.place ? esc(l.place) : 'All of ' + MAPS[st.map].name}</button>${list.length > 1 && at >= 0 ? `<span><button data-l="${go(-1)}" aria-label="Previous lineup">Previous</button><button data-l="${go(1)}" aria-label="Next lineup">Next</button></span>` : ''}</nav>
   <header class="sh"><h1 tabindex="-1">${icon(l.type)}${esc(l.place)} ${kind}</h1><p>From ${low1(l.from)}</p></header>
   <button class="shot big aim" ${pic('aim')} aria-label="Enlarge the aim picture"><img src="${x.aim}" alt="What you see when you aim this lineup"></button>
-  <p class="cap">Put your crosshair on the mark</p>
+  <div class="cap sight"><p>Put your crosshair on the mark</p>${sightHTML()}</div>
   <ol class="how">${step('stand', l.where || (l.spawn ? 'Spawn on this spot' : 'Stand at ' + l.from), move)}${step('zoom', l.aim || 'Match the picture above', `Pitch ${l.pitch.toFixed(1)}, yaw ${l.yaw.toFixed(1)}`)}${step('', technique(l), `Lands after ${l.fly.toFixed(1)} seconds`)}</ol>
   ${l.unsure ? '<p class="fine">This one missed when it was thrown in the game to test it, so try it in practice first.</p>' : ''}
   ${l.clip ? `<div class="shot big"><video controls muted loop playsinline poster="${x.aim}" src="${clip(l.id)}" aria-label="The throw, recorded in the game"></video></div>` : ''}
@@ -215,6 +215,14 @@ function drawTools() {
   const seg = (o, cur, k, name) => `<div class="seg" role="group" aria-label="${name}">${Object.entries(o).map(([v, n]) => `<button data-${k}="${v}" aria-pressed="${v === cur}">${n}</button>`).join('')}</div>`;
   $('#tools').innerHTML = `${st.id && !flat ? `<div class="seg act"><button data-replay>Replay throw</button></div>` : ''}
   ${flat ? '' : seg({'3d':'3D', top:'Top down'}, st.cam, 'cam', 'Camera')}${M().ov.low != null ? seg({upper:'Upper', lower:'Lower'}, st.level, 'level', 'Floor') : ''}${flat ? '' : '<div class="seg zoom"><button data-zoom="1.35" aria-label="Zoom in">+</button><button data-zoom=".74" aria-label="Zoom out">−</button><button data-reset>Reset</button></div>'}`;
+}
+
+/* ---- the sight on the aim picture: a plain crosshair, or the reticle the game draws while you hold a grenade ---- */
+const sight = () => document.documentElement.dataset.sight === 'reticle' ? 'reticle' : 'cross';
+const sightHTML = () => `<div class="seg" role="group" aria-label="Mark on the aim picture">${[['cross', 'Crosshair'], ['reticle', 'Lineup reticle']].map(([k, n]) => `<button data-sight="${k}" aria-pressed="${sight() === k}">${n}</button>`).join('')}</div>`;
+function setSight(k) {
+  document.documentElement.dataset.sight = k; try { localStorage.setItem('sight', k); } catch {}
+  document.querySelectorAll('[data-sight]:is(button)').forEach(b => b.setAttribute('aria-pressed', b.dataset.sight === k));
 }
 
 /* ---- the map ---- */
@@ -321,7 +329,7 @@ function refind() { history.replaceState(filter(), ''); $('#found').innerHTML = 
 const pic = $('#pic'), about = $('#about');
 function openPic(list, caps, i = 0) {
   const l = st.id && LU(st.id), note = !l ? '' : /stand/i.test(caps[i]) ? l.where : l.aim;
-  pic.innerHTML = `<div class="shot ${/view|up close/i.test(caps[i]) && st.id ? 'aim' : ''}"><img src="${list[i]}" alt="${esc(caps[i])}"></div><div class="bar">${list.length > 1 ? `<div class="seg">${caps.map((c, k) => `<button data-show="${k}" aria-pressed="${k === i}">${esc(c)}</button>`).join('')}</div>` : ''}<p>${esc(note)}</p><button class="btn" data-x>Close</button></div>`;
+  pic.innerHTML = `<div class="shot ${/view|up close/i.test(caps[i]) && st.id ? 'aim' : ''}"><img src="${list[i]}" alt="${esc(caps[i])}"></div><div class="bar">${list.length > 1 ? `<div class="seg">${caps.map((c, k) => `<button data-show="${k}" aria-pressed="${k === i}">${esc(c)}</button>`).join('')}</div>` : ''}<p>${esc(note)}</p>${/view|up close/i.test(caps[i]) && l ? sightHTML() : ''}<button class="btn" data-x>Close</button></div>`;
   pic.list = list; pic.caps = caps; if (!pic.open) pic.showModal(); else pic.querySelector(`[data-show="${i}"]`)?.focus();
 }
 function openAbout() {
@@ -370,6 +378,7 @@ document.addEventListener('click', ev => {
   else if ((e = c('[data-zoom]'))) scene.zoom(+e.dataset.zoom);
   else if (c('[data-reset]')) scene.reset();
   else if ((e = c('[data-theme-to]'))) setTheme(theme() === 'light' ? 'dark' : 'light'), e.textContent = theme() === 'light' ? 'Dusk' : 'Daylight';
+  else if ((e = c('button[data-sight]'))) setSight(e.dataset.sight);
   else if (c('[data-replay]')) scene.replay();
   else if ((e = c('[data-type]'))) { go({type:e.dataset.type}, {push:false, focus:false}); $(`[data-type=${st.type}]`)?.focus({preventScroll:true}); }
   else if (c('[data-spawn]')) { go({spawn:!st.spawn, place:null}); $('[data-spawn]').focus(); }

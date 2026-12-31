@@ -11,7 +11,7 @@ def cut(a):
     raw=subprocess.run(['ffmpeg','-hide_banner','-loglevel','error','-ss',f"{e['aim']+.3-t0:.3f}",'-i',src,'-frames:v','1','-vf','scale=1280:720:flags=lanczos','-f','image2pipe','-c:v','png','-'],capture_output=True).stdout
     Image.open(io.BytesIO(raw)).convert('RGB').save(still,quality=66,method=6)
     if not GOOD.get(i): return i,os.path.getsize(still),0,''
-    s=(e['run']-.7) if e.get('start') else e['rel']-.95; first=(s,min(e['rel']+.85,e['cam']-.03) if e.get('cam') else e.get('off',e['end'])-.02)
+    s=(e['run']-.7) if e.get('start') else e['rel']-.95; s=max([s]+[c+.06 for c in e['cuts'] if s<c<e['rel']]); first=(s,min(e['rel']+.85,e['cam']-.03) if e.get('cam') else e.get('off',e['end'])-.02)
     parts=[first]+([(max(e['cam']+.06,e['land']-.55),e['end']-.05)] if e.get('cam') else [])
     a0=min(p[0] for p in parts); f=''.join(f"[0:v]trim={p[0]-a0:.3f}:{p[1]-a0:.3f},setpts=PTS-STARTPTS,fps=30,scale=854:480:flags=lanczos,setsar=1"+(",drawbox=x=422:y=239:w=10:h=2:color=0x33ff66:t=fill,drawbox=x=426:y=235:w=2:h=10:color=0x33ff66:t=fill" if k==0 else '')+f"[p{k}];" for k,p in enumerate(parts))
     f+=''.join(f'[p{k}]' for k in range(len(parts)))+f'concat=n={len(parts)}:v=1,format=yuv420p[v]'
@@ -23,6 +23,6 @@ if __name__=='__main__':
     tag,m,out=sys.argv[1:4]; w=int(sys.argv[4]) if len(sys.argv)>4 else 5
     log=json.load(open(f'data/capture/{tag}_log.json')); src=f'data/capture/{tag}.mkv'; t0=sync.cached(tag)
     for d in(f'{out}/img/{m}',f'{out}/clips/{m}'): os.makedirs(d,exist_ok=True)
-    best=json.load(open('data/capture/results.json')); good=[e for e in log if best.get(e['id'],{}).get('tag')==tag and best[e['id']]['miss']!=9998 and (e.get('alt')==best[e['id']].get('alt'))]; GOOD.update({e['id']:best[e['id']]['ok'] for e in good})
+    best=json.load(open('data/capture/results.json')); good=[e for e in log if best.get(e['id'],{}).get('tag')==tag and best[e['id']]['miss']!=9998 and (e.get('alt')==best[e['id']].get('alt'))]; good=[e for e in good if not os.environ.get('IDS') or e['id'] in os.environ['IDS'].split(',')]; GOOD.update({e['id']:best[e['id']]['ok'] for e in good})
     with ThreadPoolExecutor(w) as ex: R=list(ex.map(cut,[(e,t0,src,out,m) for e in good]))
     print(len(good),'of',len(log),'cut; picture KB avg %.0f'%(sum(r[1] for r in R)/len(R)/1024),'clip KB avg %.0f'%(sum(r[2] for r in R)/max(1,sum(r[2]>0 for r in R))/1024),'clips',sum(r[2]>0 for r in R)); [print(r[0],r[3]) for r in R if r[3] or (GOOD[r[0]] and not r[2])]

@@ -10,7 +10,7 @@ for f in sorted(glob.glob('data/capture/*_log.json')):
         if e['id'] not in T or 'aim' not in e: continue
         miss=e.get('miss',9999)
         if pop and any(e['aim']-t0-1.5<p<e['end']-t0+1.5 for p in pop): miss=9998                    # a Steam pop-up is on screen
-        o=dict(tag=tag,miss=miss,ok=miss<=LIM[T[e['id']][1]['type']],start=e.get('start'),spot=e['spot'],alt=e.get('alt'))
+        o=dict(tag=tag,miss=miss,ok=miss<=LIM[T[e['id']][1]['type']],start=e.get('start'),spot=e['spot'],alt=e.get('alt'),how=e.get('how'))
         if e['id'] not in best or miss<best[e['id']]['miss']: best[e['id']]=o
 json.dump(best,open('data/capture/results.json','w')); n=collections.Counter((T[i][0],b['ok']) for i,b in best.items())
 for m in dict.fromkeys(k for k,_ in n): print(m,'landed',n[m,True],'missed',n[m,False])
