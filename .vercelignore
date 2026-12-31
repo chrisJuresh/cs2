@@ -2,3 +2,5 @@
 /.claude
 /.gitignore
 /.worktreeinclude
+/tests
+/.github
