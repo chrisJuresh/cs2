@@ -8,7 +8,7 @@ for h in('held1','held2','held3'):
 for M in D.values():
     for l in M['lineups']:
         b=R[l['id']]; how=b.get('how') or {}
-        if not b['ok'] or l['id'] in wait: continue
+        if not b['ok'] or l['id'] in wait or l['id'] in('ancient-ct-m025','ancient-t-s220'): continue          # those two: the pro ran 22 degrees off the aim, known to turn
         why=[]; r=b['miss']/LIM[l['type']]
         def add(p,t):
             why.append((p,t))

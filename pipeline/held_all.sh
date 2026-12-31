@@ -6,5 +6,5 @@ for m in ancient anubis dust2 inferno vertigo; do run ${m}_retry_open0 OPEN=1 RE
 for m in mirage cache nuke overpass train; do run ${m}_retry_held1 RESHOOT=held1 python code/capture.py $m; done
 echo HELD1 DONE
 for m in mirage ancient dust2 inferno nuke anubis overpass cache train vertigo; do run ${m}_retry_held2 RESHOOT=held2 python code/capture.py $m; done
-for m in anubis nuke; do run ${m}_retry_held3 RESHOOT=held3 python code/capture.py $m; done
+for m in mirage nuke cache overpass train anubis; do run ${m}_retry_held3 RESHOOT=held3 python code/capture.py $m; done
 echo HELD DONE
