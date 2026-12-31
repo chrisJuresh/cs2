@@ -36,9 +36,15 @@ def film():
 def cut(out):
     import sync
     log=json.load(open(f'data/capture/{TAG}_log.json')); t0=sync.cached(TAG); src=f'data/capture/{TAG}.mkv'; os.makedirs(f'{out}/img/{m}',exist_ok=True)
+    made=os.path.getmtime(f'data/capture/{TAG}_log.json')
     def one(e):
-        raw=subprocess.run(['ffmpeg','-hide_banner','-loglevel','error','-threads','2','-ss',f"{e['t']-t0:.3f}",'-i',src,'-frames:v','1','-vf','scale=1280:720:flags=lanczos','-f','image2pipe','-c:v','png','-'],capture_output=True).stdout
-        f=f"{out}/img/{m}/{e['id']}-{KIND}.webp"; Image.open(io.BytesIO(raw)).convert('RGB').save(f,quality=66,method=6); return os.path.getsize(f)
+        f=f"{out}/img/{m}/{e['id']}-{KIND}.webp"
+        if os.path.exists(f) and os.path.getmtime(f)>made: return os.path.getsize(f)
+        for back in(0,.1,.25):          # the last spot can sit right at the end of the film
+            raw=subprocess.run(['ffmpeg','-hide_banner','-loglevel','error','-threads','2','-ss',f"{e['t']-t0-back:.3f}",'-i',src,'-frames:v','1','-vf','scale=1280:720:flags=lanczos','-f','image2pipe','-c:v','png','-'],capture_output=True).stdout
+            if raw: break
+        else: print('FAILED',e['id'],flush=True); return 0
+        Image.open(io.BytesIO(raw)).convert('RGB').save(f+'.tmp','WEBP',quality=66,method=6); os.replace(f+'.tmp',f); return os.path.getsize(f)
     with ThreadPoolExecutor(3) as ex: S=list(ex.map(one,log))
-    print(m,len(S),'pictures, KB avg %.0f'%(sum(S)/len(S)/1024))
+    print(m,KIND,sum(x>0 for x in S),'of',len(log),'pictures, KB avg %.0f'%(sum(S)/len(S)/1024))
 if __name__=='__main__': cut(sys.argv[3]) if len(sys.argv)>2 else film()
