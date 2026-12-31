@@ -48,4 +48,6 @@ def cut(out):
         Image.open(io.BytesIO(raw)).convert('RGB').save(f+'.tmp','WEBP',quality=66,method=6); os.replace(f+'.tmp',f); return os.path.getsize(f)
     with ThreadPoolExecutor(3) as ex: S=list(ex.map(one,log))
     print(m,KIND,sum(x>0 for x in S),'of',len(log),'pictures, KB avg %.0f'%(sum(S)/len(S)/1024))
+if __name__=='__main__' and len(sys.argv)<3:
+    while os.path.exists('data/capture/PAUSE'): time.sleep(2)          # another chat has the game: wait here, between maps
 if __name__=='__main__': cut(sys.argv[3]) if len(sys.argv)>2 else film()
