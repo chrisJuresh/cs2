@@ -16,4 +16,5 @@ if __name__=='__main__':
     was=U.GetForegroundWindow()
     if 'launch' in sys.argv:
         cs2.launch(); print('connected',flush=True); time.sleep(20)
+        import subprocess; subprocess.run(['powershell','-NoProfile','-Command',"(Get-Process cs2).PriorityClass='AboveNormal'"])          # fewer hitches while the player uses the PC
     behind(was)
