@@ -1,0 +1,408 @@
+{
+  "positions": {
+    "ct-1": {
+      "name": "Apps balcony room",
+      "role": "Holds the apartments hallway from the room next to the balcony."
+    },
+    "ct-2": {
+      "name": "Arch",
+      "role": "Watches mid from arch and can fall back towards A or CT spawn."
+    },
+    "ct-3": {
+      "name": "Top banana",
+      "role": "Holds the top of banana in front of the B site entrance."
+    },
+    "ct-4": {
+      "name": "B site, CT entrance",
+      "role": "Covers the B site entrance from the road that leads to CT spawn."
+    },
+    "ct-5": {
+      "name": "A short",
+      "role": "Holds A short, watching the top mid corner and the boiler door."
+    },
+    "ct-6": {
+      "name": "Coffins",
+      "role": "Plays on the stacked boxes against the church wall and looks across B site to banana."
+    },
+    "t-1": {
+      "name": "Bottom banana",
+      "role": "Stands at the top of the T ramp steps, ready to peek or throw up banana."
+    },
+    "t-2": {
+      "name": "T ramp",
+      "role": "Waits at the foot of the steps that lead up to banana."
+    },
+    "t-3": {
+      "name": "Second mid",
+      "role": "Waits by the red A sign, ready to walk out into mid or go back to apartments."
+    },
+    "t-4": {
+      "name": "Banana barrels (logs)",
+      "role": "Uses the barrels on the left of banana as cover and watches the way up to B."
+    },
+    "t-5": {
+      "name": "Second mid balcony",
+      "role": "Stands on the small balcony above second mid, next to the apartments side room."
+    },
+    "t-6": {
+      "name": "Apps entrance",
+      "role": "Waits at the T side door of apartments, at the bottom of the stairs."
+    }
+  },
+  "lineups": {
+    "inferno-ct-00": {
+      "name": "Apps balcony room smoke from pit",
+      "where": "Stand in the pit in front of the barrel, facing the stone wall.",
+      "aim": "Aim at the wall directly below the TV antenna, just left of the round wall lamp.",
+      "why": "Blocks the view from the apartments balcony room towards the pit and A site."
+    },
+    "inferno-ct-01": {
+      "name": "A short flash from pit",
+      "where": "Stand in the gap at the left end of the stone pit wall.",
+      "aim": "Aim just above the roof of the blue van, right of the balcony floor.",
+      "why": "Blinds players coming from top mid into A short."
+    },
+    "inferno-ct-02": {
+      "name": "Apps hallway molotov from balcony room",
+      "where": "Stand on the loose tiles beside the crate with the paint tin, facing the hallway.",
+      "aim": "Aim at the floor at the far end of the hallway, just in front of the step before the vase alcove.",
+      "why": "Burns the far end of the hallway, where the apartments stairs meet."
+    },
+    "inferno-ct-03": {
+      "name": "Bottom banana smoke from CT spawn",
+      "where": "Stand at the wooden folding chair by the stone wall, next to the steps.",
+      "aim": "Aim at the bottom of the balcony railing, left of the middle, on the far wall.",
+      "why": "Blocks the bottom of banana early in the round."
+    },
+    "inferno-ct-04": {
+      "name": "Short entrance molotov from A site",
+      "where": "Stand on the grass against the wall corner, beside the low ledge and CASA AUTY crate.",
+      "aim": "Aim at the flower box just above the barrel, left of the end of the near wall.",
+      "why": "Burns the corner where top mid turns into A short."
+    },
+    "inferno-ct-05": {
+      "name": "Apps hallway smoke from balcony room",
+      "where": "Stand on the bare floor beside the crate with the paint tin, facing the hallway.",
+      "aim": "Aim at the blank wall just right of the doorway edge, above and left of the light switch.",
+      "why": "Blocks the far end of the hallway, where the apartments stairs meet."
+    },
+    "inferno-ct-06": {
+      "name": "Apps side room molotov from boiler",
+      "where": "Stand in the boiler doorway under the small tiled roof, facing the stairs.",
+      "aim": "Aim at the open doorway at the top of the stairs, just above the last step.",
+      "why": "Burns the side room off the apartments hallway."
+    },
+    "inferno-ct-07": {
+      "name": "Banana barrels smoke from CT spawn",
+      "where": "Stand at the wooden folding chair by the stone wall, next to the steps.",
+      "aim": "Aim at the right end of the balcony railing on the far wall.",
+      "why": "Blocks lower banana around the barrels early in the round."
+    },
+    "inferno-ct-08": {
+      "name": "Top mid HE from pit",
+      "where": "Stand at the left end of the stone pit wall, just behind the barrel.",
+      "aim": "Aim just right of the flower box under the far window, above the blue van.",
+      "why": "Damages players at the corner between top mid and A short."
+    },
+    "inferno-ct-09": {
+      "name": "Mid molotov from arch",
+      "where": "Stand on the pale kerb next to the right wall, with the lamp and door ahead of you.",
+      "aim": "Aim at the upper part of the reddish brown low wall in the gap right of the stone corner.",
+      "why": "Burns the mid lane just before it reaches top mid."
+    },
+    "inferno-ct-10": {
+      "name": "High mid flash from arch",
+      "where": "Stand on the stone step under the arch, against the wall on the right.",
+      "aim": "Aim at the sky gap where the stone corner meets the tip of the dark roof edge.",
+      "why": "Pops high above mid to blind players pushing up."
+    },
+    "inferno-ct-11": {
+      "name": "Mid smoke from arch",
+      "where": "Stand on the pale kerb next to the right wall, with the lamp and door ahead of you.",
+      "aim": "Aim at the lower part of the reddish brown low wall, just right of the stone corner.",
+      "why": "Blocks the mid lane just before it reaches top mid."
+    },
+    "inferno-ct-12": {
+      "name": "Mid HE from arch",
+      "where": "Stand on the pale kerb next to the right wall, with the lamp and door ahead of you.",
+      "aim": "Aim just above the reddish brown low wall, between the stone corner and the narrow barred window.",
+      "why": "Damages players walking up mid."
+    },
+    "inferno-ct-13": {
+      "name": "B site flash from CT spawn",
+      "where": "Stand on the pale line at the road edge, behind the stone column, facing the red B.",
+      "aim": "Aim just below and right of the small statue, where the orange roof edge ends.",
+      "why": "Blinds players on B site in front of the CT entrance."
+    },
+    "inferno-ct-14": {
+      "name": "Half wall molotov from coffins",
+      "where": "Stand on the stacked tile boxes against the church wall, facing the fountain.",
+      "aim": "Aim at the small leafy bush between the two wooden panels, just above the plank.",
+      "why": "Burns banana around the half wall."
+    },
+    "inferno-ct-15": {
+      "name": "Top banana flash from coffins",
+      "where": "Stand on the stacked tile boxes against the church wall, facing the fountain.",
+      "aim": "Aim at the left tip of the dark roof edge, above the orange tiled roof.",
+      "why": "Pops above top banana to blind players coming towards B."
+    },
+    "inferno-ct-16": {
+      "name": "Half wall smoke from CT spawn",
+      "where": "Stand between the wall and the furniture truck, beside the yellow armchair.",
+      "aim": "Aim at the roof edge left of the tall tree, just right of the taller building.",
+      "why": "Blocks banana around the half wall."
+    },
+    "inferno-ct-17": {
+      "name": "Half wall HE from B entrance",
+      "where": "Stand on the kerb by the left wall, just before the hanging lamp.",
+      "aim": "Aim at the gap right of the brown shutters, just above the end of the shop's tiled awning.",
+      "why": "Damages players around the half wall on banana."
+    },
+    "inferno-ct-18": {
+      "name": "Banana barrels HE from B entrance",
+      "where": "Stand at the edge of the road just below the wall lamp, facing down banana.",
+      "aim": "Aim just below the small balcony, in the gap left of the scaffolded wall corner.",
+      "why": "Damages players around the barrels in lower banana."
+    },
+    "inferno-ct-19": {
+      "name": "Top banana smoke from CT",
+      "where": "Stand on the pale line at the foot of the church wall, facing B site.",
+      "aim": "Aim at the wall just right of the building corner, left of the scaffold pole and 10 sign.",
+      "why": "Blocks the view from top banana into B site."
+    },
+    "inferno-ct-20": {
+      "name": "Top banana molotov from B site",
+      "where": "Stand on the corner of the raised kerb, beside the metal floor plate.",
+      "aim": "Aim at the right edge of the brown shutters, at the low end of the sloping roof edge.",
+      "why": "Burns the B side of the half wall at top banana."
+    },
+    "inferno-ct-21": {
+      "name": "Half wall flash from B entrance",
+      "where": "Stand on the kerb by the left wall, just before the hanging lamp.",
+      "aim": "Aim at the gap right of the brown shutters, just above the end of the shop's tiled awning.",
+      "why": "Blinds players around the half wall on banana."
+    },
+    "inferno-ct-22": {
+      "name": "Half wall smoke from fountain",
+      "where": "Stand at the rim of the fountain, facing the wooden panel with the blue sheet.",
+      "aim": "Aim at the lower right corner of the blue sheet, where it meets the panel's pole.",
+      "why": "Blocks banana around the half wall."
+    },
+    "inferno-ct-23": {
+      "name": "B entrance smoke from CT road",
+      "where": "Stand at the stone base on the corner of the church wall, by the red B arrow.",
+      "aim": "Aim at the stone ledge under the stacked planks, just right of the building corner.",
+      "why": "Blocks the entrance from banana to B site."
+    },
+    "inferno-ct-24": {
+      "name": "Mid smoke from A short",
+      "where": "Stand against the rough stone corner at the edge of the grass, facing the boiler door.",
+      "aim": "Aim at the lower part of the grey wall just right of the slatted garage door.",
+      "why": "Blocks the mid lane just before it reaches top mid."
+    },
+    "inferno-ct-25": {
+      "name": "T apps stairs HE from boiler",
+      "where": "Stand in the boiler doorway under the small tiled roof, facing the stairs.",
+      "aim": "Aim just above the top step, near its left end, at the lowest far beam.",
+      "why": "Damages players on the T side stairs of apartments."
+    },
+    "inferno-t-26": {
+      "name": "Top banana molotov from bottom banana",
+      "where": "Stand at the top of the steps, on the edge between the grass and the paving.",
+      "aim": "Aim at the wall under the far balcony, just left of the drainpipe and above the arch.",
+      "why": "Burns the B side of the half wall at top banana."
+    },
+    "inferno-t-27": {
+      "name": "CT smoke from banana",
+      "where": "Stand against the right wall by the wooden door, just before the half wall with the red B.",
+      "aim": "Aim at the orange roof directly above the tip of the red B arrow.",
+      "why": "Blocks the CT entrance to B site."
+    },
+    "inferno-t-28": {
+      "name": "Half wall flash from bottom banana",
+      "where": "Stand at the end of the grass strip, just before the drain, facing up banana.",
+      "aim": "Aim just below the right end of the far balcony, left of the drainpipe.",
+      "why": "Blinds players around the half wall on banana."
+    },
+    "inferno-t-29": {
+      "name": "Coffins smoke from banana",
+      "where": "Stand next to the barrels, facing the red Maccheroni sign.",
+      "aim": "Aim at the roof tiles just right of the round lamp on the left.",
+      "why": "Blocks the view from coffins at the back of B site."
+    },
+    "inferno-t-30": {
+      "name": "Top mid flash from mid roadworks",
+      "where": "Stand by the left wall, between the metal hatch and the red wheelbarrow.",
+      "aim": "Aim at the left tip of the roof on the tall building with the red A.",
+      "why": "Blinds players at top mid before you walk out."
+    },
+    "inferno-t-31": {
+      "name": "Library side smoke from lower mid",
+      "where": "Stand in the flower bed in the corner, tight against the wall below the barred window.",
+      "aim": "Aim at the roof gutter just below where the cable meets the drainpipe. Very close to the A long one.",
+      "why": "Blocks the view from the library side of A long onto A site."
+    },
+    "inferno-t-32": {
+      "name": "B entrance flash from banana",
+      "where": "Stand at the far end of the barrels, beside the Banana poster.",
+      "aim": "Aim at the top edge of the barrels on the left, below the red Maccheroni sign.",
+      "why": "Pops above the B entrance to blind players on the site."
+    },
+    "inferno-t-33": {
+      "name": "Mid banana smoke from T spawn",
+      "where": "Stand against the wall corner behind the potted bush.",
+      "aim": "Aim at the right end of the upper washing line, just above the small tiled roof.",
+      "why": "Blocks the middle of banana early in the round."
+    },
+    "inferno-t-34": {
+      "name": "Top banana HE from bottom banana",
+      "where": "Stand against the left wall, just before the blue pedestrian sign.",
+      "aim": "Aim just right of the pedestrian sign, under the far balcony and left of the drainpipe.",
+      "why": "Damages players on the B side of the half wall."
+    },
+    "inferno-t-35": {
+      "name": "Lower banana flash from T ramp",
+      "where": "Stand at the foot of the steps, beside the garage door with the tiled roof.",
+      "aim": "Aim just under the roof ledge with the plant pots, to the right of the arch.",
+      "why": "Pops high over lower banana to blind players watching the bottom."
+    },
+    "inferno-t-36": {
+      "name": "Lower banana smoke from lower mid",
+      "where": "Stand at the barrel planter next to the pale door frame.",
+      "aim": "Aim at the right side of the T ramp steps, near the top, left of the garage door.",
+      "why": "Blocks lower banana before the barrels early in the round."
+    },
+    "inferno-t-37": {
+      "name": "CT entrance flash from half wall",
+      "where": "Stand right behind the half wall with the red B, on its B site side.",
+      "aim": "Aim at the lower left corner of the stone tower, just above the scaffolding.",
+      "why": "Blinds players at the CT entrance to B site."
+    },
+    "inferno-t-38": {
+      "name": "B entrance molotov from barrels",
+      "where": "Stand right behind the barrels, next to the hanging lamp.",
+      "aim": "Aim at the top of the antenna in the sky gap right of the stone tower.",
+      "why": "Burns the entrance to B site at the top of banana."
+    },
+    "inferno-t-39": {
+      "name": "Top mid smoke from underpass",
+      "where": "Stand in the open hole of the underpass, below the red wheelbarrow.",
+      "aim": "Aim at the inner roof corner, just below where the cable crosses the roof edge.",
+      "why": "Blocks the view from arch down to top mid."
+    },
+    "inferno-t-40": {
+      "name": "Boiler stairs molotov from second mid",
+      "where": "Stand in the middle of the street, just past the chalkboard on the left.",
+      "aim": "Aim just right of the left traffic cone, at the top of the far steps.",
+      "why": "Burns the apartments hallway at the top of the boiler stairs."
+    },
+    "inferno-t-41": {
+      "name": "Quad molotov from mid",
+      "where": "Stand against the left wall at the near end of the slatted garage door.",
+      "aim": "Aim at the wall between the right stone arch and the pale building corner, above the ledge.",
+      "why": "Burns quad, the corner at the start of A short."
+    },
+    "inferno-t-42": {
+      "name": "Short corner flash from mid",
+      "where": "Stand against the left wall, just past the blue sign with the arrows.",
+      "aim": "Aim just under the tiled roof edge, left of the pale building corner.",
+      "why": "Blinds players at the corner between top mid and A short."
+    },
+    "inferno-t-43": {
+      "name": "Top mid smoke from red A sign",
+      "where": "Stand on the paving beside the red bins, under the red A.",
+      "aim": "Aim at the far wall below the narrow window, just right of the near building corner.",
+      "why": "Blocks the view across top mid towards arch."
+    },
+    "inferno-t-44": {
+      "name": "Arch smoke from mid",
+      "where": "Stand between the wooden door and the low stone block, facing the roadworks.",
+      "aim": "Aim at the roof gutter where the cable meets it, left of the drainpipe.",
+      "why": "Blocks the passage between arch and CT spawn."
+    },
+    "inferno-t-45": {
+      "name": "Second mid flash from lower steps",
+      "where": "Stand at the foot of the wide steps, near the shop window on the left.",
+      "aim": "Aim at the left end of the far roof balcony, next to the brown shutter.",
+      "why": "Pops above second mid to blind players watching the street."
+    },
+    "inferno-t-46": {
+      "name": "Top mid flash from second mid",
+      "where": "Stand by the left wall, at the end of the slatted shutter.",
+      "aim": "Aim at the right tip of the far roof, just left of the near building.",
+      "why": "Pops high above top mid to blind players holding it."
+    },
+    "inferno-t-47": {
+      "name": "A long smoke from lower mid",
+      "where": "Stand in the flower bed in the corner, tight against the wall below the barred window.",
+      "aim": "Aim at the outer edge of the roof gutter, just below where the cable meets the drainpipe.",
+      "why": "Blocks the view from A long onto A site."
+    },
+    "inferno-t-48": {
+      "name": "B entrance HE from lower banana",
+      "where": "Stand just past the wall corner on the left, before the barrels.",
+      "aim": "Aim at the left end of the small tiled roof, left of the wall lamp and drainpipe.",
+      "why": "Damages players at the entrance to B site."
+    },
+    "inferno-t-49": {
+      "name": "Top banana corner molotov from low banana",
+      "where": "Stand just past the wall corner on the left, before the barrels.",
+      "aim": "Aim at the small tiled roof just above and left of the wall lamp.",
+      "why": "Burns the right-hand corner at the top of banana."
+    },
+    "inferno-t-50": {
+      "name": "Arch corner smoke from second mid",
+      "where": "Stand in the corner by the metal barrier, next to the traffic cone.",
+      "aim": "Aim at the sky between the two arms of the TV antenna, level with their left tips.",
+      "why": "Blocks the corner where top mid turns towards arch."
+    },
+    "inferno-t-51": {
+      "name": "Boiler stairs flash from second mid",
+      "where": "Stand below the wide steps, close to the shop window on the left.",
+      "aim": "Aim at the left traffic cone at the top of the steps.",
+      "why": "Blinds players at the top of the boiler stairs in apartments."
+    },
+    "inferno-t-52": {
+      "name": "A site flash from apps",
+      "where": "Stand on the tiled floor at the edge of the balcony room, beside the thick wall.",
+      "aim": "Aim at the narrow gap between the walls, just above the wooden AUTY crate.",
+      "why": "Pops above A site to blind players before you leave apartments."
+    },
+    "inferno-t-53": {
+      "name": "A long smoke from mid roadworks",
+      "where": "Stand against the right wall by the drainpipe, just past the low stone block.",
+      "aim": "Aim at the bulb under the round street lamp.",
+      "why": "Blocks the view from A long onto A site."
+    },
+    "inferno-t-54": {
+      "name": "Boiler HE from T apps stairs",
+      "where": "Stand on the landing near the wooden door, facing up the stairs.",
+      "aim": "Aim just above the top step, near its left end.",
+      "why": "Damages players at the bottom of the boiler stairs."
+    },
+    "inferno-t-55": {
+      "name": "Apps hallway flash from T stairs",
+      "where": "Stand on the landing just above the first steps, facing up the stairs.",
+      "aim": "Aim at the top step where it meets the back wall, a little right of the near wall edge.",
+      "why": "Blinds players holding the apartments hallway."
+    },
+    "inferno-t-56": {
+      "name": "Balcony flash from apps hallway",
+      "where": "Crouch by the hallway railing, next to the wooden post.",
+      "aim": "Aim at the left side of the chimney, just below its small openings.",
+      "why": "Blinds players watching the apartments balcony."
+    },
+    "inferno-t-57": {
+      "name": "Top mid smoke from second mid barrier",
+      "where": "Stand in the corner by the metal barrier, next to the traffic cone.",
+      "aim": "Aim at the left tip of the upper arm of the TV antenna.",
+      "why": "Blocks the view from arch down to top mid."
+    },
+    "inferno-t-58": {
+      "name": "A short molotov from mid",
+      "where": "Stand against the right wall beside the stone ledge, facing the garage door.",
+      "aim": "Aim at the wall just right of the garage door frame, about halfway up the door.",
+      "why": "Burns A short, bouncing off the wall on the way."
+    }
+  }
+}

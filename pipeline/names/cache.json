@@ -1,0 +1,330 @@
+{
+ "positions": {
+  "ct-1": {
+   "name": "Bottom highway",
+   "role": "Holds the mid end of highway by the cable spool and watches mid."
+  },
+  "ct-2": {
+   "name": "B site crates",
+   "role": "Anchors B site from behind the shell crates and watches the B main entrance."
+  },
+  "ct-3": {
+   "name": "Quad",
+   "role": "Plays behind the tarp-covered crate at the back of A site."
+  },
+  "ct-4": {
+   "name": "Tree room",
+   "role": "Holds the tree room doorway into B site and can fall back toward CT."
+  },
+  "ct-5": {
+   "name": "A site corner",
+   "role": "Plays the wall corner where the truck lane opens onto A site."
+  },
+  "ct-6": {
+   "name": "Top highway",
+   "role": "Stands by the electrical box where highway meets A site, able to help mid or A."
+  },
+  "t-1": {
+   "name": "Outside garage",
+   "role": "Waits by the garage side door with access to mid, A main and A long."
+  },
+  "t-2": {
+   "name": "A stairs",
+   "role": "Stands at the top of the stairs leading into A main."
+  },
+  "t-3": {
+   "name": "B halls",
+   "role": "Holds the halls outside B main, ready to move toward B site."
+  },
+  "t-4": {
+   "name": "Sunroom",
+   "role": "Waits in the open area beside B halls before moving on B."
+  },
+  "t-5": {
+   "name": "Mid by vents",
+   "role": "Tucks in against the mid wall near vents and looks toward highway."
+  },
+  "t-6": {
+   "name": "Boost corner",
+   "role": "Waits in the corner below boost, next to the stairs up to A main."
+  }
+ },
+ "lineups": {
+  "cache-ct-00": {
+   "name": "Garage smoke from connector",
+   "where": "Stand inside connector, facing the open doorway that leads out to mid.",
+   "aim": "Aim at the road left of the sandbags, just above the left end of the railing and below the garage door.",
+   "why": "Blocks the garage entrance so Ts cannot see into mid through it."
+  },
+  "cache-ct-01": {
+   "name": "Boost molotov from connector exit",
+   "where": "Stand in the corner of the white railings just outside connector in mid.",
+   "aim": "Aim at the green door left of the two garage windows, right of the grey metal shed.",
+   "why": "Burns the boost spot between mid and outside A."
+  },
+  "cache-ct-02": {
+   "name": "Boost corner HE from bottom highway",
+   "where": "Stand on the road at the bottom of highway, facing the cable spool and grey cabinets.",
+   "aim": "Aim at the right edge of the building, just above the top of the grey electrical cabinets.",
+   "why": "Damages Ts grouped outside A next to boost."
+  },
+  "cache-ct-03": {
+   "name": "A main flash from truck lane",
+   "where": "Stand at the end of the low stone wall where the truck lane meets A site.",
+   "aim": "Aim at the upper windows of the far building, just above the right end of the red container.",
+   "why": "Blinds Ts coming out of the A main doorway."
+  },
+  "cache-ct-04": {
+   "name": "A main smoke from truck",
+   "where": "Stand on the road by the front left wheel of the parked green truck.",
+   "aim": "Aim at the open sky left of the tall concrete wall, above the far roof railing.",
+   "why": "Blocks the A main doorway and slows a push onto A site."
+  },
+  "cache-ct-05": {
+   "name": "Garage flash from connector",
+   "where": "Stand inside connector behind the doorway, with the green floor panel on your right.",
+   "aim": "Aim through the doorway at the green windows just above the far garage door.",
+   "why": "Blinds Ts in the garage entrance looking toward mid."
+  },
+  "cache-ct-06": {
+   "name": "Garage HE from highway",
+   "where": "Stand next to the fenced window on highway, across the road from the cable spool.",
+   "aim": "Aim just above the left end of the grey electrical cabinets, against the brick wall behind.",
+   "why": "Damages Ts standing in the garage entrance."
+  },
+  "cache-ct-07": {
+   "name": "Garage molotov from highway",
+   "where": "Stand on the pavement by the highway wall, across the road from the cable spool.",
+   "aim": "Aim just above the left end of the grey electrical cabinets, below the roof railing behind.",
+   "why": "Burns the garage entrance to slow Ts moving into mid."
+  },
+  "cache-ct-08": {
+   "name": "B main smoke from rafters",
+   "where": "Stand on the raised rafters platform above B site, behind the large pipes.",
+   "aim": "Aim at the vertical pipe on the far wall, above and right of the small doorway.",
+   "why": "Blocks B main after bouncing off the far wall."
+  },
+  "cache-ct-09": {
+   "name": "B main flash from tree room",
+   "where": "Stand on the red tiles in tree room, facing the doorway past the wall phones.",
+   "aim": "Aim just inside the left edge of the far opening into B site.",
+   "why": "Blinds Ts moving through B main."
+  },
+  "cache-ct-10": {
+   "name": "B main exit HE from B site",
+   "where": "Stand behind the shell crates on B site, left of the orange bombsite cross.",
+   "aim": "Aim just above the top edge of the wooden shell crate, right of the stacked green ammo boxes.",
+   "why": "Damages Ts coming out of B main onto the site."
+  },
+  "cache-ct-11": {
+   "name": "B main exit smoke from B site",
+   "where": "Stand behind the shell crates on B site, left of the orange bombsite cross.",
+   "aim": "Aim at the top rail of the wooden shell crate, just below the white door frame in the background.",
+   "why": "Blocks the B main exit and slows a push onto B site."
+  },
+  "cache-ct-12": {
+   "name": "B main molotov from B site",
+   "where": "Stand behind the shell crates on B site, left of the orange bombsite cross.",
+   "aim": "Aim at the top edge of the wooden shell crate, directly below the white door frame behind it.",
+   "why": "Burns inside B main to hold back a push."
+  },
+  "cache-ct-13": {
+   "name": "Checkers molotov from B site",
+   "where": "Stand behind the shell crates on B site, left of the orange bombsite cross.",
+   "aim": "Aim at the top rail near the right end of the wooden shell crate, below the white door frame.",
+   "why": "Burns the checkers entrance on the B main side."
+  },
+  "cache-ct-14": {
+   "name": "B halls HE from B site",
+   "where": "Stand on top of the olive metal crate on B site, facing the wall with the row of windows.",
+   "aim": "Aim at the wall just right of the concrete pillar, below the left end of the window row.",
+   "why": "Goes over the wall and damages Ts in B halls next to sunroom."
+  },
+  "cache-ct-15": {
+   "name": "Deep A main smoke from truck lane",
+   "where": "Stand on the right side of the truck lane road, facing A site.",
+   "aim": "Aim at the gap between the stone wall and the green tarp crate, at the foot of the red container.",
+   "why": "Lands inside A main and blocks the way through it."
+  },
+  "cache-ct-16": {
+   "name": "Garage smoke from CT spawn",
+   "where": "Stand on the paved path by the bus stop at CT spawn, between the two dirt beds.",
+   "aim": "Aim at the sky just right of the small bracket on the corner of the left roof.",
+   "why": "Blocks the garage entrance to mid early in the round."
+  },
+  "cache-ct-17": {
+   "name": "B site flash from CT lane",
+   "where": "Stand against the grey wall by the framed notice, facing the broken opening and stairs.",
+   "aim": "Aim at the broken gap in the tiled wall, just right of the red diamond B sign.",
+   "why": "Pops above B site and blinds players on it."
+  },
+  "cache-ct-18": {
+   "name": "Bottom highway flash from A site",
+   "where": "Stand in the dirt strip against the wall at the corner of A site, facing highway.",
+   "aim": "Aim at the lower part of the green wall, just above the pale metal strip lying on the ground.",
+   "why": "Pops high over the mid end of highway and blinds Ts in mid."
+  },
+  "cache-ct-19": {
+   "name": "A main molotov from A site",
+   "where": "Stand against the long concrete wall on A site, level with the orange bombsite cross.",
+   "aim": "Aim just above the stacked green ammo boxes, at the left edge of the red container.",
+   "why": "Burns the A main doorway to slow a push onto A site."
+  },
+  "cache-ct-20": {
+   "name": "B site flash from ticket window",
+   "where": "Crouch by the fallen blue window frame, next to the ticket windows in CT lane.",
+   "aim": "Aim just right of the wall with the framed timetable, at the broken gap in the tiled wall.",
+   "why": "Pops above B site and blinds players on it."
+  },
+  "cache-t-21": {
+   "name": "Catwalk smoke from outside garage",
+   "where": "Stand in the garage side doorway, tight against the edge of the open door.",
+   "aim": "Aim at the small metal roof stairs above the A sign, at the platform railing.",
+   "why": "Covers catwalk, between highway and A site."
+  },
+  "cache-t-22": {
+   "name": "Connector smoke from T spawn",
+   "where": "Stand at the end of the white road stripes, next to the rear corner of the blue trailer.",
+   "aim": "Aim at the wall below the large rooftop letters, above the row of four garage windows.",
+   "why": "Blocks connector so CTs cannot see or walk into mid from it."
+  },
+  "cache-t-23": {
+   "name": "A site flash from A long",
+   "where": "Stand against the meshed wall on the right of A long, facing the building entrance.",
+   "aim": "Aim at the tiled wall left of the green door, just below and right of the wall lamp.",
+   "why": "Pops high above the A main exit and blinds CTs looking up from A site."
+  },
+  "cache-t-24": {
+   "name": "Mid flash over boost from T truck",
+   "where": "Stand on the road at the front bumper of the parked red truck.",
+   "aim": "Aim at the road just right of the rusty barrel by the garage wall, left of the A stairs.",
+   "why": "Pops on the mid side of boost and blinds CTs watching mid."
+  },
+  "cache-t-25": {
+   "name": "Garage front flash from T truck",
+   "where": "Stand in the gap between the red truck roof and the grey metal wall.",
+   "aim": "Aim at the brick wall just above the rusty barrel, below the small barred window.",
+   "why": "Pops high in mid in front of garage and blinds CTs watching it."
+  },
+  "cache-t-26": {
+   "name": "Bottom highway molotov from outside A",
+   "where": "Stand on the road in front of the open garage side door, facing the A stairs.",
+   "aim": "Aim at the top right edge of the rusty barrel by the garage wall.",
+   "why": "Clears the CT position by the cable spool at the bottom of highway."
+  },
+  "cache-t-27": {
+   "name": "Bottom highway HE from outside A",
+   "where": "Stand by the rusty barrel next to the garage wall, facing the A stairs.",
+   "aim": "Aim at the brick just below the left corner of the small barred window, beside the ivy.",
+   "why": "Damages CTs by the cable spool at the bottom of highway."
+  },
+  "cache-t-28": {
+   "name": "Tree room smoke from sunroom",
+   "where": "Stand in the sunroom corner between the razor wire wall and the brown metal units.",
+   "aim": "Aim at the small yellow warning sign on the green door in the far wall.",
+   "why": "Blocks the tree room entrance to B site."
+  },
+  "cache-t-29": {
+   "name": "Deep sandbags molotov from outside A",
+   "where": "Stand in the dirt bed against the low white-topped wall, facing the A stairs.",
+   "aim": "Aim at the small ivy in the corner where the garage wall meets the brick hut.",
+   "why": "Clears the area behind sandbags near connector."
+  },
+  "cache-t-30": {
+   "name": "Sandbags molotov from outside A",
+   "where": "Stand on the corner of the kerb by the dirt bed, facing the A stairs.",
+   "aim": "Aim at the base of the tall climbing plant, just left of the A stairs entrance.",
+   "why": "Clears CTs playing around sandbags in mid."
+  },
+  "cache-t-31": {
+   "name": "A main exit flash from A stairs",
+   "where": "Crouch at the top of the A stairs, against the metal wall on the left.",
+   "aim": "Aim at the ceiling pipes and beams in A main, just left of the edge of the grey wall.",
+   "why": "Pops at the A main exit and blinds CTs watching the doorway."
+  },
+  "cache-t-32": {
+   "name": "A site smoke from A main",
+   "where": "Stand in A main among the scattered green trays, with the green cabinet on your left.",
+   "aim": "Aim at the stacked green crates through the doorway, just right of the door post.",
+   "why": "Blocks the open ground between the red container and catwalk on A site."
+  },
+  "cache-t-33": {
+   "name": "B main flash from B halls entrance",
+   "where": "Stand just inside the B halls entrance, behind the open green door.",
+   "aim": "Aim at the pipes above the rusty wall with the two posters, at the thin rail crossing them.",
+   "why": "Blinds CTs watching B main."
+  },
+  "cache-t-34": {
+   "name": "B main exit smoke from B halls",
+   "where": "Stand in B halls right next to the slatted partition with the torn panels.",
+   "aim": "Aim at the thin pipe just right of the pillar top, under the beam with the square holes.",
+   "why": "Blocks the B main exit where it opens onto B site."
+  },
+  "cache-t-35": {
+   "name": "B main exit flash from B halls",
+   "where": "Stand against the metal fence with the painted mural, beside the large teal pipe.",
+   "aim": "Aim just right of the hanging ceiling light, above the thick teal pipe.",
+   "why": "Pops where B main opens onto B site and blinds CTs there."
+  },
+  "cache-t-36": {
+   "name": "Checkers molotov from B halls",
+   "where": "Stand against the metal fence with the painted mural, beside the large teal pipe.",
+   "aim": "Aim just below the far beam with the square holes, above the hanging ceiling light.",
+   "why": "Clears the checkers entrance on the B main side."
+  },
+  "cache-t-37": {
+   "name": "B site molotov from sunroom",
+   "where": "Stand in the sunroom corner between the razor wire wall and the brown metal units.",
+   "aim": "Aim at the bottom edge of the far window row, right of the green railing.",
+   "why": "Clears CTs around the crates at the back of B site."
+  },
+  "cache-t-38": {
+   "name": "Heaven molotov from B main",
+   "where": "Stand by the pillar at the end of B main, looking onto B site.",
+   "aim": "Aim at the horizontal pipe left of the yellow sign, just right of the small valve.",
+   "why": "Clears CTs playing in heaven above B site."
+  },
+  "cache-t-39": {
+   "name": "High B site flash from sunroom",
+   "where": "Stand in the sunroom corner between the razor wire wall and the brown metal units.",
+   "aim": "Aim at the top right corner of the green door with the yellow warning sign.",
+   "why": "Pops high over the sunroom side of B site and blinds CTs on it."
+  },
+  "cache-t-40": {
+   "name": "B site crates flash from sunroom wall",
+   "where": "Stand on top of the wall with the razor wire, next to the brown metal units.",
+   "aim": "Aim at the wall panels left of the green door, level with its yellow warning sign.",
+   "why": "Pops above the B site crates and blinds CTs behind them."
+  },
+  "cache-t-41": {
+   "name": "Checkers HE from B halls",
+   "where": "Stand in B halls beside the brown crates, facing the long white panels.",
+   "aim": "Aim at the gap left of the white panels, just below the red diamond B sign.",
+   "why": "Damages CTs in the back part of checkers."
+  },
+  "cache-t-42": {
+   "name": "Highway flash from mid",
+   "where": "Stand in the dirt bed against the tiled wall in mid, behind the raised planter.",
+   "aim": "Aim at the sky left of the tall grey building, just above the roof railing behind the wall.",
+   "why": "Pops at the bottom of highway and blinds CTs holding mid."
+  },
+  "cache-t-43": {
+   "name": "Mid flash through garage",
+   "where": "Stand in the T side garage entrance, next to the brick pillar on the left.",
+   "aim": "Aim at the ceiling above the far wall, between the two long beams.",
+   "why": "Pops in mid just outside garage and blinds CTs watching the entrance."
+  },
+  "cache-t-44": {
+   "name": "Highway molotov from mid",
+   "where": "Stand in the dirt bed against the tiled wall in mid, behind the raised planter.",
+   "aim": "Aim at the low wall with the railing left of the tall grey building, just right of the bushes.",
+   "why": "Clears CTs holding highway near mid."
+  },
+  "cache-t-45": {
+   "name": "Mid flash over boost from outside A",
+   "where": "Stand in the narrow gap between the brick garage wall and the open metal door.",
+   "aim": "Aim at the top of the lower wall lamp on the garage wall ahead.",
+   "why": "Pops on the mid side of boost and blinds CTs watching mid."
+  }
+ }
+}

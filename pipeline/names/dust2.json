@@ -1,0 +1,396 @@
+{
+  "positions": {
+    "ct-1": {
+      "name": "Long corner",
+      "role": "Holds the corner by the garage shutter and watches the exit of long doors."
+    },
+    "ct-2": {
+      "name": "B back site",
+      "role": "Plays behind the wrapped pallet on the B site and watches the tunnel exit."
+    },
+    "ct-3": {
+      "name": "Short stairs",
+      "role": "Holds the bottom of the short stairs and watches catwalk around the orange corner."
+    },
+    "ct-4": {
+      "name": "B car",
+      "role": "Plays behind the car in B and watches players come out of the tunnel from the side."
+    },
+    "ct-5": {
+      "name": "A long",
+      "role": "Holds a wide angle on long doors from the far side of the road."
+    },
+    "ct-6": {
+      "name": "Behind B big box",
+      "role": "Uses the big wrapped box as cover and watches the B tunnel exit."
+    },
+    "t-1": {
+      "name": "Upper tunnels entrance",
+      "role": "Waits where the T side path enters upper tunnels, ready to go B or down the stairs."
+    },
+    "t-2": {
+      "name": "Long doors",
+      "role": "Stands at the first pair of long doors and prepares to take A long."
+    },
+    "t-3": {
+      "name": "Top of tunnel stairs",
+      "role": "Plays by the crates above the stairs and watches for players coming up from lower tunnels."
+    },
+    "t-4": {
+      "name": "Upper tunnels back corner",
+      "role": "Holds the far corner of upper tunnels, close to the corridor into B."
+    },
+    "t-5": {
+      "name": "Top mid",
+      "role": "Holds the corner at top mid with options toward catwalk, mid and long."
+    },
+    "t-6": {
+      "name": "Bottom of tunnel stairs",
+      "role": "Waits at the foot of the stairs before moving through lower tunnels to mid."
+    }
+  },
+  "lineups": {
+    "dust2-ct-00": {
+      "name": "Long doors smoke from under A",
+      "where": "Tuck into the corner on the low ground under the white-topped A site wall.",
+      "aim": "Aim at the right end of the rusty tin roof, where it meets the tall white building.",
+      "why": "Smokes the inside of long doors early in the round and slows a push to long."
+    },
+    "dust2-ct-01": {
+      "name": "Long doors molotov from long corner",
+      "where": "Stand on the road at the curb, in front of the TEL. 555 garage shutter.",
+      "aim": "Aim at the gap between the stone arch pillar and the wall corner, a little above the barrel.",
+      "why": "Burns the floor inside long doors and delays players coming through."
+    },
+    "dust2-ct-02": {
+      "name": "Long doors HE from long corner",
+      "where": "Stand on the road at the curb, in front of the TEL. 555 garage shutter.",
+      "aim": "Aim at the left end of the door beam, just under the fan window in the stone arch.",
+      "why": "Damages players grouped inside long doors."
+    },
+    "dust2-ct-03": {
+      "name": "Long doors flash from A long",
+      "where": "Stand on the edge of the red brick pavement, opposite the blue Teleboutique shop.",
+      "aim": "Aim at the open sky just left of the two hanging signs, level with the gap between them.",
+      "why": "Pops high outside long doors and blinds players coming out."
+    },
+    "dust2-ct-04": {
+      "name": "Long corner flash from A end of long",
+      "where": "Stand on the pavement at the corner of the white building, next to the curb.",
+      "aim": "Aim at the top edge of the pharmacy sign, just above the green cross.",
+      "why": "Pops high above long corner and blinds players pushing up long."
+    },
+    "dust2-ct-05": {
+      "name": "Short stairs smoke from A ramp",
+      "where": "Stand on the road below the A site wall, near the wooden crate at the curb.",
+      "aim": "Aim at the orange building just right of the Cyber Club wall, above the lower small window.",
+      "why": "Blocks the top of the short stairs and cuts the view from short into A."
+    },
+    "dust2-ct-06": {
+      "name": "Short flash from A site",
+      "where": "Stand against the low white-topped wall inside A site, beside the big crate.",
+      "aim": "Aim just right of the bottom corner of the lattice balcony, in the sky above the orange tower.",
+      "why": "Pops above short and blinds players coming up toward A."
+    },
+    "dust2-ct-07": {
+      "name": "Catwalk HE from under A boxes",
+      "where": "Stand on the crates under A, tight against the high wall.",
+      "aim": "Aim at the top edge of the brown wall, right beside the corner of the white building.",
+      "why": "Damages players walking along catwalk toward short."
+    },
+    "dust2-ct-08": {
+      "name": "Behind blue molotov from long corner",
+      "where": "Stand on the road a step back from the curb, facing the TEL. 555 garage shutter.",
+      "aim": "Aim at the tan wall just right of the patterned arched window, slightly above the wire.",
+      "why": "Bounces in behind the blue container and clears players hiding there."
+    },
+    "dust2-ct-09": {
+      "name": "B tunnels smoke from B back site",
+      "where": "Stand between the wrapped pallet and the wooden fence, close to the brown wall.",
+      "aim": "Aim just below the top of the tunnel arch, seen above the big wrapped box.",
+      "why": "Fills the corridor from upper tunnels into B and slows the push."
+    },
+    "dust2-ct-10": {
+      "name": "B tunnels molotov from outside B doors",
+      "where": "Stand on the sandy mound outside B doors, near the patch of loose bricks.",
+      "aim": "Aim at the top of the pale wall seen between the open doors, under the curved beam.",
+      "why": "Burns the end of the tunnel corridor and delays an early B push."
+    },
+    "dust2-ct-11": {
+      "name": "B tunnels flash from B window",
+      "where": "Stand on the bricks of the B window ledge, looking out over the site.",
+      "aim": "Aim at the upper left part of the tunnel arch across the site.",
+      "why": "Blinds players in the corridor from upper tunnels into B."
+    },
+    "dust2-ct-12": {
+      "name": "Mid doors HE from CT spawn",
+      "where": "Stand under the wooden roof between the white crates, facing the opening.",
+      "aim": "Aim at the pale wall just past the orange corner, by the top left of the arch frame.",
+      "why": "Damages players crossing or pushing at mid doors in the first seconds."
+    },
+    "dust2-ct-13": {
+      "name": "Upper tunnels HE from B site",
+      "where": "Stand beside the wrapped pallet on the site, next to the wooden fence.",
+      "aim": "Aim at the top left part of the stone frame around the tunnel arch.",
+      "why": "Flies through the B corridor and damages players waiting in upper tunnels."
+    },
+    "dust2-ct-14": {
+      "name": "CT mid smoke from B window",
+      "where": "Stand on the crate at the B window, looking out through the gap in the wall.",
+      "aim": "Aim at the small window on the orange tower, just left of the pale building.",
+      "why": "Smokes the CT side of mid doors and blocks the view through them."
+    },
+    "dust2-ct-15": {
+      "name": "Mid doors flash from wall outside B",
+      "where": "Stand against the orange wall outside B, at the edge of the brick pile.",
+      "aim": "Aim at the narrow gap just left of the pale wall corner, slightly below the red B sign.",
+      "why": "Pops above mid doors and blinds players looking in from mid."
+    },
+    "dust2-ct-16": {
+      "name": "B tunnels flash from back plat",
+      "where": "Stand at the front edge of the platform, left of the low white-topped crate.",
+      "aim": "Aim at the ground just below the tunnel steps, where the paving meets the sand.",
+      "why": "Blinds players in upper tunnels who are about to enter B."
+    },
+    "dust2-ct-17": {
+      "name": "Lower tunnels HE from short stairs",
+      "where": "Stand at the bottom of the short stairs, a few steps from the orange corner.",
+      "aim": "Aim at the far arch across mid, left of the orange corner and just above the low wall.",
+      "why": "Crosses mid and damages players inside lower tunnels."
+    },
+    "dust2-ct-18": {
+      "name": "Catwalk molotov from short",
+      "where": "Stand on the white ledge at short, right at the corner of the white building.",
+      "aim": "Aim at the far shutter with red and yellow graffiti, just left of the orange wall.",
+      "why": "Burns catwalk and slows players coming to short."
+    },
+    "dust2-ct-19": {
+      "name": "Long doors smoke from under A boxes",
+      "where": "Stand against the wall under A, a few steps from the stacked crates.",
+      "aim": "Aim at the roof ledge just above the left shuttered window, under the satellite dish.",
+      "why": "Smokes long doors at the start of the round and slows a push to long."
+    },
+    "dust2-ct-20": {
+      "name": "Catwalk flash from A site pots",
+      "where": "Stand at the low white-topped wall, right next to the two round stone pots.",
+      "aim": "Aim at the corner edge of the white building, at the end of the wire across its wall.",
+      "why": "Blinds players on catwalk moving toward the short stairs."
+    },
+    "dust2-ct-21": {
+      "name": "Short stairs molotov from A ramp",
+      "where": "Stand on the road below the A site wall, just right of the wooden crate.",
+      "aim": "Aim at the orange wall between the end of the white balcony and the small framed window.",
+      "why": "Burns the top of the short stairs and holds players back from A."
+    },
+    "dust2-ct-22": {
+      "name": "Upper tunnels HE from tunnel steps",
+      "where": "Stand on the paving in front of the tunnel steps, near the tall hay crate.",
+      "aim": "Aim at the inner tunnel wall just right of the left arch pillar, above the red sign.",
+      "why": "Bounces through the corridor and damages players in upper tunnels."
+    },
+    "dust2-ct-23": {
+      "name": "Mid doors flash from bricks outside B",
+      "where": "Stand on the sand outside B, just in front of the patch of loose bricks.",
+      "aim": "Aim just left of the pale wall corner, below and left of the red B sign.",
+      "why": "Pops above mid doors and blinds players looking in from mid."
+    },
+    "dust2-ct-24": {
+      "name": "Mid doors smoke from CT spawn",
+      "where": "Stand under the wooden roof between the tall stack of crates and the wrapped box.",
+      "aim": "Aim at the edge of the orange wall, just right of the wooden post, low on the pale wall.",
+      "why": "Smokes mid doors and blocks the view between mid and CT spawn."
+    },
+    "dust2-ct-25": {
+      "name": "Pit entrance flash from A end of long",
+      "where": "Stand on the pavement at the corner of the white building, next to the curb.",
+      "aim": "Aim at the small green awning window just below the tile band on the far crenellated building.",
+      "why": "Flies down long and blinds players near the top of pit."
+    },
+    "dust2-ct-26": {
+      "name": "Upper tunnels HE from front of B site",
+      "where": "Stand in the open on the paved path, a few metres back from the tunnel steps.",
+      "aim": "Aim at the inner tunnel wall just right of the left arch pillar, above the red sign.",
+      "why": "Bounces through the corridor and damages players in upper tunnels."
+    },
+    "dust2-ct-27": {
+      "name": "B tunnel exit flash from B window",
+      "where": "Stand inside the B window gap, between the two rough brick pillars.",
+      "aim": "Aim at the battlements right above the tunnel arch, by the wooden planks.",
+      "why": "Pops in front of the tunnel exit and blinds players entering B."
+    },
+    "dust2-t-28": {
+      "name": "B tunnel exit smoke from upper tunnels",
+      "where": "Stand just inside the upper tunnels entrance, to the right of the square pillar.",
+      "aim": "Aim at the upper right inside edge of the arch above the red B sign.",
+      "why": "Smokes the tunnel exit so players can step into B with less of the site seeing them."
+    },
+    "dust2-t-29": {
+      "name": "B doors smoke from upper tunnels",
+      "where": "Stand in the gap between the entrance wall and the square stone pillar.",
+      "aim": "Aim at the sky gap in the roof between the stone arch and the wall, above the wooden beam.",
+      "why": "Blocks B doors and cuts off the view and rotation through them."
+    },
+    "dust2-t-30": {
+      "name": "Lower tunnels flash from upper tunnels",
+      "where": "Stand next to the square stone pillar at the upper tunnels entrance.",
+      "aim": "Aim at the right edge of the tall metal crate, just above the ledge by the stairs.",
+      "why": "Drops down the stairs and blinds players coming up from lower tunnels."
+    },
+    "dust2-t-31": {
+      "name": "High B flash from upper tunnels",
+      "where": "Stand in the gap between the entrance wall and the square stone pillar.",
+      "aim": "Aim at the top edge of the stone frame above the arch, slightly left of its middle.",
+      "why": "Goes over the roof and pops high above the B side of the tunnel exit."
+    },
+    "dust2-t-32": {
+      "name": "B tunnels flash from tunnel stairs",
+      "where": "Stand near the top of the curved stairs, against the wall with the handrail.",
+      "aim": "Aim at the right edge of the far arch pillar, level with the stone band around it.",
+      "why": "Blinds players in the corridor between upper tunnels and B."
+    },
+    "dust2-t-33": {
+      "name": "B tunnel exit molotov from upper tunnels",
+      "where": "Stand tight in the corner of the wall at the left side of the tunnels entrance.",
+      "aim": "Aim at the right inside edge of the far arch, just below the hanging lamp.",
+      "why": "Burns the ground outside the tunnel exit and clears players holding close."
+    },
+    "dust2-t-34": {
+      "name": "CT spawn smoke from xbox",
+      "where": "Stand in mid behind xbox, tight against the white-topped catwalk wall.",
+      "aim": "Aim at the left part of the dark green cover on xbox, level with the lower tunnels arch.",
+      "why": "Goes through mid doors and blocks the view from CT spawn toward mid and B."
+    },
+    "dust2-t-35": {
+      "name": "B tunnel exit HE from tunnel entrance",
+      "where": "Stand in the narrow entrance passage, close to the right wall.",
+      "aim": "Aim at the sliver of the far arch showing just right of the square stone pillar.",
+      "why": "Damages players holding close to the tunnel exit in B."
+    },
+    "dust2-t-36": {
+      "name": "Xbox smoke from T spawn",
+      "where": "Stand on the white ledge behind the railing, against the wall with the grey box.",
+      "aim": "Aim at the roof edge of the grey building, left of the antenna and the two square vents.",
+      "why": "Lands on xbox early and blocks the view from mid doors up mid."
+    },
+    "dust2-t-37": {
+      "name": "High long doors flash from garage",
+      "where": "Stand at the green corner of the garage, next to the paved square.",
+      "aim": "Aim at the top of the white wall above the blue hotel sign, left of the palm trunk.",
+      "why": "Flies over the wall and pops high past long doors to blind players holding long."
+    },
+    "dust2-t-38": {
+      "name": "A cross smoke from blue",
+      "where": "Stand next to the blue container outside long doors, near its ladder.",
+      "aim": "Aim just above the wall top, beside the corner of the building seen behind the container.",
+      "why": "Blocks the view between the low ground under A and long."
+    },
+    "dust2-t-39": {
+      "name": "Long corner smoke from T spawn",
+      "where": "Stand on the chequered tiles at the end of the low white wall in T spawn.",
+      "aim": "Aim at the left tip of the small rooftop tower, just above the grey building's roof edge.",
+      "why": "Smokes long corner early so players can leave long doors with more cover."
+    },
+    "dust2-t-40": {
+      "name": "A car molotov from long doors",
+      "where": "Stand just outside long doors against the stone arch, next to the barrel.",
+      "aim": "Aim at the left edge of the pale metal door, right of the garage shutter.",
+      "why": "Burns the area by the car at the A end of long and clears players there."
+    },
+    "dust2-t-41": {
+      "name": "Mid doors smoke from T spawn tires",
+      "where": "Stand on top of the stack of tires beside the green and white wall.",
+      "aim": "Aim at the left edge of the bulb inside the hanging lamp.",
+      "why": "Blocks the view through mid doors while players cross mid."
+    },
+    "dust2-t-42": {
+      "name": "Long doors flash from behind the car",
+      "where": "Crouch right behind the parked car outside long doors.",
+      "aim": "Aim at the gap between the two doors, above the roof of the car.",
+      "why": "Flies through both sets of doors and blinds players watching the exit."
+    },
+    "dust2-t-43": {
+      "name": "Second long doors molotov from first doors",
+      "where": "Stand on the tiled floor just inside the first pair of doors.",
+      "aim": "Aim at the top of the gap between the second pair of doors, just below the beam.",
+      "why": "Burns the ground just past the second doors and clears players holding close."
+    },
+    "dust2-t-44": {
+      "name": "Lower tunnels exit flash from stairs",
+      "where": "Stand at the foot of the stairs, beside the wall corner.",
+      "aim": "Aim at the right side of the ceiling arch, on its inner edge against the reed roof.",
+      "why": "Blinds players near the exit from lower tunnels to mid."
+    },
+    "dust2-t-45": {
+      "name": "Short stairs molotov from lower tunnels",
+      "where": "Stand in lower tunnels close to the right wall, a few steps before the exit arch.",
+      "aim": "Aim at the left side of the white building seen through the arch, just right of the orange building.",
+      "why": "Crosses mid and burns the bottom of the short stairs."
+    },
+    "dust2-t-46": {
+      "name": "CT mid molotov from lower tunnels",
+      "where": "Crouch against the right wall of lower tunnels, right at the exit arch.",
+      "aim": "Aim at the sky gap inside the arch, on its left edge above the orange tower roof.",
+      "why": "Goes over mid doors and burns the area just behind them on the CT side."
+    },
+    "dust2-t-47": {
+      "name": "Lower tunnels molotov from stairs",
+      "where": "Stand on the lower part of the curved stairs, near the round stone block.",
+      "aim": "Aim at the plain wall just left of the arch pillar, slightly above the handrail height.",
+      "why": "Bounces into lower tunnels and clears or delays players there."
+    },
+    "dust2-t-48": {
+      "name": "Mid to B smoke from lower tunnels",
+      "where": "Stand at the lower tunnels exit, just behind the right side of the arch.",
+      "aim": "Aim at the orange tower wall just above the pale stone point over the wooden gate.",
+      "why": "Smokes the CT side of mid doors toward B and covers a move through them."
+    },
+    "dust2-t-49": {
+      "name": "B window molotov from big box",
+      "where": "Stand beside the big wrapped box on the side of the low wooden crate.",
+      "aim": "Aim just above the hay on the tall crate stack, between the two tan stone points.",
+      "why": "Goes through to the far side of B window and stops players coming in there."
+    },
+    "dust2-t-50": {
+      "name": "B site flash from upper tunnels",
+      "where": "Stand in upper tunnels in front of the corridor to B, right of the metal crates.",
+      "aim": "Aim at the orange building through the far arch, just above its small square window.",
+      "why": "Flies out of the corridor and blinds players on the back platform side of B."
+    },
+    "dust2-t-51": {
+      "name": "B tunnel exit flash from tunnel entrance",
+      "where": "Stand in the middle of the narrow entrance passage, before the square pillar.",
+      "aim": "Aim at the sliver of the far arch showing just right of the square stone pillar.",
+      "why": "Bounces out of the corridor and blinds players watching the tunnel exit."
+    },
+    "dust2-t-52": {
+      "name": "Catwalk flash from top mid",
+      "where": "Stand at the corner of the green and white wall, just behind the stacked crates.",
+      "aim": "Aim at the roof corner of the far building, just right of the top half of the crates.",
+      "why": "Pops above catwalk and blinds players watching mid from there."
+    },
+    "dust2-t-53": {
+      "name": "Short molotov from catwalk",
+      "where": "Stand in the corner of the orange wall at the start of catwalk's turn to short.",
+      "aim": "Aim at the sill of the narrow left window, above the awning over the graffiti shutter.",
+      "why": "Bounces up to short and burns the area at the top of the stairs."
+    },
+    "dust2-t-54": {
+      "name": "Short flash from lower tunnels",
+      "where": "Stand at the lower tunnels exit, just behind the right side of the arch.",
+      "aim": "Aim at the upper right corner of the orange tower seen through the arch, where its roof meets the sky.",
+      "why": "Pops above the short stairs and blinds players holding catwalk."
+    },
+    "dust2-t-55": {
+      "name": "Under A smoke from short",
+      "where": "Stand at the top of the short stairs between the barred door and the wooden crate.",
+      "aim": "Aim at the far crate stack, just left of the building corner with the Hotel Aurore sign.",
+      "why": "Lands by the boxes under A and blocks the view from there up to short."
+    },
+    "dust2-t-56": {
+      "name": "Lower tunnels molotov from top mid",
+      "where": "Stand against the pale wall at top mid, by the small white hatch.",
+      "aim": "Aim at the gap between the wooden pole and the corner of the brown and white wall.",
+      "why": "Burns the exit of lower tunnels and delays players coming into mid."
+    }
+  }
+}

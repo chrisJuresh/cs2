@@ -1,0 +1,9 @@
+.vercel/
+node_modules/
+__pycache__/
+*.pyc
+.env
+.env.*
+# raw match data and intermediates from the pipeline
+/data/
+/pipeline/data/

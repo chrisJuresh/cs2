@@ -1,0 +1,312 @@
+{
+ "positions": {
+  "ct-1": {
+   "name": "Back of B",
+   "role": "Holds the B site from the back edge, using the concrete pillar as cover."
+  },
+  "ct-2": {
+   "name": "A sandbags",
+   "role": "Plays behind the cement bags in the far corner of A and watches toward the ramp."
+  },
+  "ct-3": {
+   "name": "Mid",
+   "role": "Holds the middle area and watches for attackers coming from the T side."
+  },
+  "ct-4": {
+   "name": "A ramp",
+   "role": "Fights low on the A ramp side to contest the attackers' approach."
+  },
+  "ct-5": {
+   "name": "A side",
+   "role": "Holds the narrow side path next to the A ramp."
+  },
+  "ct-6": {
+   "name": "B platform",
+   "role": "Holds the raised platform by B and supports both the site and mid."
+  },
+  "t-1": {
+   "name": "Bottom of B stairs",
+   "role": "Waits at the foot of the B stairs before moving up to the site."
+  },
+  "t-2": {
+   "name": "Bridge",
+   "role": "Holds the lower area by the wooden crate and throws utility for the A ramp."
+  },
+  "t-3": {
+   "name": "Upper T hall",
+   "role": "Holds the upper corridor on the T side and supports mid."
+  },
+  "t-4": {
+   "name": "B tunnels",
+   "role": "Gathers in the lower tunnel and throws utility before the B stairs push."
+  },
+  "t-5": {
+   "name": "Bottom A ramp",
+   "role": "Holds the bottom of the A ramp from behind the concrete wall."
+  },
+  "t-6": {
+   "name": "Ladder top",
+   "role": "Holds the top of the ladder on the T side and throws utility from there."
+  }
+ },
+ "lineups": {
+  "vertigo-ct-00": {
+   "name": "B stairs smoke from site rail",
+   "where": "Stand on the metal grating by the yellow rail at the edge of B site.",
+   "aim": "Aim just above the door of the grey generator cabinet across the site.",
+   "why": "Blocks the view and the push up the B stairs."
+  },
+  "vertigo-ct-01": {
+   "name": "B stairs molotov",
+   "where": "Stand beside the white container, at the end of the loose wooden board.",
+   "aim": "Aim just above the DANGER fall hazard sign on the wall marked 51.",
+   "why": "Delays attackers coming up the B stairs."
+  },
+  "vertigo-ct-02": {
+   "name": "B stairs flash from site rail",
+   "where": "Stand on the grating behind the yellow rail at the edge of B site.",
+   "aim": "Aim at the sky just right of the top of the container marked 73, below the steel beam.",
+   "why": "Blinds attackers coming up the B stairs."
+  },
+  "vertigo-ct-03": {
+   "name": "B stairs HE",
+   "where": "Stand by the loose wooden board, between the containers and the red tank.",
+   "aim": "Aim between the container edge and the DANGER sign, slightly above the sign.",
+   "why": "Damages attackers grouped on the B stairs early."
+  },
+  "vertigo-ct-04": {
+   "name": "B stairs HE from the ledge",
+   "where": "Stand at the edge of the raised ledge, near the red tanks and orange barrel.",
+   "aim": "Aim just right of the far white container stack, above the nearer red tank.",
+   "why": "Damages attackers on the B stairs."
+  },
+  "vertigo-ct-05": {
+   "name": "B stairs flash over generator",
+   "where": "Stand on the metal grating by the yellow rail at the edge of B site.",
+   "aim": "Aim at the right side of the grey generator cabinet, by the small three-light panel.",
+   "why": "Blinds attackers pushing up the B stairs."
+  },
+  "vertigo-ct-06": {
+   "name": "T side of mid molotov",
+   "where": "Stand in the open just beside the tall wooden crate in mid.",
+   "aim": "Aim through the gap right of the wooden crate, just above the white floor line.",
+   "why": "Slows an early push into mid from the T side."
+  },
+  "vertigo-ct-07": {
+   "name": "Mid flash from CT spawn",
+   "where": "Stand next to the grey cabinet with the construction notice signs.",
+   "aim": "Aim at the gap under the overhead beams, above the round white object on the orange barrier.",
+   "why": "Blinds attackers in mid."
+  },
+  "vertigo-ct-08": {
+   "name": "A ramp flash from elevators",
+   "where": "Start by the mat near the cable spool, facing the doorway next to the red A sign.",
+   "aim": "Aim at the left end of the metal grate above the yellow fence and wooden crate.",
+   "why": "Blinds attackers coming up the A ramp."
+  },
+  "vertigo-ct-09": {
+   "name": "A ramp HE from the crane",
+   "where": "Stand on the base of the yellow crane, next to the stacked concrete slabs.",
+   "aim": "Aim just above the lower crossbar of the yellow crane, right of the ladder.",
+   "why": "Damages attackers on the A ramp."
+  },
+  "vertigo-ct-10": {
+   "name": "A ramp top smoke from sandbags",
+   "where": "Stand against the edge of the rebar block, beside the stacked cement bags.",
+   "aim": "Aim just left of the lowest corner of the red scaffolding on the tall building.",
+   "why": "Blocks the view at the top of the A ramp."
+  },
+  "vertigo-ct-11": {
+   "name": "Scaffolding smoke from A site",
+   "where": "Stand against the wall with the large black number, near the red tanks.",
+   "aim": "Aim just above the top rim of the red tank, right of the yellow crane.",
+   "why": "Blocks the scaffolding side next to the A ramp."
+  },
+  "vertigo-ct-12": {
+   "name": "Bottom ramp smoke from elevators",
+   "where": "Start by the mat near the cable spool, facing the doorway next to the red A sign.",
+   "aim": "Aim at the sky in the doorway, above the metal grate and below the concrete beam.",
+   "why": "Blocks the bottom of the A ramp."
+  },
+  "vertigo-ct-13": {
+   "name": "B site HE from platform",
+   "where": "Stand on the raised platform against the grey panel wall, past the cement bags.",
+   "aim": "Aim just right of the grey wall panel, in the first gap between the metal studs, about halfway up",
+   "why": "Damages attackers on B site, for example during a retake."
+  },
+  "vertigo-ct-14": {
+   "name": "Upper T hall HE from B platform",
+   "where": "Stand on the raised platform by the round brown rolls.",
+   "aim": "Aim at the middle of the tall wooden crate, just right of the stacked planks.",
+   "why": "Damages attackers grouping in the upper T hall early."
+  },
+  "vertigo-ct-15": {
+   "name": "B stairs flash from mid",
+   "where": "Stand against the end of the thin grey wall in mid.",
+   "aim": "Aim at the white container wall, above the 78 plate, near the door latches.",
+   "why": "Blinds attackers on the B stairs."
+  },
+  "vertigo-ct-16": {
+   "name": "A site flash from elevators",
+   "where": "Stand against the edge of the wall, next to the metal door frame.",
+   "aim": "Aim just right of the ceiling unit with two round vents, by the white truss.",
+   "why": "Blinds attackers on A site."
+  },
+  "vertigo-ct-17": {
+   "name": "Bottom ramp smoke, elevator run",
+   "where": "Start facing away from the concrete wall at the back of the elevator hall.",
+   "aim": "Aim through the far doorway, left of the tall wooden crate, in front of the yellow fence.",
+   "why": "Blocks the bottom of the A ramp early."
+  },
+  "vertigo-t-18": {
+   "name": "B stairs flash from tunnels",
+   "where": "Stand by the metal studs next to the top of the short steps.",
+   "aim": "Aim at the metal studs just right of the grey wall box and pipes.",
+   "why": "Blinds defenders watching the B stairs."
+  },
+  "vertigo-t-19": {
+   "name": "B stairs smoke from tunnels",
+   "where": "Start at the foot of the steps, beside the chain link fence.",
+   "aim": "Aim at the studded wall under the brown overhang, above the top of the steps.",
+   "why": "Covers the approach to the B stairs."
+  },
+  "vertigo-t-20": {
+   "name": "B site molotov from stairs",
+   "where": "Stand on the B stairs next to the covered wooden crate.",
+   "aim": "Aim just above the steel beam where it meets the left edge of the tall grey wall.",
+   "why": "Clears a defender from the back of B site."
+  },
+  "vertigo-t-21": {
+   "name": "B platform side smoke from stairs",
+   "where": "Stand under the slanted steel beam, next to the cement bags and leaning pallet.",
+   "aim": "Aim at the sky gap just left of the edge of the curved wooden panel.",
+   "why": "Blocks the view from the platform side of B site."
+  },
+  "vertigo-t-22": {
+   "name": "B stairs top molotov",
+   "where": "Stand at the corner of the block pillar, near the coiled hose.",
+   "aim": "Aim at the lower left end of the orange safety netting, just above the cone.",
+   "why": "Clears a defender at the top of the B stairs."
+  },
+  "vertigo-t-23": {
+   "name": "Back of B molotov from stairs",
+   "where": "Stand by the thin post at the open edge, next to the orange netting rolls.",
+   "aim": "Aim just right of the grey upright, above the dark clamp, against the block wall.",
+   "why": "Clears the far back corner of B site."
+  },
+  "vertigo-t-24": {
+   "name": "Left B site HE from stairs",
+   "where": "Stand at the open edge against the post, left of the wide grey pillar.",
+   "aim": "Aim at the white wall panel, just below its top brown clamp.",
+   "why": "Damages a defender on the left side of B site."
+  },
+  "vertigo-t-25": {
+   "name": "B CT entrance smoke from stairs",
+   "where": "Stand at the open edge against the post, left of the wide grey pillar.",
+   "aim": "Aim at the railing on the overhead platform edge, just above its looped lower end.",
+   "why": "Blocks defenders coming onto B from CT spawn."
+  },
+  "vertigo-t-26": {
+   "name": "B stairs flash, tunnel run",
+   "where": "Start at the top of the short steps, beside the grey wall corner.",
+   "aim": "Aim through the far doorway framed by metal studs, just under its dark top.",
+   "why": "Blinds defenders near the foot of the B stairs."
+  },
+  "vertigo-t-27": {
+   "name": "A ramp smoke from bridge",
+   "where": "Stand beside the metal grating, near the white ledge and railing.",
+   "aim": "Aim just below the top right corner of the tall wooden crate.",
+   "why": "Covers the push up the A ramp."
+  },
+  "vertigo-t-28": {
+   "name": "A ramp flash from bridge",
+   "where": "Stand at the end of the thin white edge beside the metal grating.",
+   "aim": "Aim at the long ceiling air duct, just before it bends.",
+   "why": "Blinds defenders looking down the A ramp."
+  },
+  "vertigo-t-29": {
+   "name": "Upper ramp flash from bridge",
+   "where": "Stand next to the tall wooden crate and crouch.",
+   "aim": "Aim at the white truss above the far doorway up the ramp.",
+   "why": "Blinds defenders at the upper part of the A ramp."
+  },
+  "vertigo-t-30": {
+   "name": "A side molotov from bridge",
+   "where": "Start beside the tall wooden crate, near the broken boards on the floor.",
+   "aim": "Aim at the right part of the white truss over the ramp doorway, below the caged lamp.",
+   "why": "Clears a defender from the side path by the A ramp."
+  },
+  "vertigo-t-31": {
+   "name": "Upper ramp HE from bridge",
+   "where": "Start in the open just left of the tall wooden crate.",
+   "aim": "Aim at the concrete just above the white truss over the ramp doorway.",
+   "why": "Damages defenders at the upper part of the A ramp."
+  },
+  "vertigo-t-32": {
+   "name": "A CT side smoke from ramp",
+   "where": "Stand on the ramp against the grey ledge, below the stacked concrete slabs.",
+   "aim": "Aim at the upright of the far steel frame, just below its top beam.",
+   "why": "Blocks defenders coming onto A from the CT side."
+  },
+  "vertigo-t-33": {
+   "name": "A side HE from bridge",
+   "where": "Start in front of the ramp boards, left of the tall wooden crate.",
+   "aim": "Aim below the right end of the white truss, at the top of the yellow scaffold.",
+   "why": "Damages a defender on the side path by the A ramp."
+  },
+  "vertigo-t-34": {
+   "name": "High mid flash from T spawn",
+   "where": "Stand facing the doorway, beside the metal studs on the right.",
+   "aim": "Aim at the middle of the plain drywall ahead, above and between the grinder and bucket.",
+   "why": "Blinds defenders in mid."
+  },
+  "vertigo-t-35": {
+   "name": "B platform molotov from T hall",
+   "where": "Stand by the two buckets at the end of the lying ladder.",
+   "aim": "Aim into the ceiling opening, at the block wall beside the small patch of sky.",
+   "why": "Clears a defender from the B platform."
+  },
+  "vertigo-t-36": {
+   "name": "Mid flash from ladder room",
+   "where": "Stand in front of the white door.",
+   "aim": "Aim just right of the concrete pillar, about level with its middle.",
+   "why": "Blinds defenders in mid."
+  },
+  "vertigo-t-37": {
+   "name": "A side smoke from T spawn",
+   "where": "Stand on the metal frame platform beside the tall ladder structure.",
+   "aim": "Aim at the yellow crane where it meets the sloping concrete beam.",
+   "why": "Blocks the side path by the A ramp at the start of the round."
+  },
+  "vertigo-t-38": {
+   "name": "Elevators smoke from A ramp",
+   "where": "Start on the ramp boards close to the block wall.",
+   "aim": "Aim at the sky left of the hanging crane cable, above the far steel frame.",
+   "why": "Blocks defenders arriving on A from the elevator side."
+  },
+  "vertigo-t-39": {
+   "name": "CT spawn molotov from mid",
+   "where": "Start by the pipes along the foot of the wall marked 51.",
+   "aim": "Aim at the top of the red post beyond the wooden crate, by the overhead beam.",
+   "why": "Delays defenders rotating through CT spawn."
+  },
+  "vertigo-t-40": {
+   "name": "A sandbags molotov from ramp",
+   "where": "Stand on the ramp boards near the block wall, facing away from the scaffolding.",
+   "aim": "Aim just right of the concrete block on the ledge, where the far beam meets it.",
+   "why": "Clears a defender behind the sandbags on A."
+  },
+  "vertigo-t-41": {
+   "name": "A side corner molotov from ramp",
+   "where": "Stand on the ramp by the cement bags against the grey ledge.",
+   "aim": "Aim at the ledge just above the red banner on the tall building.",
+   "why": "Clears a defender at the upper end of the side path."
+  },
+  "vertigo-t-42": {
+   "name": "Elevator exit smoke from ramp",
+   "where": "Stand on top of the cement bag stack against the block wall.",
+   "aim": "Aim just above the top right corner of the red banner on the tall building.",
+   "why": "Blocks defenders coming out of the elevator side."
+  }
+ }
+}

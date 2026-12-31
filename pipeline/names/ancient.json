@@ -1,0 +1,384 @@
+{
+ "positions": {
+  "ct-1": {
+   "name": "B site, ramp side",
+   "role": "Holds B site and the ramp from behind the leaning stone pillar."
+  },
+  "ct-2": {
+   "name": "Donut mid exit",
+   "role": "Watches mid from the doorway between donut and mid."
+  },
+  "ct-3": {
+   "name": "House",
+   "role": "Holds mid from the house doors and stays close to CT spawn for rotations."
+  },
+  "ct-4": {
+   "name": "Donut, A side",
+   "role": "Guards donut from its A side exit and stays close to A site."
+  },
+  "ct-5": {
+   "name": "Cave entrance",
+   "role": "Plays forward in cave and watches the opening on the T side."
+  },
+  "ct-6": {
+   "name": "Back of cave",
+   "role": "Holds cave from the rear doorway with B site right behind."
+  },
+  "t-1": {
+   "name": "Mid entrance",
+   "role": "Waits in the walkway into mid, ready to throw utility or step out."
+  },
+  "t-2": {
+   "name": "Lower mid",
+   "role": "Takes space in the lower left part of mid behind the wall corner."
+  },
+  "t-3": {
+   "name": "Outside, mid and A split",
+   "role": "Stays on the path outside where the ways to mid and A main split."
+  },
+  "t-4": {
+   "name": "Ruins doors",
+   "role": "Stands in the wooden doorway from ruins to the lower lane in front of B ramp."
+  },
+  "t-5": {
+   "name": "Ruins entrance",
+   "role": "Holds the way from the water into ruins, a step back from the doors."
+  },
+  "t-6": {
+   "name": "A main stairs",
+   "role": "Waits at the bottom of the stairs that lead up into A main."
+  }
+ },
+ "lineups": {
+  "ancient-ct-00": {
+   "name": "Ramp molotov from B alley",
+   "where": "Stand in the alley beside the pale stone wall corner, next to the tall wooden crate.",
+   "aim": "Aim at the paving by the small loose stone at the far end of the left wall's base.",
+   "why": "Burns the ramp below B site and slows a push up it."
+  },
+  "ancient-ct-01": {
+   "name": "Ramp flash from behind B site",
+   "where": "Stand tight against the sloped mossy wall, facing the leaning stone pillar on site.",
+   "aim": "Aim just right of the mossy wall's edge, at the stone wall behind it, above the low block.",
+   "why": "Pops over the top of the ramp to blind players coming up to B site."
+  },
+  "ancient-ct-02": {
+   "name": "Top ramp smoke from back alley",
+   "where": "Stand at the end of the low stone ledge, at the foot of the narrow carved channel.",
+   "aim": "Aim at the pale corner stones low on the mossy wall, just left of the big stone pillar.",
+   "why": "Blocks the view between the top of the ramp and B site."
+  },
+  "ancient-ct-03": {
+   "name": "Lower ramp HE from B site",
+   "where": "Stand behind the leaning stone pillar at the edge of B site.",
+   "aim": "Aim just left of the top left corner of the wall with the blue B sign.",
+   "why": "Damages players at the bottom of the ramp near the ruins doors."
+  },
+  "ancient-ct-04": {
+   "name": "Ruins doors smoke from CT spawn",
+   "where": "Stand beside the broken stone blocks with the drooping plant, at the rear of CT spawn.",
+   "aim": "Aim at the stepped wall in front of the tower's base, just right of the tall banana plant.",
+   "why": "Blocks the doors from ruins toward B ramp early in the round."
+  },
+  "ancient-ct-05": {
+   "name": "Ruins doors flash from B site",
+   "where": "Stand at the paving edge right behind the leaning stone pillar on B site.",
+   "aim": "Aim at the greenery just left of the top left corner of the wall with the blue B sign.",
+   "why": "Blinds players coming through the ruins doors toward the ramp."
+  },
+  "ancient-ct-06": {
+   "name": "T side slope HE from B site",
+   "where": "Stand at the edge of B site against the stone corner, facing the tall wooden crates.",
+   "aim": "Aim at the sky between the tall crates and the ivy wall, just above the low stone wall.",
+   "why": "Damages players on the slope between the lower lane and the path outside cave."
+  },
+  "ancient-ct-07": {
+   "name": "T side upper molotov from B alley",
+   "where": "Stand in the alley beside the stone pillar at the end of the wall, facing B site.",
+   "aim": "Aim at the left edge of the carved roof on the right, just above the trees.",
+   "why": "Burns the path outside cave to slow players heading for cave."
+  },
+  "ancient-ct-08": {
+   "name": "Lower mid flash from house",
+   "where": "Stand inside the house by the left side of the opening to mid, near the yellow flowers.",
+   "aim": "Aim at the top of the ruined stone tower, left of the tall tree.",
+   "why": "Pops high over lower mid to blind players entering from the T side."
+  },
+  "ancient-ct-09": {
+   "name": "Lower mid molotov from house",
+   "where": "Stand at the bottom of the house steps, near the left wall and in line with the doors.",
+   "aim": "Aim at the gap between the left door and the stone doorway behind it, just under the beam.",
+   "why": "Burns the lower left part of mid and delays the T entrance."
+  },
+  "ancient-ct-10": {
+   "name": "Lower mid HE from house",
+   "where": "Stand inside the house just before the opening to mid, between the yellow flowers.",
+   "aim": "Aim at the base of the ruined tower, just left of the plant on the wall.",
+   "why": "Damages players coming into lower mid from the T side."
+  },
+  "ancient-ct-11": {
+   "name": "Mid entrance smoke from CT spawn",
+   "where": "Stand at the rear edge of CT spawn, just in front of the low stone blocks and fern.",
+   "aim": "Aim at the sloped roof straight above the yellow A sign, just left of the leaves on the wall.",
+   "why": "Blocks the T side walkway into mid at the start of the round."
+  },
+  "ancient-ct-12": {
+   "name": "Mid boxes flash from house",
+   "where": "Stand inside the house near the right side of the opening to mid.",
+   "aim": "Aim at the top of the broken wall, just right of the building with the sloped roof.",
+   "why": "Pops over the boxes on the far side of mid and blinds players near them."
+  },
+  "ancient-ct-13": {
+   "name": "Mid entrance HE from mid",
+   "where": "Stand in the upper corner of mid beside the end of the mossy wall.",
+   "aim": "Aim at the gap between the mossy wall and the tree planter, just above the drooping plant.",
+   "why": "Damages players in the T side walkway into mid."
+  },
+  "ancient-ct-14": {
+   "name": "A main smoke from A site",
+   "where": "Stand at the CT edge of A site by the stone wall, near the stacked wooden crates.",
+   "aim": "Aim at the lower leaves of the banana plant at the foot of the tree, above the far wall.",
+   "why": "Blocks the exit from A main onto A site."
+  },
+  "ancient-ct-15": {
+   "name": "Donut mid exit smoke from A side",
+   "where": "Stand in the donut corridor on the A side, just before the low stone step.",
+   "aim": "Aim at the lower part of the far stone wall, just right of the near doorway edge.",
+   "why": "Blocks the doorway between mid and donut."
+  },
+  "ancient-ct-16": {
+   "name": "Top mid HE from house",
+   "where": "Stand against the left wall in the lower room of the house, facing the steps.",
+   "aim": "Aim at the second step from the bottom, in the middle of the staircase.",
+   "why": "Damages players pushing up from mid into the house."
+  },
+  "ancient-ct-17": {
+   "name": "Top mid flash from house",
+   "where": "Crouch at the bottom right of the house steps, close to the right wall.",
+   "aim": "Aim at the stepped ceiling stones, just left of the metal plate on the right door.",
+   "why": "Blinds players at the top of mid right outside the house."
+  },
+  "ancient-ct-18": {
+   "name": "Mid flash from bottom of house steps",
+   "where": "Stand in the lower room of the house, a few steps back from the right end of the steps.",
+   "aim": "Aim at the carved wall seen through the doors, just left of the right door.",
+   "why": "Goes through the house and blinds players in mid."
+  },
+  "ancient-ct-19": {
+   "name": "Mid back wall molotov from house",
+   "where": "Stand in the lower room of the house, a short step back from the staircase.",
+   "aim": "Aim at the top of the low railing left of the arched wooden gate, seen through the doors.",
+   "why": "Burns the ground at the far wall of mid, behind the boxes."
+  },
+  "ancient-ct-20": {
+   "name": "Top ramp smoke from east alley",
+   "where": "Stand tight against the mossy wall behind B site, where it meets the big grey boulder.",
+   "aim": "Aim at the mossy wall right in front of you, just left of the pale stones at its edge.",
+   "why": "Blocks the view between the top of the ramp and B site."
+  },
+  "ancient-ct-21": {
+   "name": "A main smoke from CT side",
+   "where": "Stand on the path from CT spawn to A, against the broken stone blocks and hanging leaves.",
+   "aim": "Aim at the tree above the plant on the far wall, just right of the near wall's edge.",
+   "why": "Blocks the exit from A main onto A site."
+  },
+  "ancient-ct-22": {
+   "name": "Mid entrance molotov from top mid",
+   "where": "Stand on the steps just outside the house, near the left side of the opening.",
+   "aim": "Aim just left of the tree trunk, at the right edge of the ruined tower above the plants.",
+   "why": "Burns the T side walkway into mid and slows the push."
+  },
+  "ancient-ct-23": {
+   "name": "T side upper smoke from cave",
+   "where": "Stand in the rear doorway of cave, under the stone lintel.",
+   "aim": "Aim at the lower left part of the brown board, below the small blue B sign.",
+   "why": "Blocks the view into cave from the path outside it."
+  },
+  "ancient-ct-24": {
+   "name": "T side slope molotov from B alley",
+   "where": "Stand in the middle of the alley toward B site, level with the chains on the right wall.",
+   "aim": "Aim at the end of the alley, at the blue line on the ground just left of the wall corner.",
+   "why": "Burns the slope between the lower lane and the path outside cave."
+  },
+  "ancient-ct-25": {
+   "name": "T side upper molotov from cave",
+   "where": "Stand in the rear doorway of cave, under the stone lintel and close to the wooden board.",
+   "aim": "Aim at the lower right part of the brown board, to the right of the blue B sign.",
+   "why": "Burns the path outside cave to stop players walking in."
+  },
+  "ancient-ct-26": {
+   "name": "Cave flash from B side room",
+   "where": "Stand in the doorway from B site to the side room, against the left stone pillar.",
+   "aim": "Aim at the far wall above the wooden beam of the doorway into cave.",
+   "why": "Blinds players in cave who are close to the rear doorway."
+  },
+  "ancient-ct-27": {
+   "name": "Cave smoke from B side room",
+   "where": "Stand at the step from B site into the side room, against the right stone wall.",
+   "aim": "Aim at the middle of the far doorway into cave, above the loose stones.",
+   "why": "Blocks cave just behind its rear doorway."
+  },
+  "ancient-ct-28": {
+   "name": "Ramp smoke from B site",
+   "where": "Stand on B site between the tall wooden crates and the wooden post at the side room.",
+   "aim": "Aim at the lower part of the mossy wall, just left of the wall with the B sign.",
+   "why": "Blocks the ramp from the lower lane up to B site."
+  },
+  "ancient-ct-29": {
+   "name": "T side upper HE from cave",
+   "where": "Stand in the rear doorway of cave, just under the stone lintel.",
+   "aim": "Aim at the bottom of the stone corner to the right of the brown board.",
+   "why": "Damages players on the path outside cave."
+  },
+  "ancient-t-30": {
+   "name": "Top mid smoke from T spawn",
+   "where": "Stand in the water at T spawn, in line with the gap between the two stone walls.",
+   "aim": "Aim just above the left side of the small tree, right of the railing over the wooden gate.",
+   "why": "Blocks the CT view from the house down into mid."
+  },
+  "ancient-t-31": {
+   "name": "Mid flash from T spawn",
+   "where": "Stand at the left edge of the water against the mossy wall, facing the dirt path.",
+   "aim": "Aim at the carved wall between the stone tower and the tree left of the gate, above the plants.",
+   "why": "Pops high over lower mid and blinds players looking toward the T side."
+  },
+  "ancient-t-32": {
+   "name": "Donut mid exit smoke from T spawn",
+   "where": "Stand at the left edge of the water against the mossy wall, by the small rock.",
+   "aim": "Aim just right of the stone tower's upper corner, at the top of the wall behind the tree.",
+   "why": "Blocks the doorway from donut into mid."
+  },
+  "ancient-t-33": {
+   "name": "Upper mid HE from mid entrance",
+   "where": "Stand beside the blue Plaza B sign at the start of the walkway into mid.",
+   "aim": "Aim at the ferns at the end of the walkway, in the gap between the two walls.",
+   "why": "Damages players near the top of mid early in the round."
+  },
+  "ancient-t-34": {
+   "name": "Mid far corner molotov from outside",
+   "where": "Stand on the path across from the A and B signs, beside the broken stone wall.",
+   "aim": "Aim at the gap right of the B sign wall, where the lowest wooden beam crosses it.",
+   "why": "Burns the far upper corner of mid."
+  },
+  "ancient-t-35": {
+   "name": "Mid flash from mid entrance",
+   "where": "Stand beside the blue Plaza B sign at the start of the walkway into mid.",
+   "aim": "Aim at the treetop in the narrow gap between the walls, below the hanging vines.",
+   "why": "Pops above mid and blinds players watching the T entrance."
+  },
+  "ancient-t-36": {
+   "name": "A site CT smoke from A main",
+   "where": "Stand at the exit of A main, against the right wall by the carved stone pillar.",
+   "aim": "Aim at the small plants above the low wall, in the gap left of the carved pillar.",
+   "why": "Blocks the path from CT spawn onto A site."
+  },
+  "ancient-t-37": {
+   "name": "Cave smoke from T spawn",
+   "where": "Stand in the shallow water at the rear of T spawn, by the rocks and the wooden post.",
+   "aim": "Aim at the top left corner of the stone building, just above the wooden bridge.",
+   "why": "Blocks the opening of cave on the T side."
+  },
+  "ancient-t-38": {
+   "name": "Mid entrance HE from outside",
+   "where": "Stand on the stone edge of the path outside, facing the walkway to mid.",
+   "aim": "Aim at the far wall of the walkway, just under the lower wooden beam.",
+   "why": "Damages defenders who push out through the walkway from mid."
+  },
+  "ancient-t-39": {
+   "name": "Mid molotov from mid entrance",
+   "where": "Stand in the walkway into mid, just past the low wooden barrier.",
+   "aim": "Aim at the ground at the foot of the wall corner where the walkway opens into mid.",
+   "why": "Burns the middle of lower mid and clears close angles."
+  },
+  "ancient-t-40": {
+   "name": "Mid entrance flash from outside",
+   "where": "Stand on the path outside behind the mossy boulder and ferns, facing the walkway to mid.",
+   "aim": "Aim at the trees in the gap just left of the big building's sloped wall top.",
+   "why": "Pops above the walkway and blinds defenders pushing out of mid."
+  },
+  "ancient-t-41": {
+   "name": "A site CT smoke from outside",
+   "where": "Stand in the corner outside A main, tight between the rocks under the big leaves.",
+   "aim": "Aim at the large leaf in front of you, a little below the left end of the slit in it.",
+   "why": "Blocks the CT side of A site near the crates."
+  },
+  "ancient-t-42": {
+   "name": "Cave entrance smoke from T spawn",
+   "where": "Stand at the left edge of the water by the stepped mossy stones and the small rock.",
+   "aim": "Aim at the left edge of the small tree right of the wooden gate, level with the wall top.",
+   "why": "Blocks the path outside cave and the view out of it."
+  },
+  "ancient-t-43": {
+   "name": "T side upper molotov from mid entrance",
+   "where": "Stand against the left wall in the walkway into mid, under the hanging rope.",
+   "aim": "Aim at the right edge of the pyramid building, on the ledge under its sloped roof.",
+   "why": "Burns the path from mid toward cave, above the boxes."
+  },
+  "ancient-t-44": {
+   "name": "Top ramp molotov from ruins",
+   "where": "Stand in ruins against the left wall, a few steps before the wooden doors.",
+   "aim": "Aim at the top left corner of the open right door, just under the ceiling.",
+   "why": "Burns the B site side of the ramp top."
+  },
+  "ancient-t-45": {
+   "name": "T side upper flash from ruins doors",
+   "where": "Stand just outside the ruins doors on the lower lane, next to the carved door frame.",
+   "aim": "Aim at the tree just left of the tall wooden boards, right of the near wall.",
+   "why": "Blinds players who come out of cave onto the upper path."
+  },
+  "ancient-t-46": {
+   "name": "B site cave side molotov from ruins",
+   "where": "Stand in the ruins doorway, close to the left door.",
+   "aim": "Aim at the left leaves of the plant on top of the wall, above and left of the B sign.",
+   "why": "Burns the edge of B site by the side room that leads to cave."
+  },
+  "ancient-t-47": {
+   "name": "Top ramp flash from ruins",
+   "where": "Stand on top of the teal-topped crate in the middle of ruins, facing the doors.",
+   "aim": "Aim through the open doors at the wall just right of the blue B sign.",
+   "why": "Pops over the top of the ramp and blinds players holding it from B site."
+  },
+  "ancient-t-48": {
+   "name": "B alley smoke from ruins doors",
+   "where": "Stand in the ruins doorway, close to the left door.",
+   "aim": "Aim at the sky at the upper left leaf tip of the plant on the wall, above the B sign.",
+   "why": "Blocks the alley that CTs use to reach B site."
+  },
+  "ancient-t-49": {
+   "name": "B site flash from ruins doors",
+   "where": "Stand on the lower lane just past the ruins doors, by the edge of the right door.",
+   "aim": "Aim at the middle of the blue Plaza B sign on the wall ahead.",
+   "why": "Pops high over B site and blinds the players on it."
+  },
+  "ancient-t-50": {
+   "name": "Lower lane flash from ruins entrance",
+   "where": "Stand at the ruins entrance, right beside the blue B arrow sign.",
+   "aim": "Aim at the gap right of the ivy wall, at the left edge of the building with the railing.",
+   "why": "Pops above the lane past the ruins doors and blinds players watching them."
+  },
+  "ancient-t-51": {
+   "name": "B side room smoke from water",
+   "where": "Stand on the rubble below the ruins entrance, against the wooden post of the B sign.",
+   "aim": "Aim at the left side of the big fern on top of the wall, right of the tree trunk.",
+   "why": "Blocks the side room between cave and B site."
+  },
+  "ancient-t-52": {
+   "name": "Donut A exit smoke from outside",
+   "where": "Stand in the corner outside A main, tight between the rocks under the big leaves.",
+   "aim": "Aim at the large leaf in front of you, right below the left end of the slit in it.",
+   "why": "Blocks the way from donut onto A site."
+  },
+  "ancient-t-53": {
+   "name": "A site flash from A main",
+   "where": "Stand in A main facing the opening to A site, left of the round carved stone.",
+   "aim": "Aim at the base of the tree, just left of the right side of the opening.",
+   "why": "Blinds players on the far side of A site."
+  },
+  "ancient-t-54": {
+   "name": "A main exit flash from A main",
+   "where": "Crouch in the A main hallway beside the right wall, just before the low step.",
+   "aim": "Aim at the top of the far doorway, just left of the right wall's edge.",
+   "why": "Blinds players close to the A main exit."
+  }
+ }
+}

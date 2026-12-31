@@ -1,0 +1,432 @@
+{
+  "positions": {
+    "ct-1": {
+      "name": "Ticket booth",
+      "role": "Holds A site from the ticket booth cover on the CT side."
+    },
+    "ct-2": {
+      "name": "Jungle",
+      "role": "Holds the A end of connector and helps cover A site."
+    },
+    "ct-3": {
+      "name": "Van",
+      "role": "Holds B site from the van corner and watches the apartments exit."
+    },
+    "ct-4": {
+      "name": "B short",
+      "role": "Holds B short and watches the catwalk approach from mid."
+    },
+    "ct-5": {
+      "name": "Palace balcony",
+      "role": "Plays the corner of the wooden balcony outside palace, above A site."
+    },
+    "ct-6": {
+      "name": "Catwalk",
+      "role": "Watches mid and top mid from the B end of catwalk."
+    },
+    "t-1": {
+      "name": "Underpass",
+      "role": "Waits at the bottom of the underpass stairs, ready to move into mid or B short."
+    },
+    "t-2": {
+      "name": "Side alley",
+      "role": "Waits in the alley that leads up to top mid."
+    },
+    "t-3": {
+      "name": "Palace",
+      "role": "Waits inside palace before stepping out onto the A balcony."
+    },
+    "t-4": {
+      "name": "Top mid",
+      "role": "Holds behind the cart and boxes at top mid and watches down mid."
+    },
+    "t-5": {
+      "name": "T spawn alley",
+      "role": "Waits in the lower alley between T spawn and A ramp."
+    },
+    "t-6": {
+      "name": "Bottom of A ramp",
+      "role": "Waits by the archway below the A ramp stairs before an A hit."
+    }
+  },
+  "lineups": {
+    "mirage-ct-00": {
+      "name": "A ramp smoke from ticket booth",
+      "where": "Stand beside the strapped stack of metal pipes, on its open side.",
+      "aim": "Aim at the top of the far wall, just above the tall strapped crate and left of the tan tower.",
+      "why": "Blocks the view between A ramp and A site."
+    },
+    "mirage-ct-01": {
+      "name": "A ramp molotov from ticket booth",
+      "where": "Stand on the steps between the metal pipe stack and the strapped crates.",
+      "aim": "Aim just above the right side of the tall strapped crate, right of the antenna and left of the tan tower.",
+      "why": "Burns A ramp and delays players coming up it."
+    },
+    "mirage-ct-02": {
+      "name": "High mid flash from ticket, castle aim",
+      "where": "Stand between the metal pipe stack and the wooden crate with the plank top.",
+      "aim": "Aim at the castle style wall below its battlements, just right of the near brick wall edge.",
+      "why": "Pops high above the rooftops between A site and mid."
+    },
+    "mirage-ct-03": {
+      "name": "Palace smoke from market door",
+      "where": "Stand tucked into the wall corner at the end of the CT lane, outside market.",
+      "aim": "Aim at the lower right corner of the right lattice window on the building above the scaffolding.",
+      "why": "Blocks the palace doorway that leads onto the A balcony."
+    },
+    "mirage-ct-04": {
+      "name": "A ramp HE from A site",
+      "where": "Stand on the red bomb target painted on A site.",
+      "aim": "Aim at the planks on top of the yellow canister crate, at the left edge of the pipes.",
+      "why": "Damages players on the lower part of A ramp."
+    },
+    "mirage-ct-05": {
+      "name": "A ramp flash from ticket booth",
+      "where": "Stand at the end of the metal pipe stack, next to the brick wall corner.",
+      "aim": "Aim at the lower half of the tall strapped crate, just right of the brick wall edge.",
+      "why": "Blinds players at the top of A ramp."
+    },
+    "mirage-ct-06": {
+      "name": "Connector HE from on top of ticket",
+      "where": "Stand on top of the ticket booth, against the tan wall.",
+      "aim": "Aim just right of the palm on the left wall, at the brick wall above the connector arch.",
+      "why": "Damages players at the A end of connector."
+    },
+    "mirage-ct-07": {
+      "name": "Bottom mid smoke from jungle",
+      "where": "Stand against the brick wall, just left of the connector arch on the A side.",
+      "aim": "Aim at the top of the wall seen through the far connector arch, left of the arch centre.",
+      "why": "Blocks the view into connector from mid."
+    },
+    "mirage-ct-08": {
+      "name": "Bottom mid flash from A site",
+      "where": "Stand between the brick wall corner and the tall strapped crate on A site.",
+      "aim": "Aim at the bricks touching the upper left edge of the connector arch.",
+      "why": "Pops above bottom mid, near the connector entrance."
+    },
+    "mirage-ct-09": {
+      "name": "Top mid molotov from window",
+      "where": "Stand against the back wall of the window room, facing the window opening.",
+      "aim": "Aim at the thin pipe along the top edge of the window opening, just left of its centre.",
+      "why": "Burns the top mid boxes area."
+    },
+    "mirage-ct-10": {
+      "name": "Window HE from behind the workbench",
+      "where": "Stand against the right wall, at the far end of the wooden workbench.",
+      "aim": "Aim at the edge of the wood ceiling above the concrete beam, close to the right wall.",
+      "why": "Damages players who are inside window."
+    },
+    "mirage-ct-11": {
+      "name": "Catwalk HE from window",
+      "where": "Stand at the window opening, near the loose boards on its right side.",
+      "aim": "Aim at the base of the catwalk wall, where it meets the cobbles left of the mid steps.",
+      "why": "Damages players moving from top mid onto catwalk."
+    },
+    "mirage-ct-12": {
+      "name": "Palace molotov from stairs",
+      "where": "Stand near the top of the A site stairs, against the brick wall.",
+      "aim": "Aim at the top of the palace doorway, seen under the wooden balcony frame.",
+      "why": "Burns the palace doorway and delays players coming onto the balcony."
+    },
+    "mirage-ct-13": {
+      "name": "B apartments smoke from van",
+      "where": "Stand by the low wall with the black graffiti, across from the red hand truck.",
+      "aim": "Aim just above the ledge, between the two arched windows seen through the blue doorway.",
+      "why": "Blocks the view out of B apartments toward the site."
+    },
+    "mirage-ct-14": {
+      "name": "Back apartments molotov from B site",
+      "where": "Stand at the edge of the tiled site floor, left of the slatted wooden crate.",
+      "aim": "Aim at the left edge of the small barred window at the far end of the blue wall.",
+      "why": "Burns the back part of B apartments and slows a push."
+    },
+    "mirage-ct-15": {
+      "name": "Back apartments HE from van",
+      "where": "Stand against the low wall by the loose cinder block, across from the hand truck.",
+      "aim": "Aim through the blue doorway, just above the inner door frame at the back of the hall.",
+      "why": "Damages players deep inside B apartments."
+    },
+    "mirage-ct-16": {
+      "name": "Back apartments flash from van",
+      "where": "Stand next to the loose cinder block on the low wall, facing the blue doorway.",
+      "aim": "Aim through the blue doorway, at the top edge of the inner door frame.",
+      "why": "Blinds players deep inside B apartments."
+    },
+    "mirage-ct-17": {
+      "name": "Front apartments molotov from B site",
+      "where": "Stand on the tiled site floor, between the dark crates and the slatted wooden crate.",
+      "aim": "Aim at the left frame of the open window in the blue wall, just left of the white brick pillar.",
+      "why": "Burns the apartments room closest to B site."
+    },
+    "mirage-ct-18": {
+      "name": "Apartments exit flash from market side",
+      "where": "Stand against the brick wall by the opening on the market side of B.",
+      "aim": "Aim at the green awning above the white brick wall, below and right of the roof antenna.",
+      "why": "Blinds players coming out of B apartments."
+    },
+    "mirage-ct-19": {
+      "name": "Back apartments smoke from van ledge",
+      "where": "Stand on the low wall next to the palm tree, facing the blue doorway.",
+      "aim": "Aim at the blue wall, just left of the doorway frame.",
+      "why": "Smokes the back part of B apartments."
+    },
+    "mirage-ct-20": {
+      "name": "Connector smoke from B short",
+      "where": "Stand against the brick wall, close to the grey drain pipe.",
+      "aim": "Aim at the wall between the shuttered window and the pallet of bricks, above the red A.",
+      "why": "Blocks the connector entrance from mid."
+    },
+    "mirage-ct-21": {
+      "name": "Window HE lob from the back room",
+      "where": "Stand in the back room by the boarded wall, next to the wooden sawhorse.",
+      "aim": "Aim at the floor tiles just right of the inner wall corner, beyond the sawhorse.",
+      "why": "Damages players at the window opening."
+    },
+    "mirage-ct-22": {
+      "name": "Underpass molotov from B short",
+      "where": "Stand on the rubble in the corner, against the low ledge on the left.",
+      "aim": "Aim just above the B sign, at the top rail of the fence at the end of the path.",
+      "why": "Burns the underpass stairs on the mid side."
+    },
+    "mirage-ct-23": {
+      "name": "Mid flash from B short",
+      "where": "Stand by the grey drain pipe, at the end of the low ledge.",
+      "aim": "Aim just right of the palm trunk, above the pallet of bricks.",
+      "why": "Blinds players in mid."
+    },
+    "mirage-ct-24": {
+      "name": "High catwalk flash from B short",
+      "where": "Stand on the cobbles to the right of the doorway with the wall lamp above it.",
+      "aim": "Aim at the sky just left of the roof corner with the wooden sticks poking out.",
+      "why": "Pops high above catwalk."
+    },
+    "mirage-ct-25": {
+      "name": "Catwalk smoke from B short",
+      "where": "Stand by the drain pipe where the low ledge ends, facing the pallet of bricks.",
+      "aim": "Aim at the top left of the flower pot, in the gap left of the pallet of bricks.",
+      "why": "Blocks the view along catwalk toward B short."
+    },
+    "mirage-ct-26": {
+      "name": "Mid HE from B short",
+      "where": "Stand tight against the end of the low ledge, facing the pallet of bricks.",
+      "aim": "Aim at the wall left of the shuttered window, in the gap left of the pallet of bricks.",
+      "why": "Damages players in the middle of mid."
+    },
+    "mirage-ct-27": {
+      "name": "Palace smoke from window room door",
+      "where": "Stand in the doorway where the broken tile floor meets the cobbles outside.",
+      "aim": "Aim at the underside of the stone arch, just right of the hanging red cloth.",
+      "why": "Blocks the palace doorway that leads onto the A balcony."
+    },
+    "mirage-ct-28": {
+      "name": "High mid flash from ticket, wall aim",
+      "where": "Stand between the metal pipe stack and the wooden crate with the plank top.",
+      "aim": "Aim at the near brick wall, just left of its edge and level with the castle battlements.",
+      "why": "Pops high above the rooftops on the A side of mid."
+    },
+    "mirage-ct-29": {
+      "name": "Mid flash over connector from A site",
+      "where": "Stand next to the brick wall corner, left of the tall strapped crate.",
+      "aim": "Aim at the top of the wooden boards, just right of the connector arch.",
+      "why": "Pops above the A side of mid, near connector."
+    },
+    "mirage-ct-30": {
+      "name": "Connector HE from A site",
+      "where": "Stand against the brick wall corner at the foot of the steps, facing connector.",
+      "aim": "Aim at the small stone block on the brick wall, directly above the connector arch.",
+      "why": "Damages players at the A end of connector."
+    },
+    "mirage-ct-31": {
+      "name": "Top of ramp molotov from ticket booth",
+      "where": "Stand on the steps between the metal pipe stack and the strapped crates.",
+      "aim": "Aim just above the tall strapped crate, at the base of the antenna on the white building.",
+      "why": "Burns the top of A ramp and slows players coming out."
+    },
+    "mirage-ct-32": {
+      "name": "Top mid molotov from catwalk",
+      "where": "Stand on the cobbles, left of the wooden post and railing.",
+      "aim": "Aim at the top edge of the green door, just below the lattice panel.",
+      "why": "Burns the area around the top mid boxes."
+    },
+    "mirage-ct-33": {
+      "name": "Top mid HE from catwalk",
+      "where": "Stand on the cobbles under the wall lamp, across from the raised stone step.",
+      "aim": "Aim just right of the green door building's corner, at the left end of the far boxes.",
+      "why": "Damages players moving out of top mid."
+    },
+    "mirage-ct-34": {
+      "name": "Mid bank flash from B short",
+      "where": "Stand on the cobbles just past the end of the low ledge on the left.",
+      "aim": "Aim at the grey wall right of the hanging red rug, just above the pallet of bricks.",
+      "why": "Bounces off the wall and pops above the window end of mid."
+    },
+    "mirage-t-35": {
+      "name": "Jungle smoke from top mid",
+      "where": "Stand against the stacked boxes, next to the wooden cart wheel.",
+      "aim": "Aim at the right side frond of the smaller, lower palm tree.",
+      "why": "Blocks the view from jungle and connector toward A site."
+    },
+    "mirage-t-36": {
+      "name": "Window smoke from T spawn",
+      "where": "Stand on the tiled floor of T spawn, facing the wire mesh gate.",
+      "aim": "Aim just below the bottom right corner of the balcony with the hanging rug.",
+      "why": "Blocks the CT view from window into mid."
+    },
+    "mirage-t-37": {
+      "name": "Connector molotov from underpass",
+      "where": "Stand on the underpass stairs that lead up to mid, near the bottom.",
+      "aim": "Aim at the top of the connector arch, left of the red A and next to the brick wall edge.",
+      "why": "Burns the inside of connector."
+    },
+    "mirage-t-38": {
+      "name": "Top mid smoke from T spawn",
+      "where": "Stand against the wall, touching the round barrel in the T spawn corner.",
+      "aim": "Aim at the top tip of the antenna above the balcony with the hanging rug.",
+      "why": "Covers the way out of top mid toward catwalk and mid."
+    },
+    "mirage-t-39": {
+      "name": "Underpass flash from back alley",
+      "where": "Stand against the wall near the trash bags, facing the wall with the red A.",
+      "aim": "Aim just above the small arch at the bottom of the stairwell, left of the wooden post.",
+      "why": "Blinds players at the bottom of underpass."
+    },
+    "mirage-t-40": {
+      "name": "Ladder room molotov from mid",
+      "where": "Stand on the wooden bench against the wall, facing the old white door.",
+      "aim": "Aim at the broken boards at the right end of the window opening.",
+      "why": "Burns the ladder room next to window."
+    },
+    "mirage-t-41": {
+      "name": "Connector flash from top mid",
+      "where": "Stand at the building corner, where the low stone ledge starts.",
+      "aim": "Aim at the roof edge above and right of the two shuttered windows, below the satellite dish.",
+      "why": "Blinds players around the connector entrance."
+    },
+    "mirage-t-42": {
+      "name": "Window back room molotov from underpass",
+      "where": "Stand on the left kerb in the tunnel, just before the arch and stairs.",
+      "aim": "Aim through the arch at the window opening, at the broken edge above the red wall.",
+      "why": "Burns the room behind window."
+    },
+    "mirage-t-43": {
+      "name": "Window back room HE from underpass",
+      "where": "Stand on the left kerb by the two upright pipes, then crouch.",
+      "aim": "Aim through the arch at the window opening, at the broken edge above the red wall.",
+      "why": "Damages players in the room behind window."
+    },
+    "mirage-t-44": {
+      "name": "Top mid flash from side alley",
+      "where": "Stand on the right side of the alley, against the wall below the lamp.",
+      "aim": "Aim at the sky above the flat roof with two arched windows, left of the palm trunk.",
+      "why": "Blinds players looking at top mid."
+    },
+    "mirage-t-45": {
+      "name": "Stairs smoke from A ramp",
+      "where": "Stand at the top of the ramp steps, by the left side of the arch.",
+      "aim": "Aim at the satellite dish on the far rooftop, just right of the arch edge.",
+      "why": "Smokes the area beside stairs, between A site and jungle."
+    },
+    "mirage-t-46": {
+      "name": "Connector smoke from T spawn",
+      "where": "Stand against the wall, touching the round barrel in the T spawn corner.",
+      "aim": "Aim just right of the middle of the rug on the balcony, above and right of the red A.",
+      "why": "Blocks the connector entrance from mid."
+    },
+    "mirage-t-47": {
+      "name": "Stairs molotov from palace alley",
+      "where": "Stand on the raised walkway, behind the thin wooden post.",
+      "aim": "Aim at the brick wall just right of the tan wall edge, a little above the walkway.",
+      "why": "Burns the A site stairs."
+    },
+    "mirage-t-48": {
+      "name": "Ramp exit flash from palace alley",
+      "where": "Stand against the right wall of the lower alley, by the small stone ledge.",
+      "aim": "Aim at the sky just above the tip of the wall lantern.",
+      "why": "Pops above the top of A ramp and blinds players watching it."
+    },
+    "mirage-t-49": {
+      "name": "Connector molotov from top mid",
+      "where": "Stand on the cobbles before the building corner with the blue paint.",
+      "aim": "Aim at the wall just above the left side of the connector arch, left of the red A.",
+      "why": "Burns the connector entrance on the mid side."
+    },
+    "mirage-t-50": {
+      "name": "Palace balcony molotov from palace",
+      "where": "Stand in the corner by the red A with the arrow, facing the balcony doorway.",
+      "aim": "Aim at the far edge of the plywood floor, just left of the dark wooden post.",
+      "why": "Burns the corner of the balcony outside palace."
+    },
+    "mirage-t-51": {
+      "name": "Under balcony flash from palace",
+      "where": "Stand against the wall under the red A, facing the balcony doorway.",
+      "aim": "Aim at the far right corner of the plywood floor, just left of the dark wooden post.",
+      "why": "Drops below the balcony to blind players hiding there."
+    },
+    "mirage-t-52": {
+      "name": "Connector flash from palace",
+      "where": "Stand in the narrow hall next to the arched niche with the plant.",
+      "aim": "Aim at the left edge of the castle style tower, just above the red wall behind it.",
+      "why": "Blinds players around jungle and the A end of connector."
+    },
+    "mirage-t-53": {
+      "name": "Connector smoke from palace",
+      "where": "Stand facing the balcony doorway, with the plant niche on your right.",
+      "aim": "Aim at the gap between the white house and the castle style tower, below the antenna.",
+      "why": "Blocks the A end of connector."
+    },
+    "mirage-t-54": {
+      "name": "Jungle molotov from palace",
+      "where": "Stand just inside the palace doorway, near the left wall with the red arrow.",
+      "aim": "Aim at the red cloth just above the stone arch at the far end of A site.",
+      "why": "Burns the back of jungle, near the window room door."
+    },
+    "mirage-t-55": {
+      "name": "Under balcony HE from palace",
+      "where": "Stand in the corner by the red A with the arrow, facing the balcony doorway.",
+      "aim": "Aim at the far right part of the plywood floor, just left of the dark wooden post.",
+      "why": "Drops below the balcony to damage players hiding there."
+    },
+    "mirage-t-56": {
+      "name": "Under window molotov from top mid",
+      "where": "Stand on the cobbles beside the low stone ledge at the building corner.",
+      "aim": "Aim at the wall above and right of the red A, left of the small wooden awning.",
+      "why": "Burns the bottom of mid below window."
+    },
+    "mirage-t-57": {
+      "name": "Connector HE from top mid",
+      "where": "Stand next to the low stone ledge at the building corner.",
+      "aim": "Aim at the upper left edge of the connector arch, left of the red A.",
+      "why": "Damages players at the connector entrance."
+    },
+    "mirage-t-58": {
+      "name": "Stairs smoke from palace alley",
+      "where": "Stand on the raised walkway, against the left wall by the wooden post.",
+      "aim": "Aim at the brick wall above the right end of the ledge over the arch, up and left of the red A.",
+      "why": "Blocks the view from the A site stairs."
+    },
+    "mirage-t-59": {
+      "name": "Stairs flash from palace alley",
+      "where": "Stand on the raised walkway, next to the thin wooden post.",
+      "aim": "Aim at the brick wall just right of the tan wall edge, left of the wooden post.",
+      "why": "Pops above the A site stairs and blinds players near them."
+    },
+    "mirage-t-60": {
+      "name": "High A site flash from palace alley",
+      "where": "Stand by the brick wall corner on the right side of the lower alley.",
+      "aim": "Aim just below the top of the far brick wall, above the end of the stone rail on the left.",
+      "why": "Pops high above A site."
+    },
+    "mirage-t-61": {
+      "name": "Jungle molotov from A ramp",
+      "where": "Stand squeezed between the walls just left of the ramp exit.",
+      "aim": "Aim at the right tips of the antenna, left of the brick building and above the red cloth.",
+      "why": "Burns the back of jungle, near the window room door."
+    },
+    "mirage-t-62": {
+      "name": "Ticket booth molotov from tetris",
+      "where": "Stand against the brick wall, behind the stacked crates and cinder blocks.",
+      "aim": "Aim at the bottom left corner of the dark crate, just above the cinder blocks.",
+      "why": "Burns the cover around the ticket booth."
+    }
+  }
+}

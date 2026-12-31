@@ -1,0 +1,462 @@
+{
+ "positions": {
+  "ct-1": {
+   "name": "B connector stairs",
+   "role": "Stands low on the steps between B site and B connector to stop pushes from the canal."
+  },
+  "ct-2": {
+   "name": "Mid doors",
+   "role": "Stands on the canal side of mid doors and watches the steps that lead to the bridge."
+  },
+  "ct-3": {
+   "name": "A main",
+   "role": "Holds the corner where A main opens onto A site and watches the way up from the canal."
+  },
+  "ct-4": {
+   "name": "B site pillar",
+   "role": "Plays beside the painted pillar on B site and looks across the site towards B main."
+  },
+  "ct-5": {
+   "name": "Top mid",
+   "role": "Stands in the white doorway off mid and watches the gap that leads to the bridge."
+  },
+  "ct-6": {
+   "name": "Back of B",
+   "role": "Tucks into the back corner of B site and looks out past the stone blocks."
+  },
+  "t-1": {
+   "name": "T stairs",
+   "role": "Stands at the bottom of the T stairs and looks along the canal towards A main."
+  },
+  "t-2": {
+   "name": "Ruins, B side",
+   "role": "Waits at the top of the ruins steps that lead down to B main."
+  },
+  "t-3": {
+   "name": "T upper",
+   "role": "Stands on the upper level and looks over the canal towards A connector."
+  },
+  "t-4": {
+   "name": "Ruins, mid side",
+   "role": "Waits by the broken wall in ruins, ready to drop towards the bridge."
+  },
+  "t-5": {
+   "name": "Bridge, T side",
+   "role": "Stands in the open area on the T side of the bridge, ready to cross into mid."
+  },
+  "t-6": {
+   "name": "B main",
+   "role": "Waits in B main just outside the entrance to B site."
+  }
+ },
+ "lineups": {
+  "anubis-ct-00": {
+   "name": "B connector entrance smoke from B site",
+   "where": "Stand on the steps on B site that lead down to the connector doorway",
+   "aim": "Aim at the lower part of the upright post you see through both doorways",
+   "why": "Blocks the canal entrance to B connector."
+  },
+  "anubis-ct-01": {
+   "name": "B connector entrance molotov from B site",
+   "where": "Stand on the steps on B site, in line with the connector doorway",
+   "aim": "Aim at the middle of the upright post you see through both doorways",
+   "why": "Burns the canal entrance to B connector and delays a push."
+  },
+  "anubis-ct-02": {
+   "name": "Canal HE from B connector stairs",
+   "where": "Stand on the steps on B site, in line with the connector doorway",
+   "aim": "Aim at the upper part of the upright post you see through both doorways",
+   "why": "Damages players at the bridge end of the canal, outside B connector."
+  },
+  "anubis-ct-03": {
+   "name": "Canal flash from B connector stairs",
+   "where": "Stand near the top of the steps on B site that lead to the connector doorway",
+   "aim": "Aim at the left edge of the upright post you see through both doorways",
+   "why": "Blinds players coming from the canal into B connector."
+  },
+  "anubis-ct-04": {
+   "name": "T stairs smoke from CT spawn, left",
+   "where": "Stand by the left edge of the dry fountain in CT spawn, facing the map board",
+   "aim": "Aim at the left end of the flower-covered wall top, where the broken stone beam meets it",
+   "why": "Blocks the bottom of the T stairs where players enter the canal."
+  },
+  "anubis-ct-05": {
+   "name": "B entrance smoke from B site",
+   "where": "Stand on the sand beside the carved block in the middle of B site",
+   "aim": "Aim at the raised ledge just left of and below the two vases at the far end",
+   "why": "Blocks the entrance from B main into B site."
+  },
+  "anubis-ct-06": {
+   "name": "B connector smoke from B site",
+   "where": "Stand on the sand behind the carved block, next to the long steps",
+   "aim": "Aim at the lower left side of the small doorway, just above the flat stone block",
+   "why": "Blocks the doorway from B connector up to B site."
+  },
+  "anubis-ct-07": {
+   "name": "B main flash from CT alley",
+   "where": "Stand beside the round pillar at the top of the alley steps",
+   "aim": "Aim at the base of the far square pillar, left of the vine-covered columns",
+   "why": "Blinds players in B main and at the entrance to B site."
+  },
+  "anubis-ct-08": {
+   "name": "B connector HE from back of B",
+   "where": "Stand behind the large painted pillar at the back of B site",
+   "aim": "Aim at the top left corner of the stacked stone blocks, left of the next painted pillar",
+   "why": "Damages players inside B connector."
+  },
+  "anubis-ct-09": {
+   "name": "Bridge molotov from top mid",
+   "where": "Stand on the paved path in mid, a few steps back from the blue-covered crates",
+   "aim": "Aim at the painted wall in the gap, just above the left end of the blue-covered crates",
+   "why": "Burns the bridge and slows players crossing from T side."
+  },
+  "anubis-ct-10": {
+   "name": "Bridge smoke from top mid",
+   "where": "Stand in the middle of the paved path in mid, facing the double doors",
+   "aim": "Aim at the gap above the left end of the blue-covered crates, just below the painted band",
+   "why": "Blocks the middle of the bridge and the view into mid."
+  },
+  "anubis-ct-11": {
+   "name": "Canal flash through mid doors",
+   "where": "Stand in the middle of the paved path, straight in line with the double doors",
+   "aim": "Aim at the top of the gap between the two wooden doors",
+   "why": "Blinds players in the canal behind mid doors."
+  },
+  "anubis-ct-12": {
+   "name": "Bridge HE from mid crates",
+   "where": "Stand on the grey tiles just behind the blue-covered crates in mid",
+   "aim": "Aim at the top left corner of the upper blue-covered crate, on the painted wall behind it",
+   "why": "Damages players crossing the bridge."
+  },
+  "anubis-ct-13": {
+   "name": "Canal HE from mid doors",
+   "where": "Stand against the left wall, right next to the left wooden door",
+   "aim": "Aim at the wooden door frame just left of the door hinges, at mid height",
+   "why": "Damages players in the canal just below mid doors."
+  },
+  "anubis-ct-14": {
+   "name": "A main entrance smoke from A main",
+   "where": "Stand level with the wall corner where A main opens onto A site",
+   "aim": "Aim between the arched gate and the round column, low above the path",
+   "why": "Blocks the bottom of A main where it meets the canal."
+  },
+  "anubis-ct-15": {
+   "name": "A main entrance molotov from A main",
+   "where": "Stand level with the wall corner where A main opens onto A site",
+   "aim": "Aim between the arched gate and the round column, at half the height of the gate",
+   "why": "Burns the bottom of A main and delays a push from the canal."
+  },
+  "anubis-ct-16": {
+   "name": "Canal flash from A site",
+   "where": "Stand by the curved painted wall on A site, near the red A graffiti",
+   "aim": "Aim at the top of the stone steps, where they meet the low wall below the blue-covered crate",
+   "why": "Blinds players in the canal near the entrance to A main."
+  },
+  "anubis-ct-17": {
+   "name": "Canal HE from A main",
+   "where": "Stand a step back from the wall corner where A main opens onto A site",
+   "aim": "Aim at the wall between the top of the gate arch and the round column",
+   "why": "Damages players in the canal near the entrance to A main."
+  },
+  "anubis-ct-18": {
+   "name": "A main smoke from heaven",
+   "where": "Stand under the scaffolding in heaven, left of the big round pillar",
+   "aim": "Aim at the wall edge just left of the red table, past the left side of the big pillar",
+   "why": "Blocks A main close to where it opens onto A site."
+  },
+  "anubis-ct-19": {
+   "name": "Top mid flash from A site",
+   "where": "Stand next to the big round pillar on A site, facing the stone steps",
+   "aim": "Aim at the top right corner of the doorway, above the white door and left of the crate",
+   "why": "Blinds players in top mid near the white doors."
+  },
+  "anubis-ct-20": {
+   "name": "Canal molotov from A main",
+   "where": "Stand just behind the wall corner where A main opens onto A site",
+   "aim": "Aim just left of the top of the round column, right under the roof ledge",
+   "why": "Burns the canal side path before the entrance to A main."
+  },
+  "anubis-ct-21": {
+   "name": "Canal HE from A site steps",
+   "where": "Stand at the foot of the stone steps, against the low wall on the right",
+   "aim": "Aim at the blank wall just above the ledge line, above the left end of the steps",
+   "why": "Damages players in the canal near its back wall."
+  },
+  "anubis-ct-22": {
+   "name": "B main molotov from connector stairs",
+   "where": "Stand at the top of the connector steps on B site, next to the hanging vine",
+   "aim": "Aim just right of the round painted column, at half its height",
+   "why": "Burns B main just before the entrance to B site."
+  },
+  "anubis-ct-23": {
+   "name": "High B main flash from back of B",
+   "where": "Stand against the wall corner at the back of B site, facing the obelisk",
+   "aim": "Aim at the left end of the railing on the obelisk base",
+   "why": "Pops high above B main and blinds players looking up at the site."
+  },
+  "anubis-ct-24": {
+   "name": "T stairs smoke from CT spawn, right",
+   "where": "Stand at the near edge of the dry fountain in CT spawn, facing the map board",
+   "aim": "Aim at the top right corner of the flower-covered wall, against the sky",
+   "why": "Blocks the bottom of the T stairs where players enter the canal."
+  },
+  "anubis-ct-25": {
+   "name": "Near bridge smoke from top mid",
+   "where": "Stand beside the stone block at the wall corner in top mid",
+   "aim": "Aim at the gap left of the blue-covered crates, just below the painted band",
+   "why": "Blocks the CT end of the bridge."
+  },
+  "anubis-ct-26": {
+   "name": "High bridge flash from white doors",
+   "where": "Stand in the white doorway off mid, next to the open left door",
+   "aim": "Aim at the wall under the carved writing, above the right end of the wooden door frame",
+   "why": "Pops high above the bridge and blinds players crossing it."
+  },
+  "anubis-ct-27": {
+   "name": "Bridge exit flash from back of mid",
+   "where": "Stand in the back corner of mid, behind the large stone blocks",
+   "aim": "Aim at the brick edge above the broken wall, just left of the tall arch",
+   "why": "Blinds players leaving the bridge into mid."
+  },
+  "anubis-ct-28": {
+   "name": "Bridge HE from white doors",
+   "where": "Stand at the top of the steps, just before the open white doors",
+   "aim": "Aim at the gap in the broken wall, at the top of the painted band, right of the white door",
+   "why": "Damages players at the CT end of the bridge."
+  },
+  "anubis-ct-29": {
+   "name": "Canal flash from heaven",
+   "where": "Stand under the wooden scaffolding at the mid end of heaven",
+   "aim": "Aim just below and right of the hanging lantern, in the arch above the window",
+   "why": "Blinds players in the canal near the entrance to A main."
+  },
+  "anubis-ct-30": {
+   "name": "Canal molotov from A connector",
+   "where": "Stand against the left wall at the bottom of the steps from mid",
+   "aim": "Aim at the ledge line on the far wall, left of the stone pillar",
+   "why": "Burns the canal side near T upper and the way to A main."
+  },
+  "anubis-ct-31": {
+   "name": "T upper HE from A connector",
+   "where": "Stand against the right wall in A connector, next to the curved pillar",
+   "aim": "Aim at the blank wall a little above the ledge line, left of the stone pillar",
+   "why": "Damages players on T upper."
+  },
+  "anubis-ct-32": {
+   "name": "T upper molotov from A connector",
+   "where": "Stand against the right wall in A connector, next to the curved pillar",
+   "aim": "Aim at the wall just above the ledge line, about halfway from the corner to the stone pillar",
+   "why": "Burns T upper and pushes players off the edge above the canal."
+  },
+  "anubis-ct-33": {
+   "name": "B main flash from back of B",
+   "where": "Stand beside the painted pillar at the back of B site, facing the obelisk",
+   "aim": "Aim at the right end of the railing on the obelisk base",
+   "why": "Blinds players in B main near the entrance to B site."
+  },
+  "anubis-ct-34": {
+   "name": "B site flash from back of B",
+   "where": "Stand in the back corner of B site, tight against the wall on the left",
+   "aim": "Aim at the lower edge of the zigzag paint on the left pillar",
+   "why": "Pops above B site and blinds players coming up from B connector."
+  },
+  "anubis-ct-35": {
+   "name": "Far bridge smoke from top mid",
+   "where": "Stand on the right side of the paved path in mid, facing the double doors",
+   "aim": "Aim at the gap just above the top left corner of the blue-covered crates, under the painted band",
+   "why": "Blocks the bridge closer to the T side."
+  },
+  "anubis-t-36": {
+   "name": "A main entrance flash from T stairs",
+   "where": "Stand against the left wall at the bottom of the T stairs, before the planks",
+   "aim": "Aim just above the small archway, right beside the edge of the near building",
+   "why": "Blinds players holding the bottom of A main."
+  },
+  "anubis-t-37": {
+   "name": "B connector smoke from T street",
+   "where": "Stand in the corner by the blue barrels, against the brick wall",
+   "aim": "Aim at the right edge of the tall tower, where the roofline of the right building meets it",
+   "why": "Blocks B connector between the canal and B site."
+  },
+  "anubis-t-38": {
+   "name": "Heaven smoke from canal",
+   "where": "Stand at the white stone edge by the small steps in the canal",
+   "aim": "Aim at the middle of the grey crate, just left of the leaning boards and below the A sign",
+   "why": "Blocks the view from heaven onto A site."
+  },
+  "anubis-t-39": {
+   "name": "A site flash from canal",
+   "where": "Stand on the left bank of the canal, against the brown wall behind the baskets",
+   "aim": "Aim at the middle row of tiles on the far wall, left of the stacked baskets",
+   "why": "Pops above the A main side of A site and blinds defenders there."
+  },
+  "anubis-t-40": {
+   "name": "B connector smoke from T spawn",
+   "where": "Stand tight against the corner of the brick wall, facing the leaning column",
+   "aim": "Aim at the wooden awning pole where it crosses the top of the leaning column",
+   "why": "Blocks B connector between the canal and B site."
+  },
+  "anubis-t-41": {
+   "name": "A site molotov from canal",
+   "where": "Stand on the left bank of the canal, next to the basket by the wall",
+   "aim": "Aim at the tile panel above the stack of small vases on the far wall",
+   "why": "Burns the heaven side of A site."
+  },
+  "anubis-t-42": {
+   "name": "Deep bricks smoke from ruins",
+   "where": "Stand on the top step in ruins, next to the broken stone wall on the right",
+   "aim": "Aim at the small round blocks under the top cornice, above the gap between the columns",
+   "why": "Blocks the way from palace into the back of B site."
+  },
+  "anubis-t-43": {
+   "name": "Canal flash from top of T stairs",
+   "where": "Stand at the top of the T stairs, facing down towards the water",
+   "aim": "Aim at the right edge of the left building, level with the top of the brown door behind it",
+   "why": "Blinds players in the canal below mid doors."
+  },
+  "anubis-t-44": {
+   "name": "B connector molotov from canal",
+   "where": "Stand at the foot of the canal steps, against the wall on the right",
+   "aim": "Aim at the post inside the doorway, just below the lintel and left of the poster",
+   "why": "Burns the B site end of B connector."
+  },
+  "anubis-t-45": {
+   "name": "Mid doors HE from ruins",
+   "where": "Stand on the paved path in ruins, level with the B sign on the left",
+   "aim": "Aim between the two painted towers, a little below the two small windows",
+   "why": "Damages players just outside mid doors."
+  },
+  "anubis-t-46": {
+   "name": "Mid doors molotov from ruins",
+   "where": "Stand beside the short steps in ruins, in line with the path to the bridge",
+   "aim": "Aim between the two painted towers, just below the two small windows",
+   "why": "Burns the area outside mid doors and slows early defenders."
+  },
+  "anubis-t-47": {
+   "name": "B entrance flash from ruins",
+   "where": "Stand near the left wall in ruins, with the vine-covered arch in view",
+   "aim": "Aim through the arch at the corner of the far roof ledge, right of the hanging vines",
+   "why": "Blinds players watching the entrance to B site."
+  },
+  "anubis-t-48": {
+   "name": "Bridge exit flash from T side",
+   "where": "Stand at the foot of the steps, tight against the wall on the right",
+   "aim": "Aim at the right edge of the left painted tower, just below its top",
+   "why": "Pops above the CT end of the bridge and blinds players in mid."
+  },
+  "anubis-t-49": {
+   "name": "B site molotov from B main",
+   "where": "Stand against the low stone curb below the hanging vines",
+   "aim": "Aim at the left end of the small round blocks under the trim, right of the left painted column",
+   "why": "Burns the connector side of B site."
+  },
+  "anubis-t-50": {
+   "name": "B site smoke from B main",
+   "where": "Stand against the low stone curb below the hanging vines",
+   "aim": "Aim at the small round blocks under the trim, above the left carved figure panel",
+   "why": "Blocks the alley side of B site."
+  },
+  "anubis-t-51": {
+   "name": "B connector smoke from ruins",
+   "where": "Stand on the broken slab edge in ruins, across from the corner steps",
+   "aim": "Aim at the top left corner of the broken painted tower",
+   "why": "Blocks the B site end of B connector."
+  },
+  "anubis-t-52": {
+   "name": "B entrance smoke from ruins",
+   "where": "Stand on the paved floor in ruins, next to the corner steps and the wall arch",
+   "aim": "Aim at the far wall above the columns, in the gap between the left roof end and the right wall",
+   "why": "Blocks the view from B site into B main."
+  },
+  "anubis-t-53": {
+   "name": "A main smoke from T spawn",
+   "where": "Stand on the right end of the table with the red spice bowls, by the gate",
+   "aim": "Aim at the sloping edge of the near wall, right of the hanging vine and by the small window",
+   "why": "Blocks A main close to where it opens onto A site."
+  },
+  "anubis-t-54": {
+   "name": "A connector smoke from T upper",
+   "where": "Stand at the edge above the water, next to the wall corner on the right",
+   "aim": "Aim at the lattice at the top of the arched window, across the canal",
+   "why": "Blocks the steps between top mid and A connector."
+  },
+  "anubis-t-55": {
+   "name": "T upper flash from T street",
+   "where": "Stand at the left kerb of the street, before the low steps up",
+   "aim": "Aim at the floor line at the far end, just right of the brown double door",
+   "why": "Blinds players at the far end of T upper."
+  },
+  "anubis-t-56": {
+   "name": "A main molotov from canal",
+   "where": "Stand in the water, tight against the tiled wall on the left",
+   "aim": "Aim through the archway at the round column, just above the grey crate",
+   "why": "Burns the lower part of A main."
+  },
+  "anubis-t-57": {
+   "name": "A main entrance molotov from T stairs",
+   "where": "Stand against the left wall at the bottom of the T stairs, before the planks",
+   "aim": "Aim at the top of the small archway, right beside the edge of the near building",
+   "why": "Burns the bottom of A main and clears players holding the arch."
+  },
+  "anubis-t-58": {
+   "name": "A connector HE from T upper",
+   "where": "Stand between the two doors, by the wall corner above the canal",
+   "aim": "Aim at the top of the arched window opening, across the canal",
+   "why": "Damages players on the steps between top mid and A connector."
+  },
+  "anubis-t-59": {
+   "name": "Bridge exit smoke from ruins",
+   "where": "Stand on the broken steps, tight against the rough stone wall",
+   "aim": "Aim at the upper left edge of the front painted tower, beside its lattice window",
+   "why": "Blocks the CT end of the bridge where it leads into mid."
+  },
+  "anubis-t-60": {
+   "name": "B entrance molotov from ruins",
+   "where": "Stand in ruins by the end of the left wall, with the vine-covered arch in view",
+   "aim": "Aim through the arch at the top of the far pillar, right of the red flowers",
+   "why": "Burns the entrance to B site and slows defenders pushing out."
+  },
+  "anubis-t-61": {
+   "name": "White doors smoke from ruins",
+   "where": "Stand on the broken steps, tight against the rough stone wall",
+   "aim": "Aim at the front painted tower, just right of its lattice window and above the paint",
+   "why": "Blocks the white doors between top mid and A connector."
+  },
+  "anubis-t-62": {
+   "name": "Connector entrance smoke from T spawn",
+   "where": "Stand with your back to the metal railing in T spawn, facing the brick house",
+   "aim": "Aim at the right end of the grey lintel above the large brown door, below the two windows",
+   "why": "Blocks the canal entrance to B connector."
+  },
+  "anubis-t-63": {
+   "name": "Mid flash from bridge",
+   "where": "Stand in front of the table with the red bowls, facing the bridge",
+   "aim": "Aim just right of the wall below the left painted tower, above and left of the red A sign",
+   "why": "Blinds players in mid behind the bridge."
+  },
+  "anubis-t-64": {
+   "name": "Mid doors molotov from bridge",
+   "where": "Stand on the red carpet, next to the table with the lanterns",
+   "aim": "Aim at the wall just left of its right edge, below and left of the arched door",
+   "why": "Burns the mid doors area and clears players close to it."
+  },
+  "anubis-t-65": {
+   "name": "Bricks smoke from ruins",
+   "where": "Stand on the top step in ruins, next to the broken stone wall on the right",
+   "aim": "Aim at the small round blocks under the top cornice, above the gap between the columns",
+   "why": "Blocks the back of B site near the way in from palace."
+  },
+  "anubis-t-66": {
+   "name": "Palace molotov from B main",
+   "where": "Stand on the light stone strip in B main, facing the opening to B site",
+   "aim": "Aim at the broken ledge below the carved figure, just left of the near pillar",
+   "why": "Burns the way from palace into the back of B site."
+  },
+  "anubis-t-67": {
+   "name": "Connector stairs HE from ruins",
+   "where": "Stand at the corner where the ruins floor drops down to B main",
+   "aim": "Aim just under the carved band on the top cornice, above the middle columns",
+   "why": "Damages players at the top of the B connector stairs."
+  }
+ }
+}

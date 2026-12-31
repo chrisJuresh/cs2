@@ -1,0 +1,378 @@
+{
+ "positions": {
+  "ct-1": {
+   "name": "Tunnels",
+   "role": "Holds the covered tunnels beside A site, watching past the containers and pillars."
+  },
+  "ct-2": {
+   "name": "B back stairs",
+   "role": "Holds the foot of the arched stairs at the back of B site."
+  },
+  "ct-3": {
+   "name": "E-box",
+   "role": "Plays by the electrical box on A site next to the red train."
+  },
+  "ct-4": {
+   "name": "Popdog",
+   "role": "Holds the Popdog hallway from the A site end."
+  },
+  "ct-5": {
+   "name": "Connector",
+   "role": "Plays the Connector doorway between A and B, looking out over B site."
+  },
+  "ct-6": {
+   "name": "B locomotive",
+   "role": "Plays behind the olive locomotive on B site."
+  },
+  "t-1": {
+   "name": "Upper B Popdog side",
+   "role": "Waits by the upper walkway stairs on the Popdog side of upper B."
+  },
+  "t-2": {
+   "name": "Upper B",
+   "role": "Waits in the upper B hallway before pushing down into the site."
+  },
+  "t-3": {
+   "name": "T alley",
+   "role": "Gathers in the alley on the way to Ivy."
+  },
+  "t-4": {
+   "name": "Popdog",
+   "role": "Takes the lower Popdog hallway toward A site."
+  },
+  "t-5": {
+   "name": "T upper",
+   "role": "Moves through the upper locker room on the T side of A."
+  },
+  "t-6": {
+   "name": "T main",
+   "role": "Sets up outside the T main entrance to A site."
+  }
+ },
+ "lineups": {
+  "train-ct-00": {
+   "name": "Ivy smoke from Tunnels",
+   "where": "Stand beside the concrete pillar next to the floor grate, facing the red container",
+   "aim": "Aim at the narrow gap just right of the red container, level with the far wall",
+   "why": "Blocks the view from Ivy into Tunnels."
+  },
+  "train-ct-01": {
+   "name": "Ivy flash from Tunnels",
+   "where": "Stand between the concrete pillar and the red container with the barrel and tanks",
+   "aim": "Aim at the bottom of the far red container, just left of the pillar edge",
+   "why": "Blinds attackers coming through from Ivy."
+  },
+  "train-ct-02": {
+   "name": "T main smoke from CT spawn",
+   "where": "Stand on the asphalt short of the curved kerb and graffiti wall",
+   "aim": "Aim at the brickwork just left of the round emblem on the tall building",
+   "why": "Blocks the T main entrance to A early in the round."
+  },
+  "train-ct-03": {
+   "name": "Ivy molotov from Tunnels",
+   "where": "Stand against the tall pillar by the floor grate near the painted 03",
+   "aim": "Aim at the gap just right of the red container, level with the far wall",
+   "why": "Burns the Ivy approach and delays a push."
+  },
+  "train-ct-04": {
+   "name": "A site HE from Tunnels",
+   "where": "Stand on the floor grate near the painted 03, between the two red containers",
+   "aim": "Aim at the striped beam above the doorway, just right of the far container",
+   "why": "Damages attackers on A site without leaving Tunnels."
+  },
+  "train-ct-05": {
+   "name": "T main flash from A site",
+   "where": "Stand on the white floor line beside the empty flatbed wagon",
+   "aim": "Aim at the curved metal rail on the side of the flatbed wagon",
+   "why": "Blinds attackers coming out of T main."
+  },
+  "train-ct-06": {
+   "name": "T main smoke from A site",
+   "where": "Stand on the white floor line beside the empty flatbed wagon",
+   "aim": "Aim at the upper bend of the curved rail on the side of the flatbed wagon",
+   "why": "Blocks the T main exit onto A site."
+  },
+  "train-ct-07": {
+   "name": "Deep Ivy smoke from Tunnels",
+   "where": "Stand by the left wall on the floor grate, facing along the track",
+   "aim": "Aim at the left edge of the big sliding door, level with the green garage door behind",
+   "why": "Blocks sight far up the Ivy passage."
+  },
+  "train-ct-08": {
+   "name": "T main HE from A site",
+   "where": "Stand up on the wagon beside the grey metal hatches",
+   "aim": "Aim just under the row of windows on the building with the red mural, above the red train",
+   "why": "Damages attackers gathering in T main."
+  },
+  "train-ct-09": {
+   "name": "Upper B flash from B site",
+   "where": "Stand on the broken paving just behind the olive locomotive's ladder end",
+   "aim": "Aim at the right edge of the locomotive cab, level with the far arched stairs",
+   "why": "Blinds attackers looking down from upper B."
+  },
+  "train-ct-10": {
+   "name": "B stairs smoke from B site",
+   "where": "Stand on the paving behind the olive locomotive, near its right corner",
+   "aim": "Aim just right of the locomotive cab, at the top of the distant stair arch",
+   "why": "Blocks the arched back stairs into B."
+  },
+  "train-ct-11": {
+   "name": "Upper B HE from B stairs",
+   "where": "Stand on the stairs against the left brick wall, by the grey patch on the steps",
+   "aim": "Aim at the stone column top beside the upper window frame",
+   "why": "Damages attackers in the upper B hall."
+  },
+  "train-ct-12": {
+   "name": "B stairs molotov from B site",
+   "where": "Stand by the mossy planks just behind the olive locomotive's ladder",
+   "aim": "Aim between the ladder rungs, just inside the right rail, a little above the painted serial number",
+   "why": "Burns the bottom of the back stairs to stop a push."
+  },
+  "train-ct-13": {
+   "name": "Upper B stairs smoke from B site",
+   "where": "Stand by the yellow floor line at the end of the dark flatbed wagon",
+   "aim": "Aim at the big wooden door seen in the gap left of the olive locomotive",
+   "why": "Blocks the upper part of the back stairs."
+  },
+  "train-ct-14": {
+   "name": "Upper B HE from locomotive",
+   "where": "Stand on top of the olive locomotive's cab roof",
+   "aim": "Aim at the middle of the big wooden door under the brick arch, above the train roof",
+   "why": "Damages attackers waiting in upper B."
+  },
+  "train-ct-15": {
+   "name": "Popdog stairs molotov from B stairs",
+   "where": "Stand on the stairs against the left brick wall, facing up to the wooden landing",
+   "aim": "Aim at the gap just right of the pale square pillar, toward the far arches",
+   "why": "Burns the upper Popdog stairs area."
+  },
+  "train-ct-16": {
+   "name": "B back hall molotov from site",
+   "where": "Stand on the broken floor by the yellow line, facing the dark flatbed wagon",
+   "aim": "Aim at the brick wall just left of the round LATTE tank, level with its top",
+   "why": "Burns the back hall behind B site."
+  },
+  "train-ct-17": {
+   "name": "A site jump flash from Connector",
+   "where": "Stand by the kerb near the wall pipes and meters, facing the stacked crate",
+   "aim": "Aim just right of the stacked crate, toward the red train",
+   "why": "Blinds attackers on A site before a peek or retake."
+  },
+  "train-ct-18": {
+   "name": "Popdog smoke from E-box side",
+   "where": "Stand on the rails between the electrical box and the red train",
+   "aim": "Aim just right of the electrical box, at the doorway beside the brick column",
+   "why": "Blocks the Popdog exit onto A site."
+  },
+  "train-ct-19": {
+   "name": "T main HE from Connector",
+   "where": "Stand in the open asphalt yard facing the stacked crate and the pillar",
+   "aim": "Aim at the end of the wooden roof beams just left of the concrete pillar",
+   "why": "Damages attackers in T main early."
+  },
+  "train-ct-20": {
+   "name": "Popdog molotov from E-box",
+   "where": "Stand against the red train, behind the electrical box",
+   "aim": "Aim just right of the electrical box, at the doorway beyond it",
+   "why": "Burns the Popdog exit and delays a push."
+  },
+  "train-ct-21": {
+   "name": "T main molotov from Connector",
+   "where": "Stand in the open asphalt yard facing the stacked crate and the pillar",
+   "aim": "Aim under the wooden roof beams, just left of the concrete pillar",
+   "why": "Burns the T main entrance to delay a rush."
+  },
+  "train-ct-22": {
+   "name": "Popdog flash from A site",
+   "where": "Stand between the rails next to the rusty wagon with the ladder",
+   "aim": "Aim at the corrugated metal building wall, left of its small window",
+   "why": "Blinds attackers coming out of Popdog."
+  },
+  "train-ct-23": {
+   "name": "A site run flash from Connector",
+   "where": "Stand between the stacked crate and the right wall, facing the red train",
+   "aim": "Aim just right of the stacked crate, below the building with the red mural",
+   "why": "Blinds attackers on A site as you push out."
+  },
+  "train-ct-24": {
+   "name": "Popdog stairs smoke from A end",
+   "where": "Stand by the right wooden wall at the Popdog entrance, facing down the hall",
+   "aim": "Aim down the hallway above the far stairs, just under the ceiling beams",
+   "why": "Blocks the far stairs end of Popdog."
+  },
+  "train-ct-25": {
+   "name": "Popdog stairs molotov from A end",
+   "where": "Stand by the right wooden wall at the Popdog entrance, facing down the hall",
+   "aim": "Aim at the brick wall above the far stairs at the end of the hallway",
+   "why": "Burns the far stairs of Popdog to stall attackers."
+  },
+  "train-ct-26": {
+   "name": "Tunnels flash from A site",
+   "where": "Stand in the striped floor area beside the big sliding door",
+   "aim": "Aim at the doorway under the striped beam, just above the flatbed wagon",
+   "why": "Blinds attackers in Tunnels."
+  },
+  "train-t-27": {
+   "name": "B stairs HE from T upper",
+   "where": "Stand in the long wooden-floor corridor beside the right wall",
+   "aim": "Aim at the hole in the far brick wall, just above the wooden ledge",
+   "why": "Damages defenders holding toward the B stairs."
+  },
+  "train-t-28": {
+   "name": "Upper B molotov from T stairs",
+   "where": "Stand at the bottom of the long wooden staircase, facing up",
+   "aim": "Aim up the middle of the staircase, a few steps below the top",
+   "why": "Clears a defender pushing into upper B."
+  },
+  "train-t-29": {
+   "name": "Popdog stairs flash from upper B",
+   "where": "Stand in the brick archway against the barred window",
+   "aim": "Aim down at the wooden floorboards, left of the raised plank edge",
+   "why": "Blinds defenders near the Popdog stairs."
+  },
+  "train-t-30": {
+   "name": "B site back smoke from upper B",
+   "where": "Stand on the dark wooden boards at the end of the arched hallway",
+   "aim": "Aim at the wall between the two arches, level with where the arches begin",
+   "why": "Blocks a defender's view from the back of B site."
+  },
+  "train-t-31": {
+   "name": "B back hall smoke from T stairs",
+   "where": "Stand on the landing at the foot of the stairs, by the bin and barrel",
+   "aim": "Aim up the stairwell at the pipes just below the wooden ceiling frame",
+   "why": "Blocks the back hall behind B early in the round."
+  },
+  "train-t-32": {
+   "name": "Tunnels smoke from Popdog",
+   "where": "Stand in the Popdog hallway by the loose bricks, facing the wooden beam, and crouch",
+   "aim": "Aim through the gap between the wooden posts, at the roof seen beyond",
+   "why": "Blocks defenders in Tunnels from seeing onto A site."
+  },
+  "train-t-33": {
+   "name": "B stairs flash from T upper",
+   "where": "Stand in the long wooden-floor corridor beside the right wall",
+   "aim": "Aim at the hole in the far brick wall, just above the wooden ledge",
+   "why": "Blinds defenders holding toward the B stairs."
+  },
+  "train-t-34": {
+   "name": "A site smoke from T spawn",
+   "where": "Stand by the dark rounded train roof edge facing the station building",
+   "aim": "Aim at the left end of the station sign, above the clock",
+   "why": "Blocks a key defender sightline on A site from spawn."
+  },
+  "train-t-35": {
+   "name": "B stairs flash from upper B",
+   "where": "Stand on the wooden landing beside the thick post, facing the brick stair arch",
+   "aim": "Aim just right of the pale post, into the arched stairway going down",
+   "why": "Blinds defenders at the bottom of the B stairs."
+  },
+  "train-t-36": {
+   "name": "B site flash from upper B window",
+   "where": "Stand against the wooden window frame by the thick post",
+   "aim": "Aim at the lower middle of the left window across the gap",
+   "why": "Blinds defenders on B site before a drop or push."
+  },
+  "train-t-37": {
+   "name": "B locomotive molotov from upper B",
+   "where": "Stand on the broken plank walkway against the right wooden wall",
+   "aim": "Aim into the broken hole in the upper wall, right of the splintered slats",
+   "why": "Clears defenders around the locomotive on B."
+  },
+  "train-t-38": {
+   "name": "Popdog stairs molotov from upper B",
+   "where": "Stand in the brick hallway near the scattered bricks, by the right wall",
+   "aim": "Aim at the brick wall just right of the post, above its stone cap",
+   "why": "Clears a defender holding the Popdog stairs."
+  },
+  "train-t-39": {
+   "name": "Ivy flash from T side",
+   "where": "Stand on the raised metal beam above the rusty wagon, facing the open door",
+   "aim": "Aim at the asphalt just right of the open doorway, near the kerb corner",
+   "why": "Blinds defenders watching the Ivy entrance."
+  },
+  "train-t-40": {
+   "name": "Tunnels smoke from T spawn",
+   "where": "Stand by the brick wall and spiked railing next to the green train",
+   "aim": "Aim at the right edge of the corrugated building, below its roof",
+   "why": "Blocks the defender view out of Tunnels."
+  },
+  "train-t-41": {
+   "name": "Popdog exit HE from T main",
+   "where": "Stand by the wall next to the small dark hatch, facing out to the tracks",
+   "aim": "Aim just right of the concrete pillar, at the rail on the ground",
+   "why": "Damages a defender at the A end of Popdog."
+  },
+  "train-t-42": {
+   "name": "Tunnels molotov from Ivy",
+   "where": "Stand on the asphalt by the painted 02, facing into the open doorway",
+   "aim": "Aim down the hall at the top of the far red container",
+   "why": "Clears defenders holding inside Tunnels."
+  },
+  "train-t-43": {
+   "name": "A main pop flash from dumpster",
+   "where": "Stand by the fenced white enclosure next to the dumpster",
+   "aim": "Aim at the sky by the left edge of the far building roof, beside the railing",
+   "why": "Blinds defenders looking toward T main from A site."
+  },
+  "train-t-44": {
+   "name": "A site left smoke from T spawn",
+   "where": "Stand by the dark rounded train roof edge, near the green seats",
+   "aim": "Aim at the tip of the tiled roof edge against the corrugated building",
+   "why": "Blocks defender sightlines on the T main side of A site."
+  },
+  "train-t-45": {
+   "name": "Tunnels smoke from T main",
+   "where": "Stand against the corrugated wall by the drain pipe",
+   "aim": "Aim at the corrugated wall left of the DOK 6 sign, beside the thin pipe",
+   "why": "Blocks the defender view out of Tunnels."
+  },
+  "train-t-46": {
+   "name": "Tunnels flash from Ivy",
+   "where": "Stand at the doorway kerb by the painted 02, facing down the hall",
+   "aim": "Aim down the hall at the lintel just above the far red container",
+   "why": "Blinds defenders inside Tunnels before entering."
+  },
+  "train-t-47": {
+   "name": "Popdog exit molotov from T main",
+   "where": "Stand by the wall next to the small dark hatch, facing out to the tracks",
+   "aim": "Aim just right of the concrete pillar, at the rail on the ground",
+   "why": "Clears a defender at the A end of Popdog."
+  },
+  "train-t-48": {
+   "name": "Tunnels door smoke from T spawn",
+   "where": "Stand by the dark rounded train roof edge, near the green seats",
+   "aim": "Aim at the roof railing on the corrugated building, left of the tiled roof",
+   "why": "Blocks the Tunnels opening onto A site."
+  },
+  "train-t-49": {
+   "name": "Connector smoke from upper B",
+   "where": "Stand against the brick pillar at the edge of the wooden floor",
+   "aim": "Aim up between the two pipes, below the broken skylight panes",
+   "why": "Blocks defenders coming through or watching from Connector."
+  },
+  "train-t-50": {
+   "name": "A main pop flash from T spawn",
+   "where": "Stand by the chain railing between the brick posts, next to the train",
+   "aim": "Aim at the corrugated wall below the camera, just right of the blue graffiti",
+   "why": "Blinds defenders looking toward T main from A site."
+  },
+  "train-t-51": {
+   "name": "B stairs HE from T upper window",
+   "where": "Stand in the wooden-floor corridor next to the large boarded window",
+   "aim": "Aim at the hole in the far brick wall, just above the wooden ledge",
+   "why": "Damages defenders holding toward the B stairs."
+  },
+  "train-t-52": {
+   "name": "Popdog corner molotov from T main",
+   "where": "Stand by the wall next to the small dark hatch, facing out to the tracks",
+   "aim": "Aim just right of the concrete pillar, level with the far rail",
+   "why": "Clears a defender near the Popdog exit on A site."
+  },
+  "train-t-53": {
+   "name": "T main molotov from doorway",
+   "where": "Stand by the wooden post with the DOK sign, facing into the passage",
+   "aim": "Aim at the blank concrete wall just right of the pillar edge",
+   "why": "Burns the T main passage against a pushing defender."
+  }
+ }
+}

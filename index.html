@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Opening Book: CS2 positions and lineups</title>
+<link rel="icon" href="assets/smokegrenade.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <a class="mark" href="#" aria-label="Opening Book, start"><b>Opening Book</b><span>CS2 positions and lineups from pro demos</span></a>
+  <nav id="maps" class="maps" aria-label="Maps"></nav>
+</header>
+<main class="stage">
+  <section class="radar" aria-label="Radar">
+    <div class="bar">
+      <div id="sides" class="sides" role="group" aria-label="Side"></div>
+      <div id="levels" class="levels" role="group" aria-label="Radar level" hidden></div>
+    </div>
+    <div id="radar" class="map"></div>
+    <p id="sample" class="sample"></p>
+  </section>
+  <section class="book">
+    <div id="positions"></div>
+    <div id="detail"></div>
+  </section>
+</main>
+<section class="method" id="method"></section>
+<dialog id="dlg" aria-labelledby="dlg-title"></dialog>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

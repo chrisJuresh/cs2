@@ -1,0 +1,354 @@
+{
+ "positions": {
+  "ct-1": {
+   "name": "Heaven",
+   "role": "Holds the B site from the raised walkway and supports with grenades toward short."
+  },
+  "ct-2": {
+   "name": "Pit",
+   "role": "Plays low by the wooden boards on B and watches the Monster side."
+  },
+  "ct-3": {
+   "name": "Upper park",
+   "role": "Holds the upper park from the white box beside the restaurant terrace."
+  },
+  "ct-4": {
+   "name": "Long A",
+   "role": "Watches the lower park path and throws early grenades toward the T side."
+  },
+  "ct-5": {
+   "name": "Toilets",
+   "role": "Holds the restroom hallway by the ticket window."
+  },
+  "ct-6": {
+   "name": "Barrels",
+   "role": "Anchors B from the barrels beside the warning sign."
+  },
+  "t-1": {
+   "name": "Alley",
+   "role": "Works from the alley toward the canal and throws B grenades."
+  },
+  "t-2": {
+   "name": "Lower tunnels",
+   "role": "Waits in the lower tunnels near the shelves and helps pressure B short."
+  },
+  "t-3": {
+   "name": "Playground",
+   "role": "Takes the playground side and throws grenades into the park."
+  },
+  "t-4": {
+   "name": "Tunnel pipes",
+   "role": "Holds the lower tunnels beside the pipes and fence near connector."
+  },
+  "t-5": {
+   "name": "Canal",
+   "role": "Plays the canal by the mural wall and supports the B push."
+  },
+  "t-6": {
+   "name": "Upper tunnel exit",
+   "role": "Holds the corner outside the upper tunnel stairs toward the park."
+  }
+ },
+ "lineups": {
+  "overpass-ct-00": {
+   "name": "Monster smoke from back of A",
+   "where": "Stand on the sidewalk by the roadside rail at the top of the stairs, facing the trucks.",
+   "aim": "Aim at the wire brace under the pole's top arm, above the stacked crates.",
+   "why": "Blocks the far end of Monster."
+  },
+  "overpass-ct-01": {
+   "name": "Connector HE from Heaven",
+   "where": "Stand against the right side of the thin wall on the walkway.",
+   "aim": "Aim just above the top edge of the graffiti board beside the chain gate.",
+   "why": "Damages players around connector."
+  },
+  "overpass-ct-02": {
+   "name": "Short HE from Heaven",
+   "where": "Stand beside the graffiti wall, facing the chain gate.",
+   "aim": "Aim at the paving slabs in front of the chain gate, left of the grey gas bottle.",
+   "why": "Damages players coming through short."
+  },
+  "overpass-ct-03": {
+   "name": "Heaven approach molotov",
+   "where": "Stand tight by the end of the concrete wall on the walkway.",
+   "aim": "Aim at the chain gate by its middle post, below the orange lettering.",
+   "why": "Burns the approach below Heaven from the connector side."
+  },
+  "overpass-ct-04": {
+   "name": "Short molotov from under A",
+   "where": "Stand in the doorway under the red stripe, facing out to the walkway.",
+   "aim": "Aim at the crossing of the overhead beams, right of the metal bracket.",
+   "why": "Slows a push through short."
+  },
+  "overpass-ct-05": {
+   "name": "B back site flash from Water",
+   "where": "Stand on the dirt just left of the wooden platform with orange netting.",
+   "aim": "Aim at the bridge supports below the overpass deck, left of the netting.",
+   "why": "Blinds players pushing onto the back of B."
+  },
+  "overpass-ct-06": {
+   "name": "Construction molotov from Water",
+   "where": "Stand on the dirt below the walkway ledge, by the loose planks.",
+   "aim": "Aim at the tall grey building above the white cabin, just right of the floodlight pole.",
+   "why": "Burns the construction area in front of short."
+  },
+  "overpass-ct-07": {
+   "name": "Construction flash from Water",
+   "where": "Stand against the brick wall beside the leaning wheels.",
+   "aim": "Aim at the wooden panels below the netted platform.",
+   "why": "Blinds players coming through construction."
+  },
+  "overpass-ct-08": {
+   "name": "B site smoke from Water",
+   "where": "Stand on the dirt beside the left corner of the wooden platform.",
+   "aim": "Aim at the dirt just left of the platform post, toward the grey bin.",
+   "why": "Cuts sight across the back of B site."
+  },
+  "overpass-ct-09": {
+   "name": "Monster molotov from Barrels",
+   "where": "Start against the graffiti wall by the metal door and run forward.",
+   "aim": "Aim at the top of the strapped green barrels, at the orange band.",
+   "why": "Burns the Monster exit and delays a push."
+  },
+  "overpass-ct-10": {
+   "name": "Monster HE from Barrels",
+   "where": "Start at the ledge by the cement bags, facing the barrels, and run forward.",
+   "aim": "Aim at the top of the strapped green barrels, just above the orange band.",
+   "why": "Damages players gathering in Monster."
+  },
+  "overpass-ct-11": {
+   "name": "Monster flash from Heaven",
+   "where": "Stand on the walkway beside the wooden boards, facing the B pillar.",
+   "aim": "Aim just above the stacked wooden crates, right of the B pillar.",
+   "why": "Blinds players coming out of Monster."
+  },
+  "overpass-ct-12": {
+   "name": "Monster smoke from Pit",
+   "where": "Stand on the dirt just left of the wooden boarding, facing the tunnel.",
+   "aim": "Aim inside the round tunnel mouth, left of the wooden boarding.",
+   "why": "Blocks the far end of Monster."
+  },
+  "overpass-ct-13": {
+   "name": "Monster smoke from Barrels",
+   "where": "Start against the graffiti wall by the metal door and walk forward.",
+   "aim": "Aim at the top of the strapped green barrels, just above the orange band.",
+   "why": "Blocks the far end of Monster."
+  },
+  "overpass-ct-14": {
+   "name": "Playground molotov from Long",
+   "where": "Stand on the path beside the white buttress, facing the far stairs.",
+   "aim": "Aim at the concrete wall just above the far stairs.",
+   "why": "Delays players in the playground."
+  },
+  "overpass-ct-15": {
+   "name": "Tunnel exit smoke from Long",
+   "where": "Stand on the path left of the bench and white buttress.",
+   "aim": "Aim at the tree top above the concrete block, left of the WC sign.",
+   "why": "Blocks the view out of the upper tunnel exit."
+  },
+  "overpass-ct-16": {
+   "name": "Fountain flash from Long",
+   "where": "Stand on the path by the small side steps, facing the far stairs.",
+   "aim": "Aim at the foot of the concrete pillar just above the far stairs.",
+   "why": "Blinds players coming past the fountain."
+  },
+  "overpass-ct-17": {
+   "name": "Toilets smoke from A site",
+   "where": "Start on the road markings by the open green crate and walk forward.",
+   "aim": "Aim at the white brick wall just left of the restroom door.",
+   "why": "Blocks the restroom entrance side of the park."
+  },
+  "overpass-ct-18": {
+   "name": "Playground HE from Long",
+   "where": "Start on the grass by the wall with orange paint, under the beam, and run forward.",
+   "aim": "Aim at the right edge of the far white wall, just left of the fountain stairs.",
+   "why": "Damages players in the playground early."
+  },
+  "overpass-ct-19": {
+   "name": "Toilets molotov from A site",
+   "where": "Start on the road markings by the open green crate and walk forward.",
+   "aim": "Aim at the white brick wall just left of the restroom door, a little high.",
+   "why": "Burns the restroom entrance side of the park."
+  },
+  "overpass-ct-20": {
+   "name": "Long smoke from A site",
+   "where": "Start on the paving between the green crates and the park sign, then run forward.",
+   "aim": "Aim at the fence and hedge line between the grey building and the park sign.",
+   "why": "Blocks sight along Long A."
+  },
+  "overpass-ct-21": {
+   "name": "Tunnel exit molotov from Long",
+   "where": "Start by the bench against the white wall and run.",
+   "aim": "Aim at the white buttress face, just right of the fence lamp post.",
+   "why": "Burns the upper tunnel exit."
+  },
+  "overpass-t-22": {
+   "name": "Monster jump flash from Alley",
+   "where": "Stand by the chain fence gate beside the brick wall with the yellow sign.",
+   "aim": "Aim through the chain fence at the dirt just below the mural, right of the fence post.",
+   "why": "Blinds players watching Monster."
+  },
+  "overpass-t-23": {
+   "name": "Short flash from Alley corner",
+   "where": "Stand at the end of the graffiti wall, facing the portable toilets.",
+   "aim": "Aim at the right edge of the portable toilets, beside the leaning planks.",
+   "why": "Blinds players holding short."
+  },
+  "overpass-t-24": {
+   "name": "Connector smoke from T spawn",
+   "where": "Stand against the graffiti wall beside the ladder and wooden pallet.",
+   "aim": "Aim at the sky just above the tree tops, right of the leafy edge.",
+   "why": "Blocks sight at connector."
+  },
+  "overpass-t-25": {
+   "name": "Snipers nest smoke from Water",
+   "where": "Stand on the dirt against the metal railing, by the board with the orange arrow.",
+   "aim": "Aim at the railing posts near the far end of the ledge.",
+   "why": "Blocks the view from the snipers nest."
+  },
+  "overpass-t-26": {
+   "name": "Construction molotov from Alley",
+   "where": "Stand in the open middle of the alley, facing the orange B, then run.",
+   "aim": "Aim at the orange B on the far wall, left of the small gate.",
+   "why": "Clears players holding the construction area on B."
+  },
+  "overpass-t-27": {
+   "name": "B high flash from Canal",
+   "where": "Stand at the foot of the concrete steps beside the canal railing.",
+   "aim": "Aim at the lower edge of the rusty bridge girder, above the street lamp.",
+   "why": "Blinds players on B site."
+  },
+  "overpass-t-28": {
+   "name": "Short pipe smoke from T spawn",
+   "where": "Stand against the concrete ledge, by the green wrapped object.",
+   "aim": "Aim at open sky between the bridge beam on the left and the tall building on the right.",
+   "why": "Blocks the pipe area near short."
+  },
+  "overpass-t-29": {
+   "name": "B site smoke from Monster",
+   "where": "Stand just right of the wooden boarding, facing the B pillar.",
+   "aim": "Aim at the foot of the B pillar, at the top of the low concrete ledge.",
+   "why": "Cuts sight across B site during the push."
+  },
+  "overpass-t-30": {
+   "name": "Monster HE from Canal",
+   "where": "Start beside the round barred grate and run forward.",
+   "aim": "Aim at the mural just above and right of the round tunnel mouth.",
+   "why": "Damages players holding near Monster."
+  },
+  "overpass-t-31": {
+   "name": "Connector molotov from Tunnels",
+   "where": "Start on the ledge before the ladder shaft and run forward.",
+   "aim": "Aim at the thin wooden strip on the concrete ledge above the vent.",
+   "why": "Burns the connector area."
+  },
+  "overpass-t-32": {
+   "name": "Connector flash from Tunnels",
+   "where": "Start on the ledge before the ladder shaft and run forward.",
+   "aim": "Aim at the bare concrete wall above the ledge, right of the ladder.",
+   "why": "Blinds players holding connector."
+  },
+  "overpass-t-33": {
+   "name": "Lower park smoke from Playground",
+   "where": "Stand in the grass corner against the angled concrete wall.",
+   "aim": "Aim at the stone wall just right of the colourful playground poster.",
+   "why": "Blocks sight in the lower park."
+  },
+  "overpass-t-34": {
+   "name": "Connector high molotov from Tunnels",
+   "where": "Start by the grey wall near the floor drain, facing the exit, and run.",
+   "aim": "Aim at the gap beside the wall edge, just under the overhead beams.",
+   "why": "Burns the raised spot at connector."
+  },
+  "overpass-t-35": {
+   "name": "B site flash from Water",
+   "where": "Crouch by the metal railing, facing the white site cabin.",
+   "aim": "Aim just above the roof of the white cabin, below the bridge.",
+   "why": "Blinds players on B site."
+  },
+  "overpass-t-36": {
+   "name": "Back of A smoke from Long bench",
+   "where": "Stand by the bench in the notch beside the white buttress.",
+   "aim": "Aim at the face of the white buttress, near its right side.",
+   "why": "Blocks the back of A site."
+  },
+  "overpass-t-37": {
+   "name": "Park flash from tunnel stairs",
+   "where": "Start in the doorway at the bottom of the stairs and run forward.",
+   "aim": "Aim at the lower edge of the grey shutter frame above the stairs.",
+   "why": "Blinds players watching the tunnel exit from the park."
+  },
+  "overpass-t-38": {
+   "name": "Fountain molotov from Playground",
+   "where": "Start by the stone wall at the top of the small steps and walk forward.",
+   "aim": "Aim just right of the tree trunk, beside the dark screen fence.",
+   "why": "Clears a player near the fountain."
+  },
+  "overpass-t-39": {
+   "name": "Back of A smoke from park wall",
+   "where": "Stand against the long concrete wall, facing the tunnel door with the orange B.",
+   "aim": "Aim just below and right of the terrace railing corner, above the white wall.",
+   "why": "Blocks the back of A site."
+  },
+  "overpass-t-40": {
+   "name": "Tunnel exit HE from Playground",
+   "where": "Stand in the grass corner against the angled concrete wall.",
+   "aim": "Aim at the thin bare branches in the tree crown, left of the tall wall.",
+   "why": "Damages players near the upper tunnel exit."
+  },
+  "overpass-t-41": {
+   "name": "Long top smoke from park wall",
+   "where": "Stand against the long concrete wall near its end, facing the restaurant.",
+   "aim": "Aim at the sky just above the roof edge, right of the round restaurant sign.",
+   "why": "Blocks the far end of Long toward A."
+  },
+  "overpass-t-42": {
+   "name": "A site flash from Long",
+   "where": "Stand by the bench beside the white buttress, facing up Long.",
+   "aim": "Aim just right of the white wall edge, at the far concrete wall by the stairs.",
+   "why": "Blinds players on A site."
+  },
+  "overpass-t-43": {
+   "name": "B site HE from Walkway",
+   "where": "Stand against the graffiti wall just above the stacked cement bags.",
+   "aim": "Aim at the right edge of the graffiti wall, below the bridge.",
+   "why": "Damages players on B site."
+  },
+  "overpass-t-44": {
+   "name": "Short smoke from Canal",
+   "where": "Stand in the canal facing the large round tunnel, then run.",
+   "aim": "Aim at the dirt floor deep inside the tunnel, just below the far opening.",
+   "why": "Blocks the short side beyond the tunnel."
+  },
+  "overpass-t-45": {
+   "name": "Monster flash from Alley",
+   "where": "Stand beside the green barrel at the fence gap, next to the yellow sign.",
+   "aim": "Aim at the mural above the far tunnel mouth.",
+   "why": "Blinds players watching Monster."
+  },
+  "overpass-t-46": {
+   "name": "Heaven HE from Canal",
+   "where": "Start against the right mural wall and run forward.",
+   "aim": "Aim at the top right of the round metal grate.",
+   "why": "Damages players in Heaven."
+  },
+  "overpass-t-47": {
+   "name": "Monster exit flash from Canal",
+   "where": "Stand at the foot of the concrete steps beside the canal railing.",
+   "aim": "Aim at the concrete bridge edge, just right of the small square block on top.",
+   "why": "Blinds players waiting at the Monster exit."
+  },
+  "overpass-t-48": {
+   "name": "Short flash from Alley ledge",
+   "where": "Stand against the low concrete ledge beside the brick wall.",
+   "aim": "Aim at the bare concrete wall right of the leaning planks.",
+   "why": "Blinds players holding short."
+  },
+  "overpass-t-49": {
+   "name": "Upper park molotov from Playground",
+   "where": "Stand deep in the grass corner where the two concrete walls meet.",
+   "aim": "Aim at the stone wall just left of the colourful playground poster.",
+   "why": "Clears a player in the upper park."
+  }
+ }
+}

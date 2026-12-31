@@ -1,0 +1,414 @@
+{
+ "positions": {
+  "ct-1": {
+   "name": "Ramp box",
+   "role": "Holds the ramp room beside the big container, watching the doors from Trophy and Control."
+  },
+  "ct-2": {
+   "name": "Mini",
+   "role": "Watches the yard from the open Mini doorway, with a way back into A site."
+  },
+  "ct-3": {
+   "name": "Rafters",
+   "role": "Holds A site from the high walkway on the hut side, above the hut roof."
+  },
+  "ct-4": {
+   "name": "A site barrels",
+   "role": "Plays A site behind the two tall A1 barrels, watching the hut door past their edge."
+  },
+  "ct-5": {
+   "name": "Heaven catwalk",
+   "role": "Stands on the outdoor catwalk by the Heaven door and watches the yard from above."
+  },
+  "ct-6": {
+   "name": "Hut roof",
+   "role": "Plays on top of the hut inside A site, above the hut door."
+  },
+  "t-1": {
+   "name": "Lobby by hut",
+   "role": "Waits at the hut end of Lobby, ready to go into hut or squeaky."
+  },
+  "t-2": {
+   "name": "T red",
+   "role": "Uses the long container on the T side of the yard as cover."
+  },
+  "t-3": {
+   "name": "Outside silo",
+   "role": "Waits in the yard next to the big round silo before crossing."
+  },
+  "t-4": {
+   "name": "Lobby entrance",
+   "role": "Holds just inside the Lobby entrance with a view to the squeaky door."
+  },
+  "t-5": {
+   "name": "Vending",
+   "role": "Waits by the vending machines between Lobby and Trophy, on the way to ramp."
+  },
+  "t-6": {
+   "name": "T outside corner",
+   "role": "Stands by the concrete wall at the yard entrance, where the outside smokes are thrown."
+  }
+ },
+ "lineups": {
+  "nuke-ct-00": {
+   "name": "Trophy smoke from ramp",
+   "where": "Stand on the tyre marks at the back of ramp, right beside the pillar",
+   "aim": "Aim at the top edge of the far double doors, on the right half and right of the lamp above them",
+   "why": "Blocks the view from Trophy into the ramp room."
+  },
+  "nuke-ct-01": {
+   "name": "Control molotov from ramp",
+   "where": "Stand on the tyre marks at the back of ramp, next to the painted box on the floor",
+   "aim": "Aim just below the top edge of the far double doors, right of the lamp above them",
+   "why": "Burns the floor in Control behind the ramp doors and delays a push."
+  },
+  "nuke-ct-02": {
+   "name": "Trophy HE from ramp",
+   "where": "Stand on the floor lines in front of the far double doors, left of the metal floor plate",
+   "aim": "Aim at the upper middle of the double doors, below and right of the lamp above them",
+   "why": "Damages players coming through Trophy toward ramp."
+  },
+  "nuke-ct-03": {
+   "name": "Control flash from lower ramp",
+   "where": "Stand in the narrow corner beside the ramp, against the wall",
+   "aim": "Aim at the pipe line on the wall above the big container, left of the tall wall column",
+   "why": "Blinds players at the Control doors into ramp."
+  },
+  "nuke-ct-04": {
+   "name": "Trophy flash from lower ramp",
+   "where": "Stand on the floor rail at the bottom of ramp, facing back up the slope",
+   "aim": "Aim at the foot of the second railing post along the edge of the sloped ramp",
+   "why": "Blinds players coming through Trophy toward ramp."
+  },
+  "nuke-ct-05": {
+   "name": "Squeaky smoke from Heaven",
+   "where": "Stand at the corner of the Heaven opening, where the metal floor meets the walkway",
+   "aim": "Aim at the right edge of the white vent unit under the crane hook, left of the stacked blue crates",
+   "why": "Fills the squeaky room and slows a push from Lobby into A."
+  },
+  "nuke-ct-06": {
+   "name": "Control smoke from admin",
+   "where": "Stand in Admin by the glass wall with the Authorised personnel only door",
+   "aim": "Aim at the double doors just right of their left frame, level with the lower rows of the wall sign",
+   "why": "Crosses the ramp room and blocks the Control side doorway."
+  },
+  "nuke-ct-07": {
+   "name": "Trophy smoke from ramp tyre marks",
+   "where": "Stand on the tyre marks between the painted box and the white floor arrow",
+   "aim": "Aim at the right half of the far double doors, just below their top edge",
+   "why": "Blocks the view from Trophy into the ramp room."
+  },
+  "nuke-ct-08": {
+   "name": "Control HE from admin",
+   "where": "Stand in Admin just behind the glass door with the Authorised personnel only sign",
+   "aim": "Aim at the double doors a little right of their left frame, level with the lower rows of the wall sign",
+   "why": "Crosses the ramp room and damages players in Control."
+  },
+  "nuke-ct-09": {
+   "name": "Squeaky molotov from Heaven ladder",
+   "where": "Stand on the ladder in the striped floor hatch at Heaven, with your eyes at floor level",
+   "aim": "Aim at the striped hatch rim where it meets the bottom of the ribbed wall, left of the ladder post",
+   "why": "Burns the squeaky area and delays a push from Lobby."
+  },
+  "nuke-ct-10": {
+   "name": "Silo flash from CT container",
+   "where": "Stand beside the long side of the container, facing the small crate by the building",
+   "aim": "Aim at the sky just left of the building corner, below the twin cameras on its edge",
+   "why": "Blinds players in the yard near the silo."
+  },
+  "nuke-ct-11": {
+   "name": "A main HE from top of A barrels",
+   "where": "Stand on the lid of the A1 barrel nearest the wide floor hatches",
+   "aim": "Aim at the round Cedar Creek logo on the side of the hut, on its right edge",
+   "why": "Damages players coming out of squeaky into A site."
+  },
+  "nuke-ct-12": {
+   "name": "Mid yard HE from catwalk stairs",
+   "where": "Stand at the top of the metal catwalk stairs, next to the big vent unit",
+   "aim": "Aim into the gap between the vent unit and the long building, in the sky just above the far trees",
+   "why": "Damages players crossing the middle of the yard."
+  },
+  "nuke-ct-13": {
+   "name": "Silo molotov from CT side",
+   "where": "Stand against the concrete wall with the vertical pipe, on the CT side of the yard",
+   "aim": "Aim just inside the left edge of the long building, above its window strip and by the dark insulators",
+   "why": "Reaches the silo side of the yard and slows an early push outside."
+  },
+  "nuke-ct-14": {
+   "name": "Secret molotov from CT yard",
+   "where": "Stand on the striped floor next to the small crate with the loose cable",
+   "aim": "Aim at the right edge of the vent hood on the far building, in line with the pylon",
+   "why": "Burns the ground next to the secret building and delays the crossing."
+  },
+  "nuke-ct-15": {
+   "name": "A main flash from top of A barrels",
+   "where": "Stand on the lid of the A1 barrel nearest the wide floor hatches",
+   "aim": "Aim at the right post of the big far doorway, below and left of the crane hook",
+   "why": "Blinds players coming out of squeaky into A site."
+  },
+  "nuke-ct-16": {
+   "name": "T red smoke from CT yard",
+   "where": "Stand on the open tarmac in line with the near end of the container",
+   "aim": "Aim at the stacked crates seen between the container edge and the open door on the building",
+   "why": "Blocks the view across the yard in front of the T side container."
+  },
+  "nuke-ct-17": {
+   "name": "Hut molotov from Heaven ladder",
+   "where": "Stand at the top of the ladder in the striped floor hatch at Heaven",
+   "aim": "Aim at the blank ribbed wall left of the Heaven opening, above the row of bolts",
+   "why": "Burns the inside of the hut and stops a quick entry."
+  },
+  "nuke-ct-18": {
+   "name": "Lobby HE through hut from rafters",
+   "where": "Stand on the walkway on the ramp side of A site, against the ribbed wall",
+   "aim": "Aim at the hut doorway, between the lid of the far A1 barrel and the open hut door",
+   "why": "Damages players in Lobby behind the hut."
+  },
+  "nuke-ct-19": {
+   "name": "A main HE from Heaven",
+   "where": "Stand at the corner of the Heaven opening, where the metal floor meets the walkway",
+   "aim": "Aim at the crane hook hanging under the overhead crane",
+   "why": "Damages players coming out of squeaky into A site."
+  },
+  "nuke-ct-20": {
+   "name": "Hut flash from rafters",
+   "where": "Stand on the walkway on the ramp side of A site, against the ribbed wall",
+   "aim": "Aim at the lower part of the hut doorway, just right of the far A1 barrel lid",
+   "why": "Blinds players inside the hut."
+  },
+  "nuke-ct-21": {
+   "name": "Hut molotov from Heaven",
+   "where": "Stand at the edge of the Heaven opening, beside the large curved duct",
+   "aim": "Aim at the right end of the hut roof, just above the lid of the far A1 barrel",
+   "why": "Burns the inside of the hut and stops players leaving it."
+  },
+  "nuke-ct-22": {
+   "name": "Hut smoke from A site",
+   "where": "Stand behind the A1 barrels where the floor rail meets the thick red line",
+   "aim": "Aim at the bottom of the hut doorway, just left of the open door",
+   "why": "Fills the hut and blocks the view into A site."
+  },
+  "nuke-ct-23": {
+   "name": "Hut door smoke from A site",
+   "where": "Stand on the metal plates behind the A1 barrels, just inside the thick red line",
+   "aim": "Aim at the left edge of the open hut door, a little above its bottom panel",
+   "why": "Covers the hut door on the A site side."
+  },
+  "nuke-ct-24": {
+   "name": "Squeaky smoke from A site",
+   "where": "Stand tight against the A1 barrel on the side facing the wide floor hatches",
+   "aim": "Aim at the crane hook, on its right edge",
+   "why": "Blocks squeaky and slows a push from Lobby into A."
+  },
+  "nuke-ct-25": {
+   "name": "Mini corner HE from catwalk",
+   "where": "Stand on the outdoor catwalk beside the open Heaven door",
+   "aim": "Aim just above the top rail at the end of the catwalk, at the foot of the pole by the building edge",
+   "why": "Damages players in the yard near the outside corner of Mini."
+  },
+  "nuke-ct-26": {
+   "name": "Garage front HE from catwalk stairs",
+   "where": "Stand at the rail of the catwalk stairs, in line with the side of the big vent unit",
+   "aim": "Aim at the sky between the tall pylon and the thin pole, above the far trees",
+   "why": "Damages players crossing the yard toward secret."
+  },
+  "nuke-ct-27": {
+   "name": "Mid yard flash from catwalk",
+   "where": "Stand on the outdoor catwalk between the rail and the open Heaven door",
+   "aim": "Aim at the roof corner of the long building, where its railing starts above the pole",
+   "why": "Pops high over the yard and blinds players crossing below."
+  },
+  "nuke-ct-28": {
+   "name": "Silo flash from CT yard",
+   "where": "Stand on the open tarmac just off the near corner of the container",
+   "aim": "Aim at the lower part of the roller door seen between the container and the building corner",
+   "why": "Blinds players in the yard near the silo."
+  },
+  "nuke-ct-29": {
+   "name": "Hut HE from top of A barrels",
+   "where": "Stand on the lid of the A1 barrel, facing the second barrel and the hut",
+   "aim": "Aim at the near left rim of the second barrel lid, just right of the closest bolt",
+   "why": "Damages players inside the hut."
+  },
+  "nuke-ct-30": {
+   "name": "Deep hut smoke from A site",
+   "where": "Stand behind the A1 barrels, on the corner of the thick red line by the floor rail",
+   "aim": "Aim at the bottom left of the hut doorway, just right of the small panel box on the barrel",
+   "why": "Fills the hut near its Lobby side and blocks the view into A site."
+  },
+  "nuke-ct-31": {
+   "name": "Lobby molotov through hut",
+   "where": "Stand just behind the thick red line, where the floor rail crosses it",
+   "aim": "Aim at the middle of the open hut doorway, right of the A1 barrel",
+   "why": "Burns the Lobby side of the hut and delays the next players."
+  },
+  "nuke-t-32": {
+   "name": "A main smoke from T outside",
+   "where": "Stand by the chain link fence post, next to the utility box with the warning label",
+   "aim": "Aim just above and right of the lamp over the big garage door, at the edge of the ribbed wall",
+   "why": "Blocks the view across A site in front of squeaky and Mini."
+  },
+  "nuke-t-33": {
+   "name": "Squeaky HE from Lobby",
+   "where": "Stand just inside the Lobby entrance, level with the round hose reel on the wall",
+   "aim": "Aim through the squeaky doorway at the base of the far wall, below and right of the red arrow sign",
+   "why": "Lands by the squeaky door that leads into A site."
+  },
+  "nuke-t-34": {
+   "name": "Mini molotov from Lobby",
+   "where": "Stand along the right wall of Lobby, a few steps before the squeaky doorway",
+   "aim": "Aim through the squeaky doorway at the left side of the open door behind it",
+   "why": "Burns the entrance to Mini and moves a defender there."
+  },
+  "nuke-t-35": {
+   "name": "Hut flash from Lobby",
+   "where": "Stand against the wall at the hut end of Lobby, facing the short stairs",
+   "aim": "Aim at the top left corner of the switch box on the ribbed wall, up the stairs",
+   "why": "Blinds players in and around the hut."
+  },
+  "nuke-t-36": {
+   "name": "Hut roof molotov from T roof",
+   "where": "Stand at the top of the ladder on the T side roof",
+   "aim": "Aim at the ribbed wall below the window strip, at the far end of the roof and left of the ledge",
+   "why": "Clears a player from the top of the hut in A site."
+  },
+  "nuke-t-37": {
+   "name": "Mini flash from Lobby",
+   "where": "Stand on the white floor strip in Lobby, close to the wall column on the right",
+   "aim": "Aim through the squeaky doorway at the middle of the open door behind it",
+   "why": "Blinds players at the entrance to Mini."
+  },
+  "nuke-t-38": {
+   "name": "Heaven molotov from A main",
+   "where": "Stand on the floor lines beside the hut wall, next to the stacked crates",
+   "aim": "Aim just left of the crane hook above you",
+   "why": "Burns Heaven and pushes defenders away from the opening."
+  },
+  "nuke-t-39": {
+   "name": "Garage front smoke from T corner",
+   "where": "Stand on the kerb in the corner between the concrete wall and the fence post",
+   "aim": "Aim at the upper ring of the round silo, left of its tall vertical pipe",
+   "why": "Part of a smoke wall that hides the yard crossing to secret."
+  },
+  "nuke-t-40": {
+   "name": "Mini corner smoke from T corner",
+   "where": "Stand on the kerb in the corner between the concrete wall and the fence post",
+   "aim": "Aim at the left edge of the round silo, on its vertical pipe just above the curved pipe",
+   "why": "Part of a smoke wall that blocks the view from the Mini side of the yard."
+  },
+  "nuke-t-41": {
+   "name": "T red smoke from T outside",
+   "where": "Stand on the fallen fence panel next to the concrete wall",
+   "aim": "Aim at the open sky between the round silo and the tall lamp post, level with the pylon arms",
+   "why": "Covers the first part of the yard between the silo and the T side container."
+  },
+  "nuke-t-42": {
+   "name": "Mid yard flash from silo",
+   "where": "Stand on the tarmac between the round silo and the fence, before the striped area",
+   "aim": "Aim just right of the silo edge, above the round logo on the far building",
+   "why": "Blinds players watching the middle of the yard."
+  },
+  "nuke-t-43": {
+   "name": "T red smoke from T spawn",
+   "where": "Stand right behind the flatbed truck, at its rear left corner",
+   "aim": "Aim at the window recess on the concrete building, just right of the twin lamp post",
+   "why": "Lands past the far end of the T side container and covers the crossing."
+  },
+  "nuke-t-44": {
+   "name": "Secret stairs molotov from T red",
+   "where": "Stand behind the end of the long container, on the fence side",
+   "aim": "Aim into the open doorway on the far building, below the rolled up door and the round logo",
+   "why": "Burns the secret stairs and clears a defender there."
+  },
+  "nuke-t-45": {
+   "name": "Secret smoke from T spawn",
+   "where": "Stand on the driver side of the parked truck, close to its cab",
+   "aim": "Aim at the edge of the concrete building where its roof railing starts, below the twin lamp post",
+   "why": "Lands beside the secret building and hides the way in."
+  },
+  "nuke-t-46": {
+   "name": "Mini flash from secret stairs",
+   "where": "Crouch at the left rail near the top of the secret stairs",
+   "aim": "Aim out of the doorway at the concrete hut wall above its yellow door, just left of the grey door frame",
+   "why": "Blinds players at the Mini doorway before leaving secret."
+  },
+  "nuke-t-47": {
+   "name": "CT container flash from silo",
+   "where": "Stand on the tarmac past the big crate by the silo, facing the next container",
+   "aim": "Aim at the open sky above the round dome, to the right of the roof railing",
+   "why": "Pops high over the CT side of the yard and blinds players below."
+  },
+  "nuke-t-48": {
+   "name": "Vents molotov from secret tunnel",
+   "where": "Stand by the vent cover on the tunnel floor, facing the square vent opening",
+   "aim": "Aim into the vent at the left corner of its far end, where the floor meets the wall",
+   "why": "Burns inside the vents and stops players using them."
+  },
+  "nuke-t-49": {
+   "name": "Mini outside flash from silo boxes",
+   "where": "Crouch on the low crate against the container near the silo",
+   "aim": "Aim at the corner of the Cedar Creek building, just left of the pipe on the dome",
+   "why": "Blinds players in the yard outside Mini."
+  },
+  "nuke-t-50": {
+   "name": "CT container molotov from silo",
+   "where": "Stand in the gap between the metal wall and the corner of the container",
+   "aim": "Aim at the bottom of the roller door seen through the gap, just above the raised kerb",
+   "why": "Reaches the CT side container and pushes a defender off it."
+  },
+  "nuke-t-51": {
+   "name": "Mini smoke from Lobby entrance",
+   "where": "Stand just inside the Lobby roller door, along the right side",
+   "aim": "Aim through the squeaky doorway at the left half of the open door behind it",
+   "why": "Blocks the entrance to Mini from A site."
+  },
+  "nuke-t-52": {
+   "name": "A back corner molotov from squeaky",
+   "where": "Stand in the first squeaky doorway, next to the open door",
+   "aim": "Aim through the far open door at the wall pipes, just left of the large metal duct",
+   "why": "Burns the far corner of A site near the wall by Mini."
+  },
+  "nuke-t-53": {
+   "name": "Ramp flash from Trophy",
+   "where": "Stand in Trophy against the wall, just before the doorway toward ramp",
+   "aim": "Aim at the double doors near their top right corner, left of the Control Room sign",
+   "why": "Blinds players holding the ramp room."
+  },
+  "nuke-t-54": {
+   "name": "Admin molotov from Control",
+   "where": "Stand at the glass double doors of the control room, facing the ramp doors",
+   "aim": "Aim at the wall above the light switch, between the ramp doors and the Control Room sign",
+   "why": "Crosses the ramp room and burns the Admin side."
+  },
+  "nuke-t-55": {
+   "name": "B back corner smoke from lower ramp",
+   "where": "Stand at the narrow doorway at the bottom of ramp, facing B site",
+   "aim": "Aim through the doorway at the start of the far railing, just right of the round life ring",
+   "why": "Blocks part of the view at the far end of B site."
+  },
+  "nuke-t-56": {
+   "name": "Ramp molotov from Trophy",
+   "where": "Stand in Trophy against the wall, just before the doorway toward ramp",
+   "aim": "Aim at the right side of the double doors, level with the top row of the Control Room sign",
+   "why": "Burns the near side of the ramp room and moves a defender by the boxes."
+  },
+  "nuke-t-57": {
+   "name": "A site flash from T roof",
+   "where": "Stand on the roof between the metal stairs and the round vent",
+   "aim": "Aim at the top rail of the stair landing, below the window strip and left of the door",
+   "why": "Goes through the windows and blinds players in A site and rafters."
+  },
+  "nuke-t-58": {
+   "name": "CT container smoke from T corner",
+   "where": "Stand on the kerb in the corner between the concrete wall and the fence post",
+   "aim": "Aim at the roof railing just right of the chimney, above the left edge of the round silo",
+   "why": "Blocks the view from the CT side container across the yard."
+  },
+  "nuke-t-59": {
+   "name": "A barrels molotov from T roof",
+   "where": "Stand on the roof between the metal stairs and the round vent",
+   "aim": "Aim just above the top rail of the stair landing, below the window strip and left of the door",
+   "why": "Goes through the windows and burns the floor behind the A1 barrels."
+  }
+ }
+}
