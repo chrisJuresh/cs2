@@ -20,11 +20,11 @@ def film():
             if side is None and not os.environ.get('NOLOAD'): load(c,m,l['side'])
             else: team(c,l['side'])
             if p is None: p=cs2.record(f'data/capture/{TAG}.mkv'); time.sleep(1.5)
-            c('firstperson; r_drawviewmodel 0' if G else 'thirdperson; cam_collision 0; cam_snapto 1'); side=l['side']; duck=False
+            c('firstperson; r_drawviewmodel 0' if G else 'thirdperson; cam_collision 0; cam_snapto 1'); side=l['side']; duck=False; time.sleep(4)          # let the match titles go
         y,el,d,_=l['cams'][min(N,len(l['cams'])-1)]; at=l['at']; turn=(y-l['yaw']+180)%360-180
         if l['duck']!=duck: c('+duck' if l['duck'] else '-duck'); duck=l['duck']
         if G: l={**l,'pitch':89}
-        else: c(f"{SLOT[l['type']]}; cam_idealdist {d}; cam_idealpitch {el-l['pitch']:.2f}; cam_idealyaw {turn:.2f}")
+        else: c(f"thirdperson; {SLOT[l['type']]}; cam_idealdist {d}; cam_idealpitch {el-l['pitch']:.2f}; cam_idealyaw {turn:.2f}")
         bad=any('into world' in x for x in c.ask(f"setpos {at[0]:.2f} {at[1]:.2f} {at[2]+1:.2f}; setang {l['pitch']:.3f} {l['yaw']:.3f} 0; echo OBMARK",pat='OBMARK',limit=1)); cut=time.time()
         if bad: at=spot(c,l['at']) or l['at']; place(c,at,l['pitch'],l['yaw']); cut=time.time()
         if not at: print('no room to stand',i,flush=True); continue
