@@ -11,7 +11,7 @@ m=sys.argv[1]; ids=os.environ.get('IDS'); G=bool(os.environ.get('GROUND')); KIND
 def film():
     from capture import load,team,place,spot,SLOT
     D=json.load(open(f'data/capture/{m}_stand.json')); c=cs2.attach(); log=[]; p=None
-    if G: near=json.load(open(f'data/capture/{m}_touch.json')); still={l['id'] for l in json.load(open('data/site3.json'))['de_'+m]['lineups'] if l['move']=='stand' and not l['spawn']}; D={i:l for i,l in D.items() if i in still and near[i]!='corner'}
+    if G: near=json.load(open(f'data/capture/{m}_touch.json')); want={l['id'] for l in json.load(open('data/site3.json'))['de_'+m]['lineups'] if l['move']!='stand' or not l['spawn']}; D={i:l for i,l in D.items() if i in want and near[i]!='corner'}
     L=[(i,l) for i,l in D.items() if l['cams'] and (not ids or i in ids.split(','))]; L.sort(key=lambda x:(x[1]['side'],x[1]['type'],x[1]['at']))
     side=None
     for i,l in L:
