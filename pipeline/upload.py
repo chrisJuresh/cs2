@@ -13,6 +13,7 @@ for mk, M in data['maps'].items():
     m = mk[3:]
     for l in M['lineups']:
         want.append(f"img/{m}/{l['id']}.webp")
+        if l.get('standpic'): want.append(f"img/{m}/{l['id']}-stand.webp")
         if l['clip']: want.append(f"clips/{m}/{l['id']}.mp4")
     for sd, side in M['sides'].items():
         for p in side['pos']:

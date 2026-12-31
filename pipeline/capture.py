@@ -152,6 +152,7 @@ def throw(c,l,cam,log,run=None,want=None,again=False):
     log.append(e)
     if os.environ.get('SAY'): print(time.strftime('%X'),l['id'],e.get('miss'),bool(start),tries,flush=True)
 if __name__=='__main__':
+    while os.path.exists('data/capture/HOLD') and not os.environ.get('TAG'): time.sleep(2)          # a pause between maps, for tests or for another chat that needs the game
     m=sys.argv[1]; a=int(sys.argv[2]) if len(sys.argv)>2 else 0; n=int(sys.argv[3]) if len(sys.argv)>3 else 9999
     M=json.load(open('data/site3.json'))['de_'+m]; cams=json.load(open(f'data/capture/{m}_cams.json')); cams2=json.load(open(f'data/capture/{m}_cams2.json')) if os.path.exists(f'data/capture/{m}_cams2.json') else {}; cams={**cams,**cams2} if os.environ.get('RESHOOT') else {**cams,**{i:v[0] for i,v in cams2.items() if i not in cams}}; c=cs2.attach()
     L=sorted(M['lineups'],key=lambda l:(l['side'],l['type'],l['id']))[a:a+n]; log=[]; side=None; tag=os.environ.get('TAG') or f'{m}_{a}'

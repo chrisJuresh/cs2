@@ -108,7 +108,7 @@ const QTXT = {Exact:'Many pros use this same spot and aim, and it lands in the s
 /* ---- pictures ---- */
 // data.js names the media host; without one, pictures and clips sit next to this page
 const MEDIA = window.OPENING_BOOK.media || '', file = f => `${MEDIA}img/${st.map}/${f}.webp`, clip = f => `${MEDIA}clips/${st.map}/${f}.mp4`;
-const pics = l => FULL ? {aim:file(l.id)} : {aim:file(l.id + '-aim'), stand:file(l.id + '-stand'), zoom:file(l.id + '-zoom')};
+const pics = l => FULL ? {aim:file(l.id), ...(l.standpic && {stand:file(l.id + '-stand')})} : {aim:file(l.id + '-aim'), stand:file(l.id + '-stand'), zoom:file(l.id + '-zoom')};
 const icon = t => `<i class="ic ${t}" aria-hidden="true"></i>`;
 
 /* ---- the slab ---- */
@@ -178,10 +178,11 @@ function lineupHTML(l) {
   const pic = k => { const order = [k, ...Object.keys(x).filter(o => o !== k)]; return `data-pic="${order.map(o => x[o]).join('|')}" data-cap="${order.map(o => caps[o]).join('|')}"`; };
   const move = l.move === 'stand' ? (l.crouch ? 'Hold crouch the whole time.' : l.air ? `Stand still, then hold ${l.dir} as you jump.` : 'Stand still before you throw.') : l.runup ? `Start here, then ${l.move} ${l.dir || 'forward'} as you throw.` : `The grenade leaves your hand here, so start a few steps back and ${l.move} ${l.dir || 'forward'} through this spot.`;
   const line = s => esc(String(s).replace(/\.$/, ''));
-  const step = (k, title, text) => `<li>${x[k] ? `<button class="shot ${k === 'stand' ? '' : 'aim'}" ${pic(k)} aria-label="Enlarge: ${caps[k]}"><img src="${x[k]}" alt="${caps[k]}"></button>` : ''}<div><b>${line(title)}</b><span>${text}</span></div></li>`;
+  const step = (k, title, text) => `<li>${x[k] && !(FULL && k === 'stand') ? `<button class="shot ${k === 'stand' ? '' : 'aim'}" ${pic(k)} aria-label="Enlarge: ${caps[k]}"><img src="${x[k]}" alt="${caps[k]}"></button>` : ''}<div><b>${line(title)}</b><span>${text}</span></div></li>`;
   const q = st.view === 'positions' ? P()?.lineups.find(o => o.id === l.id) : null;
   return `<nav class="step"><button class="back" data-close>${st.view === 'positions' ? esc(P().name) : st.place ? esc(l.place) : 'All of ' + MAPS[st.map].name}</button>${list.length > 1 && at >= 0 ? `<span><button data-l="${go(-1)}" aria-label="Previous lineup">Previous</button><button data-l="${go(1)}" aria-label="Next lineup">Next</button></span>` : ''}</nav>
   <header class="sh"><h1 tabindex="-1">${icon(l.type)}${esc(l.place)} ${kind}</h1><p>From ${low1(l.from)}</p></header>
+  ${l.standpic ? `<button class="shot big" ${pic('stand')} aria-label="Enlarge where to stand"><img src="${x.stand}" alt="A player standing where this ${kind} is thrown from"></button><div class="cap"><p>${l.runup && l.move !== 'stand' ? 'Start here' : 'Stand here'}</p></div>` : ''}
   <button class="shot big aim" ${pic('aim')} aria-label="Enlarge the aim picture"><img src="${x.aim}" alt="What you see when you aim this lineup"></button>
   <div class="cap sight"><p>Put your crosshair on the mark</p>${sightHTML()}</div>
   <ol class="how">${step('stand', l.where || (l.spawn ? 'Spawn on this spot' : 'Stand at ' + l.from), move)}${step('zoom', l.aim || 'Match the picture above', `Pitch ${l.pitch.toFixed(1)}, yaw ${l.yaw.toFixed(1)}`)}${step('', technique(l), `Lands after ${l.fly.toFixed(1)} seconds`)}</ol>
