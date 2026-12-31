@@ -108,7 +108,7 @@ const QTXT = {Exact:'Many pros use this same spot and aim, and it lands in the s
 /* ---- pictures ---- */
 // data.js names the media host; without one, pictures and clips sit next to this page
 const MEDIA = window.OPENING_BOOK.media || '', file = f => `${MEDIA}img/${st.map}/${f}.webp`, clip = f => `${MEDIA}clips/${st.map}/${f}.mp4`;
-const pics = l => FULL ? {aim:file(l.id), ...(l.standpic && {stand:file(l.id + '-stand')})} : {aim:file(l.id + '-aim'), stand:file(l.id + '-stand'), zoom:file(l.id + '-zoom')};
+const pics = l => FULL ? {aim:file(l.id), ...(l.standpic && {stand:file(l.id + '-stand')}), ...(l.groundpic && {ground:file(l.id + '-ground')})} : {aim:file(l.id + '-aim'), stand:file(l.id + '-stand'), zoom:file(l.id + '-zoom')};
 const icon = t => `<i class="ic ${t}" aria-hidden="true"></i>`;
 
 /* ---- the slab ---- */
@@ -174,7 +174,7 @@ const LOCAL = location.protocol === 'http:' && location.hostname === 'localhost'
 const PLAY_NOTE = 'Starts CS2 if it is closed, loads the map and puts you on the spot with the grenade.';
 function lineupHTML(l) {
   const list = shown().map(x => x.id), at = list.indexOf(l.id), go = d => list[(at + d + list.length) % list.length], x = pics(l), all = Object.entries(x), ql = quality(l), kind = l.type === 'he' ? 'HE' : TYPES[l.type].toLowerCase();
-  const caps = {aim:'Your view', stand:'Where to stand', zoom:'Aim point up close'};
+  const caps = {aim:'Your view', stand:'Where to stand', ground:'Straight down', zoom:'Aim point up close'};
   const pic = k => { const order = [k, ...Object.keys(x).filter(o => o !== k)]; return `data-pic="${order.map(o => x[o]).join('|')}" data-cap="${order.map(o => caps[o]).join('|')}"`; };
   const move = l.move === 'stand' ? (l.crouch ? 'Hold crouch the whole time.' : l.air ? `Stand still, then hold ${l.dir} as you jump.` : 'Stand still before you throw.') : l.runup ? `Start here, then ${l.move} ${l.dir || 'forward'} as you throw.` : `The grenade leaves your hand here, so start a few steps back and ${l.move} ${l.dir || 'forward'} through this spot.`;
   const line = s => esc(String(s).replace(/\.$/, ''));
@@ -185,7 +185,7 @@ function lineupHTML(l) {
   ${l.standpic ? `<button class="shot big" ${pic('stand')} aria-label="Enlarge where to stand"><img src="${x.stand}" alt="A player standing where this ${kind} is thrown from"></button><div class="cap"><p>${l.runup && l.move !== 'stand' ? 'Start here' : 'Stand here'}</p></div>` : ''}
   <button class="shot big aim" ${pic('aim')} aria-label="Enlarge the aim picture"><img src="${x.aim}" alt="What you see when you aim this lineup"></button>
   <div class="cap sight"><p>Put your crosshair on the mark</p>${sightHTML()}</div>
-  <ol class="how">${step('stand', l.where || (l.spawn ? 'Spawn on this spot' : 'Stand at ' + l.from), move)}${step('zoom', l.aim || 'Match the picture above', `Pitch ${l.pitch.toFixed(1)}, yaw ${l.yaw.toFixed(1)}`)}${step('', technique(l), `Lands after ${l.fly.toFixed(1)} seconds`)}</ol>
+  <ol class="how">${step(x.ground ? 'ground' : 'stand', l.where || (l.spawn ? 'Spawn on this spot' : 'Stand at ' + l.from), x.ground ? 'To find the exact spot, look straight down and match the ground to this picture. ' + move : move)}${step('zoom', l.aim || 'Match the picture above', `Pitch ${l.pitch.toFixed(1)}, yaw ${l.yaw.toFixed(1)}`)}${step('', technique(l), `Lands after ${l.fly.toFixed(1)} seconds`)}</ol>
   ${l.unsure ? '<p class="fine">This one missed when it was thrown in the game to test it, so try it in practice first.</p>' : ''}
   ${l.clip ? `<div class="shot big"><video controls muted loop playsinline poster="${x.aim}" src="${clip(l.id)}" aria-label="The throw, recorded in the game"></video></div>` : ''}
   <div class="game">${LOCAL ? `<button class="btn main" data-play>Open in CS2</button>` : ''}<button class="btn ${LOCAL ? '' : 'main'}" data-copy>Copy console command</button><code id="cmd">${command(l).split(/(?<=; )/).map(x => `<span>${x}</span>`).join('')}</code><p id="play" role="status">${LOCAL ? PLAY_NOTE : window.SPOTS ? 'In a private match, type exec practice first, then paste this.' : 'In a private match, enter sv_cheats 1 in the console first, then paste this.'}</p></div>
@@ -329,8 +329,8 @@ function refind() { history.replaceState(filter(), ''); $('#found').innerHTML = 
 /* ---- dialogs ---- */
 const pic = $('#pic'), about = $('#about');
 function openPic(list, caps, i = 0) {
-  const l = st.id && LU(st.id), note = !l ? '' : /stand/i.test(caps[i]) ? l.where : l.aim;
-  pic.innerHTML = `<div class="shot ${/view|up close/i.test(caps[i]) && st.id ? 'aim' : ''}"><img src="${list[i]}" alt="${esc(caps[i])}"></div><div class="bar">${list.length > 1 ? `<div class="seg">${caps.map((c, k) => `<button data-show="${k}" aria-pressed="${k === i}">${esc(c)}</button>`).join('')}</div>` : ''}<p>${esc(note)}</p>${/view|up close/i.test(caps[i]) && l ? sightHTML() : ''}<button class="btn" data-x>Close</button></div>`;
+  const l = st.id && LU(st.id), note = !l ? '' : /stand|down/i.test(caps[i]) ? l.where : l.aim;
+  pic.innerHTML = `<div class="shot ${/view|up close|down/i.test(caps[i]) && st.id ? 'aim' : ''}"><img src="${list[i]}" alt="${esc(caps[i])}"></div><div class="bar">${list.length > 1 ? `<div class="seg">${caps.map((c, k) => `<button data-show="${k}" aria-pressed="${k === i}">${esc(c)}</button>`).join('')}</div>` : ''}<p>${esc(note)}</p>${/view|up close/i.test(caps[i]) && l ? sightHTML() : ''}<button class="btn" data-x>Close</button></div>`;
   pic.list = list; pic.caps = caps; if (!pic.open) pic.showModal(); else pic.querySelector(`[data-show="${i}"]`)?.focus();
 }
 function openAbout() {

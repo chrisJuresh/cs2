@@ -31,6 +31,7 @@ for mk,M in S.items():
             if not l.get(k): l.pop(k,None)
         l['clip']=has(f"clips/{m}/{l['id']}.mp4"); clips+=l['clip']
         if has(f"img/{m}/{l['id']}-stand.webp"): l['standpic']=True
+        if has(f"img/{m}/{l['id']}-ground.webp"): l['groundpic']=True
         l['name']=f"{M['targets'][l['target']]} {TY[l['type']]} from "+(f"{l['side'].upper()} spawn {l['spawn']}" if l['spawn'] else M['origins'][l['origin']])
         o=[q for q in OLD[mk] if q['type']==l['type'] and q['side']==l['side'] and np.linalg.norm(np.subtract(q['stand'],l['stand']))<20 and abs(q['pitch']-l['pitch'])<1 and abs((q['yaw']-l['yaw']+180)%360-180)<1]
         if o: l['where'],l['aim']=o[0]['where'],o[0]['aim']
