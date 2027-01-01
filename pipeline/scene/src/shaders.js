@@ -65,6 +65,26 @@ uniform float uLift; uniform vec2 uSkirt;
 // The upper storey stands on the ground: the foot of its skirt (below uSkirt.x) reaches down, and draws back up when it is lifted off.
 vec3 grown(vec3 w){ if (w.y < uSkirt.x) w.y *= uSkirt.y; w.y = max(w.y, 0.) + uLift; return w; }`;
 
+const INDIRECT = /* glsl */`
+#ifdef BOUNCE
+// Light followed through the whole real map in advance (pipeline/maquette/bounce.py): sky, sunlight off its surroundings for the sun of either side, and the map's lamps.
+uniform sampler2D tUp, tSide; uniform vec2 uFloorAt; // height of the lowest floor, and from there to the highest
+ uniform vec4 uRange; uniform vec3 uTurn, uLamp; // uTurn: how far the sun stands on the CT and on the T side; z: strength of what comes off walls and floors
+vec3 stored(sampler2D t, vec2 u, vec2 cell, vec2 grid, float px){ u = clamp(u, .5 / px, 1. - .5 / px); vec3 v = texture2D(t, (u + cell) / grid).rgb; return v * v; }
+vec3 sidelight(vec2 u, float term, vec3 n, float high){
+  vec2 k = n.xz * n.xz; float a = n.x > 0. ? 0. : 1., b = n.z > 0. ? 3. : 2.; // the pictures hold east, west, north, south; south is +z here
+  vec3 lo = stored(tSide, u, vec2(a, term), vec2(8., 5.), 256.) * k.x + stored(tSide, u, vec2(b, term), vec2(8., 5.), 256.) * k.y, hi = stored(tSide, u, vec2(a + 4., term), vec2(8., 5.), 256.) * k.x + stored(tSide, u, vec2(b + 4., term), vec2(8., 5.), 256.) * k.y;
+  return mix(lo, hi, high) / max(k.x + k.y, 1e-4);
+}
+vec3 indirect(vec3 wp, vec3 n){
+  vec2 u = (wp.xz + n.xz * .3 - uSkyAt.xy) / uSkyAt.z; float up = smoothstep(.15, .85, abs(n.y)), high = 0.; if (up < 1.) high = smoothstep(.34, 1.04, wp.y - uFloorAt.x - uFloorAt.y * texture2D(tSide, (clamp(u, .002, .998) + vec2(0., 4.)) / vec2(8., 5.)).r); vec3 s = vec3(0.), c = s, t = s, l = s;
+  if (up > 0.) { s = stored(tUp, u, vec2(0., 0.), vec2(2.), 512.) * up; c = stored(tUp, u, vec2(1., 0.), vec2(2.), 512.) * up; t = stored(tUp, u, vec2(0., 1.), vec2(2.), 512.) * up; l = stored(tUp, u, vec2(1., 1.), vec2(2.), 512.) * up; }
+  if (up < 1.) { float k = 1. - up; s += sidelight(u, 0., n, high) * k; c += sidelight(u, 1., n, high) * k; t += sidelight(u, 2., n, high) * k; l += sidelight(u, 3., n, high) * k; }
+  float g = .5 + .5 * dot(n, normalize(vec3(uSun.x, .12, uSun.z)));
+  return s * uRange.x * (uSkyCol * 1.3 + uGlow * g * g * g) + (c * uRange.y * uTurn.x + t * uRange.z * uTurn.y) * uSunCol * uTurn.z + l * uRange.w * uLamp;
+}
+#endif`;
+
 export const MODEL_VS = /* glsl */`
 attribute vec4 color;
 varying vec3 vW; centroid varying vec3 vN; centroid varying vec4 vC; centroid varying vec2 vUv;
@@ -81,6 +101,7 @@ ${COMMON}
 varying vec3 vW; centroid varying vec3 vN; centroid varying vec4 vC; centroid varying vec2 vUv;
 uniform sampler2D tMap, tHigh; uniform float uHasMap, uAlpha, uPlaster, uSat, uSize, uLift, uLow, uTall, uRim;
 uniform vec3 uTint, uRoom; uniform vec2 uLiftC; uniform sampler2D tSky; uniform vec4 uSkyAt; uniform float uCapped;
+${INDIRECT}
 void main(){
   vec3 n = vN; if (dot(n, n) < 1e-6) n = cross(dFdx(vW), dFdy(vW)); n = normalize(n);
   vec3 c = clamp(vC.rgb, 0., 1.);
@@ -108,6 +129,9 @@ void main(){
   vec3 fill = ambient(n) * (1. + .22 * dot(n, normalize(vec3(uSun.x, 0., -uSun.z))));
   fill = mix(uRoom * (.72 + .28 * n.y), fill, open); // under a roof there is no sky, only what the rooms give back
   fill *= mix(1., mix(uLow, 1., smoothstep(-.2, uTall, vW.y - uLift)), 1. - smoothstep(.2, .7, abs(n.y)));
+#ifdef BOUNCE
+  if (real > .5) fill = mix(indirect(vec3(vW.x, vW.y - uLift, vW.z), n), fill, smoothstep(.85, .9, sky));
+#endif
   vec3 L = uSunCol * nl * sh * mix(ao, 1., .6) + fill * ao;
   gl_FragColor = vec4(air(c * L * (1. + uRim * rim), vW, cameraPosition), 1.) * uAlpha;
 }`;
@@ -300,6 +324,7 @@ export const SMOKE_VS = /* glsl */`varying vec3 vW; void main(){ vec4 w = modelM
 export const SMOKE_FS = /* glsl */`
 ${COMMON}
 varying vec3 vW; uniform vec4 uPuff[PUFFS]; uniform vec3 uC, uRoom; uniform float uA, uK, uFloor; uniform sampler2D tSky; uniform vec4 uSkyAt;
+${INDIRECT}
 uniform mat4 uVP;
 float base(vec3 p){ float d = 1e3; for (int i = 0; i < PUFFS; i++) { vec4 b = uPuff[i]; if (b.w < .01) continue; float e = length(p - b.xyz) - b.w; float h = max(.24 - abs(d - e), 0.) / .24; d = min(d, e) - h * h * .06; } return d; }
 float rough(vec3 p){ vec3 q = p * 3.1 + uC * 7.; return (vnoise(q * .8) - .5) * .30 + (vnoise(q * 1.9 + 4.) - .5) * .11 + (vnoise(q * 4.3) - .5) * .022; }
@@ -320,7 +345,11 @@ void main(){
   float low = smoothstep(-.1, .9, p.y - uFloor);
   // in the shade of a tall building or under a roof, a cloud is lit by what reaches it there
   float sun = cleared(p, uC), sky = texture2D(tSky, (p.xz - uSkyAt.xy) / uSkyAt.z).r, open = sky < .9 ? smoothstep(.02, .42, sky * 1.275) : 1.; soft *= sun;
-  vec3 L = uSunCol * dif * sun * .95 + mix(uRoom * (1.15 + .45 * n.y), ambient(n) + uSkyCol * .18, open) * mix(.62, 1.12, low) * mix(ao, 1., .3);
+  vec3 soak = mix(uRoom * (1.15 + .45 * n.y), ambient(n) + uSkyCol * .18, open);
+#ifdef BOUNCE
+  if (sky < .9) soak = indirect(p, n) * (1.2 + .3 * n.y);
+#endif
+  vec3 L = uSunCol * dif * sun * .95 + soak * mix(.62, 1.12, low) * mix(ao, 1., .3);
   // thin edges let the sun through, strongest when you look toward it
   float edge = 1. - max(dot(n, -rd), 0.); L += uSunCol * edge * edge * edge * smoothstep(-.35, .7, nl) * soft * (.3 + .7 * max(dot(rd, uSun), 0.));
   vec4 cp = uVP * vec4(p, 1.); float z = cp.z / cp.w * .5 + .5; gl_FragDepth = clamp(z, 0., 1.);
