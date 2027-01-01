@@ -119,7 +119,7 @@ def main(m, lv):
     lab = np.zeros((H.n, H.n), int)
     for i, s in enumerate(pl["steps"]):
         if s is not None: lab[ras(s)] = i
-    WN = windows.places(m, lv)[0]; panes = unary_union([q["poly"] for q in WN]) if WN else Polygon(); print("  windows", len(WN))
+    WN, WE, _ = windows.places(m, lv); panes = unary_union([q["poly"] for q in WN]).intersection(solid.union(op).buffer(1)) if WN else Polygon(); print("  windows", len(WN), "low stretches", len(WE))
     keep = op.buffer(c.get("margin", 10), join_style=2, mitre_limit=2).union(panes); kr = ras(keep); cutr = np.where(kr, lev[lab] - 1.5, -1e9).astype(np.float64)
     up2 = lambda r: np.repeat(np.repeat(r, CELL // FINE, 0), CELL // FINE, 1); over = pl.get("over")
     if over is not None: cutr = np.minimum(cutr, np.where(kr & ~ras(op), up2(over) - 14, np.where(kr & (up2(over) > up2(FL) + 90), up2(over) - 14, 1e9)))        # stay under the floor above
@@ -165,8 +165,9 @@ def main(m, lv):
         if p.buffer(8).intersects(op.boundary) and p.area < 60000: op = op.difference(p.buffer(3, join_style=2))
         else: patch.append((p, float(np.median(fl[ras(p)])) - 1.5))
     q0 = op.area; op = tidy_open(op); print("  floorless places: patched", len(patch), "opened area now", int(op.area), "of", int(pl["open"].area)); how = dict(pl["how"]); how["full"] = how["full"].difference(pl["open"].difference(op).buffer(2)) if pl.get("two") else None; solid, holes, _ = mass(op, c=c, **how); pl["holes"] = holes
-    kr = ras(op.buffer(14, join_style=2).union(pl["how"]["J"].buffer(8)) if pl.get("two") else op.buffer(14, join_style=2)) | ras(panes); ce = Q.mean(1); k = at(kr, ce[:, 0], ce[:, 1]); Q, QU, QC, QM, QW, nn, cz = [a[k] for a in (Q, QU, QC, QM, QW, nn, cz)]
-    wins = windows.carve(WN, solid)
+    kr = ras(op.buffer(14, join_style=2).union(pl["how"]["J"].buffer(8)) if pl.get("two") else op.buffer(14, join_style=2)) | ras(panes); kr &= ras(solid.union(op).buffer(1)); ce = Q.mean(1); k = at(kr, ce[:, 0], ce[:, 1]); Q, QU, QC, QM, QW, nn, cz = [a[k] for a in (Q, QU, QC, QM, QW, nn, cz)]
+    solid = solid.buffer(14, join_style=2, mitre_limit=2).buffer(-14, join_style=2, mitre_limit=2).difference(unary_union(holes) if len(holes) else Polygon()).union(solid).buffer(0)      # no cracks in the outline
+    wins = windows.neat(windows.carve(WN, solid) + WE, op, solid)
     PT = np.concatenate([fan(p, z) for p, z in patch]) if patch else np.zeros((0, 3, 3))
     # wall mass
     base = c.get("base", {}).get(lv, round(float(FL[pl["R"]].min()) - 56)); FLz = lambda p: FL[G.ij(p[0], p[1])[::-1]]

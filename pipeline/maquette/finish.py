@@ -3,6 +3,7 @@ import json, os, pickle, subprocess, sys, time
 import cv2, numpy as np
 from scipy import ndimage as ndi
 from scipy.spatial import cKDTree
+from shapely import contains_xy
 from common import *
 from config import cfg
 from plan import Grid
@@ -59,7 +60,7 @@ def soften(P, N, a, r=44):
     q = np.c_[P, N * 90].astype(np.float32); k = np.round(np.c_[P, N * 6]).astype(np.int64); _, f, g = np.unique(np.ascontiguousarray(k).view(np.dtype((np.void, 48))).ravel(), return_index=True, return_inverse=True); m = np.bincount(g, a) / np.bincount(g); u = q[f]
     d, i = cKDTree(u).query(u, k=min(14, len(u)), distance_upper_bound=r, workers=5); ok = np.isfinite(d); i = np.where(ok, i, 0); w = ok * np.exp(-(np.where(ok, d, 0) / (r * .5)) ** 2); return ((m[i] * w).sum(1) / w.sum(1))[g]
 
-def mend(P, C, cls, Q, QC, ZB, rgb, frame, F, R, G, g=16):
+def mend(P, C, cls, Q, QC, ZB, rgb, frame, F, R, G, op, g=16):
     """Simplifying can drop loose floor pieces. Lay small quads where the floor is now open, also beneath trains and cars."""
     X0, Y0, side = frame; n4 = ZB.shape[0]; h = 4; n = int(side // g); k = g // h; a = (np.arange(n * k) + .5) * h; xx, yy = np.meshgrid(X0 + a, Y0 + a); z0 = ZB[((yy - Y0) / side * n4).astype(int), ((xx - X0) / side * n4).astype(int)]
     gi, gj = G.ij(xx, yy); near = ndi.minimum_filter(np.where(R, F, 1e5), 61); S0, S1 = scene(Q.astype(np.float32)), scene(P.astype(np.float32)); nq, np_ = normals(Q)[0][:, 2], normals(P)[0][:, 2]; T, CT, cT = [], [], []
@@ -81,7 +82,9 @@ def mend(P, C, cls, Q, QC, ZB, rgb, frame, F, R, G, g=16):
         if len(J):
             p = lambda dj, di: np.c_[X0 + (I + di) * g, Y0 + (J + dj) * g, v]; a_, b_, c_, d_ = p(0, 0), p(0, 1), p(1, 1), p(1, 0); new = np.concatenate([np.stack([a_, b_, c_], 1), np.stack([a_, c_, d_], 1)]).astype(P.dtype); fl = (cls == 1); col = np.median(C[fl].reshape(-1, 3), 0) * .8
             T.append(new); CT.append(np.broadcast_to(col, new.shape)); cT.append(np.zeros(len(new), cls.dtype)); print("   sheet under", len(J), "cells", flush=True)
-    return (np.concatenate([P, *T]), np.concatenate([C, *CT]).astype(C.dtype), np.concatenate([cls, *cT])) if T else (P, C, cls)
+    if not T: return P, C, cls
+    T, CT, cT = np.concatenate(T), np.concatenate([np.broadcast_to(c, t.shape) for c, t in zip(CT, T)]), np.concatenate(cT); k = contains_xy(op.buffer(3), T[..., 0].ravel(), T[..., 1].ravel()).reshape(-1, 3).all(1)      # never out through a thin wall
+    return np.concatenate([P, T[k]]), np.concatenate([C, CT[k]]).astype(C.dtype), np.concatenate([cls, cT[k]])
 
 def main(m, lvs):
     c = cfg(m); parts = []; t0 = time.time(); rng = np.random.default_rng(0); budget = c.get("tris", 80000); Z = {lv: np.load(f"{WORK}/cut_{m}_{lv}.npz") for lv in lvs}; tot = sum(len(z["Q"]) for z in Z.values()); lo = np.array([1e9] * 3); hi = -lo
@@ -94,7 +97,7 @@ def main(m, lvs):
         for b in bs: p = np.einsum("k,tkc->tc", np.array(b), Q); i = np.clip(((p[:, 0] - X0) / side * n4).astype(int), 0, n4 - 1); j = np.clip(((p[:, 1] - Y0) / side * n4).astype(int), 0, n4 - 1); own += np.abs(ZB[j, i] - p[:, 2]) < 2.5
         cls = ((nn[:, 2] > .55) & (own >= 4)).astype(int)
         C0 = C; P, C, cls = simplify(Q, C, cls, budget * len(Q) / tot, c.get("err", 1.2), f"{m}_{lv}"); print(" ", m, lv, "simplified", len(Q), "->", len(P), f"{time.time()-t0:.0f}s gain {gain:.2f}", flush=True)
-        pl = pickle.load(open(f"{WORK}/plan_{m}_{lv}.pkl", "rb")); P, C, cls = mend(P, C, cls, Q, C0, ZB, rgb, z["frame"], pl["F"], pl["R"], Grid(pl["ov"]))
+        pl = pickle.load(open(f"{WORK}/plan_{m}_{lv}.pkl", "rb")); P, C, cls = mend(P, C, cls, Q, C0, ZB, rgb, z["frame"], pl["F"], pl["R"], Grid(pl["ov"]), pickle.load(open(f"{WORK}/final_{m}_{lv}.pkl", "rb"))["open"])
         S = scene(np.concatenate([P, caps, walls, inside, decks]).astype(np.float32)); S0 = scene(np.concatenate([Q, caps, walls, inside, decks]).astype(np.float32)); N = crease(P)
         # sky share on the floors, kept in the texture
         A2 = 1024; k = n4 // A2; zz = ZB.reshape(A2, k, A2, k).max((1, 3)); jj, ii = np.nonzero(zz > -1e8); px = side / A2
