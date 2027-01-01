@@ -186,6 +186,8 @@ if __name__=='__main__':
                     if len(log)>n: log[-1]['alt']=k if k>=0 else None; log[-1]['doors']=DOORS or ('open' if OPEN else 'shut')
                     if len(log)>n and log[-1].get('miss',9999)<=LIM[l['type']]: break
         except Exception as x: print('FAILED',l['id'],repr(x),flush=True); log.append(dict(id=l['id'],error=repr(x)))
-        if not c.alive: print('connection lost at',l['id'],flush=True); break
+        if not c.alive:                                                              # join again and carry on; gaps.py finds the throw this cost
+            try: c.again(); c(*SETUP); noclip(c,False); print('connection dropped at',l['id'],'and joined again',flush=True)
+            except OSError: print('connection lost at',l['id'],flush=True); break
         if len(log)%20==0: json.dump(log,open(f'data/capture/{tag}_log.json','w')); print(len(log),'of',len(L),flush=True)
     cs2.stop(p); json.dump(log,open(f'data/capture/{tag}_log.json','w')); print(m,'recorded',len(log))

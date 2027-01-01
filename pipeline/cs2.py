@@ -31,6 +31,16 @@ class Con:
                 with s.lock: s.buf+=[(time.time(),l.decode('utf8','replace').strip()) for l in L]; s.buf=s.buf[-20000:]
         except OSError: pass
         s.alive=False
+    def again(s,wait=20):
+        """the game sometimes drops the connection when the PC is flat out: join again on the same object"""
+        try: s.k.close()
+        except OSError: pass
+        port,pw=json.load(open(HOME+'session.json')); end=time.time()+wait
+        while True:
+            try: return s.__init__(port,pw)
+            except OSError:
+                if time.time()>end: raise
+                time.sleep(1)
     def __call__(s,*c):
         for x in c: s.k.sendall((x+'\r\n').encode())
         return time.time()
