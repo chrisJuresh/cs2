@@ -32,7 +32,22 @@ for (const m of Object.values(D.maps)) for (const s of Object.values(m.sides)) {
 }
 // the order on show, as places in that list: an address keeps meaning the same position whichever way the list is ordered
 const perRound = p => p.kills / p.n_player;
-function ranking() { const ps = S().pos, o = ps.map((p, i) => i); return st.by === 'kills' ? o.sort((a, b) => perRound(ps[b]) - perRound(ps[a])) : o; }
+function ranking() { const ps = S().pos, o = ps.map((p, i) => i); return order() === 'kills' ? o.sort((a, b) => perRound(ps[b]) - perRound(ps[a])) : o; }
+
+/* who plays with whom. CT: spots one player picks between, and how often anyone covers that area. T: how many usually play a spot together */
+const COVERED = .75, SPARE = .4, DOUBLE = 1 / 3;
+const order = () => st.by === 'setup' && st.side !== 'ct' ? 'best' : st.by; // only CTs have a setup to show
+const either = p => (p.either || []).map(c => S().pos.findIndex(q => q.c === c)).filter(i => i >= 0);
+const badge = p => p.group ? p.solo ? 'solo' : '×' + p.group : '';
+const jobs = () => S().pos.map((p, i) => [i, ...either(p)].sort((a, b) => a - b)).filter((g, i) => g[0] === i).sort((a, b) => S().pos[b[0]].held - S().pos[a[0]].held);
+// the lines on the map: each spot to the nearest one already joined, so three spots get two lines
+function joins() {
+  const ps = S().pos, far = (a, b) => Math.hypot(ps[a].x - ps[b].x, ps[a].y - ps[b].y, ps[a].z - ps[b].z), out = [];
+  for (const g of st.side === 'ct' ? jobs() : []) for (const on = [g[0]], off = g.slice(1); off.length;) {
+    const [a, b] = on.flatMap(a => off.map(b => [a, b])).sort((x, y) => far(...x) - far(...y))[0]; out.push([a, b]); on.push(b); off.splice(off.indexOf(b), 1);
+  }
+  return out;
+}
 
 /* ---- small helpers ---- */
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -165,18 +180,33 @@ function placeHTML(g) {
 const low1 = s => /^[A-Z]([A-Z\d]|\s|$)/.test(s) ? esc(s) : esc(s[0].toLowerCase() + s.slice(1));
 
 function positionsHTML() {
-  const s = S(), kills = st.by === 'kills', cell = (v, before, after) => `<span class="v"><span class="vh">${before} </span>${v}<span class="vh"> ${after}</span></span>`;
-  return `<header class="sh"><h1 tabindex="-1">${MAPS[st.map].name}</h1><p>${FULL ? 'Where pros stand when the first enemy comes into view' : 'Where pros stand 20 seconds into a round'} on the ${SIDES[st.side]} side. ${kills ? 'Most kills per round first, counted from that moment on.' : 'Best first, by rounds won, kills and use.'}</p></header>
-  <div class="types by" role="group" aria-label="Order positions by">${Object.entries({best:'Best overall', kills:'Kills'}).map(([k, n]) => `<button data-by="${k}" aria-pressed="${st.by === k}">${n}</button>`).join('')}</div>
-  <p class="heads" aria-hidden="true">${kills ? '<span>Per round</span><span>Total</span>' : '<span>Score</span><span>Won</span>'}</p>
-  <ol class="ranks">${ranking().map((i, k) => { const p = s.pos[i]; return `<li><button class="rank" data-p="${i}"><span class="n">${k + 1}</span><b>${esc(p.name)}</b>${kills ? cell(perRound(p).toFixed(2), '', 'kills per round') + cell(num(p.kills), '', 'kills in total') : cell(Math.round(p.score), 'Score', '') + cell(pct(p.win), '', 'of rounds won')}<span class="role">${esc(p.role)}</span></button></li>`; }).join('')}</ol>
+  const s = S(), by = order(), kills = by === 'kills', setup = by === 'setup', no = ranking(), name = i => `${no.indexOf(i) + 1} ${low1(s.pos[i].name.split(',')[0])}`, cell = (v, before, after) => `<span class="v"><span class="vh">${before} </span>${v}<span class="vh"> ${after}</span></span>`;
+  return `<header class="sh"><h1 tabindex="-1">${MAPS[st.map].name}</h1><p>${FULL ? 'Where pros stand when the first enemy comes into view' : 'Where pros stand 20 seconds into a round'} on the ${SIDES[st.side]} side. ${setup ? 'Each row is an area to cover.' : kills ? 'Most kills per round first, counted from that moment on.' : 'Best first, by rounds won, kills and use.'}</p></header>
+  <div class="types by" role="group" aria-label="Order positions by">${Object.entries({best:'Best overall', kills:'Kills', ...(st.side === 'ct' && {setup:'Setup'})}).map(([k, n]) => `<button data-by="${k}" aria-pressed="${by === k}">${n}</button>`).join('')}</div>
+  ${key()}
+  ${setup ? setupHTML() : `<p class="heads" aria-hidden="true">${kills ? '<span>Per round</span><span>Total</span>' : '<span>Score</span><span>Won</span>'}</p>
+  <ol class="ranks">${ranking().map((i, k) => { const p = s.pos[i]; return `<li><button class="rank" data-p="${i}"><span class="n">${k + 1}</span><b>${esc(p.name)}${badge(p) ? ` <i class="with ${p.solo ? 'solo' : ''}">${badge(p)}</i>` : ''}</b>${kills ? cell(perRound(p).toFixed(2), '', 'kills per round') + cell(num(p.kills), '', 'kills in total') : cell(Math.round(p.score), 'Score', '') + cell(pct(p.win), '', 'of rounds won')}<span class="role">${esc(p.role)}${either(p).length ? ` <em>Usually here or ${either(p).map(name).join(' or ')}, rarely both.</em>` : ''}</span></button></li>`; }).join('')}</ol>`}
   <p class="fine">${SIDES[st.side]} sides win ${pct(s.base)} of all these rounds.</p>`;
+}
+// what the marks on the map mean
+const key = () => st.side === 'ct' ? `<ul class="key">${S().pos.some(p => p.either.length) ? '<li><i class="k-join"></i>Usually one or the other</li>' : ''}${S().pos.some(p => p.held >= COVERED) ? `<li><i class="k-ring"></i>Covered at least ${pct(COVERED)} of the time</li>` : ''}</ul>`
+  : S().pos.some(badge) ? `<ul class="key"><li><i class="with">×3</i>How many usually play it together</li>${S().pos.some(p => p.solo) ? '<li><i class="with solo">solo</i>Often played alone</li>' : ''}</ul>` : '';
+function setupHTML() {
+  const ps = S().pos;
+  return `<p class="heads one" aria-hidden="true"><span>Covered</span></p><ol class="jobs">${jobs().map(g => { const held = ps[g[0]].held; return `<li class="${held < SPARE ? 'spare' : ''}"><div>${g.map(i => `<button class="rank" data-p="${i}"><span class="n ${held >= COVERED ? 'ring' : ''}">${i + 1}</span><b>${esc(ps[i].name)}</b></button>`).join('<span class="or">or</span>')}${ps[g[0]].two >= DOUBLE ? '<span class="or two">Often two players</span>' : ''}</div><span class="v">${pct(held)}<span class="vh"> of the time</span></span></li>`; }).join('')}</ol>
+  <p class="fine">Covered: how often a CT is in that area 15 to 30 seconds into the round. Pros have no fixed five, so cover the top rows first. The faded ones are often left empty.</p>`;
+}
+// the same for one position, in words
+function withHTML(p) {
+  const e = either(p).map(i => `<button class="link" data-p="${i}">${esc(S().pos[i].name.split(',')[0])}</button>`).join(' or '), b = badge(p);
+  return p.held != null ? `<p class="why">${e ? `Usually here or ${e}, rarely both. ` : ''}A CT covers this area ${pct(p.held)} of the time${p.two >= DOUBLE ? ', often with two players' : ''}${p.held >= COVERED ? ', so don\'t leave it empty' : p.held < SPARE ? ', so it can be left empty' : ''}.</p>`
+    : b ? `<p class="why">${p.solo ? `Often played alone: ${pct(p.alone)} of the time no teammate is near.` : `Usually ${p.group} Ts play here together.`}</p>` : '';
 }
 function positionHTML() {
   const p = P(), id = `pos-${st.side}-${p.c}`, has = k => p.lineups.some(q => LU(q.id).type === k), won = p.fk ?? p.ok, lost = p.fd ?? p.od, duels = won + lost, o = ranking(), next = d => o[(o.indexOf(st.pos) + d + o.length) % o.length];
   if (st.type !== 'all' && !has(st.type)) st.type = 'all';
   return `<nav class="step"><button class="back" data-pos="">All positions</button><span><button data-p="${next(-1)}" aria-label="Previous position">Previous</button><button data-p="${next(1)}" aria-label="Next position">Next</button></span></nav>
-  <header class="sh"><h1 tabindex="-1">${esc(p.name)}</h1><p>${esc(p.role)}</p><p class="lead"><b>${pct(p.win)}</b> ${pm(p.ci)} of rounds won from here. The ${SIDES[st.side]} side average is ${pct(S().base)}.</p></header>
+  <header class="sh"><h1 tabindex="-1">${esc(p.name)}</h1><p>${esc(p.role)}</p><p class="lead"><b>${pct(p.win)}</b> ${pm(p.ci)} of rounds won from here. The ${SIDES[st.side]} side average is ${pct(S().base)}.</p>${withHTML(p)}</header>
   <button class="shot big" data-pic="${file(id + '-view')}|${file(id + '-stand')}" data-cap="Your view|Where to stand" aria-label="Enlarge the view from ${esc(p.name)}">${p.clip ? `<video muted loop playsinline autoplay poster="${file(id + '-view')}" src="${clip(id + '-view')}"></video>` : `<img src="${file(id + '-view')}" alt="View from ${esc(p.name)}">`}</button>
   <p class="cap">${FULL ? 'Your view as the first enemy appears' : p.yaw == null ? 'The view from here' : 'Facing where most kills from here happen'}</p>
   <button class="shot big" data-pic="${file(id + '-stand')}|${file(id + '-view')}" data-cap="Where to stand|Your view" aria-label="Enlarge where to stand"><img src="${file(id + '-stand')}" alt="Where to stand at ${esc(p.name)}"></button>
@@ -257,7 +287,7 @@ const stillOf = id => `assets/still/${id}-${root.dataset.sun}-${mode()}.webp`;
 const still = matchMedia('(prefers-reduced-motion: reduce)'), narrow = matchMedia('(max-width: 899px)');
 const eyeOf = l => { const s = l.stand; return {eye:[s[0], s[1], s[2] + (l.crouch ? 46 : 64)], pitch:l.pitch, yaw:l.yaw}; };
 function markers() {
-  if (st.view === 'positions') return st.id ? [] : ranking().map((i, k) => [S().pos[i], i, k + 1]).map(([p, i, n]) => ({key:String(i), kind:'position', x:p.x, y:p.y, z:p.z, label:p.name, n, yaw:p.yaw ?? undefined, active:i === st.pos, dim:st.pos != null && i !== st.pos})).filter(m => onFloor(m.x, m.y, m.z));
+  const lines = st.view === 'positions' ? joins() : []; if (st.view === 'positions') return st.id ? [] : ranking().map((i, k) => [S().pos[i], i, k + 1]).map(([p, i, n]) => ({key:String(i), kind:'position', x:p.x, y:p.y, z:p.z, label:p.name, n, yaw:p.yaw ?? undefined, active:i === st.pos, dim:st.pos != null && i !== st.pos && !either(P()).includes(i), badge:badge(p) || undefined, ring:p.held >= COVERED, joins:lines.filter(j => j[0] === i).map(j => String(j[1]))})).filter(m => onFloor(m.x, m.y, m.z));
   if (st.id) { const l = LU(st.id); return [{key:slug(l.place), kind:'place', x:l.land[0], y:l.land[1], z:l.land[2], label:l.place, active:true}]; }
   const gs = places(); if (st.place) gs.sort((a, b) => (b.key === st.place) - (a.key === st.place));
   const named = narrow.matches ? 5 : 9; // the busiest places carry their name, the rest are dots until you point at them, or the grenade's icon where there is only one type
@@ -304,7 +334,8 @@ function drawFlat() {
   const pad = pads(); box.style.inset = `${pad.top}px ${pad.right}px ${pad.bottom}px ${pad.left}px`;
   box.innerHTML = `<svg viewBox="${a - 10} ${c - 10} ${b - a + 20} ${d - c + 20}" role="group" aria-label="${MAPS[st.map].name} radar"><image href="assets/${st.map}-${lowr ? 'lower' : 'radar'}.png" width="1024" height="1024"/>
   ${throws().map(l => { const [x, y] = px(l.land[0], l.land[1]); return `<g class="nade ${l.type}" data-l="${l.id}"><path class="hit" d="${path(l)}"/><path class="arc" d="${path(l)}"/><circle cx="${x}" cy="${y}" r="${st.id ? R[l.type] / o.s : 8}"/></g>`; }).join('')}
-  ${markers().slice(0, 14).map(m => { const [x, y] = px(m.x, m.y); return `<g class="pin ${m.active ? 'on' : ''} ${isLow(m.z) !== lowr && o.low != null ? 'away' : ''}" ${m.kind === 'place' ? `data-place="${m.key}"` : `data-p="${m.key}"`} tabindex="0" role="button" aria-label="${esc(m.label)}" transform="translate(${x} ${y})"><circle r="17"/><text>${m.n ?? ''}</text></g>`; }).join('')}</svg>`;
+  ${markers().flatMap((m, _, all) => (m.joins || []).map(k => all.find(o => o.key === k)).filter(Boolean).map(o => { const [x, y] = px(m.x, m.y), [u, v] = px(o.x, o.y); return `<path class="join" d="M${x} ${y}L${u} ${v}"/>`; })).join('')}
+  ${markers().slice(0, 14).map(m => { const [x, y] = px(m.x, m.y); return `<g class="pin ${m.active ? 'on' : ''} ${m.ring ? 'ring' : ''} ${isLow(m.z) !== lowr && o.low != null ? 'away' : ''}" ${m.kind === 'place' ? `data-place="${m.key}"` : `data-p="${m.key}"`} tabindex="0" role="button" aria-label="${esc(m.label)}${m.badge ? ', ' + m.badge : ''}" transform="translate(${x} ${y})"><circle r="17"/><text>${m.n ?? ''}</text>${m.badge ? `<text class="pin-with" x="19" y="-14">${m.badge}</text>` : ''}</g>`; }).join('')}</svg>`;
 }
 
 /* ---- state and address ---- */
@@ -351,7 +382,7 @@ function openPic(list, caps, i = 0) {
   pic.list = list; pic.caps = caps; if (!pic.open) pic.showModal(); else pic.querySelector(`[data-show="${i}"]`)?.focus();
 }
 function openAbout() {
-  const order = '<p>Best first. The score out of 100 is half rounds won (pulled toward average when the sample is small), 30% kills per death and 20% how often pros use the spot. Scores a few points apart are close to a tie.</p><p>Kills orders them by how many kills a player gets per round from that first moment on.</p>';
+  const order = '<p>Best first. The score out of 100 is half rounds won (pulled toward average when the sample is small), 30% kills per death and 20% how often pros use the spot. Scores a few points apart are close to a tie.</p><p>Kills orders them by how many kills a player gets per round from that first moment on.</p><p>Joined CT spots are both held in under a tenth of the moments either one is, and the same players switch between them. How often an area is covered comes from every player\'s place 15, 20 and 30 seconds into the round. Whether doubling up loses rounds is too close to call, so nothing here says it does. For Ts, together means within about 17 metres when the first enemy appears, and solo spots are the ones clearly played alone more than usual.</p>';
   const t = D.totals, sec = (h, p) => `<section><h3>${h}</h3>${p}</section>`;
   about.innerHTML = `<header><h2 id="about-title" tabindex="-1">Where the numbers come from</h2><button class="btn" data-x>Close</button></header><p class="fact"><b>${num(t.games)}</b> professional games from S-tier events</p><div class="cols">
   ${sec('The games', `<p>From the CS2 S-Tier Demos data set. ${FULL ? `Exact aims and first contacts need full recordings, which cover ${num(t.demos)} of them. ` : ''}Current maps use 2026 games up to November (Cache since its July return). Overpass, Train and Vertigo use the last seasons they were played, so they may have changed since. The aim shown for a lineup can come from an older match, such as the 2024 and 2025 Majors.</p><p>On ${MAPS[st.map].name}: ${num(M().games)} games from ${M().events} events, ${esc(M().first)} to ${esc(M().last)}.</p>`)}
