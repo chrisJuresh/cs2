@@ -27,7 +27,7 @@ How a frame works: nothing is drawn unless something changes. While things move,
 
 As in the contract, plus:
 
-- `create({theme, models, standCentre})` and `setTheme(theme)`. Theme: `ground, line, shadow, shadowOpacity, exposure, key, fill`, and optionally `rim, wall, deck` (plaster colours) and `pool` (strength of the light on the floor).
+- `create({theme, models, standCentre})` and `setTheme(theme, ms)`, which moves the light there over `ms`; when the new sun is on the other side of the map it crosses the sky. Theme: `ground, line, shadow, shadowOpacity, exposure, key, fill`, and optionally `rim, wall, deck` (plaster colours) `pool` (strength of the light on the floor) and `power` (strength of the sun against the sky). For a low sun: `sun` (`[direction, height]` in degrees, 0 is south, 90 east, 180 north), `glow` (light from the bright horizon around it), `far` (colour of the floor away from it), and for first person `top`, `air` and `airSun` (the sky overhead, at the horizon, and toward the sun). The four looks of the page are `THEMES` in `app.js`.
 - `standCentre: 'free'` puts the first-person view in the middle of the free area; by default it is the middle of the canvas.
 - `name` and `ground` in `loadMap` are accepted and ignored.
 - A marker with `minor: true` is a dot from the start; its name shows on hover or focus.
