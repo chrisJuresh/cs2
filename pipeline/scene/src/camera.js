@@ -91,7 +91,7 @@ export class Rig {
   // screen, and from then on zooming, turning and tilting around it are exact.
   take(a) {
     const p = this.goal, { f } = basis(p.az, p.el), D = p.h / 2 / Math.tan(p.fov * RAD / 2), s = (a.y - p.t.y) / f.y;
-    if (D - s > D * .02) { p.t.addScaledVector(f, s); p.h *= (D - s) / D; } this.cur = clone(p); this.from = clone(p); this.held = a.clone();
+    if (D + s > D * .02) { p.t.addScaledVector(f, s); p.h *= (D + s) / D; } this.cur = clone(p); this.from = clone(p); this.held = a.clone();
   }
   // Puts the held point under a pixel, with the zoom, turn and tilt since take(). No easing: the map is stuck to the fingers.
   place(x, y, zoom, turn, tilt, lim) {

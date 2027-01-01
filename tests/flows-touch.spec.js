@@ -43,6 +43,14 @@ for (const cam of ['3d', 'top']) {
     const now = await pose(page); expect(now.az).toBeCloseTo(was.az, 3); expect(now.h / was.h).toBeGreaterThan(.5); expect(await page.evaluate(() => scrollY)).toBe(y0);
   });
 }
+test('taking hold of the map does not make it jump, also zoomed in on high ground', async ({ page }) => {
+  const f = await ready(page, 'mirage/ct/positions/1'), eye = () => page.evaluate(() => { const r = scene._.rig; r.update(); return [...r.cam.position.toArray(), r.cam.fov]; });
+  for (const zoom of [1, 4]) for (const [x, y] of [[.3, .3], [.5, .35], [.65, .5]]) {
+    await page.evaluate(([x, y, z]) => { scene.reset(); scene._.tw.stop('cam'); scene.zoom(z, x, y); }, [f.w * x, f.h * y, zoom]); await page.evaluate(() => { const r = scene._.rig; r.cur = {...r.goal, t:r.goal.t.clone()}; }); await drawn(page);
+    const was = await eye(), a = [Math.round(f.w * x), Math.round(f.h * y)]; await f.go([a], [[a[0] + 14, a[1]]], {steps:1, lift:false}); await drawn(page);
+    const now = await eye(), held = await page.evaluate(() => scene._.rig.held.toArray()); now.forEach((v, i) => expect(v).toBeCloseTo(was[i], 3)); near(await seen(page, held), [a[0] + 14, a[1]], 1); f.rest(200); await f.send('touchEnd', []); await drawn(page);
+  }
+});
 test('a pinch zooms around the fingers and does not turn the map', async ({ page }) => {
   const f = await ready(page), c = [f.w * .5, f.h * .4], was = await pose(page), p = await spot(page, ...c);
   await f.go([[c[0] - 40, c[1] + 8], [c[0] + 40, c[1] - 8]], [[c[0] - 130, c[1] + 20], [c[0] + 130, c[1] - 20]], {hold:120});
