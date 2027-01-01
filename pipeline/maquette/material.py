@@ -32,7 +32,7 @@ def water(p, bed, depth):
 def small(f):
     """A texture file as a small averaged RGBA copy."""
     a = cv2.imread(f, cv2.IMREAD_UNCHANGED)
-    if a is None: return np.full((TEX, TEX, 4), 128, np.uint8)
+    if a is None: raise OSError(f"cannot read {f}")
     if a.dtype == np.uint16: a = (a >> 8).astype(np.uint8)
     if a.ndim == 2: a = a[..., None].repeat(3, 2)
     if a.shape[2] == 3: a = np.dstack([a, np.full(a.shape[:2], 255, np.uint8)])
@@ -60,7 +60,7 @@ def fetch(paths, glbdir):
         if os.path.exists(f): np.save(key(p), small(f))
         else: ask.append(p)
     for s in range(0, len(ask), 30):
-        part = ask[s:s + 30]; tmp = f"{WORK}/textmp"; shutil.rmtree(tmp, ignore_errors=True); os.makedirs(tmp)
+        part = ask[s:s + 30]; tmp = f"{WORK}/textmp{os.getpid()}"; shutil.rmtree(tmp, ignore_errors=True); os.makedirs(tmp)
         subprocess.run([CLI, "-q", "-i", f"{GAME}/pak01_dir.vpk", "-f", ",".join(p + "_c" for p in part), "-d", "--threads", "2", "-o", tmp], check=False, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL)
         for p in part:
             f = f"{tmp}/{os.path.splitext(p)[0]}"; f = next((f + e for e in (".png", ".exr", ".jpg") if os.path.exists(f + e)), None)
@@ -106,9 +106,11 @@ class Surfaces:
         t, b, lut, _ = s.tex(k, colour); out = np.empty((len(uv), 4), np.float32); sample(t, b, TEX, np.ascontiguousarray(uv[:, 0], np.float32), np.ascontiguousarray(uv[:, 1], np.float32), lod.astype(np.float32), lut, out); return out
 
     def adjust(s, p, k, n, c, tint=True):
-        """Colour correction about the texture's own average: contrast, saturation, brightness, then the texture tint."""
+        """Colour correction about the texture's own average: contrast, saturation, brightness, then the texture tint, which sets the
+        hue and leaves the brightness alone: artists pick very dark tints for rust and paint that is bright in the game."""
         con, sa, br = (float(p.get(f"g_fTextureColor{x}{n}", 1)) for x in ("Contrast", "Saturation", "Brightness")); t = lin(p.get(f"g_vTextureColorTint{n}", p.get("g_vTextureColorCorrectionTint", [1, 1, 1]) if n == "" else [1, 1, 1])[:3])
-        if con == 1 and sa == 1 and br == 1 and (not tint or (t == 1).all()): return c
+        t = t / max(float(t @ LUM), 1e-6) if t.max() > 0 else t
+        if con == 1 and sa == 1 and br == 1 and (not tint or np.ptp(t) < 1e-4): return c
         if con != 1: a = s.tex(k)[3]; c = a + (c - a) * con
         l = (c @ LUM)[:, None]; c = (l + (c - l) * sa) * br; return np.maximum(c * t if tint else c, 0)
 

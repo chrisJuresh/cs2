@@ -13,8 +13,9 @@ NODE = "node"; T2 = 2048
 def srgb(a): a = np.clip(a, 0, 1); return np.where(a <= .0031308, a * 12.92, 1.055 * a ** (1 / 2.4) - .055)
 LUM = np.array([.2126, .7152, .0722])
 def grade(c, gain, sat):
-    """Brighten and hold back the highlights by lightness alone, so every colour keeps its hue and strength."""
-    c = np.maximum(c * gain, 1e-4); l = (c @ LUM)[..., None]; L = np.clip(l / (1 + np.maximum(l - .5, 0) * .8), .045, .8); c = L + (c * L / l - L) * sat; top = c.max(-1, keepdims=True); d = np.minimum(1, .82 / top) ** .7; c = c * d; L = L * d; top = top * d; k = np.clip((.9 - L) / np.maximum(top - L, 1e-6), 0, 1); return np.maximum(L + (c - L) * k, .02)
+    """Brighten and hold back the highlights by lightness alone, so every colour keeps its hue. Faint colours (moss, sand) gain a little
+    strength and strong ones (red tiles, paint) lose some, so a map shows its colours and the markers still stand out."""
+    c = np.maximum(c * gain, 1e-4); l = (c @ LUM)[..., None]; L = np.clip(l / (1 + np.maximum(l - .5, 0) * .8), .045, .8); v = np.clip(1 - c.min(-1, keepdims=True) / c.max(-1, keepdims=True), 0, 1); c = L + (c * L / l - L) * (sat - .5 * np.clip((v - .35) / .55, 0, 1)); top = c.max(-1, keepdims=True); d = np.minimum(1, .82 / top) ** .7; c = c * d; L = L * d; top = top * d; k = np.clip((.9 - L) / np.maximum(top - L, 1e-6), 0, 1); return np.maximum(L + (c - L) * k, .02)
 
 def weld(P, *keys):
     """Triangle corners to an index buffer. Corners merge where position and keys agree."""
@@ -95,7 +96,7 @@ def main(m, lvs):
         z = Z[lv]; Q, C, wet = z["Q"], z["C"], z["wet"]; WQ = Q[wet & (np.abs(normals(Q)[0][:, 2]) > .5)]; Q, C = Q[~wet], C[~wet]; X0, Y0, side = z["frame"]; ZB = z["Z4"]; have = z["have"]; caps, walls, decks, inside, ic = z["caps"], z["walls"], z["decks"], z["inside"], z["ic"]; n4 = ZB.shape[0]
         rgb = z["rgb"].astype(np.float64); lum = (rgb[have] * [.2126, .7152, .0722]).sum(1); med = np.median(lum)
         # dark maps are lifted to a readable lightness, but stay darker than the bright ones
-        gain = c.get("gain") or float(np.clip(min(c.get("mid", .37) * (med / .25) ** .35 / med, .74 / np.percentile(lum, 92)), .7, 4)); sat = c.get("sat", 1.2)
+        gain = c.get("gain") or float(np.clip(min(c.get("mid", .37) * (med / .25) ** .35 / med, .74 / np.percentile(lum, 92)), .7, 4)); sat = c.get("sat", 1.25)
         rgb = grade(rgb, gain, sat); C = grade(C.astype(np.float64), gain, sat)
         # which triangles own the texture beneath them
         nn, _ = normals(Q); own = np.zeros(len(Q)); bs = [(1/3, 1/3, 1/3), (.8, .1, .1), (.1, .8, .1), (.1, .1, .8), (.45, .45, .1), (.1, .45, .45), (.45, .1, .45)]

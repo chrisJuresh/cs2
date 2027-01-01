@@ -18,7 +18,8 @@ The 3D map behind the page. `src/` is bundled with three.js into one classic scr
 | `touch.js` | Fingers and pens: move, pinch, twist, tilt, glide, double tap |
 | `throws.js` | Arcs, marks, footprint, smoke, fire and bursts |
 | `markers.js` | The DOM buttons and how they avoid each other |
-| `shaders.js` | All GLSL |
+| `shaders.js` | All GLSL, except the water |
+| `water.js` | The water: still ripples, sky and sun on the baked bed. It has no clock, so a resting view costs nothing |
 
 The model is cut open, but the light is the real map's. `models/<map>-light.js` (made by `../maquette/light.py`) holds the walls, roofs and ceilings that were cut off, and a picture of how much sky each spot sees. There are two shadow maps, side by side in one texture so that each pixel reads only one: the model as it stands shades the cut tops and the studio floor, and the model plus its missing parts shades everything inside. Under a roof the sky gives way to `room`. Without that file a map is lit as it stands.
 
