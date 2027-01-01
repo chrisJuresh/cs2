@@ -12,7 +12,17 @@ def noclip(c,on):
     for _ in range(2):
         if any(re.search('noclip '+('on' if on else 'off'),l,re.I) for l in c.ask('noclip',pat='noclip (on|off)',limit=1)): return True
     return False
+def spare():
+    """GB Windows can still hand out, and GB of free RAM"""
+    import ctypes as C
+    class M(C.Structure): _fields_=[('n',C.c_ulong),('load',C.c_ulong)]+[(k,C.c_ulonglong) for k in('tp','ap','tc','ac','tv','av','x')]
+    m=M(); m.n=C.sizeof(M); C.windll.kernel32.GlobalMemoryStatusEx(C.byref(m)); return m.ac/2**30,m.ap/2**30
 def load(c,m,side):
+    for k in range(120):                                                              # a map load with no memory left would take the game down: wait for room, at most 20 minutes
+        a,r=spare()
+        if a>=4 and r>=2: break
+        if k%6==0: print(time.strftime('%X'),'waiting for memory: %.1f GB left to hand out, %.1f GB RAM free'%(a,r),flush=True)
+        time.sleep(10)
     c('game_type 0; game_mode 1; map de_'+m); t=time.time(); time.sleep(6)
     while time.time()-t<120:
         o=c.ask('status',pat='#end',limit=2)
