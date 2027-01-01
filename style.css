@@ -196,3 +196,4 @@ dialog .seg { display:flex; gap:2px; } dialog .seg button { min-height:44px; pad
 @media (max-width:899px) { .top { justify-content:space-between; gap:0 8px; } #sides { gap:0; padding:3px; } #sides button { min-width:34px; min-height:38px; padding:0 6px; } .foot { position:static; margin-bottom:0; background:none; } }
 @media (max-width:380px) { .types button { padding:0 4px; font-size:13px; } .types button[data-type=all] { padding:0 8px; } }
 @media (max-width:345px) { .top { flex-wrap:wrap; } .mark { flex:1 1 100%; } .types { justify-content:start; } }
+[data-framed] .mark, [data-framed] .about { display:none; } [data-framed] #views { margin-right:auto; }

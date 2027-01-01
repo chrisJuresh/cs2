@@ -208,7 +208,7 @@ function lineupHTML(l) {
   <p class="fine">${QTXT[ql]}${FULL ? '' : ' It hasn\'t been tested in the game yet.'}${l.ex?.teams ? ` The aim shown is a real throw${l.ex.player ? ' by ' + esc(l.ex.player) : ''}, ${esc(team(l.ex.teams[0]))} against ${esc(team(l.ex.teams[1]))}, ${esc(l.ex.event)}.` : ''}</p>`;
 }
 const other = () => mode() === 'light' ? 'Dark mode' : 'Light mode';
-const foot = () => `<footer class="foot"><button data-about>Where the numbers come from</button><button data-theme-to>${other()}</button>${self === top ? '<a href="/live">Tablet</a>' : ''}</footer>`;
+const foot = () => `<footer class="foot"><button data-about>Where the numbers come from</button>${self === top ? `<button data-theme-to>${other()}</button><a href="/live">Tablet</a>` : ''}</footer>`;
 function drawSlab() {
   const l = st.id && LU(st.id);
   slab.dataset.page = l ? 'lineup' : st.view === 'positions' && st.pos != null ? 'position' : st.view;
@@ -310,6 +310,12 @@ function drawFlat() {
 /* ---- state and address ---- */
 const filter = () => ({type:st.type, q:st.q, spawn:st.spawn}); // kept with the history entry, so Back returns to the same search
 function address() { return `#${st.map}/${st.side}/${st.view === 'positions' ? 'positions/' + (st.pos == null ? 'all' : st.pos + 1) : 'lineups/' + (st.place || 'all')}${st.id ? '/' + st.id : ''}`; }
+// inside another page: say where you are and when you touch the map, and take dark or light from that page
+const tell = (touched = false) => { if (self !== top) parent.postMessage({book:1, at:address(), open:!!st.id || st.pos != null, touched}, '*'); };
+if (self !== top) {
+  addEventListener('message', e => { if (e.source === parent && ['dark', 'light'].includes(e.data?.theme)) setLook(st.side, e.data.theme); });
+  for (const t of ['pointerdown', 'keydown']) addEventListener(t, () => tell(true), {capture:true, passive:true});
+}
 function go(change, {push = true, focus = true} = {}) {
   const before = {...st}; Object.assign(st, change, {hot:null});
   if (st.id && !LU(st.id)) st.id = null;
@@ -319,7 +325,7 @@ function go(change, {push = true, focus = true} = {}) {
   const l = st.id && LU(st.id);
   document.title = `${l ? l.name : `${MAPS[st.map].name} ${SIDES[st.side]} ${st.view}`}: Opening Book`;
   const samePage = before.map === st.map && before.side === st.side && before.view === st.view && before.id === st.id && before.pos === st.pos;
-  setLook(st.side); drawChrome(); drawSlab(); drawMap();
+  setLook(st.side); drawChrome(); drawSlab(); drawMap(); tell();
   const samePlace = samePage && before.place === st.place;
   if (!samePlace) { slab.scrollTop = 0; if (push && narrow.matches && (st.id || st.place || st.pos != null)) slab.scrollIntoView({behavior:still.matches ? 'auto' : 'smooth', block:'start'}); }
   if (!focus || samePlace) return;
