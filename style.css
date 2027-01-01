@@ -92,6 +92,7 @@ h1:focus, h2:focus, main:focus { outline:none; }
 .more, .back { min-height:40px; color:var(--mute); font-size:14.5px; transition:color .2s; } .more:hover, .back:hover, .foot :is(button, a):hover { color:var(--text); }
 .none { margin:18px 0 14px; color:var(--mute); }
 
+.by { justify-content:start; margin-top:14px; } .by button { padding:0 13px; }
 .heads { display:flex; justify-content:end; gap:14px; font-size:13px; color:var(--mute); margin-bottom:4px; } .heads span:last-child { width:40px; text-align:right; }
 .rank { width:calc(100% + 20px); margin:0 -10px; display:grid; grid-template-columns:24px minmax(0,1fr) 44px 40px; gap:2px 14px; align-items:baseline; padding:12px 10px; border-radius:11px; transition:background .2s; } .rank:hover, .rank:focus-visible { background:var(--lift); }
 .rank .n { font-size:15px; color:var(--mute); } .rank b { font-weight:500; } .rank .v { text-align:right; } .role { grid-column:2/-1; font-size:14px; line-height:1.4; color:var(--mute); text-wrap:pretty; }

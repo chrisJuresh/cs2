@@ -4,6 +4,7 @@ import json, os, sys, numpy as np
 from lift import lift
 OUT=sys.argv[1].rstrip('/\\')+'/'; S=json.load(open('data/site3.json')); OLD=json.load(open('data/old_words.json')); bad=[]; tested=json.load(open('data/capture/results.json')) if os.path.exists('data/capture/results.json') else {}; ALT=json.load(open('data/capture/alts.json')); unsure=0; PICK=json.load(open('data/capture/pos_pick.json')) if os.path.exists('data/capture/pos_pick.json') else {}
 REL=json.load(open('data/capture/release.json')); flat=0
+CON=json.load(open('data/positions2.json'))
 TY=dict(smoke='smoke',molotov='molotov',flash='flash',he='HE'); miss=clips=0
 cap=lambda s:s[0].upper()+s[1:]
 for mk,M in S.items():
@@ -42,6 +43,8 @@ for mk,M in S.items():
             for i,l in enumerate(q): l['name']+=f' ({i+1})'
     M['lineups']=keep; ids={l['id'] for l in keep}
     for sd,side in M['sides'].items():
+        g=CON[f'{mk}|{sd}']; full={p['c']:p for p in g['pos']}
+        for p in side['pos']: o=full[p['c']]; p['kills']=round(o['kd']*((1-o['surv'])*o['n_player']+20)-20*g['kd0'])     # undoes the smoothing in contacts.py: the real count after first contact
         for p in side['pos']:
             w=N['positions'][f"{sd}-{p['c']}"]; p.update(w); p['clip']=has(f"clips/{m}/pos-{sd}-{p['c']}-view.mp4"); p['lineups']=[q for q in p['lineups'] if q['id'] in ids]; e=p['ex'][PICK.get(f"{m}|pos-{sd}-{p['c']}",0)]; p.update(x=e['x'],y=e['y'],z=e['z'],pitch=e['pitch'],yaw=e['yaw'],enemy=[e['ex'],e['ey'],e['ez'],e['eyaw']]); p.pop('ex',None); p['sees']=[[Z(a),b] for a,b in p['sees'] if b>=.15][:2] if 0 else [x for x in p['sees'] if x[1]>=.15][:2]
             if len(p['name'])>28 or len(p['role'])>95 or '\u2014' in p['role']: bad.append((m,sd,p['c'],p['name'],p['role']))
