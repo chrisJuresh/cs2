@@ -119,6 +119,8 @@ h1:focus, h2:focus, main:focus { outline:none; }
 .more, .back { min-height:40px; color:var(--mute); font-size:14.5px; transition:color .2s; } .more:hover, .back:hover, .foot :is(button, a):hover { color:var(--text); }
 .none { margin:18px 0 14px; color:var(--mute); }
 
+.buys { display:flex; gap:20px; margin-top:16px; } .buys button { position:relative; min-height:40px; font-size:15px; color:var(--mute); transition:color .2s; } .buys button:hover:not(:disabled), .buys button[aria-pressed=true] { color:var(--text); } .buys button:disabled { opacity:.45; }
+.buys button::after { content:""; position:absolute; left:0; right:0; bottom:6px; height:1.5px; background:currentColor; transform:scaleX(0); transform-origin:left; transition:transform .35s var(--ease); } .buys button:hover:not(:disabled)::after { transform:scaleX(.36); opacity:.7; } .buys button[aria-pressed=true]::after { transform:none !important; opacity:1 !important; } .sh .buys + p { margin-top:10px; }
 .by { justify-content:start; margin-top:14px; } .by button { padding:0 13px; }
 .key { display:flex; flex-wrap:wrap; gap:6px 18px; margin:12px 0 10px; font-size:13px; color:var(--mute); } .key li { display:flex; align-items:center; gap:8px; }
 .k-join { width:20px; height:2px; background:var(--strong); } .k-ring { width:13px; height:13px; border:2px solid var(--strong); border-radius:50%; }

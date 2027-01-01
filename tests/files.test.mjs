@@ -26,6 +26,19 @@ test('who plays together is there and agrees both ways', () => {
     for (const p of ct.pos) { assert.ok(p.held > 0 && p.held <= 1 && p.two >= 0 && Array.isArray(p.either), `${m} ct ${p.name}`); for (const c of p.either) assert.ok(by.get(c)?.either.includes(p.c) && by.get(c).held === p.held, `${m} ct ${p.name} with ${c}`); }
     for (const p of t.pos) if (p.n_player >= 15) assert.ok(p.group >= 1 && p.group <= 5 && p.alone >= 0 && typeof p.solo === 'boolean', `${m} t ${p.name}`); }
 });
+test('every buy has its own numbers for known spots and lineups', () => {
+  for (const m of maps) { const o = D.maps['de_' + m], ids = new Set(o.lineups.map(l => l.id)); let any = 0;
+    for (const l of o.lineups) for (const [b, v] of Object.entries(l.buy)) assert.ok(['full', 'half', 'eco', 'pistol'].includes(b) && v.length === 3 && v[0] > 0 && v[1] >= 0 && v[1] <= 1, l.id + ' ' + b);
+    for (const s of ['t', 'ct']) { const side = o.sides[s], spots = new Map([...side.pos, ...side.extra].map(p => [p.c, p])); assert.equal(spots.size, side.pos.length + side.extra.length, m + ' ' + s + ' has a repeated spot');
+      for (const p of side.extra) assert.ok(p.c >= 100 && p.name && p.role && [p.x, p.y, p.z, p.yaw].every(Number.isFinite) && p.sees?.length !== 0, `${m} ${s} ${p.c} needs a name`);
+      const names = [...spots.values()].map(p => p.name); assert.equal(new Set(names).size, names.length, `${m} ${s} uses a name twice`);
+      for (const b of ['half', 'eco', 'pistol']) { const v = side.buys[b]; any += v.pos.length; for (const p of v.pos) { assert.ok(spots.has(p.c) && p.n >= 6 && p.pick > 0 && p.pick <= 1 && [p.win, p.kd, p.ci].every(Number.isFinite), `${m} ${s} ${b} ${p.c}`); assert.ok(p.lineups.every(l => ids.has(l.id)) && (p.either || []).every(c => v.pos.some(q => q.c === c)), `${m} ${s} ${b} ${p.c} names something that is not there`); }
+        if (v.pos.length) { assert.notDeepEqual(v.pos.map(p => [p.c, p.n]), side.pos.map(p => [p.c, p.n]), `${m} ${s} ${b} is a copy of full buys`); if (v.rounds >= 40) assert.ok(v.pos.every(p => s === 'ct' ? p.held >= 0 && p.held <= 1 : 'n' in p), `${m} ${s} ${b} lacks who covers what`); if (v.rounds >= 100) assert.ok(v.pos.length >= 5, `${m} ${s} ${b} has ${v.rounds} rounds but ${v.pos.length} spots`); }
+        else assert.ok(v.rounds < 60, `${m} ${s} ${b} has ${v.rounds} rounds and no spots`); } }
+    if (!['vertigo', 'overpass'].includes(m)) assert.ok(any >= 15, // too few recorded games there
+       `${m} has only ${any} spots on other buys`);
+    for (const b of ['full', 'half', 'eco', 'pistol']) assert.ok(o.lineups.filter(l => l.buy[b]?.[0] >= 3).length >= 10, `${m} has hardly any lineups on ${b}`); }
+});
 test('no published file is too heavy', () => {
   const big = [...tracked].filter(f => !f.startsWith('pipeline/') && fs.existsSync(path.join(ROOT, f)) && fs.statSync(path.join(ROOT, f)).size > 5e6); assert.deepEqual(big, []);
 });

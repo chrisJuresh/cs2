@@ -262,6 +262,94 @@
   "t-7": {
    "name": "Lower tunnels",
    "role": "Looks out across mid from the tunnel; the first enemy is usually at short stairs or on catwalk."
+  },
+  "ct-100": {
+   "name": "Catwalk",
+   "role": "Looks back down catwalk; the first enemy is usually at top mid, in lower mid or lower tunnels.",
+   "seed": [
+    4.8,
+    1395.9,
+    -0.3,
+    -161.9,
+    -163.3
+   ]
+  },
+  "ct-102": {
+   "name": "Mid doors, watching top mid",
+   "role": "Looks up mid from the doors; the first enemy is usually at top mid, sometimes in lower mid.",
+   "seed": [
+    -383.9,
+    1431.2,
+    -201.9,
+    15.3,
+    -229.5
+   ]
+  },
+  "ct-103": {
+   "name": "A site, watching long",
+   "role": "Looks down long from the ramp side of the site; the first enemy is usually on A long.",
+   "seed": [
+    1210.6,
+    2701.2,
+    154.8,
+    62.5,
+    -221.4
+   ]
+  },
+  "ct-104": {
+   "name": "B window",
+   "role": "Holds B from the window; the first enemy is usually on the site side of the tunnel exit.",
+   "seed": [
+    -1298.1,
+    2683.4,
+    208.0,
+    -186.8,
+    -134.1
+   ]
+  },
+  "ct-105": {
+   "name": "Under A, watching CT mid",
+   "role": "Looks past CT spawn from under A; the first enemy is usually in CT mid or on short.",
+   "seed": [
+    786.6,
+    2132.6,
+    -76.4,
+    -229.7,
+    -12.6
+   ]
+  },
+  "t-100": {
+   "name": "Suicide",
+   "role": "Looks straight down mid to the doors; the first enemy is usually at mid doors or in lower mid.",
+   "seed": [
+    -381.1,
+    -425.1,
+    14.4,
+    -6.3,
+    229.9
+   ]
+  },
+  "t-102": {
+   "name": "Lower mid, by xbox",
+   "role": "Looks through mid doors from beside xbox; the first enemy is almost always in CT mid.",
+   "seed": [
+    -299.5,
+    1207.4,
+    -156.5,
+    -72.1,
+    218.4
+   ]
+  },
+  "t-103": {
+   "name": "Long corner",
+   "role": "Looks up long toward A; the first enemy is usually on long, on A site or on A ramp.",
+   "seed": [
+    1245.0,
+    1006.7,
+    0.1,
+    20.8,
+    229.1
+   ]
   }
  }
 }

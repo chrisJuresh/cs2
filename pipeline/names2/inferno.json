@@ -234,6 +234,61 @@
   "t-9": {
    "name": "B entrance",
    "role": "Enters B from banana; the first enemy is usually at coffins."
+  },
+  "ct-101": {
+   "name": "Boiler, watching second mid",
+   "role": "Looks out of the boiler window; the first enemy is usually in second mid or on the bridge.",
+   "seed": [
+    1077.7,
+    8.3,
+    409.6,
+    -229.7,
+    -11.6
+   ]
+  },
+  "ct-102": {
+   "name": "Pit",
+   "role": "Watches A site from pit; the first enemy is usually coming out of short, on site or on balcony.",
+   "seed": [
+    2467.4,
+    -223.3,
+    163.2,
+    -229.9,
+    -6.6
+   ]
+  },
+  "t-100": {
+   "name": "T ramp",
+   "role": "Looks up mid from T ramp early in the round; the first enemy is usually at top mid.",
+   "seed": [
+    -379.4,
+    868.3,
+    -8.1,
+    227.5,
+    -33.7
+   ]
+  },
+  "t-101": {
+   "name": "Mid, looking toward arch",
+   "role": "Peeks from mid toward arch; the first enemy is usually in arch or at top mid.",
+   "seed": [
+    1345.3,
+    442.6,
+    204.6,
+    70.7,
+    218.9
+   ]
+  },
+  "t-102": {
+   "name": "Bottom banana",
+   "role": "Looks up banana from the bottom; the first enemy is usually near sandbags or top banana.",
+   "seed": [
+    58.3,
+    896.3,
+    128.7,
+    73.2,
+    218.1
+   ]
   }
  }
 }
