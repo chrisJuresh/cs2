@@ -13,6 +13,8 @@ Turns the exported CS2 maps into roofless scale models, one `models/<map>.js` pe
     PY load.py mirage                # once per map: world.glb to a triangle soup with its colours (run again if material.py changes)
     sh run.sh mirage nuke            # plan, cut, finish, review pictures
     PY light.py mirage nuke          # what was cut off, for shade: models/<map>-light.js
+    PY glow.py mirage nuke           # lamps that look switched on, added to the same file
+    PY bounce.py mirage              # bounced daylight and lamp light, added to the same file (slow, see below)
     PY check.py                      # numbers for all finished maps
     PY sheet.py                      # contact sheets
 
@@ -36,8 +38,20 @@ usual place.
 | `paint.py` | The top-down picture from the full materials, with decals in their own blend modes, low plants on the floor and the bed seen through water |
 | `finish.py`, `simplify.mjs`, `pack.mjs` | Grades colour, simplifies, bakes shade, compresses, writes the model |
 | `light.py`, `light.mjs` | Packs what was cut off as invisible shadow casters, and a picture of how much sky each spot sees in the whole map. Run it again after a cut, or if the sun in `THEMES` (`app.js`) moves outside the angles in `suns()` |
+| `windows.py` | Finds real windows in the walls, and stretches where the map has only a railing, a ledge or a drop, so that `cut.py` leaves them open or low. `PY windows.py <map>` lists them |
+| `passes.py` | Which materials let light through: glass, fences, grates, leaves. Used by `light.py`, `bounce.py` and `windows.py` |
+| `bounce.py`, `bounce.mjs` | Follows light through the whole real map: sky, sunlight off its surroundings for the sun of either side, and the map's own lamps. Stored as small pictures per level, for floors and for walls facing four ways |
+| `glow.py`, `glow.mjs` | The shining parts of lamps, and where each needs a halo |
 | `view.mjs`, `view.html`, `zoom.sh` | Review pictures in headless Chrome |
 | `check.py`, `unpack.mjs`, `sheet.py` | Decodes finished models and measures them; contact sheets |
+
+## Order
+
+`light.py` writes the light file from scratch, so run `glow.py` and `bounce.py` after it. A new cut needs all three again; a change of
+colour alone needs only `finish.py`. The finished light uses 510 rays a spot, in three parts that can run side by side (about 1 GB each):
+
+    PY bounce.py mirage --rays 170 --part 0      # and --part 1, --part 2
+    PY bounce.py mirage --parts 3                # averages the parts and packs them
 
 ## Model layout
 

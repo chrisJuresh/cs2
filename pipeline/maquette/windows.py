@@ -16,6 +16,7 @@ from plan import Grid, polys
 
 ALONG, UP, TOP = 3., 4., 200.      # steps along the wall and up it, and how far above the floor to look
 IN, FAR = 5., 150.                 # start this far inside, and call it outdoors this far behind the wall
+FACE = 20.                         # the face of the real wall can stand this far inside the outline
 DEEP = 72.                         # no wall is opened further back than this
 
 def blockers(P, M, info, drop="$^"):
@@ -39,7 +40,8 @@ def find(op, FL, G, s, cut, cap=260.):
             k = np.arange(IN, 96., 8.); q = c[:, None] - w[:, None] * k[None, :, None]; g = FL[G.ij(q[..., 0].ravel(), q[..., 1].ravel())[::-1]].astype(float).reshape(n, -1); ins = contains_xy(op, q[..., 0].ravel(), q[..., 1].ravel()).reshape(n, -1) & np.isfinite(g) & (g > f[:, None] - 72); f0 = np.where(ins, g, np.inf).min(1); f0 = np.where(np.isfinite(f0), f0, f)     # the floor in front, not a bench under the window
             o = np.c_[np.repeat(i, len(H), 0), (f[:, None] + H).ravel()]; D = reach(s, o, np.c_[np.repeat(w, len(H), 0), np.zeros(len(o))]).reshape(n, -1) - IN
             k = np.arange(8., FAR, 4.); q = c[:, None] + w[:, None] * k[None, :, None]; back = contains_xy(op, q[..., 0].ravel(), q[..., 1].ravel()).reshape(n, -1); room = np.where(back.any(1), k[back.argmax(1)], 1e9)     # the next open place behind this wall
-            free = D > np.minimum(FAR, room + 8)[:, None]; free = ni.binary_opening(ni.binary_closing(np.pad(free, 3, mode="edge"), np.ones((5, 3)))[3:-3, 3:-3], np.ones((5, 4))); L, m = ni.label(free)
+            W3 = np.c_[np.repeat(w, len(H), 0), np.zeros(len(o))]; face = reach(s, o - W3 * (FACE - IN), W3).reshape(n, -1) < FACE - IN
+            free = (D > np.minimum(FAR, room + 8)[:, None]) & ~face; free = ni.binary_opening(ni.binary_closing(np.pad(free, 3, mode="edge"), np.ones((5, 3)))[3:-3, 3:-3], np.ones((5, 4))); L, m = ni.label(free)
             for j, sl in enumerate(ni.find_objects(L), 1):
                 g = L[sl] == j; x = np.arange(sl[0].start, sl[0].stop); wide = g.sum(0); width = len(x) * r.length / n
                 if g.mean() < .5 or width < 18 or width > cap or not np.isfinite(f[x]).all(): continue
@@ -67,8 +69,8 @@ def edges(op, FL, G, s, cut, solid, far=140.):
             if n < 12: continue
             t = (np.arange(n) + .5) * r.length / n; c = np.array([r.interpolate(x).coords[0] for x in t]); a = np.array([r.interpolate((x + .5) % r.length).coords[0] for x in t]) - c
             a /= np.maximum(np.linalg.norm(a, axis=1), 1e-9)[:, None]; w = np.c_[a[:, 1], -a[:, 0]]; w[contains_xy(op, *(c + w * 2).T)] *= -1
-            i = c - w * IN; f = FL[G.ij(i[:, 0], i[:, 1])[::-1]].astype(float); cz = np.array([cut(*q) for q in i]); H = np.arange(6., TOP, UP); Z = f[:, None] + H
-            D = reach(s, np.c_[np.repeat(i, len(H), 0), Z.ravel()], np.c_[np.repeat(w, len(H), 0), np.zeros(n * len(H))]).reshape(n, -1) - IN
+            i = c - w * IN; f = FL[G.ij(i[:, 0], i[:, 1])[::-1]].astype(float); cz = np.array([cut(*q) for q in i]); i = c - w * FACE; H = np.arange(6., TOP, UP); Z = f[:, None] + H
+            D = reach(s, np.c_[np.repeat(i, len(H), 0), Z.ravel()], np.c_[np.repeat(w, len(H), 0), np.zeros(n * len(H))]).reshape(n, -1) - FACE
             k = np.arange(8., FAR, 4.); q = c[:, None] + w[:, None] * k[None, :, None]; back = contains_xy(op, q[..., 0].ravel(), q[..., 1].ravel()).reshape(n, -1); room = np.where(back.any(1), k[back.argmax(1)], 1e9)
             stop = (D < np.minimum(FAR, room + 8)[:, None]) & (Z < cz[:, None] + 30); h = np.where(stop.any(1), Z[np.arange(n), len(H) - 1 - stop[:, ::-1].argmax(1)] + UP / 2, f + KERB); h = np.maximum(h, f + KERB); h[~np.isfinite(h)] = 1e9     # the highest thing in the way, up to a little over the cut
             h = ni.maximum_filter1d(ni.median_filter(h, 7, mode="wrap"), 5, mode="wrap"); ends = np.array([next((x for x in np.arange(6., far, 4.) if not contains_xy(solid, *(c[j] + w[j] * x))), 0) for j in range(n)])
