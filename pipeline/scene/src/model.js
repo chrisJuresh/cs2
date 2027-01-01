@@ -1,7 +1,7 @@
 // One map: GPU meshes, height maps for floor lookups, and the soft contact shade under the slab.
 import { Box3, CustomBlending, FloatType, FrontSide, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Matrix3, Matrix4, Mesh, NearestFilter, NoColorSpace, OrthographicCamera, Points, RGBAFormat, RedFormat, BufferAttribute, BufferGeometry, SRGBColorSpace, Scene, ShaderMaterial, Texture, Vector2, Vector3, Vector4, WebGLRenderTarget } from 'three';
 import * as X from './shaders.js';
-import { FALLS_FS, WATER_FS, WATER_FAST_FS, Waves } from './water.js';
+import { FALLS_FS, WATER_FS, WATER_FAST_FS, Waves, fallsFast } from './water.js';
 import { airborne } from './moving.js';
 import { S } from './util.js';
 import { PM } from './throws.js';
@@ -40,14 +40,14 @@ export async function buildModel(id, b64, env, light, fold) {
     const shared = { uLift: L.uLift, uSkirt: kind === 'walls' ? L.uSkirt : NOSKIRT, uAlpha: L.uAlpha }, side = FrontSide, plain = { ...PM, blending: CustomBlending, side };
     const same = { uTint: env.u[kind] || env.u.caps, uLiftC: env.u.liftC, tHigh: L.tHigh, uSize: M.uSize, uTall: M.uTall, tSky: L.tSky, uSkyAt: L.skyAt, uCapped: U(kind === 'caps' || kind === 'decks' ? 1 : 0), uRim: kind === 'caps' ? env.u.rim : U(0) };
     if (fold && kind !== 'falls') fastPart(m, fold.parts[nth], g, { L, name, kind, t, uv, side, shared, same });
-    const mat = fold && kind !== 'falls' ? null : own(new ShaderMaterial({ vertexShader: X.MODEL_VS, fragmentShader: kind === 'water' ? WATER_FS : kind === 'falls' ? env.finish(FALLS_FS, false) : X.MODEL_FS, defines: { ...env.defines, ...(kind === 'leaves' && { LEAVES: 1 }), ...(kind === 'sway' && { SWAY: 1 }), ...(L.bounce && { BOUNCE: 1 }) }, ...plain, uniforms: { ...env.u.light, ...shared, ...L.bounce, tMap: U(t || none()), uHasMap: U(t ? 1 : 0), uUvM: U(uv), uTint: env.u[kind] || env.u.caps, uFoot: U(0), uPlaster: U(kind === 'detail' || kind === 'leaves' || kind === 'sway' ? 0 : 1), uRim: kind === 'caps' ? env.u.rim : U(0), uSat: U(1), uLiftC: env.u.liftC, tHigh: L.tHigh, uSize: M.uSize, uLow: env.u.low, uTall: M.uTall, uRoom: env.u.room, tSky: L.tSky, uSkyAt: L.skyAt, uCapped: U(kind === 'caps' || kind === 'decks' ? 1 : 0) } }));
+    const mat = fold && kind !== 'falls' ? null : own(new ShaderMaterial({ vertexShader: X.MODEL_VS, fragmentShader: kind === 'water' ? WATER_FS : kind === 'falls' ? FALLS_FS : X.MODEL_FS, defines: { ...env.defines, ...(kind === 'leaves' && { LEAVES: 1 }), ...(kind === 'sway' && { SWAY: 1 }), ...(L.bounce && { BOUNCE: 1 }) }, ...plain, uniforms: { ...env.u.light, ...shared, ...L.bounce, tMap: U(t || none()), uHasMap: U(t ? 1 : 0), uUvM: U(uv), uTint: env.u[kind] || env.u.caps, uFoot: U(0), uPlaster: U(kind === 'detail' || kind === 'leaves' || kind === 'sway' ? 0 : 1), uRim: kind === 'caps' ? env.u.rim : U(0), uSat: U(1), uLiftC: env.u.liftC, tHigh: L.tHigh, uSize: M.uSize, uLow: env.u.low, uTall: M.uTall, uRoom: env.u.room, tSky: L.tSky, uSkyAt: L.skyAt, uCapped: U(kind === 'caps' || kind === 'decks' ? 1 : 0) } }));
     const dep = own(new ShaderMaterial({ vertexShader: X.DEPTH_VS, fragmentShader: X.DEPTH_FS, side: 2, uniforms: shared })), pre = own(new ShaderMaterial({ vertexShader: X.DEPTH_VS, fragmentShader: X.HEIGHT_FS, side, colorWrite: false, uniforms: shared }));
     if (kind === 'sway') { g.computeBoundingBox(); mat.uniforms.uFoot.value = g.boundingBox.clone().applyMatrix4(m.matrix).min.y + off.y; }
     if (kind === 'walls') { g.computeBoundingBox(); L.foot = Math.min(L.foot, g.boundingBox.clone().applyMatrix4(m.matrix).min.y + off.y); }
     // where both storeys share an outline, the upper one wins cleanly
     if (name === 'lower') for (const x of [mat, pre]) if (x) { x.polygonOffset = true; x.polygonOffsetFactor = 1; x.polygonOffsetUnits = 2; }
     const mk = (mt, list, order) => { const o = new Mesh(g, mt); o.matrixAutoUpdate = false; o.matrix.copy(m.matrix).premultiply(move); o.matrixWorldNeedsUpdate = true; o.frustumCulled = false; o.renderOrder = order; list.push(o); return o; };
-    if (kind === 'falls') { mat.side = 2; mk(mat, L.meshes, name === 'lower' ? 2 : 4).layers.set(MOVES); continue; } // water one sees through casts no shade
+    if (kind === 'falls') { if (env.fast) fallsFast(mat, env); mat.side = 2; mk(mat, L.meshes, name === 'lower' ? 2 : 4).layers.set(MOVES); continue; } // water one sees through casts no shade
     const shown = mat && mk(mat, L.meshes, name === 'lower' ? 2 : 4); if (LIVELY.test(kind)) shown?.layers.set(MOVES); else mk(pre, L.meshes, 0).layers.set(HIDES); mk(pre, L.pre, name === 'lower' ? 1 : 3).visible = false; mk(dep, L.casts, 0).airy = kind === 'leaves' || kind === 'sway';
   }
   // The same part twice over: as it is drawn, with its colour and its place in the atlas, and as its light is stored, tile by tile.
@@ -56,7 +56,7 @@ export async function buildModel(id, b64, env, light, fold) {
     const put = (k, a, T, size) => { const x = new BufferAttribute(regather(a, from, f.nv, T, size), size, a.normalized); d.setAttribute(k, x); b.setAttribute(k, x); return x; }, typeOf = a => (a.data || a).array.constructor;
     put('position', A.position, typeOf(A.position), 4); const aL = new BufferAttribute(at, 2, true); d.setAttribute('aL', aL); b.setAttribute('aL', aL); if (A.color) put('color', A.color, typeOf(A.color), 4); if (t) { put('uv', A.uv, typeOf(A.uv), 2); b.deleteAttribute('uv'); if (!water) d.deleteAttribute('color'); }
     put('normal', A.normal, typeOf(A.normal), 4); d.deleteAttribute('normal'); d.setIndex(new BufferAttribute(index, 1)); const s = tiles(at, index); b.setIndex(new BufferAttribute(s.index, 1)); for (const k of ['normal', 'color', 'uv']) g.deleteAttribute(k); // what is left of the first copy only casts shade
-    const mat = own(new ShaderMaterial({ vertexShader: X.DRAW_VS, fragmentShader: env.finish(water ? WATER_FAST_FS.replace('#include_light', X.LIGHT_AT) : X.DRAW_FS, false), defines: { ...(t ? { MAP: 1 } : !/^(detail|leaves|sway)$/.test(kind) && { TINT: 1 }), ...lively }, ...PM, blending: CustomBlending, side, uniforms: { ...env.u.light, ...env.stored.u, ...shared, ...same, uRoom: env.u.room, uFoot: U(0), tMap: U(t || none()), uUvM: U(uv) } }));
+    const mat = own(new ShaderMaterial({ vertexShader: X.DRAW_VS, fragmentShader: env.finish(water ? WATER_FAST_FS.replace('#include_light', X.LIGHT_AT) : X.DRAW_FS, false), defines: { ...(water && A.color && { WATER: 1 }), ...(t ? { MAP: 1 } : !/^(detail|leaves|sway)$/.test(kind) && { TINT: 1 }), ...lively }, ...PM, blending: CustomBlending, side, uniforms: { ...env.u.light, ...env.stored.u, ...shared, ...same, uRoom: env.u.room, uFoot: U(0), tMap: U(t || none()), uUvM: U(uv) } }));
     if (water) { const q = new Box3().setFromBufferAttribute(A.position).applyMatrix4(m.matrix.clone().premultiply(move)); const w = own(new Waves(env, q)); Object.assign(mat.uniforms, w.uniforms); (M.waves ||= []).push(w); }
     if (name === 'lower') { mat.polygonOffset = true; mat.polygonOffsetFactor = 1; mat.polygonOffsetUnits = 2; }
     const o = new Mesh(d, mat), q = new Mesh(b, own(env.stored.material({ ...lively, ...(L.bounce && { BOUNCE: 1 }) }, { ...L.bounce, ...same, uPlaster: U(/^(detail|water|leaves|sway)$/.test(kind) ? 0 : 1), uSat: U(1), uLift: U(0), uSkirt: NOSKIRT, tMap: U(none()), uHasMap: U(0), uAlpha: U(1) }))); q.userData.at = s.at; M.stores.push(q); L.meshes.push(o);
@@ -74,7 +74,7 @@ export async function buildModel(id, b64, env, light, fold) {
   }
   for (const k in (light && light.moves) || {}) {
     const L = M.levels[k]; if (!L) continue;
-    const o = airborne(light.moves[k], off, { ...env.u.light, ...L.bounce, uView: env.u.view, uLift: L.uLift, uSkirt: NOSKIRT, uAlpha: L.uAlpha, uRoom: env.u.room, tSky: L.tSky, uSkyAt: L.skyAt }, { ...env.defines, ...(L.bounce && { BOUNCE: 1 }) }, own); o.layers.set(MOVES); L.meshes.push(o); o.material.fragmentShader = env.finish(o.material.fragmentShader);
+    const o = airborne(light.moves[k], off, { ...env.u.light, ...L.bounce, uView: env.u.view, uLift: L.uLift, uSkirt: NOSKIRT, uAlpha: L.uAlpha, uRoom: env.u.room, tSky: L.tSky, uSkyAt: L.skyAt }, { ...env.defines, ...(L.bounce && { BOUNCE: 1 }) }, own, env); o.layers.set(MOVES); L.meshes.push(o);
   }
   for (const l of Object.values(M.levels)) l.moves = l.meshes.some(o => o.layers.mask === 1 << MOVES);
   M.all = Object.values(M.levels).flatMap(l => [...l.meshes, ...l.pre]); M.casts = Object.values(M.levels).flatMap(l => l.casts);

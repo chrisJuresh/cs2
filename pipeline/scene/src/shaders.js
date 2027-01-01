@@ -244,6 +244,9 @@ void main(){
 ${WIND}  vW = w.xyz; vL = aL * (65535. / 65536.);
 #ifdef MAP
   vUv = (uUvM * vec3(uv, 1.)).xy; vC = vec3(0.);
+#ifdef WATER
+  vC.r = 1. - color.r; // lamps under it
+#endif
 #else
   vec3 c = pow(max(color.rgb, 0.), vec3(uLiftC.x)) * uLiftC.y; float l = dot(c, vec3(.2126, .7152, .0722)); vC = c * min(1., (.56 + (l - .56) * .45) / max(l, .56)); vUv = vec2(0.);
 #endif

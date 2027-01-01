@@ -271,8 +271,8 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
     if (flight && sel) { flight.t += dt / 1000; selArc.head = flight.t / selArc.fly; selArc.at(Math.min(flight.t, selArc.fly), ballPos); st.shadowDirty = true; busy = true; if (flight.t >= selArc.fly) finish(); }
     if (busy) { if (raw < 200) st.pace(raw); gauge?.(raw); rig.update(); clearTimeout(markerTimer); if (sync(now)) markerTimer = setTimeout(wake, 280); }
     if (busy) late = 0; else if (!st.n) { st.split = moves() && watched(); if (st.split) fx.traverse(o => o.layers.set(MOVES)); }
-    else if (st.n >= st.frames && st.split) { if (raw > 75 && raw < 1000) { if (++late === 8) tired++; } else late = Math.max(0, late - 1); }
-    if (M || !introDone && !fast) st.frame(rig, !busy); drawn = now; const had = stored?.job, more = fast && !(busy && had?.shown) && stored.step(); if (had?.shown && !more) { st.n = 0; active = true; } // the finer light is there: draw the view afresh
+    else if (st.n >= st.frames && st.split) { if (raw > (fast ? 55 : 75) && raw < 1000) { if (++late === 8) tired++; } else late = Math.max(0, late - 1); }
+    if (M || !introDone && !fast) st.frame(rig, !busy); drawn = now; const had = stored?.job, more = fast && !(busy && had?.shown) && stored.step(); if (had?.shown && !stored.job) { st.n = 0; active = true; } // the finer light is there: draw the view afresh
     if (busy || active || more || st.n < st.frames || st.split && watched()) { if (!raf) raf = requestAnimationFrame(tick); }
   }
   function resize() { const w = canvas.clientWidth, h = canvas.clientHeight; if (w < 2 || h < 2) return; const same = w === rig.W && h === rig.H; rig.W = w; rig.H = h; const changed = st.size(w, h); if (same && !changed) return; markers.rim(); measureHome(); if (M) reframe(0, false); wake(); }

@@ -32,12 +32,13 @@ How a frame works: nothing is drawn unless something changes. While things move,
 
 Drawn as above, every pixel of every frame takes about sixty texture reads, most of them for soft shadows. A tablet can't do that. Nothing about the light depends on where you look from, so with `fast` (the default where the main pointer is a finger, and on a computer that proved too slow last time) it is stored:
 
-- `models/<map>-unfold.js`, made by `../maquette/unfold.mjs`, lays every surface of a map out flat in one square, the atlas.
-- `light.js` draws the map into that atlas with the same shader the computer uses (`MODEL_FS` with `STORE`), so both look alike. It does so in small pieces between frames, and waits while you touch or scroll. First a quick version (2 samples), then at rest a fine one (8). Two atlases are kept, so going back to the other side is instant. One is about 85 MB of graphics memory; a very slow graphics card gets half the width and height.
+- `models/<map>-unfold.js`, made by `../maquette/unfold.py`, lays every surface of a map out flat in one square, the atlas.
+- `light.js` draws the map into that atlas with the same shader the computer uses (`MODEL_FS` with `STORE`), so both look alike. It does so in small pieces between frames, and waits while you touch or scroll. First a quick version (1 sample), then at rest a fine one (8). Two atlases are kept, so going back to the other side is instant. One is about 85 MB of graphics memory; a very slow graphics card gets half the width and height.
 - Then the map (`DRAW_FS`) reads its colour and its light, and nothing else. Every shader does the last colour step itself (`finish`) and draws straight to the page; at rest 8 frames are averaged.
-- The shadow of a landed smoke is the one thing that moves. It has a small shadow map of its own (`Light.cast`).
+- The shadow of a landed smoke has a small shadow map of its own (`Light.cast`).
+- Water, leaves, falling water, rain and steam keep moving at rest, as on a computer, but only they are drawn, over a copy of the finished picture (`movingFast`). They hold still while you scroll the page, and stop for good on a tablet that can't keep up. Leaves take the light of the spot where they hang at rest.
 
-A change to the light in `MODEL_FS` shows up in both. A change to what is drawn on top needs a look at both: `create({fast: true})` and `create({fast: false})`. After a new model, run `unfold.mjs` again.
+A change to the light in `MODEL_FS` shows up in both. A change to what is drawn on top needs a look at both: `create({fast: true})` and `create({fast: false})`. After a new model, run `../maquette/unfold.py` again.
 
 `?speed` in the address of the page shows the frame rate on any device. `node test/bench.mjs mirage/t [--gpu] [--cpu=6] [--scene=file]` measures turning, zooming and resting at the size of a Galaxy Tab S6 Lite, by default on the processor alone, which is slower than any tablet but shows what each change saves.
 

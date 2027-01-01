@@ -284,7 +284,7 @@ def pack(I, st, tri, order, W, H, X, Y, Z):
 def placed(I, lab, W, H, X, Y, Z):
     """Charts turned as packed, in 1/16 texels of the atlas."""
     x, y, w, h, z = I[:, :, 0], I[:, :, 1], (W[lab] * SUB)[:, None], (H[lab] * SUB)[:, None], Z[lab][:, None]
-    u = np.select([z == 0, z == 1, z == 2], [x, h - y, w - x], y); v = np.select([z == 0, z == 1, z == 2], [y, x, h - y], w - x); return np.stack([u + X[lab][:, None] * SUB, v + Y[lab][:, None] * SUB], 2)
+    u = np.select([z == 0, z == 1, z == 2], [x, h - y, w - x], y); v = np.select([z == 0, z == 1, z == 2], [y, x, h - y], w - x); return np.minimum(np.stack([u + X[lab][:, None] * SUB, v + Y[lab][:, None] * SUB], 2), SIZE * SUB - 1)        # the far edge itself does not fit in 16 bits
 
 def listed(lab, nc, A):
     """The triangles of every chart, largest first."""
@@ -299,7 +299,7 @@ def run(m, d=0.):
     subprocess.run(["node", "unfold.mjs", "dump", m, f"{WORK}/unfold_{m}"], cwd=HERE, check=True)
     meta, Q, K, V, G, q = load(m); k = G % 4 == 3; KV = [np.r_[a[~k], a[k]] for a in (K, V)]; leaf = leaflets(V[k], K[k]); Q, K, V, G = (a[~k] for a in (Q, K, V, G)); P = Q * q; N = np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]); A = np.linalg.norm(N, axis=1); N /= A[:, None]; A /= 2; order = np.argsort(-A)
     at, nb = neighbours(P, Q, G); say("triangles", len(Q), "pairs", len(nb) // 2)
-    down = N[:, 1]; d = d or np.sqrt(.645 * SIZE * SIZE / (A * np.where(G % 4 == 2, WET, np.where(down > .5, 1, np.where(down < -.5, DOWN, SIDE))) ** 2).sum()); high = 2 * A / np.linalg.norm(P - np.roll(P, 1, 1), axis=2).max(1) * d; bend = np.cos(np.radians(np.where(high < THIN, LOOSE, TURN)))
+    down = N[:, 1]; d = d or np.sqrt(.7 * SIZE * SIZE / (A * np.where(G % 4 == 2, WET, np.where(down > .5, 1, np.where(down < -.5, DOWN, SIDE))) ** 2).sum()); high = 2 * A / np.linalg.norm(P - np.roll(P, 1, 1), axis=2).max(1) * d; bend = np.cos(np.radians(np.where(high < THIN, LOOSE, TURN)))
     lab = np.full(len(Q), -1); nc = grow(lab, 0, at, nb, N, A, P.min(1), P.max(1), order, bend, WIDE); say("charts", nc)
     for least in (4, 8, 16):        # texels
         small = np.bincount(lab, A, nc) * d * d < least; absorb(lab, at, nb, N, A, means(lab, N, A, nc), small, np.cos(np.radians(JOIN))); _, lab = np.unique(lab, return_inverse=True); nc = lab.max() + 1
@@ -393,8 +393,10 @@ def check(m):
     own = np.full((SIZE, SIZE), -1, np.int32); near = own.copy(); inner, between, none = painted(UV, lab, own, near); gap = closest(near); a, b = UV[:, 1] - UV[:, 0], UV[:, 2] - UV[:, 0]; E = np.abs(a[:, 0] * b[:, 1] - a[:, 1] * b[:, 0]) / 2 / SUB ** 2; dens = lambda k: float(np.sqrt(E[k].sum() / A[k].sum())) if k.any() else 0
     kind = np.concatenate([np.full(len(r), p["path"][1]) for p, r in zip(meta, R)]); wet = kind == "water"; leaf = kind == "leaves"; tree = np.isin(own, np.unique(lab[leaf])) if leaf.any() else np.zeros(1); s = open(f"{HERE}/../../models/{m}-unfold.js", "rb").read()
     far = cv2.distanceTransform((own < 0).astype(np.uint8), cv2.DIST_C, 3); mid = UV.mean(1) / SUB; dim = far[mid[:, 1].astype(int), mid[:, 0].astype(int)] > 2
-    r = {"map": m, "same": same, "charts": int(len(np.unique(lab))), "between": int(between), "inner": int(inner), "gap": int(gap), "none": int(none), "dark": int(dim.sum()), "used": round(float((own >= 0).mean() * 100), 1), "touched": round(float((near >= 0).mean() * 100), 1), "floors": round(dens((up > .5) & ~wet & ~leaf), 1), "walls": round(dens((np.abs(up) <= .5) & ~leaf), 1), "under": round(dens((up < -.5) & ~leaf), 1), "water": round(dens(wet), 1), "leaves": int(len(np.unique(lab[leaf]))), "leaf%": round(float(tree.mean() * 100), 2), "raw": len(s) // 1024, "gz": len(gzip.compress(s, 9)) // 1024, "nv": int(base)}
-    col = np.random.default_rng(3).integers(70, 256, (lab.max() + 1, 3)).astype(np.uint8); pic = np.where((own >= 0)[:, :, None], col[np.maximum(own, 0)], 20).astype(np.uint8); Image.fromarray(pic).resize((2048, 2048), Image.BOX).save(f"{REVIEW}/unfold_{m}.png"); print(json.dumps(r), flush=True); return r
+    # no triangle may be larger than it is in space, give or take the widening of thin charts: one that is joins corners of different charts
+    size = (UV.max(1) - UV.min(1)).max(1) / SUB; most = np.maximum(np.linalg.norm(P - np.roll(P, 1, 1), axis=2).max(1) * back["density"], 8) + 1; most[leaf] = 2; wide = (size > most).sum()
+    r = {"map": m, "same": same, "charts": int(len(np.unique(lab))), "between": int(between), "inner": int(inner), "gap": int(gap), "none": int(none), "wide": int(wide), "dark": int(dim.sum()), "used": round(float((own >= 0).mean() * 100), 1), "touched": round(float((near >= 0).mean() * 100), 1), "floors": round(dens((up > .5) & ~wet & ~leaf), 1), "walls": round(dens((np.abs(up) <= .5) & ~leaf), 1), "under": round(dens((up < -.5) & ~leaf), 1), "water": round(dens(wet), 1), "leaves": int(len(np.unique(lab[leaf]))), "leaf%": round(float(tree.mean() * 100), 2), "raw": len(s) // 1024, "gz": len(gzip.compress(s, 9)) // 1024, "nv": int(base)}
+    col = np.random.default_rng(3).integers(70, 256, (lab.max() + 1, 3)).astype(np.uint8); pic = np.where((own >= 0)[:, :, None], col[np.maximum(own, 0)], 20).astype(np.uint8); Image.fromarray(pic).resize((2048, 2048), Image.BOX).save(f"{REVIEW}/unfold_{m}.png"); print(json.dumps(r), "" if same and not (between or none or wide) and gap >= GAP else "   FAULT", flush=True); return r
 
 def both(m): run(m); return check(m)
 
@@ -402,3 +404,4 @@ if __name__ == "__main__":
     a = sys.argv[1:]; jobs = int(a[a.index("--jobs") + 1]) if "--jobs" in a else 1; maps = [x for x in a if x in MAPS] or MAPS
     with ProcessPoolExecutor(jobs) as p: rows = list(p.map(check if "--check" in a else both, maps))
     print("\n" + " ".join(f"{k:>8}" for k in rows[0])); [print(" ".join(f"{str(v):>8}" for v in r.values())) for r in rows]
+    sys.exit(any(not r["same"] or r["between"] or r["none"] or r["wide"] or r["gap"] < GAP for r in rows))

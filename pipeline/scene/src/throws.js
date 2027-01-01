@@ -146,7 +146,7 @@ export class Effect {
   }
   keep(mat) { this.res.push({ dispose: () => retire(this.env, this.type, mat) }); return mat; }
   // Tablets: works out the stored shape and light again where something changed. Call it before a frame is drawn, after the shadow map; it costs nothing when all is as it was.
-  prepare() { if (this.vol && this.group.visible) this.vol.prepare(this.stood >= 1); }
+  prepare() { if (this.vol && this.group.visible) this.vol.prepare(); }
   relight() { if (this.vol) this.vol.light = true; }
   rebake() { if (this.vol) this.vol.shape = this.vol.light = true; }
   // Shows the effect through whatever covers it, so a landing under the upper storey is never lost.

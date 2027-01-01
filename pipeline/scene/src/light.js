@@ -6,7 +6,7 @@ import { Color, CustomBlending, DepthTexture, UnsignedIntType, HalfFloatType, Li
 import * as X from './shaders.js';
 import { RAD } from './util.js';
 
-const U = value => ({ value }), TILES = X.TILES, EDGE = 4, QUICK = 2, FINE = 8, FLOOR = 2048;
+const U = value => ({ value }), TILES = X.TILES, EDGE = 4, QUICK = 1, FINE = 8, FLOOR = 2048;
 
 export class Light {
   constructor(st) {
@@ -86,11 +86,11 @@ export class Light {
     if (!hurry && now < this.calm) return true;
     if (this.fence) { // has the graphics card finished the last piece? How long it took decides how large the next may be
       if (gl.getSyncParameter(this.fence, gl.SYNC_STATUS) !== gl.SIGNALED) return true; gl.deleteSync(this.fence); this.fence = null; const ms = now - this.sent; job.spent = (job.spent || 0) + ms;
-      if (this.tried++ === 1 && ms > 260 && this.size > 2048) { this.shrink(job); return true; } // not the very first piece: that one waits for the shader to be made
+      if (this.tried++ > 0 && this.tried < 5) { this.first = Math.min(this.first || 1e9, ms); if (this.tried === 4 && this.first > 130 && this.size > 2048) { this.shrink(job); return true; } } // not the very first piece: that one waits for the shader to be made
       this.batch = ms < (hurry ? 21 : 18) ? Math.min(this.batch * 1.5 + .5, 600) : ms > (hurry ? 42 : 26) ? Math.max(1, this.batch * .6) : this.batch;
       if (!hurry && (this.rest = !this.rest)) return true; // every other frame is left to the page
     }
-    if (this.tried < 2) this.batch = 1;
+    if (this.tried < 4) this.batch = 1;
     for (let i = Math.max(1, Math.floor(this.batch)); i > 0 && job.at < job.units; i--) this.unit(job);
     this.sent = now; this.fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush();
     if (job.at < job.units) return true; this.blur(job.slot);
