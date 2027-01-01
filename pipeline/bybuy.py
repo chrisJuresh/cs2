@@ -13,7 +13,7 @@ def join(maps,out=None):
             G=B[mk][sd]; before={p['c']:p for p in side.get('extra',[])}
             for b in('half','eco','pistol'): assert T.get(f'{mk}|{b}',{}).get(sd)==[[p['c'],p['n']] for p in G['buys'][b]['pos']],f'{mk} {b}: run together.py --buys {mk} again'
             def num(p,b):
-                p={k:v for k,v in p.items() if k!='score'}; p['sees']=[[Z(a),s] for a,s in p['sees'] if s>=.15][:2]; p['guns']=[g for g in p['guns'] if g[1]>=.05]; p['lineups']=[q for q in p['lineups'] if q['id'] in ids]
+                p={k:v for k,v in p.items() if k!='best'}; p['sees']=[[Z(a),s] for a,s in p['sees'] if s>=.15][:2]; p['guns']=[g for g in p['guns'] if g[1]>=.05]; p['lineups']=[q for q in p['lineups'] if q['id'] in ids]
                 if b!='full': p.update(T.get(f"{mk}|{b}|{sd}|{p['c']}",{}))
                 if 'either' in p: here={q['c'] for q in G['buys'][b]['pos']}; p['either']=[c for c in p['either'] if c in here]
                 return p

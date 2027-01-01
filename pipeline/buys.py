@@ -52,7 +52,8 @@ def greedy(X,mn,most=16):
 def numbers(q,base,kd0,nr,side):
     n=q.unique(['map_uid','real_round']).height; w=q.unique(['map_uid','real_round']).select((pl.col('winner_side')==side).mean()).item(); dead=int((q['d']>0).sum()); vc=q['ep'].value_counts(sort=True)
     kinds=q.filter(pl.col('armor').is_not_null()).select(pl.col('kind').fill_null('pistol')).to_series().value_counts(sort=True); kn=max(1,kinds['count'].sum())
-    return dict(n=n,n_player=q.height,pick=n/nr,win=w,ci=1.96*math.sqrt(base*(1-base)/n),kd=(q['k'].sum()+20*kd0)/(q['d'].sum()+20),kills=int(q['k'].sum()),surv=1-dead/q.height,fk=int(q['kq'].sum()),fd=int((q['dq']>0).sum()),
+    se=math.sqrt(base*(1-base)/n)
+    return dict(n=n,n_player=q.height,pick=n/nr,win=w,lift=w-base,lift_adj=(w-base)*.02**2/(.02**2+se**2),ci=1.96*se,t=q['t'].median(),dist=float(np.median(np.linalg.norm(q.select('ex','ey').to_numpy()-q.select('x','y').to_numpy(),axis=1))),kd=(q['k'].sum()+20*kd0)/(q['d'].sum()+20),kills=int(q['k'].sum()),surv=1-dead/q.height,fk=int(q['kq'].sum()),fd=int((q['dq']>0).sum()),
         t25=q['t'].quantile(.25),t75=q['t'].quantile(.75),sees=[[a,round(c/q.height,3)] for a,c in vc.head(3).iter_rows()],guns=[[a,round(c/kn,3)] for a,c in kinds.iter_rows()])
 def example(q):
     """a real moment that is typical in place, aim and timing, as in contacts.py"""
@@ -61,7 +62,9 @@ def example(q):
     ex=[q.row(int(j),named=True) for j in np.argsort(cost)[:6]]; e=ex[0]
     return dict(x=e['x'],y=e['y'],z=e['z'],pitch=e['pitch'],yaw=e['yaw'],enemy=[e['ex'],e['ey'],e['ez'],e['eyaw']],place=q['pp'].mode().sort()[0],t=q['t'].median(),dist=float(np.median(dist)),
         ex=[{k:a[k] for k in('map_uid','real_round','steamid','t','x','y','z','pitch','yaw','enemy','ex','ey','ez','eyaw','off')} for a in ex])
-def score(p,base,kd,most):   # the same sum as app.js
+def voice(p,kd0,most):   # the same sum as contacts.py: the live tablet weighs spots with it
+    c=lambda v:min(1,max(0,v)); return round(100*(.5*math.sqrt(p['pick']/most)+.25*c(.5+p['lift_adj']/.06)+.25*c(.5+(p['kd']/max(kd0,1e-9)-1)/.6)))
+def score(p,base,kd,most):   # the same sum as app.js, which sorts the list
     g=(p['win']-base)*.04**2/(.04**2+(p['ci']/1.96)**2); c=lambda v:min(1,max(0,v)); return 50*c(.5+g/.12)+30*c(p['kd']/kd-.5)+20*math.sqrt(p['pick']/most)
 def positions(mk,C2,log):
     d,K=contacts(mk,C2); out={}; asg=[]
@@ -103,13 +106,13 @@ def positions(mk,C2,log):
                 z=q.filter(pl.col('c')==c); p=dict(c=int(c),**numbers(z,base,kd0,nr,side))
                 if b=='full' or p['n']>=mn: rows.append(p)
             rows=sorted(rows,key=lambda p:(-p['pick'],p['c']))[:TOP]; most=max([p['pick'] for p in rows],default=1); kd=sum(p['kd']*p['n'] for p in rows)/max(1,sum(p['n'] for p in rows))
-            for p in rows: p['score']=score(p,base,kd,most)
-            rows.sort(key=lambda p:(-p['score'],p['c'])); res[b]=dict(rounds=nr,base=base,pos=rows)
+            for p in rows: p['best']=score(p,base,kd,most); p['score']=voice(p,kd0,most)
+            rows.sort(key=lambda p:(-p['best'],p['c'])); res[b]=dict(rounds=nr,base=base,pos=rows)
             for p in rows:
                 if p['c']>=100: shown.setdefault(p['c'],[]).append(q.filter(pl.col('c')==p['c']))
             asg.append(q.filter(pl.col('c').is_in([p['c'] for p in rows])).select('map_uid','real_round','slot','steamid','side',pl.lit(mk).alias('map_name'),pl.lit(b).alias('buy'),'src',pl.col('c').cast(pl.Int64),'t'))
             print(f'## {mk} {side} {b}: rounds {nr}, moments {len(at)}, in groups {100*sum(p["n_player"] for p in rows)/max(1,len(at)):.0f}%, won {base:.2f}',file=log)
-            for p in rows: print('  ',f"{p['score']:.0f}",p['c'],next((o['place'] for o in old['pos'] if o['c']==p['c']),'NEW'),f"n {p['n']} use {p['pick']:.0%} won {p['win']:.0%} kd {p['kd']:.2f}",'sees',p['sees'][:2],'guns',p['guns'][:3],file=log)
+            for p in rows: print('  ',f"{p['best']:.0f}",p['c'],next((o['place'] for o in old['pos'] if o['c']==p['c']),'NEW'),f"n {p['n']} use {p['pick']:.0%} won {p['win']:.0%} kd {p['kd']:.2f}",'sees',p['sees'][:2],'guns',p['guns'][:3],file=log)
         out[side]=dict(buys=res,extra=[dict(c=int(c),seed=[round(float(v),1) for v in seeds[c]],**example(pl.concat(shown[c]))) for c in sorted(shown)])
     return out,pl.concat(asg)
 def lineups(mk,C2,A,out):
