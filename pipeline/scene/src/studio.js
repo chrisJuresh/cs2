@@ -14,7 +14,7 @@ export class Studio {
     R.autoClear = false; R.setPixelRatio(1); R.info.autoReset = true;
     const coarse = matchMedia('(pointer: coarse)').matches; this.shadowN = coarse ? 2048 : 4096;
     this.sun = new Vector3();
-    this.light = { uSun: U(this.sun), uSunCol: U(new Color(1.02, .955, .85)), uSkyCol: U(new Color(.36, .375, .41)), uGround: U(new Color('#e7ad62')), uGlow: U(new Color(0)), uAir: U(new Color(0)), uAirSun: U(new Color(0)), uHaze: U(0), tShadow: U(null), tReal: U(null), uShadowM: U(new Matrix4()), uShadowV: U(new Matrix4()), uShadowP: U(new Vector4(60, 80, .2, 1 / this.shadowN)), uFrame: U(0) };
+    this.light = { uSun: U(this.sun), uSunCol: U(new Color(1.02, .955, .85)), uSkyCol: U(new Color(.36, .375, .41)), uGround: U(new Color('#e7ad62')), uGlow: U(new Color(0)), uAir: U(new Color(0)), uAirSun: U(new Color(0)), uHaze: U(0), tShadow: U(null), uShadowM: U(new Matrix4()), uShadowV: U(new Matrix4()), uShadowP: U(new Vector4(60, 80, .2, 1 / this.shadowN)), uFrame: U(0) };
     this.u = { light: this.light, px: U(.001), vp: U(new Matrix4()), caps: U(new Color()), walls: U(new Color()), decks: U(new Color()), rim: U(.12), liftC: U(new Vector2(.9, 1.17)), top: U(new Color()), disc: U(0), line: U(new Color()), casing: U(new Color()), low: U(.4), room: U(new Color()) }; this.white = new DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); this.white.needsUpdate = true;
     this.keyCol = new Color(); this.fillCol = new Color(); this.theme = {}; this.wall0 = new Color(); this.climb = 1; this.az = -126; this.el = 41; this.setSun(1);
     this.defines = { BLOCK: 12, FILTER: 18 };
@@ -29,9 +29,10 @@ export class Studio {
     this.n = 0; this.scale = 1; this.slow = 0; this.shadowDirty = true; this.w = this.h = 0; this.renderer = R; this.aniso = Math.min(8, R.capabilities.getMaxAnisotropy()); this.retheme({})(1);
   }
   makeShadow() {
-    const map = old => { if (old) { old.depthTexture.dispose(); old.dispose(); } const t = new WebGLRenderTarget(this.shadowN, this.shadowN, { format: RedFormat, type: UnsignedByteType, minFilter: NearestFilter, magFilter: NearestFilter, generateMipmaps: false }); t.depthTexture = new DepthTexture(this.shadowN, this.shadowN, UnsignedIntType); t.depthTexture.minFilter = t.depthTexture.magFilter = NearestFilter; return t; };
-    // one map of the model as it stands, for cut tops and the studio floor, and one of the real map, for everything inside
-    this.sh = map(this.sh); this.shReal = map(this.shReal); this.light.tShadow.value = this.sh.depthTexture; this.light.tReal.value = this.shReal.depthTexture; this.shadowDirty = true;
+    if (this.sh) { this.sh.depthTexture.dispose(); this.sh.dispose(); } const n = this.shadowN;
+    // two maps side by side: the model as it stands, for cut tops and the studio floor, and the real map, for everything inside
+    this.sh = new WebGLRenderTarget(n * 2, n, { format: RedFormat, type: UnsignedByteType, minFilter: NearestFilter, magFilter: NearestFilter, generateMipmaps: false });
+    this.sh.depthTexture = new DepthTexture(n * 2, n, UnsignedIntType); this.sh.depthTexture.minFilter = this.sh.depthTexture.magFilter = NearestFilter; this.sh.scissorTest = true; this.light.tShadow.value = this.sh.depthTexture; this.shadowDirty = true;
   }
   size(W, H) {
     const cap = 5.2e6; let d = Math.min(window.devicePixelRatio || 1, 2); d = Math.min(d, Math.sqrt(cap / (W * H))); const w = Math.max(2, Math.round(W * d)), h = Math.max(2, Math.round(H * d));
@@ -77,7 +78,7 @@ export class Studio {
     if (blend != null) { m.blending = CustomBlending; m.blendEquation = AddEquation; m.blendSrc = m.blendSrcAlpha = ConstantAlphaFactor; m.blendDst = m.blendDstAlpha = OneMinusConstantAlphaFactor; m.blendAlpha = blend; } else m.blending = NoBlending;
     this.quad.material = m; this.R.setRenderTarget(target); this.R.render(this.qs, this.qcam);
   }
-  shadow() { const R = this.R; for (const t of [this.sh, this.shReal]) { this.reals.visible = t === this.shReal; R.setRenderTarget(t); R.setClearColor(0xffffff, 1); R.clear(); R.render(this.casters, this.lcam); } this.shadowDirty = false; }
+  shadow() { const R = this.R, n = this.shadowN; R.setClearColor(0xffffff, 1); for (const real of [0, 1]) { this.reals.visible = !!real; this.sh.viewport.set(real * n, 0, n, n); this.sh.scissor.copy(this.sh.viewport); R.setRenderTarget(this.sh); R.clear(); R.render(this.casters, this.lcam); } this.shadowDirty = false; }
   draw(target, cam) { const R = this.R; this.u.vp.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); R.setRenderTarget(target); R.setClearColor(0, 0); R.clear(); R.render(this.scene, cam); }
   // still: refine the picture a little more each frame (edges, soft shadows); otherwise draw a single frame.
   frame(rig, still) {
@@ -91,5 +92,5 @@ export class Studio {
   out(tex, target, k = 1) { this.pass(X.OUT_FS, { tSrc: tex, uSeed: 0, uK: k }, target); }
   // Slow machines draw at a lower resolution while things move; the resting picture is always full quality.
   pace(dt) { if (dt > 27) this.slow++; else this.slow = Math.max(0, this.slow - 1); if (this.slow > 10 && this.scale > .5) { this.scale = Math.max(.5, this.scale - .17); this.slow = 0; } }
-  dispose() { for (const m of this.mats.values()) m.dispose(); for (const t of [this.sh, this.shReal]) { t.depthTexture.dispose(); t.dispose(); } this.white.dispose(); this.rt && this.rt.dispose(); this.acc && this.acc.dispose(); this.groundMat.dispose(); this.ground.geometry.dispose(); this.quad.geometry.dispose(); this.instDepth.dispose(); this.meshDepth.dispose(); this.R.dispose(); }
+  dispose() { for (const m of this.mats.values()) m.dispose(); this.sh.depthTexture.dispose(); this.sh.dispose(); this.white.dispose(); this.rt && this.rt.dispose(); this.acc && this.acc.dispose(); this.groundMat.dispose(); this.ground.geometry.dispose(); this.quad.geometry.dispose(); this.instDepth.dispose(); this.meshDepth.dispose(); this.R.dispose(); }
 }
