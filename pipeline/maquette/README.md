@@ -40,7 +40,7 @@ usual place.
 | `light.py`, `light.mjs` | Packs what was cut off as invisible shadow casters, and a picture of how much sky each spot sees in the whole map. Run it again after a cut, or if the sun in `THEMES` (`app.js`) moves outside the angles in `suns()` |
 | `windows.py` | Finds real windows in the walls, and stretches where the map has only a railing, a ledge or a drop, so that `cut.py` leaves them open or low. `PY windows.py <map>` lists them |
 | `passes.py` | Which materials let light through: glass, fences, grates, leaves. Used by `light.py`, `bounce.py` and `windows.py` |
-| `bounce.py`, `bounce.mjs` | Follows light through the whole real map: sky, sunlight off its surroundings for the sun of either side, and the map's own lamps. Stored as small pictures per level, for floors and for walls facing four ways |
+| `bounce.py`, `bounce.mjs` | Follows light through the whole real map: sky, sunlight off its surroundings for the sun of either side, and the map's own lamps. Stored as small pictures per level, for floors and for walls facing four ways. Dim halls are lifted a little, as eyes would, and passages with next to no light get a trace of daylight so that nothing is black |
 | `glow.py`, `glow.mjs` | The shining parts of lamps, and where each needs a halo. Fittings on and in the walls only, not the lit rooms behind sealed windows. Lamps the model hides (under a floor, in a ceiling, on the back of a wall) are left out |
 | `view.mjs`, `view.html`, `zoom.sh` | Review pictures in headless Chrome |
 | `check.py`, `unpack.mjs`, `sheet.py` | Decodes finished models and measures them; contact sheets |
