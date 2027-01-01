@@ -5,7 +5,8 @@ import sys,os,json,subprocess,numpy as np; sys.path.insert(0,'code'); from sync 
 def clock(tag):
     v=f'data/capture/{tag}.mkv'; d=float(subprocess.run(['ffprobe','-v','error','-show_entries','format=duration','-of','csv=p=0',v],capture_output=True,text=True).stdout); return os.stat(v).st_mtime-d-.08
 def match(tag,fps=60,lo=-.7,hi=1.0):
-    A=np.array(sorted(t for e in json.load(open(f'data/capture/{tag}_log.json')) for t in e.get('cuts',[]))); c0=clock(tag); d=[0]; last=None; ss=0
+    A=np.array(sorted(min(e['cuts']) for e in json.load(open(f'data/capture/{tag}_log.json')) if e.get('cuts')))          # only the jump to each throw: later ones can be doors swinging or a re-aim on the spot
+    c0=clock(tag); d=[0]; last=None; ss=0
     while True:          # two minutes at a time, to keep memory low
         F=frames(f'data/capture/{tag}.mkv',fps=fps,ss=ss,n=120).astype(np.int16)
         if not len(F): break
@@ -13,7 +14,7 @@ def match(tag,fps=60,lo=-.7,hi=1.0):
         d+=list(np.abs(np.diff(F,axis=0)).mean((1,2))); last=F[-1]; ss+=120
         if len(F)<120*fps-5: break
         r=score(d,A,c0,fps,lo,hi)          # the film's first minutes are usually plenty, and spare the video decoder while the game records
-        if r[2]>2.5 and r[4]>=12: return r
+        if r[2]>2.5 and r[4]>=8: return r
     return score(d,A,c0,fps,lo,hi)
 def score(d,A,c0,fps,lo,hi):
     d=np.array(d); m=np.array([np.median(d[max(0,i-6):i+7]) for i in range(len(d))]); c=np.clip(d/(m+.6),0,12); c=np.where(c>2.5,c,0); c=np.maximum(c,np.maximum(np.r_[0,c[:-1]],np.r_[c[1:],0])*.5)
