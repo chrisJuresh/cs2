@@ -17,6 +17,7 @@ function badge(kinds) {
   return t.content.firstChild;
 }
 
+const ORDERS = {}, orders = n => ORDERS[n] ||= (function all(left) { return left.length < 2 ? [left] : left.flatMap(i => all(left.filter(j => j !== i)).map(r => [i, ...r])); })([...Array(n).keys()].slice(1)).map(r => [0, ...r]); // every way around the circle
 const DOT = [{ x0: -6, x1: 6, y0: -6, y1: 6 }];
 
 export class Markers {
@@ -47,10 +48,10 @@ export class Markers {
       if (it.html !== html) {
         it.html = html; it.el.textContent = '';
         const add = (c, t) => { const s = document.createElement('span'); s.className = c; s.textContent = t; it.el.append(s); };
-        if (m.kind === 'position') { if (m.paint) { add('mk-paint', ''); it.el.lastChild.style.background = m.paint.back; } add('mk-n', m.n ?? ''); if (m.badge) add(`mk-badge ${m.badge === 'solo' ? 'solo' : ''}`, m.badge); } else { add('mk-label', m.label ?? ''); if (m.n != null) add('mk-n', m.n); if (m.kinds) it.el.append(badge(m.kinds)); }
+        if (m.kind === 'position') { if (m.paint) { add('mk-paint', ''); it.arcs = null; if (m.paint.length < 2) it.el.lastChild.style.background = `var(--p${m.paint[0][0]})`; } add('mk-n', m.n ?? ''); if (m.badge) add(`mk-badge ${m.badge === 'solo' ? 'solo' : ''}`, m.badge); } else { add('mk-label', m.label ?? ''); if (m.n != null) add('mk-n', m.n); if (m.kinds) it.el.append(badge(m.kinds)); }
         it.el.title = m.kind === 'position' ? m.label ?? '' : ''; it.el.setAttribute('aria-label', m.kind === 'position' ? `${m.n}. ${m.label ?? ''}${m.badge ? `, ${m.badge}` : ''}` : m.n != null ? `${m.label}, ${m.n}` : m.label ?? ''); it.w = 0;
       }
-      it.active = !!m.active; it.look = it.active || !!m.look; it.kinds = m.kinds; it.yaw = m.yaw; it.dim = !!m.dim; it.minor = !!m.minor; it.ring = !!m.ring; it.paint = m.paint?.how; toWorld(m.x, m.y, m.z, it.world);
+      it.active = !!m.active; it.look = it.active || !!m.look; it.kinds = m.kinds; it.yaw = m.yaw; it.dim = !!m.dim; it.minor = !!m.minor; it.ring = !!m.ring; it.paint = m.paint; toWorld(m.x, m.y, m.z, it.world);
       it.el.setAttribute('aria-pressed', it.active); this.cls(it); return it;
     });
     this.lines.textContent = ''; this.joins = ['ties', 'joins'].flatMap(how => list.flatMap((m, i) => (m[how] || []).map(k => ({ soft: how === 'ties', a: this.order[i], b: this.order.find(o => o.kind === m.kind && o.key === k) })))).filter(j => j.b); // the faint ones first, so they lie under the others
@@ -62,7 +63,7 @@ export class Markers {
     if (held && document.activeElement !== held && held.isConnected) held.focus({ preventScroll: true });
     this.measure(); return true;
   }
-  cls(it) { const c = `mk mk-${it.kind}${it.mini ? ' mini' : ''}${it.kinds ? ' kinds' : ''}${it.dim ? ' dim' : ''}${it.active ? ' active' : ''}${it.yaw != null ? ' has-yaw' : ''}${it.ring ? ' ring' : ''}${it.paint ? ` paint-${it.paint}` : ''}`; if (it.c !== c) it.el.className = it.c = c; }
+  cls(it) { const c = `mk mk-${it.kind}${it.mini ? ' mini' : ''}${it.kinds ? ' kinds' : ''}${it.dim ? ' dim' : ''}${it.active ? ' active' : ''}${it.yaw != null ? ' has-yaw' : ''}${it.ring ? ' ring' : ''}${it.paint ? ' painted' : ''}`; if (it.c !== c) it.el.className = it.c = c; }
   measure() {
     this.root.classList.add('mk-measure');
     for (const it of this.order) it.el.classList.remove('mini');
@@ -108,7 +109,22 @@ export class Markers {
       const a = j.a, b = j.b, x = b.px - a.px, y = b.py - a.py, css = j.a.vis && j.b.vis ? `visibility:visible;width:${Math.hypot(x, y).toFixed(1)}px;transform:translate(${a.px.toFixed(1)}px,${a.py.toFixed(1)}px) rotate(${Math.atan2(y, x).toFixed(4)}rad)` : '';
       if (j.css !== css) j.el.style.cssText = j.css = css;
     }
+    this.face();
     return again;
+  }
+  // A spot shared by players has an arc for each. Every arc turns to the other spots in its colour, the near ones most, so the eye can follow a colour across the map.
+  face() {
+    const all = this.order.filter(it => it.paint && it.px != null);
+    for (const it of all) {
+      const A = it.paint; if (A.length < 2) continue;
+      const to = A.map(([c]) => { let x = 0, y = 0; for (const o of all) { const s = o !== it && o.paint.find(q => q[0] === c)?.[1]; if (!s) continue; const u = o.px - it.px, v = o.py - it.py, d = Math.hypot(u, v) || 1, w = s / (d + 60) / d; x += u * w; y += v * w; } const n = Math.hypot(x, y); return n ? [x / n, y / n] : [0, 0]; });
+      let best = null; for (const seq of orders(A.length)) { // the order around the circle and the turn that bring the arcs closest to where they should face
+        let at = 0, x = 0, y = 0; for (const i of seq) { const o = (at + A[i][1] / 2) * 2 * Math.PI, c = Math.cos(o), s = Math.sin(o), [u, v] = to[i]; x += -v * c + u * s; y += u * c + v * s; at += A[i][1]; } // with 0 up and turning clockwise, a direction (u, v) is (-v, u)
+        const fit = Math.hypot(x, y) + (it.seq === seq ? .08 : 0); if (!best || fit > best.fit) best = { fit, seq, turn: fit > .1 ? Math.atan2(y, x) * 180 / Math.PI : 0 };
+      }
+      const turn = best.turn.toFixed(1); if (it.arcs === turn && it.seq === best.seq) continue; it.arcs = turn; it.seq = best.seq;
+      let at = 0; const g = 5; it.el.querySelector('.mk-paint').style.background = `conic-gradient(from ${turn}deg, ${best.seq.map(i => { const a = at * 360, b = (at += A[i][1]) * 360; return `transparent ${a.toFixed(1)}deg ${(a + g).toFixed(1)}deg, var(--p${A[i][0]}) ${(a + g).toFixed(1)}deg ${(b - g).toFixed(1)}deg, transparent ${(b - g).toFixed(1)}deg ${b.toFixed(1)}deg`; }).join(', ')})`;
+    }
   }
   // The marker closest to a fingertip that missed them all: dots are smaller than a finger.
   closest(p, r) {
