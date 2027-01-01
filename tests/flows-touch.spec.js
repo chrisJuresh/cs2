@@ -114,6 +114,7 @@ async function pull(page, f, sel, dy) { // up or down from the middle of an elem
   await f.go([p], [[p[0], p[1] + dy]], {steps:10, hold:200}); await drawn(page); await page.waitForTimeout(150); return (await scrolled(page)) - was;
 }
 test('pulling on the map never scrolls, pulling on anything else does', async ({ page }) => {
+  test.slow(); // each pull waits for the map to be drawn, which takes a second or more without a graphics card
   const f = await ready(page); expect(await pull(page, f, '#scene', -110)).toBe(0); expect(await pull(page, f, '.mk-place[style*="visibility: visible"]', -60)).toBe(0);
   for (const sel of ['#tray', '.slab h1', '.row', '[data-reset]']) { expect(await pull(page, f, sel, -80), sel).toBeGreaterThan(30); await expect(page).toHaveURL(/lineups\/all/); await page.evaluate(() => scrollTo(0, 0)); await drawn(page); }
   await page.evaluate(() => scrollTo(0, 60)); await drawn(page); expect(await pull(page, f, '#scene', 90)).toBe(0); // further down the list slides over the map, and then the finger is on the list
@@ -129,7 +130,7 @@ test('the flat map, without 3D, moves and zooms under the fingers too', async ({
 test.describe('on a tablet', () => {
   test.use({viewport:{width:1180, height:820}});
   test('pulling on the list scrolls it, pulling on the map does not', async ({ page }) => {
-    const f = await ready(page); expect(await pull(page, f, '.row', -120)).toBeGreaterThan(50); await page.evaluate(() => { document.querySelector('.slab').scrollTop = 0; }); await drawn(page); expect(await pull(page, f, '.slab h1', -60)).toBeGreaterThan(20); expect(await pull(page, f, '#scene', -120)).toBe(0);
+    test.slow(); const f = await ready(page); expect(await pull(page, f, '.row', -120)).toBeGreaterThan(50); await page.evaluate(() => { document.querySelector('.slab').scrollTop = 0; }); await drawn(page); expect(await pull(page, f, '.slab h1', -60)).toBeGreaterThan(20); expect(await pull(page, f, '#scene', -120)).toBe(0);
   });
   test('dragging straight up or down moves the map', async ({ page }) => {
     const f = await ready(page, 'mirage/ct/positions/1'), was = await pose(page), a = [380, 300]; await f.go([a], [[a[0], a[1] + 160]], {hold:120});
