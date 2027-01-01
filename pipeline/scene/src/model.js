@@ -1,16 +1,17 @@
 // One map: GPU meshes, height maps for floor lookups, and the soft contact shade under the slab.
-import { CustomBlending, FloatType, FrontSide, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Matrix3, Matrix4, Mesh, NearestFilter, NoColorSpace, OrthographicCamera, RGBAFormat, RedFormat, SRGBColorSpace, Scene, ShaderMaterial, Texture, Vector2, Vector3, WebGLRenderTarget } from 'three';
+import { CustomBlending, FloatType, FrontSide, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Matrix3, Matrix4, Mesh, NearestFilter, NoColorSpace, OrthographicCamera, RGBAFormat, RedFormat, BufferAttribute, BufferGeometry, SRGBColorSpace, Scene, ShaderMaterial, Texture, Vector2, Vector3, Vector4, WebGLRenderTarget } from 'three';
 import * as X from './shaders.js';
 import { S } from './util.js';
 import { PM } from './throws.js';
-import { parseGLB, unbase64 } from './glb.js';
+import { parseGLB, unbase64, unpack } from './glb.js';
 
 const U = value => ({ value }), HN = 768;
 const TAPS = [[0, 0], [.16, 0], [-.16, 0], [0, .16], [0, -.16]];
 const NOSKIRT = U(new Vector2(-1, 1));
 let blank; const none = () => blank || (blank = Object.assign(new Texture(), { name: 'none' }));
 
-export async function buildModel(id, b64, env) {
+// light: what the model lost when it was cut open (see pipeline/maquette/light.py). Without it the model is lit as it stands.
+export async function buildModel(id, b64, env, light) {
   const { meshes, extras, images } = await parseGLB(unbase64(b64));
   const b = extras.bounds, mn = b.min, mx = b.max, floor = extras.floor ?? mn[2];
   // every map is moved so that its slab stands at the origin
@@ -19,13 +20,15 @@ export async function buildModel(id, b64, env) {
   const M = { id, off, half, rad, floor, extras, levels: {}, uSize: U(1), uTall: U(3), disposables: [], toWorld: (x, y, z, v = new Vector3()) => v.set(x * S + off.x, z * S + off.y, -y * S + off.z) };
   const move = new Matrix4().makeTranslation(off.x, off.y, off.z), textures = new Map(), own = x => (M.disposables.push(x), x);
   const tex = t => { if (!t) return null; if (!textures.has(t.image)) { const x = own(new Texture(t.image)); x.colorSpace = SRGBColorSpace; x.flipY = false; x.generateMipmaps = true; x.minFilter = LinearMipmapLinearFilter; x.magFilter = LinearFilter; x.anisotropy = env.aniso; x.needsUpdate = true; textures.set(t.image, x); } return textures.get(t.image); };
+  const sky = {}; for (const k in light ? light.sky : {}) { const x = own(new Texture(await createImageBitmap(new Blob([unbase64(light.sky[k].split(',')[1])], { type: 'image/webp' }), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }))); x.colorSpace = NoColorSpace; x.flipY = false; x.generateMipmaps = false; x.minFilter = x.magFilter = LinearFilter; x.needsUpdate = true; images.push(x.image); sky[k] = x; }
+  const skyAt = light ? new Vector4(light.frame[0] * S + off.x, -(light.frame[1] + light.frame[2]) * S + off.z, light.frame[2] * S, 0) : new Vector4(0, 0, 1, 0);
   for (const m of meshes) {
     const name = m.path.includes('lower') ? 'lower' : 'upper', part = m.path.find(p => /^(detail|walls|caps|decks)/.test(p)) || 'detail';
-    const kind = part.replace(/_.*/, ''), L = M.levels[name] || (M.levels[name] = { name, meshes: [], pre: [], casts: [], uLift: U(0), uSkirt: U(new Vector2(-1, 1)), foot: 1e9, uAlpha: U(1), tHigh: U(null) }), t = tex(m.texture), uv = new Matrix3();
+    const kind = part.replace(/_.*/, ''), L = M.levels[name] || (M.levels[name] = { name, meshes: [], pre: [], casts: [], uLift: U(0), uSkirt: U(new Vector2(-1, 1)), foot: 1e9, uAlpha: U(1), tHigh: U(null), tSky: U(sky[name] || env.white), skyAt: U(skyAt) }), t = tex(m.texture), uv = new Matrix3();
     if (m.texture && m.texture.transform) { const { offset: o = [0, 0], scale: s = [1, 1], rotation: r = 0 } = m.texture.transform; uv.setUvTransform(o[0], o[1], s[0], s[1], -r, 0, 0); }
     const g = m.geometry; own(g); if (!g.attributes.uv) g.setAttribute('uv', g.attributes.position);
     const shared = { uLift: L.uLift, uSkirt: kind === 'walls' ? L.uSkirt : NOSKIRT, uAlpha: L.uAlpha }, side = FrontSide, plain = { ...PM, blending: CustomBlending, side };
-    const mat = own(new ShaderMaterial({ vertexShader: X.MODEL_VS, fragmentShader: X.MODEL_FS, defines: { ...env.defines }, ...plain, uniforms: { ...env.u.light, ...shared, tMap: U(t || none()), uHasMap: U(t ? 1 : 0), uUvM: U(uv), uTint: env.u[kind] || env.u.caps, uPlaster: U(kind === 'detail' ? 0 : 1), uRim: kind === 'caps' ? env.u.rim : U(0), uSat: U(.55), uLiftC: env.u.liftC, tHigh: L.tHigh, uSize: M.uSize, uLow: env.u.low, uTall: M.uTall } }));
+    const mat = own(new ShaderMaterial({ vertexShader: X.MODEL_VS, fragmentShader: X.MODEL_FS, defines: { ...env.defines }, ...plain, uniforms: { ...env.u.light, ...shared, tMap: U(t || none()), uHasMap: U(t ? 1 : 0), uUvM: U(uv), uTint: env.u[kind] || env.u.caps, uPlaster: U(kind === 'detail' ? 0 : 1), uRim: kind === 'caps' ? env.u.rim : U(0), uSat: U(.55), uLiftC: env.u.liftC, tHigh: L.tHigh, uSize: M.uSize, uLow: env.u.low, uTall: M.uTall, uRoom: env.u.room, tSky: L.tSky, uSkyAt: L.skyAt, uCapped: U(kind === 'caps' || kind === 'decks' ? 1 : 0) } }));
     const dep = own(new ShaderMaterial({ vertexShader: X.DEPTH_VS, fragmentShader: X.DEPTH_FS, side: 2, uniforms: shared })), pre = own(new ShaderMaterial({ vertexShader: X.DEPTH_VS, fragmentShader: X.HEIGHT_FS, side, colorWrite: false, uniforms: shared }));
     if (kind === 'walls') { g.computeBoundingBox(); L.foot = Math.min(L.foot, g.boundingBox.clone().applyMatrix4(m.matrix).min.y + off.y); }
     // where both storeys share an outline, the upper one wins cleanly
@@ -34,6 +37,8 @@ export async function buildModel(id, b64, env) {
     mk(mat, L.meshes, name === 'lower' ? 2 : 4); mk(pre, L.pre, name === 'lower' ? 1 : 3).visible = false; mk(dep, L.casts, 0);
   }
   M.all = Object.values(M.levels).flatMap(l => [...l.meshes, ...l.pre]); M.casts = Object.values(M.levels).flatMap(l => l.casts);
+  // walls, roofs and ceilings that cast shade but are never drawn
+  M.real = (light ? light.parts : []).map(p => { const g = own(new BufferGeometry()); g.setAttribute('position', new BufferAttribute(new Uint16Array(unpack(p.v, p.nv, 8, 'ATTRIBUTES').buffer), 4)); g.setIndex(new BufferAttribute(new Uint32Array(unpack(p.i, p.ni, 4, 'TRIANGLES').buffer), 1)); const o = new Mesh(g, env.meshDepth), k = p.q * S; o.matrixAutoUpdate = false; o.matrix.set(k, 0, 0, p.min[0] * S + off.x, 0, 0, k, p.min[2] * S + off.y, 0, -k, 0, -p.min[1] * S + off.z, 0, 0, 0, 1); o.matrixWorldNeedsUpdate = true; o.frustumCulled = false; o.lifted = p.when === 'lifted'; g.computeBoundingBox(); o.box = g.boundingBox.clone().applyMatrix4(o.matrix); return o; });
   M.hasLower = !!M.levels.lower;
   if (M.levels.upper && M.levels.lower && M.levels.upper.foot > .1 && M.levels.upper.foot < 1e8) M.levels.upper.uSkirt.value.set(M.levels.upper.foot + .03, 0);
   survey(M, env);
@@ -68,7 +73,7 @@ export function survey(M, env) {
   M.heightAt = (name, x, z) => at(M.levels[name].height, x, z);
   // nearest floor to a hinted height, over both storeys
   M.floorAt = (x, z, y) => { let best = null; for (const l of Object.values(M.levels)) { const f = at(l.height, x, z); if (f >= 0 && (best == null || Math.abs(f - y) < Math.abs(best - y))) best = f; } return best; };
-  M.levelAt = (x, z, y) => { let b = null, d = 1e9; for (const l of Object.values(M.levels)) { const f = at(l.height, x, z), e = f < 0 ? 1e6 : Math.abs(f - y); if (e < d) { d = e; b = l; } } return { size: M.uSize, tHigh: (b || Object.values(M.levels)[0]).tHigh }; };
+  M.levelAt = (x, z, y) => { let b = null, d = 1e9; for (const l of Object.values(M.levels)) { const f = at(l.height, x, z), e = f < 0 ? 1e6 : Math.abs(f - y); if (e < d) { d = e; b = l; } } b = b || Object.values(M.levels)[0]; return { size: M.uSize, tHigh: b.tHigh, tSky: b.tSky, skyAt: b.skyAt }; };
   // Is a point of the lower storey hidden under the upper one? Five looks at the upper outline, so walls and edges do not decide alone.
   // the highest surface in a view: both storeys, or the lower one alone
   M.topAt = (x, z, lower) => { const a = M.levels.lower ? at(M.levels.lower.height, x, z) : -1; return lower && M.levels.lower ? a : Math.max(a, M.levels.upper ? at(M.levels.upper.height, x, z) : -1); };

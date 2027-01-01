@@ -20,6 +20,8 @@ The 3D map behind the page. `src/` is bundled with three.js into one classic scr
 | `markers.js` | The DOM buttons and how they avoid each other |
 | `shaders.js` | All GLSL |
 
+The model is cut open, but the light is the real map's. `models/<map>-light.js` (made by `../maquette/light.py`) holds the walls, roofs and ceilings that were cut off, and a picture of how much sky each spot sees. There are two shadow maps, side by side in one texture so that each pixel reads only one: the model as it stands shades the cut tops and the studio floor, and the model plus its missing parts shades everything inside. Under a roof the sky gives way to `room`. Without that file a map is lit as it stands.
+
 How a frame works: nothing is drawn unless something changes. While things move, one frame is drawn at a time. When everything rests, 20 more frames with tiny offsets are averaged, which smooths edges and soft shadows, and then drawing stops. Slow machines draw moving frames at a lower resolution.
 
 `build.mjs` leaves out parts of three.js that a scene with only custom shaders never reaches (standard material shaders, XR, environment maps). If a built-in three.js material is ever added, remove those stubs.
@@ -28,7 +30,7 @@ How a frame works: nothing is drawn unless something changes. While things move,
 
 As in the contract, plus:
 
-- `create({theme, models, standCentre})` and `setTheme(theme, ms)`, which moves the light there over `ms`; when the new sun is on the other side of the map it crosses the sky. Theme: `ground, line, shadow, shadowOpacity, exposure, key, fill`, and optionally `rim, wall, deck` (plaster colours) `pool` (strength of the light on the floor) and `power` (strength of the sun against the sky). For a low sun: `sun` (`[direction, height]` in degrees, 0 is south, 90 east, 180 north), `glow` (light from the bright horizon around it), `far` (colour of the floor away from it), and for first person `top`, `air` and `airSun` (the sky overhead, at the horizon, and toward the sun). The four looks of the page are `THEMES` in `app.js`.
+- `create({theme, models, standCentre})` and `setTheme(theme, ms)`, which moves the light there over `ms`; when the new sun is on the other side of the map it crosses the sky. Theme: `ground, line, shadow, shadowOpacity, exposure, key, fill`, and optionally `room` (the light under a roof), `rim, wall, deck` (plaster colours) `pool` (strength of the light on the floor) and `power` (strength of the sun against the sky). For a low sun: `sun` (`[direction, height]` in degrees, 0 is south, 90 east, 180 north), `glow` (light from the bright horizon around it), `far` (colour of the floor away from it), and for first person `top`, `air` and `airSun` (the sky overhead, at the horizon, and toward the sun). The four looks of the page are `THEMES` in `app.js`.
 - `standCentre: 'free'` puts the first-person view in the middle of the free area; by default it is the middle of the canvas.
 - `name` and `ground` in `loadMap` are accepted and ignored.
 - A marker with `minor: true` is a dot from the start; its name shows on hover or focus.
