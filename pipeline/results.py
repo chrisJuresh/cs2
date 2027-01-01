@@ -14,7 +14,7 @@ for f in sorted(glob.glob('data/capture/*_log.json')):
         o=dict(tag=tag,miss=miss,ok=miss<=LIM[T[e['id']][1]['type']],start=e.get('start'),spot=e['spot'],alt=e.get('alt'),how=e.get('how'),doors=e.get('doors') or 'shut',turned=bool(e.get('start')) and not e.get('held'))
         rank=lambda o:(not o['ok'],e['id'] in REDO and '_held' not in o['tag'],o['turned'],o['miss'])          # landed first, then the crosshair on the mark for the whole run, then the closest
         if e['id'] not in best or rank(o)<rank(best[e['id']]): best[e['id']]=o
-json.dump(best,open('data/capture/results.json','w')); n=collections.Counter((T[i][0],b['ok']) for i,b in best.items())
+f=open('data/capture/results.json.new','w'); json.dump(best,f); f.close(); os.replace('data/capture/results.json.new','data/capture/results.json'); n=collections.Counter((T[i][0],b['ok']) for i,b in best.items())
 for m in dict.fromkeys(k for k,_ in n): print(m,'landed',n[m,True],'missed',n[m,False])
 json.dump({i:b['miss'] for i,b in best.items() if not b['ok']},open('data/capture/misses.json','w')); print('to retake because of a pop-up',sum(b['miss']==9998 for b in best.values()))
 if len(sys.argv)>1:
