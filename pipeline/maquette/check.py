@@ -21,7 +21,7 @@ def main(m):
     J = json.load(open(out + ".json")); T = np.fromfile(out + ".bin", np.float32).reshape(-1, 3, 3); D = site_data()["maps"]["de_" + m]; ov = D["ov"]; a = 0; parts = []
     for e in J["meta"]: parts.append((e["level"], e["name"], T[a:a + e["tris"]])); a += e["tris"]
     res = {"MB": round(J["bytes"] / 1e6, 2), "tris": len(T), "finite": bool(np.isfinite(T).all())}
-    S = scene(T); fl = [t for _, n, t in parts if n.startswith("detail") or n == "walls"]; cap = scene(np.concatenate([t for _, n, t in parts if n in ("caps", "decks")]))
+    S = scene(T); fl = [t for _, n, t in parts if n.startswith("detail") or n in ("walls", "water")]; cap = scene(np.concatenate([t for _, n, t in parts if n in ("caps", "decks")]))
     P = []                       # throw origins and position points
     def walk(o):
         if isinstance(o, dict):

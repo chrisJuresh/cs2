@@ -10,26 +10,48 @@ Turns the exported CS2 maps into roofless scale models, one `models/<map>.js` pe
     set PY to F:/cs2-data/maquette/venv/Scripts/python.exe
 
     PY tracks.py mirage              # once per map: walked cells from the player tracks
-    PY load.py mirage                # once per map: world.glb to a triangle soup
+    PY load.py mirage                # once per map: world.glb to a triangle soup with its colours (run again if material.py changes)
     sh run.sh mirage nuke            # plan, cut, finish, review pictures
     PY light.py mirage nuke          # what was cut off, for shade: models/<map>-light.js
+    PY glow.py mirage nuke           # lamps that look switched on, added to the same file
+    PY bounce.py mirage              # bounced daylight and lamp light, added to the same file (slow, see below)
     PY check.py                      # numbers for all finished maps
     PY sheet.py                      # contact sheets
 
 Intermediate files go to `F:/cs2-data/maquette/work`, pictures and `check.json` to `F:/cs2-data/maquette/review`.
-Set `NUMBA_NUM_THREADS` to use fewer cores. One map takes about a minute.
+Set `MAQUETTE_WORK` and `MAQUETTE_REVIEW` to put them elsewhere, and `NUMBA_NUM_THREADS` to use fewer cores. Loading a map takes two to
+eight minutes and about 1 GB of memory, the rest about two minutes and 3 GB.
+
+The exporter keeps only one colour texture per material. `load.py` takes the others (second and third layers, height maps, tint masks) from
+the installed game once, read only, and keeps small copies in `work/texcache`. Set `CS2_GAME` if the game's `csgo` folder is not in the
+usual place.
 
 ## Steps
 
 | File | Does |
 | --- | --- |
 | `config.py` | Settings per map: level heights, boxes in radar pixels that part the levels, roofs to ignore, places to keep whole |
-| `plan.py` | Open area from the radar mask, floor height from the tracks, cut height in steps, wall rims and sunken decks |
+| `material.py` | Works out the colour of the game's materials like its shaders do: blended layers by painted weight and height, colour correction, tints, tint masks, painted vertex colour, water over its bed |
+| `load.py` | The exported map as loose triangles: shape `P`, both texture positions `U` and `U2`, blend paint `B`, vertex paint `V`, material `M`, averaged colour `C` |
+| `plan.py` | Open area from the radar mask, floor height from the tracks (`cut.py` tidies it: gaps, islands and ragged edges where one floor lies over another), cut height in steps, wall rims and sunken decks |
 | `cut.py`, `clip.py` | Clips the real map along the plan, drops ceilings, wires, leaves and hidden faces, builds the walls, bakes the top-down colour |
-| `finish.py`, `simplify.mjs`, `pack.mjs` | Grades colour, simplifies, bakes shade, compresses, writes the model |
+| `paint.py` | The top-down picture from the full materials, with decals in their own blend modes, low plants on the floor and the bed seen through water |
+| `finish.py`, `simplify.mjs`, `pack.mjs` | Grades colour, simplifies (the loose stones that make up a floor always stay), repairs holes in floors, bakes shade, compresses, writes the model |
 | `light.py`, `light.mjs` | Packs what was cut off as invisible shadow casters, and a picture of how much sky each spot sees in the whole map. Run it again after a cut, or if the sun in `THEMES` (`app.js`) moves outside the angles in `suns()` |
+| `windows.py` | Finds real windows in the walls, and stretches where the map has only a railing, a ledge or a drop, so that `cut.py` leaves them open or low. `PY windows.py <map>` lists them |
+| `passes.py` | Which materials let light through: glass, fences, grates, leaves. Used by `light.py`, `bounce.py` and `windows.py` |
+| `bounce.py`, `bounce.mjs` | Follows light through the whole real map: sky, sunlight off its surroundings for the sun of either side, and the map's own lamps. Stored as small pictures per level, for floors and for walls facing four ways. Dim halls are lifted a little, as eyes would, and passages with next to no light get a trace of daylight so that nothing is black |
+| `glow.py`, `glow.mjs` | The shining parts of lamps, and where each needs a halo. Fittings on and in the walls only, not the lit rooms behind sealed windows. Lamps the model hides (under a floor, in a ceiling, on the back of a wall) are left out |
 | `view.mjs`, `view.html`, `zoom.sh` | Review pictures in headless Chrome |
 | `check.py`, `unpack.mjs`, `sheet.py` | Decodes finished models and measures them; contact sheets |
+
+## Order
+
+`light.py` writes the light file from scratch, so run `glow.py` and `bounce.py` after it. A new cut needs all three again; a change of
+colour alone needs only `finish.py`. The finished light uses 510 rays a spot, in three parts that can run side by side (about 1 GB each):
+
+    PY bounce.py mirage --rays 170 --part 0      # and --part 1, --part 2
+    PY bounce.py mirage --parts 3                # averages the parts and packs them
 
 ## Model layout
 
@@ -37,5 +59,6 @@ Top nodes `upper` and, for nuke, train and vertigo, `lower`. Under each:
 
 - `detail_1`: floors and prop tops with the baked picture. Shade is in the picture, vertex alpha is 1.
 - `detail_2`: everything else, vertex colour, shade in alpha.
+- `water`: flat sheets over the baked picture, which already holds the bed seen through the water. The viewer adds ripples, sky and sun (`pipeline/scene/src/water.js`). Only where a map has water.
 - `walls`: plaster sides, plus coloured backing behind the real wall faces.
 - `caps`: pale wall rims. `decks`: the sunken tops between rooms.
