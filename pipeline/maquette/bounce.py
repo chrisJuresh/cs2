@@ -111,10 +111,16 @@ def daylight(v):
     """A little sky through a window shows in a dim room, so the faintest of it counts for more."""
     return v * (1 + 4 * np.exp(-v.mean(-1, keepdims=True) / .1))
 
+def bright(v): return sum(v[i] @ np.float32([.2126, .7152, .0722]) * w for i, w in enumerate((.85, .9, .9, .8)))
+
 def adapt(v, ok, px):
     """Eyes get used to a dim hall. Lifts each area towards the brightness of the others by part of what it lacks, wide enough to keep the shape of the light within a room."""
-    l = sum(v[i] @ np.float32([.2126, .7152, .0722]) * w for i, w in enumerate((.85, .9, .9, .8))); w = ok.astype(np.float32); s = 120 / px
+    l = bright(v); w = ok.astype(np.float32); s = 120 / px
     return np.clip((.34 / (cv2.GaussianBlur(l * w, (0, 0), s) / np.maximum(cv2.GaussianBlur(w, (0, 0), s), 1e-4) + .03)) ** .62, .85, 3.6)
+
+def stray(v, l, most=.09):
+    """The game never lets a covered passage go black. Gives the darkest spots a little daylight, which is gone as soon as there is light of their own."""
+    return v + most * np.exp(-l / .06)[..., None]
 
 def main(m, rays, part=0):
     t0 = time.time(); c = cfg(m); lvs = list(c["z"]); info = json.load(open(f"{WORK}/mats_{m}.json")); z = mapped(f"{WORK}/soup_{m}.npz"); P, M, C = z["P"], z["M"], z["C"]
@@ -149,10 +155,12 @@ def pack(m, parts=1):
         Z = [np.load(f"{WORK}/bounce_{m}_{lv}_{i}.npz") for i in range(parts)]; z = {k: Z[0][k] for k in ("side", "f", "ok", "f2", "ok2")}; z |= {k: np.mean([q[k] for q in Z], 0) for k in ("R", "R2")}; side = float(z["side"]); n = f"{WORK}/bounce_{m}_{lv}"
         for a, b, c in (("f", "ok", "R"), ("f2", "ok2", "R2")): q = mistaken(m, lv, z[a], z[b], side); z[c] = z[c][..., ~q[z[b]], :]; z[b] = z[b] & ~q; print("   left to their neighbours", int(q.sum()), "of", int(z[b].sum()))
         f, ok, R = z["f"], z["ok"], z["R"]; v = np.zeros((4, UP, UP, 3), np.float32); v[:, ok] = R; v[0] = smooth(v[0], ok, f, side / UP); v[0] = daylight(v[0]); g = adapt(v, ok, side / UP); big = np.zeros((UP * 2, UP * 2, 3), np.uint8)
-        for i, t in enumerate(TERMS): big[(i // 2) * UP:, (i % 2) * UP:][:UP, :UP] = enc(smooth(v[i] * g[..., None], ok, f, side / UP), RANGE[t])[::-1]
+        v = np.stack([smooth(q * g[..., None], ok, f, side / UP) for q in v]); v[0] = stray(v[0], bright(v))
+        for i, t in enumerate(TERMS): big[(i // 2) * UP:, (i % 2) * UP:][:UP, :UP] = enc(v[i], RANGE[t])[::-1]
         print("  ", m, lv, "lifted by", np.percentile(g[ok], [5, 50, 95]).round(2).tolist()); g = cv2.resize(g, (SIDE, SIDE), interpolation=cv2.INTER_AREA); f, ok, R = z["f2"], z["ok2"], z["R2"]; wall = np.zeros((SIDE * 5, SIDE * 8, 3), np.uint8)
-        for i, t in enumerate(TERMS):
-            for j in range(8): v = np.zeros((SIDE, SIDE, 3), np.float32); v[ok] = R[i, j]; v = daylight(smooth(v, ok, f, side / SIDE)) if t == "sky" else v; wall[i * SIDE:, j * SIDE:][:SIDE, :SIDE] = enc(smooth(v * g[..., None], ok, f, side / SIDE), RANGE[t])[::-1]
+        for j in range(8):
+            v = np.zeros((4, SIDE, SIDE, 3), np.float32); v[:, ok] = R[:, j]; v[0] = daylight(smooth(v[0], ok, f, side / SIDE)); v = np.stack([smooth(q * g[..., None], ok, f, side / SIDE) for q in v]); v[0] = stray(v[0], bright(v), .06)
+            for i, t in enumerate(TERMS): wall[i * SIDE:, j * SIDE:][:SIDE, :SIDE] = enc(v[i], RANGE[t])[::-1]
         i = ni.distance_transform_edt(~ok, return_distances=False, return_indices=True); z0 = cv2.GaussianBlur(f[i[0], i[1]], (0, 0), .7); lo, hi = float(z0.min()), float(z0.max()) + 1; wall[4 * SIDE:, :SIDE] = ((z0 - lo) / (hi - lo) * 255).round().astype(np.uint8)[::-1, :, None]
         Image.fromarray(big).save(n + "_up.png"); Image.fromarray(wall).save(n + "_side.png"); out[lv] = dict(up=n + "_up.png", side=n + "_side.png", floor=[lo, hi])
     json.dump(dict(map=m, levels=out, range=[RANGE[t] for t in TERMS]), open(f"{WORK}/bounce_{m}.json", "w")); subprocess.run(["node", f"{HERE}/bounce.mjs", f"{WORK}/bounce_{m}.json", f"{SITE}/models/{m}-light.js"], check=True)
