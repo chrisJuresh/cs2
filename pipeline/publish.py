@@ -55,6 +55,8 @@ def Z(a): return ZN.get(a) or re.sub(r'(?<=[a-z])(?=[A-Z])',' ',a).lower()
 for M in S.values():
     for side in M['sides'].values():
         for p in side['pos']: p['sees']=[[Z(a),b] for a,b in p['sees']]
+from bybuy import join
+print('spots without a name',join(S,OUT))
 r=lambda o:round(o,3) if isinstance(o,float) else {k:r(v) for k,v in o.items()} if isinstance(o,dict) else [r(v) for v in o] if isinstance(o,list) else o
 demos=sum(max(s['demos'] for s in M['sides'].values()) for M in S.values())
 D=dict(maps=S,totals=dict(games=sum(M['games'] for M in S.values()),demos=demos,lineups=sum(len(M['lineups']) for M in S.values()),tested=clips,ingame=True),**({'media':os.environ['MEDIA']} if os.environ.get('MEDIA') else {}))

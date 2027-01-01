@@ -37,6 +37,20 @@ test('the setup shows who covers what, for CTs only', async ({ page }) => {
   if (!await page.evaluate(() => flat)) await expect.poll(() => page.locator('.mk-position.dim').first().evaluate(e => +getComputedStyle(e).opacity)).toBeLessThan(.9);
   await press(page, '[data-side=t]'); await expect(page.locator('.ranks .with').first()).toBeVisible(); await expect(page.locator('[data-by=setup]')).toHaveCount(0); await expect(page.locator('[data-by=best]')).toHaveAttribute('aria-pressed', 'true');
 });
+test('the buy changes the numbers, and links keep it', async ({ page }) => {
+  await open(page, 'mirage/ct/positions/all'); const list = () => page.locator('.rank b').allTextContents(), full = await list(); await expect(page.locator('[data-buy=full]')).toHaveAttribute('aria-pressed', 'true');
+  await press(page, '[data-buy=pistol]'); await expect(page).toHaveURL(/mirage\/ct\/pistol\/positions\/all$/); await expect(page.locator('[data-buy=pistol]')).toHaveAttribute('aria-pressed', 'true'); expect(await list()).not.toEqual(full);
+  await page.reload(); await expect(page.locator('[data-buy=pistol]')).toHaveAttribute('aria-pressed', 'true'); // a spot stays open on the next buy that has it, and a buy that lacks it can't be picked
+  const shared = await page.evaluate(() => S().pos.findIndex(p => p.c < 100 && M().sides.ct.on.half.pos.some(q => q.c === p.c))); await press(page, `.rank[data-p="${shared}"]`); const name = await page.locator('h1').textContent(), won = await page.locator('.lead').textContent();
+  await press(page, '[data-buy=half]'); await expect(page.locator('h1')).toHaveText(name); await expect(page).toHaveURL(/ct\/half\/positions\/\d+$/); expect(await page.locator('.lead').textContent()).not.toBe(won);
+  const own = await page.evaluate(() => { const o = M().sides.ct.on, i = o.pistol.pos.findIndex(p => p.c >= 100 && !o.full.pos.some(q => q.c === p.c)); return i + 1; }); await to(page, `mirage/ct/pistol/positions/${own}`); await expect(page.locator('[data-buy=full]')).toBeDisabled(); await expect(page.locator('.shot.big img[src*="undefined"]')).toHaveCount(0);
+  await to(page, 'mirage/ct/positions/all'); expect(await list()).toEqual(full);
+});
+test('lineups are counted for the buy in view', async ({ page }) => {
+  await open(page, 'mirage/t/lineups/all'); const top = () => page.evaluate(() => places()[0].ls[0].id), many = () => page.evaluate(() => matches().length), [a, n] = [await top(), await many()];
+  await press(page, '[data-buy=pistol]'); await expect(page.locator('.sh p')).toContainText('pistol rounds'); expect(await top()).not.toBe(a); expect(await many()).toBeLessThan(n); expect(await page.evaluate(() => matches().every(l => count(l) > 0))).toBe(true);
+  await press(page, '[data-side=ct]'); await expect(page).toHaveURL(/mirage\/ct\/pistol\/lineups\/all$/); await to(page, 'mirage/t/eco/lineups/all/' + a); expect(await page.evaluate(() => [st.id, st.buy])).toEqual([a, 'eco']); await expect(page.locator('.facts')).toContainText('full buys');
+});
 test('Back from a position goes to the same rank', async ({ page }) => {
   await open(page, 'inferno/ct/positions/all'); await press(page, '.ranks li:nth-child(5) .rank'); await expect(page).toHaveURL(/positions\/5$/); await page.goBack(); await back(page, '4');
 });
