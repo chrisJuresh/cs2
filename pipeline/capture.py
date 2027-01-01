@@ -188,8 +188,8 @@ if __name__=='__main__':
                     if len(log)>n and log[-1].get('miss',9999)<=LIM[l['type']]: break
             elif not os.environ.get('RETRY'): throw(c,l,cams.get(l['id']),log,W[l['id']]['run'],W[l['id']])
             else:
-                first=[dict(rec={},run=W[l['id']]['run'],rel=W[l['id']])] if OPEN or bad[l['id']]>=9998 else []        # spoiled rather than off target: same throw again first
-                for k,x in enumerate((first+ALT[l['id']])[:2 if OPEN else None],-len(first)):
+                first=[dict(rec={},run=W[l['id']]['run'],rel=W[l['id']])] if OPEN or (DOORS and DOORS!='shut') or bad[l['id']]>=9998 else []        # spoiled rather than off target: same throw again first
+                for k,x in enumerate((first+ALT[l['id']])[:int(os.environ['TRIES']) if os.environ.get('TRIES') else 2 if OPEN else None],-len(first)):
                     if DOORS: swing(c,dict(l,**x['rec']),DOORS)
                     elif OPEN: openup(c)
                     n=len(log); throw(c,dict(l,**x['rec']),cams.get(l['id']),log,x['run'],x['rel'])
