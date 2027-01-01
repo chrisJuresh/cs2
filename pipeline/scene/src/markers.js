@@ -2,6 +2,7 @@
 import { Vector3 } from 'three';
 
 const CSS = '.mk{will-change:transform;z-index:1}.mk.mini{z-index:0;min-height:0;width:12px;height:12px;padding:0;border-radius:50%;gap:0}.mk.mini>*{display:none}.mk.mini::after{content:"";position:absolute;inset:-8px}' +
+  '.mk>.mk-type{display:none}.mk.mini>.mk-type{display:block}' +
   '.mk-position.has-yaw::before{content:"";position:absolute;z-index:-1;left:50%;top:50%;width:0;height:0;margin:-6px 0 0 0;border:6px solid transparent;border-right:0;border-left:9px solid var(--wedge,#14110f);transform-origin:0 50%;transform:rotate(var(--yaw)) translateX(15px)}.mk-position.mini::before{display:none}';
 
 export class Markers {
@@ -13,7 +14,7 @@ export class Markers {
     this.dead = false; document.fonts && document.fonts.ready.then(() => { if (!this.dead) { this.measure(); this.onfonts && this.onfonts(); } });
   }
   set(list, toWorld) {
-    const sig = JSON.stringify(list.map(m => [m.key, m.kind, m.x, m.y, m.z, m.label, m.n, !!m.active, !!m.dim, !!m.minor, m.yaw ?? null]));
+    const sig = JSON.stringify(list.map(m => [m.key, m.kind, m.x, m.y, m.z, m.label, m.n, !!m.active, !!m.dim, !!m.minor, m.yaw ?? null, m.type ?? null]));
     if (sig === this.sig) return false; this.sig = sig;
     const seen = new Set(); this.order = list.map(m => {
       const id = m.kind + ' ' + m.key; seen.add(id); let it = this.items.get(id);
@@ -25,14 +26,14 @@ export class Markers {
         el.addEventListener('pointerenter', on); el.addEventListener('pointerleave', off); el.addEventListener('focus', on); el.addEventListener('blur', off);
         this.items.set(id, it);
       }
-      const html = JSON.stringify([m.label, m.n]);
+      const html = JSON.stringify([m.label, m.n, m.type]);
       if (it.html !== html) {
         it.html = html; it.el.textContent = '';
         const add = (c, t) => { const s = document.createElement('span'); s.className = c; s.textContent = t; it.el.append(s); };
-        if (m.kind === 'position') { add('mk-n', m.n ?? ''); } else { add('mk-label', m.label ?? ''); if (m.n != null) add('mk-n', m.n); }
+        if (m.kind === 'position') { add('mk-n', m.n ?? ''); } else { add('mk-label', m.label ?? ''); if (m.n != null) add('mk-n', m.n); if (m.type) add(`mk-type ic ${m.type}`, ''); } // the icon shows only while the label is shrunk to a dot
         it.el.title = m.kind === 'position' ? m.label ?? '' : ''; it.el.setAttribute('aria-label', m.kind === 'position' ? `${m.n}. ${m.label ?? ''}` : m.n != null ? `${m.label}, ${m.n}` : m.label ?? ''); it.w = 0;
       }
-      it.active = !!m.active; it.yaw = m.yaw; it.dim = !!m.dim; it.minor = !!m.minor; toWorld(m.x, m.y, m.z, it.world);
+      it.active = !!m.active; it.type = m.type; it.yaw = m.yaw; it.dim = !!m.dim; it.minor = !!m.minor; toWorld(m.x, m.y, m.z, it.world);
       it.el.setAttribute('aria-pressed', it.active); this.cls(it); return it;
     });
     for (const [id, it] of this.items) if (!seen.has(id)) { it.el.remove(); this.items.delete(id); }
@@ -42,7 +43,7 @@ export class Markers {
     if (held && document.activeElement !== held && held.isConnected) held.focus({ preventScroll: true });
     this.measure(); return true;
   }
-  cls(it) { const c = `mk mk-${it.kind}${it.mini ? ' mini' : ''}${it.dim ? ' dim' : ''}${it.active ? ' active' : ''}${it.yaw != null ? ' has-yaw' : ''}`; if (it.c !== c) it.el.className = it.c = c; }
+  cls(it) { const c = `mk mk-${it.kind}${it.mini ? ' mini' : ''}${it.type ? ' typed' : ''}${it.dim ? ' dim' : ''}${it.active ? ' active' : ''}${it.yaw != null ? ' has-yaw' : ''}`; if (it.c !== c) it.el.className = it.c = c; }
   measure() {
     const m = this.order.filter(it => it.mini); for (const it of m) it.el.classList.remove('mini');
     for (const it of this.order) { it.w = it.el.offsetWidth; it.h = it.el.offsetHeight; }
@@ -64,10 +65,10 @@ export class Markers {
       it.fresh = false;
       // dots that would sit on a label or on another dot wait until you zoom in; every place is in the list as well
       if (it.mini && it.kind === 'place' && !it.active && it.el !== document.activeElement) {
-        const g = it.gone ? 10 : 6, gone = done.some(o => d.x - g < o.x1 && d.x + g > o.x0 && d.y - g < o.y1 && d.y + g > o.y0);
+        const g = (it.gone ? 10 : 6) + (it.type ? 1 : 0), gone = done.some(o => d.x - g < o.x1 && d.x + g > o.x0 && d.y - g < o.y1 && d.y + g > o.y0);
         if (gone !== !!it.gone) { it.gone = gone; it.el.style.visibility = gone ? 'hidden' : 'visible'; } if (gone) return;
       } else if (it.gone) { it.gone = false; it.el.style.visibility = 'visible'; }
-      done.push(it.mini ? { x0: d.x - 7, x1: d.x + 7, y0: d.y - 7, y1: d.y + 7 } : full(1));
+      const r = it.type ? 8 : 7; done.push(it.mini ? { x0: d.x - r, x1: d.x + r, y0: d.y - r, y1: d.y + r } : full(1));
       const t = `translate(${d.x.toFixed(1)}px,${d.y.toFixed(1)}px) translate(-50%,${it.mini || up === .5 ? '-50%' : '-100%'})`;
       if (it.t !== t) it.el.style.transform = it.t = t;
       if (it.yaw != null) { const y = screenYaw(it).toFixed(1) + 'deg'; if (it.yy !== y) it.el.style.setProperty('--yaw', it.yy = y); }

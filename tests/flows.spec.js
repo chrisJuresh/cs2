@@ -37,6 +37,12 @@ test('a map label opens its place and keeps focus', async ({ page }) => {
   await open(page); test.skip(await page.evaluate(() => flat), 'no 3D in this browser here'); const l = page.locator('.mk:not(.mini)').first(); await expect(l).toBeAttached(); await l.focus(); const key = await page.evaluate(() => document.activeElement.dataset.key);
   await page.keyboard.press('Enter'); await expect(page).toHaveURL(new RegExp(key)); expect(await page.evaluate(() => document.activeElement.dataset.key)).toBe(key);
 });
+test('a place with one type of grenade shows its icon on the map', async ({ page }) => {
+  await open(page); test.skip(await page.evaluate(() => flat), 'no 3D in this browser here');
+  const want = await page.evaluate(() => Object.fromEntries(places().map(g => [g.key, [...new Set(g.ls.map(l => l.type))]]))); await expect(page.locator('.mk.mini.typed').first()).toBeAttached();
+  const got = await page.evaluate(() => [...document.querySelectorAll('.mk-place.mini')].map(e => { const i = e.querySelector('.mk-type'); return [e.dataset.key, i && getComputedStyle(i).display !== 'none' ? i.className : '']; }));
+  for (const [key, cls] of got) expect(cls, key).toBe(want[key].length === 1 ? `mk-type ic ${want[key][0]}` : '');
+});
 test('the floor returns after a lineup on the lower one', async ({ page }) => {
   await open(page, 'vertigo/t'); test.skip(await page.evaluate(() => flat), 'no 3D in this browser here');
   const id = await page.evaluate(() => lineups().find(l => l.side === 't' && isLow(l.land[2]) && isLow(l.stand[2]) && under(...l.land))?.id); test.skip(!id, 'no such lineup in this data');

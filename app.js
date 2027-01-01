@@ -234,8 +234,8 @@ function markers() {
   if (st.view === 'positions') return st.id ? [] : S().pos.map((p, i) => ({key:String(i), kind:'position', x:p.x, y:p.y, z:p.z, label:p.name, n:i + 1, yaw:p.yaw ?? undefined, active:i === st.pos, dim:st.pos != null && i !== st.pos})).filter(m => onFloor(m.x, m.y, m.z));
   if (st.id) { const l = LU(st.id); return [{key:slug(l.place), kind:'place', x:l.land[0], y:l.land[1], z:l.land[2], label:l.place, active:true}]; }
   const gs = places(); if (st.place) gs.sort((a, b) => (b.key === st.place) - (a.key === st.place));
-  const named = narrow.matches ? 5 : 9; // the busiest places carry their name, the rest are dots until you point at them
-  return gs.map((g, i) => ({key:g.key, kind:'place', x:g.x, y:g.y, z:g.z, label:g.name, n:g.ls.length, active:g.key === st.place, dim:!!st.place && g.key !== st.place, minor:i >= named || (!!st.place && g.key !== st.place)})).filter(m => onFloor(m.x, m.y, m.z));
+  const named = narrow.matches ? 5 : 9; // the busiest places carry their name, the rest are dots until you point at them, or the grenade's icon where there is only one type
+  return gs.map((g, i) => ({key:g.key, kind:'place', x:g.x, y:g.y, z:g.z, label:g.name, n:g.ls.length, type:g.ls.every(l => l.type === g.ls[0].type) ? g.ls[0].type : undefined, active:g.key === st.place, dim:!!st.place && g.key !== st.place, minor:i >= named || (!!st.place && g.key !== st.place)})).filter(m => onFloor(m.x, m.y, m.z));
 }
 // at rest the model carries the eight most thrown lineups, so it explains itself; more would be a tangle
 function throws() {
