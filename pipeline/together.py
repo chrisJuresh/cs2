@@ -7,7 +7,8 @@ import sys; sys.path.insert(0,'code')
 from common import *
 import json, itertools, os
 NEAR,AT,AREA,PACK=320,450,700,900      # units: on the spot, at it or close by, in its area, close enough to play together
-RARE,BOTH,SWAP,APART=.6,.1,1.05,1300    # held at once under 60% as often as chance and in under 1 in 10 of the moments either is, by players who move between them, not across the map
+RARE,BOTH,SWAP,APART=.6,.1,1.3,1300     # held at once under 60% as often as chance and in under 1 in 10 of the moments either is; the same player uses both through a game this many times as often as two players of his team would; not across the map
+KEEP,DRAWS=.8,200               # a pair must pass all of that in this share of the times the matches are drawn again at random, or a few rounds decide it
 MIN,SOLO=15,.25                 # a T spot seen fewer times than this says nothing; solo when even the low end of the margin is over a quarter alone (the usual is a sixth)
 def ct(m,pos,P):
     k=len(pos); X=np.array([[p['x'],p['y'],p['z']*1.6] for p in pos]); g=P.filter(pl.col('map_name')==m)
@@ -15,18 +16,24 @@ def ct(m,pos,P):
     on=np.where(d<=NEAR,n,-1); H=np.stack([(on.reshape(-1,5)==i).any(1) for i in range(k)],1); area=np.where(d<=AREA,n,-1).reshape(-1,5)
     at=np.where(d<=AT,n,-1).reshape(-1,5); At=np.stack([(at==i).any(1) for i in range(k)],1); both=np.ones((k,k))*9
     for i,j in itertools.combinations(range(k),2): both[i,j]=both[j,i]=(H[:,i]&H[:,j]).mean()/max(1e-9,H[:,i].mean()*H[:,j].mean()) if (At[:,i]&At[:,j]).sum()<BOTH*(At[:,i]|At[:,j]).sum() else 9
-    M=np.zeros((g.height,k)); M[on>=0,on[on>=0]]=1; who=g.select(pl.struct('map_uid','steamid').rank('dense')).to_series().to_numpy()-1; T=np.zeros((who.max()+1,k)); np.add.at(T,who,M)
-    swap=(T/np.maximum(1,T.sum(1,keepdims=True))).T@T; swap=swap/np.maximum(1e-9,swap.sum(1,keepdims=True))/(T.sum(0)/T.sum())
+    M=np.zeros((g.height,k)); M[on>=0,on[on>=0]]=1; who=g.select(pl.struct('map_uid','team','steamid').rank('dense')).to_series().to_numpy()-1; T=np.zeros((who.max()+1,k)); np.add.at(T,who,M)
+    V=T/np.maximum(1,np.bincount(who))[:,None]; team=np.zeros(len(V),int); team[who]=g.select(pl.struct('map_uid','team').rank('dense')).to_series().to_numpy()-1; size=np.bincount(team); Q=np.zeros((len(size),k)); np.add.at(Q,team,V)     # how often each player uses each spot in a game, and his team together
+    swap=V.T@V/np.maximum(1e-9,Q.T@(Q/np.maximum(1,size)[:,None]))
+    match=g.select(pl.col('map_uid').rank('dense')).to_series().to_numpy()-1; n_=match.max()+1; rm=match[::5]; tm=np.zeros(len(size),int); tm[team[who]]=match; rng=np.random.default_rng(1); sure=np.zeros((k,k))     # rm, tm: the match of each moment and of each team
+    for _ in range(DRAWS):
+        w=np.bincount(rng.integers(0,n_,n_),minlength=n_).astype(float); h=w[rm]; u=h@H/h.sum(); tog=(H*h[:,None]).T@H/h.sum(); a1=h@At; a2=(At*h[:,None]).T@At; z=w[tm]
+        sw=(V*z[team][:,None]).T@V/np.maximum(1e-9,(Q*z[:,None]).T@(Q/np.maximum(1,size)[:,None])); sure+=(tog/np.maximum(1e-9,np.outer(u,u))<=RARE)&(a2<BOTH*(a1[:,None]+a1[None]-a2))&(sw>=SWAP)
+    sure/=DRAWS
     G=[[i] for i in range(k)]
     while True:     # join the pair held together least, as long as every spot in the group is a choice against every other
-        c=[(max(both[i,j] for i in a for j in b),x,y) for (x,a),(y,b) in itertools.combinations(enumerate(G),2) if all(np.linalg.norm(X[i]-X[j])<APART and min(swap[i,j],swap[j,i])>=SWAP for i in a for j in b)]
+        c=[(max(both[i,j] for i in a for j in b),x,y) for (x,a),(y,b) in itertools.combinations(enumerate(G),2) if all(np.linalg.norm(X[i]-X[j])<APART and swap[i,j]>=SWAP and sure[i,j]>=KEEP for i in a for j in b)]
         if not c or min(c)[0]>RARE: break
         _,x,y=min(c); G[x]+=G.pop(y)
     G=sorted(([float(np.isin(area,a).any(1).mean()),a] for a in G),key=lambda a:-a[0]); out={}
     for held,a in G:
         for i in a: out[f"{m}|ct|{pos[i]['c']}"]=dict(held=round(held,3),two=round(float((np.isin(area,a).sum(1)>=2).sum()/np.isin(area,a).any(1).sum()),3),either=[pos[j]['c'] for j in a if j!=i])
     print('\n##',m,'ct rounds',g.select(pl.struct('map_uid','real_round').n_unique()).item())
-    for held,a in G: print('  ',f'{held:.2f}',f"two {out[f'{m}|ct|'+str(pos[a[0]]['c'])]['two']:.2f}",' / '.join(pos[i]['place']+' '+str(pos[i]['c']) for i in a),'|',', '.join(f'{both[i,j]:.2f} swap {swap[i,j]:.1f}' for i,j in itertools.combinations(a,2)))
+    for held,a in G: print('  ',f'{held:.2f}',f"two {out[f'{m}|ct|'+str(pos[a[0]]['c'])]['two']:.2f}",' / '.join(pos[i]['place']+' '+str(pos[i]['c']) for i in a),'|',', '.join(f'{both[i,j]:.2f} swap {swap[i,j]:.1f} sure {sure[i,j]:.2f}' for i,j in itertools.combinations(a,2)))
     return out
 def t(m,pos,A,d='contact'):
     meta=json.load(open(f'data/{d}/{m}.json')); B=np.memmap(f'data/{d}/{m}.bin',np.float32,'r').reshape(len(meta),601,10,6); ix={(a['map_uid'],a['real_round']):i for i,a in enumerate(meta)}; out={}
