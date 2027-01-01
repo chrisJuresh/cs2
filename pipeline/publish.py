@@ -1,6 +1,7 @@
 """Join numbers, place names and media into the site's data.js. Usage (from F:/cs2-data): python code/publish.py <site folder>
 A lineup is only published once its picture exists; a clip is linked when the file is there."""
 import json, os, sys, numpy as np
+BLANK=set(__import__('json').load(open('data/capture/ground_skip.json')))          # nothing but bare sand, road or concrete: no help in finding the spot
 from lift import lift,settle
 OUT=sys.argv[1].rstrip('/\\')+'/'; S=json.load(open('data/site3.json')); OLD=json.load(open('data/old_words.json')); bad=[]; tested=json.load(open('data/capture/results.json')) if os.path.exists('data/capture/results.json') else {}; ALT=json.load(open('data/capture/alts.json')); unsure=0; PICK=json.load(open('data/capture/pos_pick.json')) if os.path.exists('data/capture/pos_pick.json') else {}
 REL=json.load(open('data/capture/release.json')); flat=moved=0
@@ -31,7 +32,7 @@ for mk,M in S.items():
             if not l.get(k): l.pop(k,None)
         l['clip']=has(f"clips/{m}/{l['id']}.mp4"); clips+=l['clip']
         if has(f"img/{m}/{l['id']}-stand.webp"): l['standpic']=True
-        if has(f"img/{m}/{l['id']}-ground.webp"): l['groundpic']=True
+        if has(f"img/{m}/{l['id']}-ground.webp") and l['id'] not in BLANK: l['groundpic']=True
         l['name']=f"{M['targets'][l['target']]} {TY[l['type']]} from "+(f"{l['side'].upper()} spawn {l['spawn']}" if l['spawn'] else M['origins'][l['origin']])
         o=[q for q in OLD[mk] if q['type']==l['type'] and q['side']==l['side'] and np.linalg.norm(np.subtract(q['stand'],l['stand']))<20 and abs(q['pitch']-l['pitch'])<1 and abs((q['yaw']-l['yaw']+180)%360-180)<1]
         if o: l['where'],l['aim']=o[0]['where'],o[0]['aim']
