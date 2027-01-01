@@ -91,6 +91,13 @@ def mend(P, C, cls, Q, QC, ZB, rgb, frame, F, R, G, op, g=16):
     T, CT, cT = np.concatenate(T), np.concatenate([np.broadcast_to(c, t.shape) for c, t in zip(CT, T)]), np.concatenate(cT); k = contains_xy(op.buffer(3), T[..., 0].ravel(), T[..., 1].ravel()).reshape(-1, 3).all(1)      # never out through a thin wall
     return np.concatenate([P, T[k]]), np.concatenate([C, CT[k]]).astype(C.dtype), np.concatenate([cls, cT[k]])
 
+def true_normals(P, N, Q, r=16.):
+    """Corner normals from the surface before simplifying, so a flat wall stays flat however its few triangles lie."""
+    n, a = normals(Q); k = np.clip(np.ceil(a / 100), 1, 400).astype(int); t = np.repeat(np.arange(len(Q)), k); rng = np.random.default_rng(1); u, v = rng.random(len(t)), rng.random(len(t)); f = u + v > 1; u[f], v[f] = 1 - u[f], 1 - v[f]
+    at = Q[t, 0] + u[:, None] * (Q[t, 1] - Q[t, 0]) + v[:, None] * (Q[t, 2] - Q[t, 0]); d, i = cKDTree(at).query(P.reshape(-1, 3), k=32, distance_upper_bound=r, workers=3); hit = i < len(at); i = np.where(hit, i, 0)
+    fn = np.repeat(normals(P)[0], 3, 0); ns = n[t][i]; w = hit * (a / k)[t][i] * np.exp(-(np.where(hit, d, 0) / (r / 2)) ** 2) * ((ns * fn[:, None]).sum(2) > .6); s = (ns * w[..., None]).sum(1); l = np.linalg.norm(s, axis=1)
+    return np.where((l > 1e-6)[:, None], s / np.maximum(l, 1e-9)[:, None], N.reshape(-1, 3)).reshape(N.shape)
+
 def main(m, lvs):
     c = cfg(m); parts = []; t0 = time.time(); rng = np.random.default_rng(0); budget = c.get("tris", 80000); Z = {lv: np.load(f"{WORK}/cut_{m}_{lv}.npz") for lv in lvs}; tot = sum(len(z["Q"]) for z in Z.values()); lo = np.array([1e9] * 3); hi = -lo
     for lv in lvs:
@@ -121,7 +128,7 @@ def main(m, lvs):
         def merge(P, N, C, A, uv=False):
             first, F = weld(P, np.round(N * 12), np.round(srgb(np.broadcast_to(C, P.shape)) * 30)); f = F.ravel(); a = np.bincount(f, A.ravel()) / np.maximum(np.bincount(f), 1); V = P.reshape(-1, 3)[first]
             return dict(P=V, N=N.reshape(-1, 3)[first], C=np.c_[np.broadcast_to(C, P.shape).reshape(-1, 3)[first], a], I=F, UV=np.c_[(V[:, 0] - X0) / side, (Y0 + side - V[:, 1]) / side] if uv else None)
-        t, rest = cls == 1, cls == 0; PS, CS = refine(P[rest], C[rest], c.get("edge", 110)); NS = crease(PS); out = {"detail_1": merge(P[t], N[t], C[t], np.ones((t.sum(), 3)), True), "detail_2": merge(PS, NS, CS, shade(PS, NS))}
+        t, rest = cls == 1, cls == 0; PS, CS = refine(P[rest], C[rest], c.get("edge", 110)); NS = true_normals(PS, crease(PS), Q); out = {"detail_1": merge(P[t], N[t], C[t], np.ones((t.sum(), 3)), True), "detail_2": merge(PS, NS, CS, shade(PS, NS))}
         wn = np.repeat(normals(walls)[0][:, None], 3, 1); cn = np.zeros_like(caps); cn[..., 2] = 1
         ins = np.repeat(normals(inside)[0][:, None], 3, 1); wc = np.concatenate([np.broadcast_to(np.array(c.get("side", (.70, .655, .58))), walls.shape), np.repeat(grade(ic.astype(np.float64), gain, sat)[:, None], 3, 1)]); wn = np.concatenate([wn, ins]); wp = np.concatenate([walls, inside])
         out["walls"] = merge(wp, wn, wc, shade(wp, wn)); t = cls == 2

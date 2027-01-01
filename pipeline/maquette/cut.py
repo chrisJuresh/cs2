@@ -154,7 +154,10 @@ def main(m, lv):
     ff = at(fl, cz[:, 0], cz[:, 1])
     if pl.get("two") and lv == "upper": k &= Q[:, :, 2].max(1) > pl["ov"]["low"] - 40
     for q in WN: k &= ~(contains_xy(q["poly"].difference(op.buffer(c.get("margin", 10), join_style=2)), cz[:, 0], cz[:, 1]) & (Q[:, :, 2].min(1) < q["sill"] - 12))        # only the window itself, not the outside of the wall below it
-    k &= ~((np.abs(nn[:, 2]) > .5) & (cz[:, 2] > ff + c.get("ceil", 76)) & ~QW & ((nn[:, 2] < 0) | (cz[:, 2] > ff + 100)))
+    gone = (np.abs(nn[:, 2]) > .5) & (cz[:, 2] > ff + c.get("ceil", 76)) & ~QW & ((nn[:, 2] < 0) | (cz[:, 2] > ff + 100))
+    t = np.nonzero((np.abs(nn[:, 2]) > .5) & (cz[:, 2] > ff + 40) & ~QW & (ar > .01))[0]      # a sloping roof goes as a whole, never with a jagged edge
+    if len(t): _, co = components(Q[t]); share = np.bincount(co, ar[t] * gone[t]) / np.maximum(np.bincount(co, ar[t]), 1e-9); gone[t] |= share[co] > .35
+    k &= ~gone
     Q, QS, QC, QM, QW, nn, cz = [a[k] for a in (Q, QS, QC, QM, QW, nn, cz)]
     nc, co = components(Q); o = np.argsort(co, kind="stable"); cs = np.searchsorted(co[o], np.arange(nc)); mn = np.minimum.reduceat(Q.min(1)[o], cs); mx = np.maximum.reduceat(Q.max(1)[o], cs)
     gap = np.minimum.reduceat((Q[:, :, 2].min(1) - at(fl, cz[:, 0], cz[:, 1]))[o], cs); junk = (gap > 58) | ((mx - mn).max(1) < c.get("debris", 13)); k = ~junk[co] | QW; Q, QS, QC, QM, QW, nn, cz = [a[k] for a in (Q, QS, QC, QM, QW, nn, cz)]
