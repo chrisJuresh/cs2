@@ -222,7 +222,7 @@ const guns = p => (p.guns || []).filter(g => g[1] >= .1).slice(0, 3);
 function positionsHTML() {
   const s = S(), by = order(), kills = by === 'kills', setup = by === 'setup', no = ranking(), name = i => `${no.indexOf(i) + 1} ${low1(s.pos[i].name.split(',')[0])}`, cell = (v, before, after) => `<span class="v"><span class="vh">${before} </span>${v}<span class="vh"> ${after}</span></span>`;
   if (!s.pos.length) return `<header class="sh"><h1 tabindex="-1">${MAPS[st.map].name}</h1>${buyTabs()}<p>Too few ${BUYIN[st.buy]} on ${MAPS[st.map].name} have full recordings to say where pros stand on the ${SIDES[st.side]} side. ${lineups().some(l => l.side === st.side) ? 'The lineups come from more games, so those are there.' : ''}</p></header>`;
-  return `<header class="sh"><h1 tabindex="-1">${MAPS[st.map].name}</h1>${buyTabs()}<p>${FULL ? 'Where pros stand when the first enemy comes into view' : 'Where pros stand 20 seconds into a round'} on the ${SIDES[st.side]} side in ${BUYIN[st.buy]}. ${setup ? 'Each row is an area to cover.' : kills ? 'Most kills per round first, counted from that moment on.' : 'Best first, by rounds won, kills and use.'}</p></header>
+  return `<div class="heldtop">${held1()}</div><header class="sh"><h1 tabindex="-1">${MAPS[st.map].name}</h1>${buyTabs()}<p>${FULL ? 'Where pros stand when the first enemy comes into view' : 'Where pros stand 20 seconds into a round'} on the ${SIDES[st.side]} side in ${BUYIN[st.buy]}. ${setup ? 'Each row is an area to cover.' : kills ? 'Most kills per round first, counted from that moment on.' : 'Best first, by rounds won, kills and use.'}</p></header>
   <div class="types by" role="group" aria-label="Order positions by">${Object.entries({best:'Best overall', kills:'Kills', ...(planned() && {setup:'Setup'})}).map(([k, n]) => `<button data-by="${k}" aria-pressed="${by === k}">${n}</button>`).join('')}</div>
   ${key()}
   ${five() ? `<div class="types by" role="group" aria-label="Player colours">${Object.entries({on:'Player colours', off:'No colours'}).map(([k, n]) => `<button data-paint="${k}" aria-pressed="${paint === k}">${n}</button>`).join('')}</div>${paint === 'off' ? '' : `<ul class="five">${five()}</ul><p class="fine">One colour is one of the five CTs: the spots they move between, or pick from round to round. Two colours on a spot means two players share it.</p>`}` : ''}
@@ -235,8 +235,14 @@ function positionsHTML() {
 const HELD = {ct:{early:['Also held early', 'Spots CTs hold in the first 40 seconds, where the first enemy rarely shows up.'], late:['Later in the round', 'Where CTs go and hold after 40 seconds, before the bomb is planted.']}, t:{A:['After planting A', 'Where Ts hold while CTs try to retake.'], B:['After planting B', 'Where Ts hold while CTs try to retake.']}};
 const held = () => S().holds || [], heldKey = i => [st.map, st.side, i].join(); let holding = null;
 const heldShare = h => st.side === 't' ? h.share : h.when === 'early' ? h.early : h.late;
+// what players on a dot usually look at, and the other angle where they are split
+function holdShot(i) {
+  const h = held()[i], vs = h?.views || [], fs = vs.map((_, k) => file(`hold-${st.side}-${h.when}-${h.x}_${h.y}-view${k ? k + 1 : ''}`)), caps = vs.map((_, k) => k ? 'The other usual view' : 'The usual view');
+  return vs.map((v, k) => { const o = [k, ...fs.keys()].filter((x, n, a) => a.indexOf(x) === n); return `<button class="shot big" data-pic="${o.map(x => fs[x]).join('|')}" data-cap="${o.map(x => caps[x]).join('|')}" aria-label="Enlarge ${low1(caps[k])} from ${esc(h.name)}"><img loading="lazy" src="${fs[k]}" alt="${caps[k]} from ${esc(h.name)}"></button><p class="cap">${caps[k]}, ${pct(v.share)} of the time${v.smoke ? '. A smoke is nearly always up here' : ''}</p>`; }).join('');
+}
+const held1 = () => { const i = held().findIndex((_, i) => holding === heldKey(i)); return i < 0 ? '' : `<h2>${esc(held()[i].name)}</h2>${holdShot(i)}`; };
 function heldHTML() {
-  return Object.entries(HELD[st.side]).map(([w, [title, text]]) => { const hs = held().map((h, i) => [h, i]).filter(([h]) => h.when === w).sort(([a], [b]) => heldShare(b) - heldShare(a)); return hs.length ? `<section class="held"><h2><i class="k-dot ${w === 'early' ? '' : 'soft'}"></i>${title}<span>${st.side === 't' ? 'Plants' : 'Rounds'}</span></h2><p class="cap">${text}</p><ul>${hs.map(([h, i]) => `<li><button data-hold="${i}" aria-pressed="${holding === heldKey(i)}"><b>${esc(h.name)}</b><span class="v">${pct(heldShare(h))}</span></button></li>`).join('')}</ul></section>` : ''; }).join('');
+  return Object.entries(HELD[st.side]).map(([w, [title, text]]) => { const hs = held().map((h, i) => [h, i]).filter(([h]) => h.when === w).sort(([a], [b]) => heldShare(b) - heldShare(a)); return hs.length ? `<section class="held"><h2><i class="k-dot ${w === 'early' ? '' : 'soft'}"></i>${title}<span>${st.side === 't' ? 'Plants' : 'Rounds'}</span></h2><p class="cap">${text}</p><ul>${hs.map(([h, i]) => `<li><button data-hold="${i}" aria-pressed="${holding === heldKey(i)}"><b>${esc(h.name)}</b><span class="v">${pct(heldShare(h))}</span></button>${holding === heldKey(i) ? `<div class="heldshot">${holdShot(i)}</div>` : ''}</li>`).join('')}</ul></section>` : ''; }).join('');
 }
 // what the marks on the map mean
 // the spots that are one CT's, by colour. A spot two players share shows both, each as large as its share
@@ -595,8 +601,9 @@ document.addEventListener('keydown', ev => {
 addEventListener('popstate', read);
 // names one of the quiet dots on the map, or lets go of it. From the map the list follows; from the list a phone scrolls back up to the map
 function hold(i, follow) {
-  const k = heldKey(i); holding = holding === k ? null : k; slab.querySelectorAll('[data-hold]').forEach(b => b.setAttribute('aria-pressed', holding === heldKey(+b.dataset.hold))); drawMap();
-  if (follow && holding && !narrow.matches) slab.querySelector(`[data-hold="${i}"]`)?.scrollIntoView({block:'nearest', behavior:still.matches ? 'auto' : 'smooth'});
+  const k = heldKey(i); holding = holding === k ? null : k; slab.querySelectorAll('.heldshot').forEach(e => e.remove()); drawMap();
+  slab.querySelectorAll('[data-hold]').forEach(b => { const on = holding === heldKey(+b.dataset.hold); b.setAttribute('aria-pressed', on); if (on) b.insertAdjacentHTML('afterend', `<div class="heldshot">${holdShot(i)}</div>`); }); const top = slab.querySelector('.heldtop'); if (top) top.innerHTML = held1(); // a phone shows the picture right below the map
+  if (holding && !narrow.matches) slab.querySelector(`[data-hold="${i}"]`)?.parentNode.scrollIntoView({block:'nearest', behavior:still.matches ? 'auto' : 'smooth'});
   if (!follow && holding && narrow.matches) scrollTo({top:0, behavior:still.matches ? 'auto' : 'smooth'});
 }
 const refit = () => { if (flat) return drawFlat(); scene?.resize(); scene?.setPads(pads()); };

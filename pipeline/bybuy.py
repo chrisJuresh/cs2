@@ -24,7 +24,11 @@ def join(maps,out=None):
             now={p['c']:p for p in G['buys']['full']['pos']}
             for p in side['pos']: p.update(num(now[p['c']],'full'))
             side['rounds']=G['buys']['full']['rounds']; side['games']=G['buys']['full']['games']; side['links']=links('full'); side['extra']=[]
+            was_={f"{sd}-{h['when']}-{h['x']}_{h['y']}":h.get('views',[]) for h in side.get('holds',[])}
             H=json.load(open(f'data/holds/{mk}.json')); W=json.load(open(f'data/holdnames/{mk}.json',encoding='utf8')); side['holds']=[{k:(round(v) if k in 'xyz' else v) for k,v in h.items() if k in('when','x','y','z','early','late','share')}|dict(name=held(W[sd],h)) for h in H[sd]]
+            VW=f'data/holdviews/{mk}.json'; VW=json.load(open(VW)) if os.path.exists(VW) else {}          # the view usually held from each dot, for those with a picture (holdshots.py)
+            for h in side['holds']:
+                k=f"{sd}-{h['when']}-{h['x']}_{h['y']}"; h['views']=[dict(yaw=round(v['me'][4],1),pitch=round(v['me'][3],1),share=round(v['share'],2),**({'smoke':len(v['smokes'])} if v['smokes'] else {})) for n,v in enumerate(VW.get(k,{}).get('views',[])) if has(f"img/{m}/hold-{k}-view{n+1 if n else ''}.webp")] if out else was_.get(k,[])
             if sd=='ct': side['roles']=json.load(open(f'data/roles/{mk}.json'))['spots']; assert all(p['c'] in map(int,side['roles']) for p in side['pos']),f'{mk}: run roles.py {mk} again'
             for e in G['extra']:
                 if x:=PICK.get(f"{m}|pos-{sd}-{e['c']}"): x=e['ex'][x]; e={**e,**{k:x[k] for k in('x','y','z','pitch','yaw')},'enemy':[x['ex'],x['ey'],x['ez'],x['eyaw']]}
