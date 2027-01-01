@@ -207,7 +207,8 @@ function lineupHTML(l) {
   <dl class="facts">${q?.uses ? `<div><dt>Used by players at ${esc(P().name)}</dt><dd>${pct(q.share)} of rounds</dd></div>` : ''}${FULL ? '' : `<div><dt>This spot and aim</dt><dd>${plural(l.repeat, 'throw')} by ${l.players} pros</dd></div><div><dt>Consistency</dt><dd>${ql}</dd></div>`}${FULL && l.uses ? `<div><dt>Thrown in</dt><dd>${plural(l.uses, 'round')}</dd></div>` : ''}${l.t25 == null ? '' : `<div><dt>Usually on the clock at</dt><dd>${clock(l.t25)} to ${clock(l.t75)}</dd></div>`}${FULL && l.uses >= 20 ? `<div><dt>Rounds won when thrown</dt><dd>${pct(l.win)} <small>${pm(l.ci)}</small></dd></div>` : ''}${FULL ? `<div><dt>Same spot and aim</dt><dd>${l.players} pros, ${l.repeat} throws</dd></div><div><dt>Consistency</dt><dd>${ql}</dd></div>` : ''}</dl>
   <p class="fine">${QTXT[ql]}${FULL ? '' : ' It hasn\'t been tested in the game yet.'}${l.ex?.teams ? ` The aim shown is a real throw${l.ex.player ? ' by ' + esc(l.ex.player) : ''}, ${esc(team(l.ex.teams[0]))} against ${esc(team(l.ex.teams[1]))}, ${esc(l.ex.event)}.` : ''}</p>`;
 }
-const foot = () => `<footer class="foot"><button data-about>Where the numbers come from</button><button data-theme-to>${theme() === 'light' ? 'Dusk' : 'Daylight'}</button>${self === top ? '<a href="/live">Tablet</a>' : ''}</footer>`;
+const other = () => mode() === 'light' ? 'Dark mode' : 'Light mode';
+const foot = () => `<footer class="foot"><button data-about>Where the numbers come from</button><button data-theme-to>${other()}</button>${self === top ? '<a href="/live">Tablet</a>' : ''}</footer>`;
 function drawSlab() {
   const l = st.id && LU(st.id);
   slab.dataset.page = l ? 'lineup' : st.view === 'positions' && st.pos != null ? 'position' : st.view;
@@ -234,15 +235,25 @@ function drawTools() {
 
 /* ---- the map ---- */
 let scene = null, flat = false, loaded = null;
+// The side sets the light: CT is a cool sunrise in the east of the map, T a warm sunset in its west. Each has a dark and a light look.
+// sun: direction (0 south, 90 east, 180 north) and height in degrees. key: sunlight, fill: the sky above, glow: the bright horizon around the sun, far: the floor away from it.
+// top, air and airSun are the sky in first person: overhead, at the horizon, and toward the sun. ground is --bg in style.css.
 const THEMES = {
-  dark:{ground:'#1b2430', line:'#fff6e6', shadow:'#070b12', shadowOpacity:.6, exposure:1.05, key:'#ffe2b8', fill:'#8fb0d8', deck:'#1c2530', wall:'#4a5058', rim:'#e6dac6'},
-  light:{ground:'#d3d6d6', line:'#17191a', shadow:'#3a3f45', shadowOpacity:.4, exposure:1.08, key:'#fff2dc', fill:'#c4d2e2', deck:'#39434e', wall:'#8f979e', rim:'#fbf8f1'}};
-const theme = () => document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
-function setTheme(t) {
-  document.documentElement.dataset.theme = t; $('meta[name=theme-color]').content = THEMES[t].ground;
-  try { localStorage.setItem('theme', t); } catch {}
-  if (scene && !flat) scene.setTheme(THEMES[t]);
+  ct:{
+    dark:{ground:'#14243a', line:'#eef4ff', shadow:'#040b18', shadowOpacity:.62, exposure:1.04, key:'#ffdac0', power:1.5, fill:'#6fa2e6', glow:'#e0a08c', far:'#4a82c8', pool:.17, deck:'#13263d', wall:'#3f556f', rim:'#dfe6ea', sun:[124, 26], top:'#1c3a6b', air:'#7f9cc9', airSun:'#ffc2a6'},
+    light:{ground:'#cbdaea', line:'#10223b', shadow:'#2e4a74', shadowOpacity:.42, exposure:1.06, key:'#ffecdc', power:1.4, fill:'#a9ccf8', glow:'#ffcdb8', far:'#a9c8ee', pool:.42, deck:'#31486a', wall:'#8ba4c0', rim:'#fbfdff', sun:[124, 31], top:'#6fa3df', air:'#cfe0f2', airSun:'#ffdcc8'}},
+  t:{
+    dark:{ground:'#2b1c1a', line:'#ffeedd', shadow:'#10060a', shadowOpacity:.62, exposure:1.14, key:'#ffb566', power:1.85, fill:'#ad9aa6', glow:'#f07a30', far:'#70404e', pool:.2, deck:'#2a1b1e', wall:'#5f4848', rim:'#dccfbc', sun:[-122, 23], top:'#3b2a55', air:'#b0607a', airSun:'#ff9a4a'},
+    light:{ground:'#ecd2b6', line:'#2e160d', shadow:'#6a3040', shadowOpacity:.42, exposure:1.02, key:'#ffd28c', power:1.75, fill:'#d3c0c4', glow:'#ffa55e', far:'#dba6a4', pool:.45, deck:'#553a3a', wall:'#ac8c80', rim:'#fff3dc', sun:[-122, 27], top:'#a58fc0', air:'#f2c0a0', airSun:'#ffc473'}}};
+const root = document.documentElement, mode = () => root.dataset.theme === 'light' ? 'light' : 'dark', look = () => THEMES[root.dataset.sun][mode()];
+// the page and the 3D turn together: slowly when the sun crosses the sky, quickly for the light switch
+function setLook(side, m = mode()) {
+  if (root.dataset.sun === side && mode() === m) return;
+  const ms = root.dataset.sun === side ? 500 : 1400; root.style.setProperty('--turn', ms + 'ms'); root.dataset.sun = side; root.dataset.theme = m; $('meta[name=theme-color]').content = look().ground;
+  if (scene && !flat) scene.setTheme(look(), ms);
+  const e = $('#still'); if (e.classList.contains('on')) e.firstElementChild.style.backgroundImage = `url(${stillOf(st.map)})`;
 }
+const stillOf = id => `assets/still/${id}-${root.dataset.sun}-${mode()}.webp`;
 const still = matchMedia('(prefers-reduced-motion: reduce)'), narrow = matchMedia('(max-width: 899px)');
 const eyeOf = l => { const s = l.stand; return {eye:[s[0], s[1], s[2] + (l.crouch ? 46 : 64)], pitch:l.pitch, yaw:l.yaw}; };
 function markers() {
@@ -264,7 +275,7 @@ function pads() {
 // a picture of the model stands in while the model itself is on its way; on a quick switch it never shows
 function showStill(id) {
   const e = $('#still'), pic = e.firstElementChild; clearTimeout(showStill.t); if (!id) return e.classList.remove('on');
-  showStill.t = setTimeout(() => { pic.style.backgroundImage = `url(assets/still/${id}-${theme()}.webp)`; e.classList.add('on'); }, e.classList.contains('on') ? 0 : 450);
+  showStill.t = setTimeout(() => { pic.style.backgroundImage = `url(${stillOf(id)})`; e.classList.add('on'); }, e.classList.contains('on') ? 0 : 450);
 }
 async function drawMap() {
   if (flat && scene && loaded !== st.map) { flat = false; drawFlat(); drawTools(); } // one map failed to load: try again on the next
@@ -273,7 +284,7 @@ async function drawMap() {
   if (loaded !== id) {
     loaded = id; $('#wait').textContent = `Setting up ${MAPS[id].name}`; showStill(id);
     scene.setMarkers([]); scene.setThrows([]);
-    try { await scene.loadMap(id, {ov:M().ov, name:MAPS[id].name, ground:THEMES[theme()].ground}); }
+    try { await scene.loadMap(id, {ov:M().ov, name:MAPS[id].name, ground:look().ground}); }
     catch (e) { console.error(e); if (loaded === id) { flat = true; $('#wait').textContent = ''; showStill(null); drawTools(); drawMap(); } return; }
     if (loaded !== id) return; $('#wait').textContent = ''; showStill(null);
   }
@@ -308,7 +319,7 @@ function go(change, {push = true, focus = true} = {}) {
   const l = st.id && LU(st.id);
   document.title = `${l ? l.name : `${MAPS[st.map].name} ${SIDES[st.side]} ${st.view}`}: Opening Book`;
   const samePage = before.map === st.map && before.side === st.side && before.view === st.view && before.id === st.id && before.pos === st.pos;
-  drawChrome(); drawSlab(); drawMap();
+  setLook(st.side); drawChrome(); drawSlab(); drawMap();
   const samePlace = samePage && before.place === st.place;
   if (!samePlace) { slab.scrollTop = 0; if (push && narrow.matches && (st.id || st.place || st.pos != null)) slab.scrollIntoView({behavior:still.matches ? 'auto' : 'smooth', block:'start'}); }
   if (!focus || samePlace) return;
@@ -385,7 +396,7 @@ document.addEventListener('click', ev => {
   else if ((e = c('[data-level]'))) { st.level = e.dataset.level; if (!st.id && !st.place && st.pos == null) st.want = st.level; drawMap(); drawTools(); $(`[data-level=${st.level}]`).focus(); }
   else if ((e = c('[data-zoom]'))) scene.zoom(+e.dataset.zoom);
   else if (c('[data-reset]')) scene.reset();
-  else if ((e = c('[data-theme-to]'))) setTheme(theme() === 'light' ? 'dark' : 'light'), e.textContent = theme() === 'light' ? 'Dusk' : 'Daylight';
+  else if ((e = c('[data-theme-to]'))) { setLook(st.side, mode() === 'light' ? 'dark' : 'light'); e.textContent = other(); try { localStorage.setItem('theme', mode()); } catch {} }
   else if (c('[data-replay]')) scene.replay();
   else if ((e = c('[data-type]'))) { go({type:e.dataset.type}, {push:false, focus:false}); $(`[data-type=${st.type}]`)?.focus({preventScroll:true}); }
   else if (c('[data-spawn]')) { go({spawn:!st.spawn, place:null}); $('[data-spawn]').focus(); }
@@ -429,7 +440,7 @@ addEventListener('resize', () => { if (flat) return drawFlat(); scene?.resize();
 
 /* ---- start ---- */
 try {
-  scene = Maquette.create({canvas:$('#scene'), labels:$('#labels'), reducedMotion:still.matches, theme:THEMES[theme()]});
+  scene = Maquette.create({canvas:$('#scene'), labels:$('#labels'), reducedMotion:still.matches, theme:look()});
   scene.on('pick', e => { if (!e) return;
     if (e.kind === 'place') { if (!st.id) go({place:e.key === st.place ? null : e.key}, {focus:false}); }
     else if (e.kind === 'position') go({pos:+e.key, id:null, type:'all'});

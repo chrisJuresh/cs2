@@ -11,7 +11,7 @@ test('every file index.html and style.css name is there', () => {
 });
 test('every map has its model, loading pictures and radar', () => {
   assert.equal(maps.length, 10);
-  assert.deepEqual(missing(maps.flatMap(m => [`models/${m}.js`, `assets/still/${m}-dark.webp`, `assets/still/${m}-light.webp`, `assets/${m}-radar.png`, ...(D.maps['de_' + m].ov.low != null ? [`assets/${m}-lower.png`] : [])])), []);
+  assert.deepEqual(missing(maps.flatMap(m => [`models/${m}.js`, ...['ct-dark', 'ct-light', 't-dark', 't-light'].map(k => `assets/still/${m}-${k}.webp`), `assets/${m}-radar.png`, ...(D.maps['de_' + m].ov.low != null ? [`assets/${m}-lower.png`] : [])])), []);
 });
 test('lineups have what the page needs', () => {
   for (const m of maps) { const o = D.maps['de_' + m], ids = new Set(o.lineups.map(l => l.id)); assert.equal(ids.size, o.lineups.length, m + ' has a repeated id');
