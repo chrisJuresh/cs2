@@ -57,11 +57,26 @@ test('a map label opens its place and keeps focus', async ({ page }) => {
   await open(page); test.skip(await page.evaluate(() => flat), 'no 3D in this browser here'); const l = page.locator('.mk:not(.mini)').first(); await expect(l).toBeAttached(); await l.focus(); const key = await page.evaluate(() => document.activeElement.dataset.key);
   await page.keyboard.press('Enter'); await expect(page).toHaveURL(new RegExp(key)); expect(await page.evaluate(() => document.activeElement.dataset.key)).toBe(key);
 });
-test('a place with one type of grenade shows its icon on the map', async ({ page }) => {
-  await open(page); test.skip(await page.evaluate(() => flat), 'no 3D in this browser here');
-  const want = await page.evaluate(() => Object.fromEntries(places().map(g => [g.key, [...new Set(g.ls.map(l => l.type))]]))); await expect(page.locator('.mk.mini.typed').first()).toBeAttached();
-  const got = await page.evaluate(() => [...document.querySelectorAll('.mk-place.mini')].map(e => { const i = e.querySelector('.mk-type'); return [e.dataset.key, i && getComputedStyle(i).display !== 'none' ? i.className : '']; }));
-  for (const [key, cls] of got) expect(cls, key).toBe(want[key].length === 1 ? `mk-type ic ${want[key][0]}` : '');
+test('a small place shows what is thrown there: a point, or an icon and a count for each type where there is room', async ({ page }) => {
+  await open(page); test.skip(await page.evaluate(() => flat), 'no 3D in this browser here'); await expect(page.locator('.mk-place.mini').first()).toBeAttached();
+  const look = () => page.evaluate(() => { const at = Object.fromEntries(places().map(g => [g.key, g.ls])), out = {got:{}, want:{}}, on = e => getComputedStyle(e).display !== 'none';
+    for (const e of document.querySelectorAll('.mk-place.mini')) { const ls = at[e.dataset.key], k = Object.keys(TYPES).map(t => [t, ls.filter(l => l.type === t).length]).filter(k => k[1]), point = e.querySelector('.mk-point'), all = e.querySelector('.mk-kinds'), big = e.matches('.big');
+      out.want[e.dataset.key] = [big ? 'icons' : 'point', k.length === 1 ? k[0][0] : 'split', k.map(([t, n]) => t + (n > 1 ? n : '')).join(' ')];
+      out.got[e.dataset.key] = [on(all) && !on(point) ? 'icons' : on(point) && !on(all) ? 'point' : 'both or neither', point.querySelector('.ic')?.classList[1] ?? (point.style.background.includes('conic') ? 'split' : 'empty'), [...e.querySelectorAll('.mk-kind')].map(k => k.querySelector('.ic').classList[1] + k.textContent).join(' ')]; }
+    return out; });
+  const all = await look(); expect(Object.keys(all.got).length).toBeGreaterThan(5); expect(all.got).toEqual(all.want);
+  await press(page, '[data-type=smoke]'); await expect.poll(async () => { const {got, want} = await look(); return JSON.stringify(got) === JSON.stringify(want) && Object.values(got).every(v => v[1] === 'smoke'); }).toBe(true);
+});
+test('a phone shows small points on the whole map and opens them when zoomed in', async ({ page }) => {
+  await page.setViewportSize({ width:390, height:844 }); await open(page); test.skip(await page.evaluate(() => flat), 'no 3D in this browser here');
+  const wide = () => page.evaluate(() => [...document.querySelectorAll('.mk-place.mini')].filter(e => e.style.visibility === 'visible').map(e => e.offsetWidth));
+  await expect.poll(async () => (await wide()).length).toBeGreaterThan(10); expect(Math.max(...await wide())).toBeLessThanOrEqual(16);
+  await page.evaluate(() => scene.zoom(2)); await expect.poll(async () => Math.max(...await wide())).toBeGreaterThan(20);
+});
+test('small places never cover each other or a label', async ({ page }) => {
+  await open(page); test.skip(await page.evaluate(() => flat), 'no 3D in this browser here'); await expect(page.locator('.mk-place.mini').first()).toBeAttached();
+  for (const m of ['mirage', 'inferno', 'nuke']) { await to(page, m + '/t'); await expect.poll(() => page.evaluate(() => { const R = [...document.querySelectorAll('.mk-place')].filter(e => e.style.visibility === 'visible').map(e => { const r = e.getBoundingClientRect(); return [e.dataset.key, r.left, r.top, r.right, r.bottom]; });
+    return R.flatMap((a, i) => R.slice(i + 1).filter(b => a[1] < b[3] - .5 && a[3] > b[1] + .5 && a[2] < b[4] - .5 && a[4] > b[2] + .5).map(b => a[0] + ' + ' + b[0])); }), m).toEqual([]); }
 });
 test('the floor returns after a lineup on the lower one', async ({ page }) => {
   await open(page, 'vertigo/t'); test.skip(await page.evaluate(() => flat), 'no 3D in this browser here');
