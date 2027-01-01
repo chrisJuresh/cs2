@@ -202,6 +202,14 @@ test('every step opens large on its own tab, and the arrow keys go through them'
   await page.locator('.s-throw .shot').click(); await expect(on).toHaveText('Throw'); await expect(page.locator('#pic video')).toHaveAttribute('src', new RegExp(id)); await page.keyboard.press('ArrowLeft'); await expect(on).toHaveText('Aim'); await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowRight'); await expect(on).toHaveText('Stand');
   await page.keyboard.press('Escape'); await expect(page.locator('#pic')).toBeHidden(); expect(await page.evaluate(() => st.id), 'the lineup stays open').toBe(id); await page.locator('.s-stand .inset').click(); await expect(on).toHaveText('Straight down');
 });
+test('a large picture or clip closes with a tap on it, a tap beside it, the cross and Back, and the lineup stays', async ({ page, hasTouch }) => {
+  await open(page); const id = await page.evaluate(() => lineups().find(l => l.standpic && l.groundpic && l.clip).id); await to(page, `mirage/${id.split('-')[1]}/lineups/all/${id}`);
+  const big = page.locator('#pic'), depth = await page.evaluate(() => history.length);
+  const ways = {'a tap on it':() => big.locator('.shot img').click(), 'a tap beside it':() => page.mouse.click(4, 4), 'the cross':() => big.getByRole('button', {name:'Close'}).click(), 'Back':() => page.goBack()};
+  for (const step of ['.s-stand .big', '.s-aim .big']) for (const [way, leave] of Object.entries(ways)) { await page.locator(step).click(); await expect(big).toBeVisible(); await leave(); await expect(big, `${step}: ${way}`).toBeHidden(); expect(await page.evaluate(() => st.id), way).toBe(id); }
+  await page.locator('.s-throw .big').click(); await expect(big.locator('video')).toBeVisible(); if (hasTouch) await big.locator('video').tap(); else await page.keyboard.press('Escape'); await expect(big).toBeHidden(); expect(await page.evaluate(() => st.id)).toBe(id);
+  expect(await page.evaluate(() => history.length), 'no steps pile up').toBeLessThanOrEqual(depth + 1);
+});
 test('a throw that needs an open door says so', async ({ page }) => {
   await open(page, 'mirage/t/lineups/all'); await press(page, '.group:nth-child(2) .row'); await expect(page).toHaveURL(/-t-/); await expect(page.locator('#slab')).not.toContainText('swung away');
   await page.evaluate(() => { LU(st.id).doors = 'away'; drawSlab(); }); await expect(page.locator('#slab .note', {hasText:'swung away from you'})).toBeVisible();

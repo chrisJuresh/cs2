@@ -522,12 +522,24 @@ function read(ev) {
 function refind() { history.replaceState(filter(), ''); $('#found').innerHTML = foundHTML(); drawMap(); }
 
 /* ---- dialogs ---- */
-const pic = $('#pic'), about = $('#about');
+const pic = $('#pic'), about = $('#about'), finger = matchMedia('(pointer:coarse)');
 function openPic(list, caps, i = 0) {
   const l = st.id && LU(st.id), c = caps[i], note = !l ? '' : /down/i.test(c) ? 'Look straight down and match the ground to this picture.' : /stand/i.test(c) ? l.where || 'Stand at ' + low(l.from) : /throw/i.test(c) ? technique(l) : l.aim || 'Put your crosshair on the mark';
-  pic.innerHTML = `<div class="shot ${/view|aim|up close|down/i.test(caps[i]) && st.id ? 'aim' : ''}">${/\.mp4$/.test(list[i]) ? `<video controls autoplay muted loop playsinline src="${list[i]}" aria-label="The throw, recorded in the game"></video>` : `<img src="${list[i]}" alt="${esc(c)}">`}</div><div class="bar">${list.length > 1 ? `<div class="seg">${caps.map((c, k) => `<button data-show="${k}" aria-pressed="${k === i}">${esc(c)}</button>`).join('')}</div>` : ''}<p>${esc(note)}</p>${/aim|up close/i.test(c) && l ? sightHTML() : ''}<button class="btn" data-x>Close</button></div>`;
-  pic.list = list; pic.caps = caps; pic.at = i; if (!pic.open) pic.showModal(); pic.querySelector(`[data-show="${i}"]`)?.focus(); // on the tabs, not in the clip, so the arrow keys go through them
+  pic.innerHTML = `<div class="shot ${/view|aim|up close|down/i.test(caps[i]) && st.id ? 'aim' : ''}">${/\.mp4$/.test(list[i]) ? `<video ${finger.matches ? '' : 'controls'} autoplay muted loop playsinline src="${list[i]}" aria-label="The throw, recorded in the game"></video>` : `<img src="${list[i]}" alt="${esc(c)}">`}</div><div class="bar">${list.length > 1 ? `<div class="seg">${caps.map((c, k) => `<button data-show="${k}" aria-pressed="${k === i}">${esc(c)}</button>`).join('')}</div>` : ''}<p>${esc(note)}</p>${/aim|up close/i.test(c) && l ? sightHTML() : ''}</div><button class="x" data-x aria-label="Close"></button>`;
+  pic.list = list; pic.caps = caps; pic.at = i; if (!pic.open) { pic.style.translate = ''; pic.showModal(); history.pushState({...history.state, pic:1}, ''); } pic.querySelector(`[data-show="${i}"]`)?.focus(); // on the tabs, not in the clip, so the arrow keys go through them
 }
+// The large picture is a step in the history, so the Back gesture closes it and the lineup stays. Every other way out takes that same step back
+function leavePic() { if (pic.leaving) return; if (history.state?.pic) { pic.leaving = true; history.back(); } else pic.close(); }
+pic.addEventListener('cancel', ev => { ev.preventDefault(); leavePic(); });
+pic.addEventListener('close', () => { pic.innerHTML = ''; if (history.state?.pic) leavePic(); }); // the browser closed it by itself
+// A finger: down lets go of the picture, sideways goes to the next one, a tap closes it (the click below). Zoomed in with two fingers, it only moves the picture
+{ let from = null; const zoomed = () => (visualViewport?.scale ?? 1) > 1.02, drop = () => { from = null; pic.style.translate = ''; };
+  visualViewport?.addEventListener('resize', () => pic.classList.toggle('zoomed', zoomed()));
+  pic.addEventListener('pointerdown', ev => { if (!ev.isPrimary) return drop(); pic.swiped = false; if (ev.pointerType !== 'mouse' && !zoomed()) from = [ev.clientX, ev.clientY]; });
+  pic.addEventListener('pointermove', ev => { if (!from || !ev.isPrimary) return; const x = ev.clientX - from[0], y = ev.clientY - from[1]; if (Math.hypot(x, y) > 12) pic.swiped = true; pic.style.translate = y > 12 && y > Math.abs(x) ? `0 ${y}px` : ''; });
+  pic.addEventListener('pointerup', ev => { if (!from || !ev.isPrimary) return; const x = ev.clientX - from[0], y = ev.clientY - from[1], n = pic.list.length; from = null;
+    if (y > 70 && y > Math.abs(x)) return leavePic(); pic.style.translate = ''; if (n > 1 && Math.abs(x) > 50 && Math.abs(x) > Math.abs(y)) openPic(pic.list, pic.caps, (pic.at + (x < 0 ? 1 : n - 1)) % n); });
+  pic.addEventListener('pointercancel', drop); }
 function openAbout() {
   const order = '<p>Best first. The score out of 100 is half rounds won (pulled toward average when the sample is small), 30% kills per death and 20% how often pros use the spot. Scores a few points apart are close to a tie.</p><p>Kills orders them by how many kills a player gets per round from that first moment on.</p><p>Joined CT spots are both held in under a tenth of the moments either one is, and the same players switch between them. How often an area is covered comes from every player\'s place 15, 20 and 30 seconds into the round. Whether doubling up loses rounds is too close to call, so nothing here says it does. For Ts, together means within about 17 metres when the first enemy appears, and solo spots are the ones clearly played alone more than usual.</p><p>Player colours split every full buy round into five jobs, by where each CT spends the round until it is decided. Spots one player switches between get one colour, even far apart. Two team mates who trade places keep two. Real teams differ, so read it as the usual split, and as a rough one on Vertigo, Overpass and Train, which have fewer rounds.</p><p>The small dots are spots pros hold for at least three seconds that are not close to a numbered one, in full buys. Early is 8 to 40 seconds into the round, and later is from then until the plant. The share counts rounds that got that far. After a plant it counts the plants early enough for the recording to show what came next.</p><p>The dashed lines: a CT moves there from another part of the map while several Ts are near it and the round is still open. Moves during the setup, after the plant, near the end or to save are not counted. Players also move out of habit, so a line is only drawn when it happens clearly more often than it would with the Ts somewhere else. For Ts they join spots that different players fill at the same moment more often than chance.</p>';
   const t = D.totals, sec = (h, p) => `<section><h3>${h}</h3>${p}</section>`;
@@ -566,7 +578,8 @@ const FRESH = {pos:null, place:null, id:null, type:'all', q:'', spawn:false};
 const closeLineup = () => go({id:null});
 document.addEventListener('click', ev => {
   const c = s => ev.target.closest?.(s); let e;
-  if (ev.target === pic || ev.target === about) return ev.target.close();
+  if (ev.target === about) return about.close();
+  if (pic.open && (ev.target === pic || c('#pic .shot') && !ev.target.controls)) return pic.swiped || leavePic();
   if (c('.skip')) { ev.preventDefault(); slab.querySelector('h1')?.focus(); }
   else if ((e = c('[data-m]'))) e.dataset.m !== st.map && go({...FRESH, map:e.dataset.m}, {focus:false});
   else if ((e = c('[data-side]'))) go({...FRESH, side:e.dataset.side}, {focus:false}), $(`[data-side=${st.side}]`).focus();
@@ -587,7 +600,8 @@ document.addEventListener('click', ev => {
   else if (c('[data-close]')) closeLineup();
   else if ((e = c('[data-pic]'))) openPic(e.dataset.pic.split('|'), e.dataset.cap.split('|'), +e.dataset.at || 0);
   else if ((e = c('[data-show]'))) openPic(pic.list, pic.caps, +e.dataset.show);
-  else if (c('[data-x]')) c('dialog').close();
+  else if (c('#pic [data-x]')) leavePic();
+  else if (c('[data-x]')) about.close();
   else if (c('[data-about]')) openAbout();
   else if (c('[data-copy]')) copy();
   else if (c('[data-play]')) play(st.id);
@@ -620,7 +634,7 @@ document.addEventListener('keydown', ev => {
   else if (st.id && !typing && (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight')) $$('.step [data-l]')[ev.key === 'ArrowRight' ? 1 : 0]?.click();
   else if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.closest?.('.pin')) { ev.preventDefault(); ev.target.closest('.pin').dispatchEvent(new MouseEvent('click', {bubbles:true})); }
 });
-addEventListener('popstate', read);
+addEventListener('popstate', ev => { const was = pic.open || pic.leaving; pic.leaving = false; if (pic.open) pic.close(); if (!was) read(ev); });
 // names one of the quiet dots on the map, or lets go of it. From the map the list follows; from the list a phone scrolls back up to the map
 function hold(i, follow) {
   const k = heldKey(i); holding = holding === k ? null : k; slab.querySelectorAll('.heldshot').forEach(e => e.remove()); drawMap();
