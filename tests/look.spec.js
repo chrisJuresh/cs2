@@ -7,10 +7,12 @@ async function contrast(page) {
     const i = new Image(); i.src = 'data:image/png;base64,' + b64; await i.decode(); const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const px = c.getContext('2d', {willReadFrequently:true}); px.drawImage(i, 0, 0); const k = i.width / innerWidth;
     const cv = document.createElement('canvas').getContext('2d', {willReadFrequently:true}), rgb = c => { cv.clearRect(0, 0, 1, 1); cv.fillStyle = c; cv.fillRect(0, 0, 1, 1); return [...cv.getImageData(0, 0, 1, 1).data]; };
     const lum = c => { const f = c.slice(0, 3).map(v => (v /= 255) <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * f[0] + .7152 * f[1] + .0722 * f[2]; };
+    const foot = document.querySelector('.foot'), under = getComputedStyle(foot).position === 'sticky' ? foot.getBoundingClientRect().top : Infinity; // the list scrolls away behind the links at its end
     const low = {}; let n = 0; for (const e of document.querySelectorAll('body *')) {
       if (!e.offsetParent || ![...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())) continue;
-      const s = getComputedStyle(e), c = rgb(s.color), a = c[3] / 255, r = e.getBoundingClientRect(); let worst = 99;
-      for (const u of [.05, .35, .65, .95]) for (const v of [.2, .8]) { const x = r.left + r.width * u, y = r.top + r.height * v; if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) continue;
+      const s = getComputedStyle(e), c = rgb(s.color), a = c[3] / 255; let worst = 99;
+      const lines = [...e.childNodes].filter(n => n.nodeType === 3 && n.textContent.trim()).flatMap(n => { const t = document.createRange(); t.selectNodeContents(n); return [...t.getClientRects()]; }).filter(r => r.width > 1); // its own words, not a badge beside them or its own border
+      for (const r of lines) for (const u of [.05, .35, .65, .95]) for (const v of [.2, .8]) { const x = r.left + r.width * u, y = r.top + r.height * v; if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight || y > under && e.closest('.slab') && !foot.contains(e)) continue;
         const g = [...px.getImageData(x * k, y * k, 1, 1).data], p = lum(c.map((v, i) => v * a + g[i] * (1 - a))), q = lum(g); worst = Math.min(worst, (Math.max(p, q) + .05) / (Math.min(p, q) + .05)); }
       if (worst < 99) n++; if (worst < (parseFloat(s.fontSize) >= 24 ? 3 : 4.5)) low[`${e.className || e.tagName} ${e.textContent.trim().slice(0, 20)}`] = +worst.toFixed(2);
     } return n > 20 ? low : {texts:n}; }, shot);
@@ -19,7 +21,7 @@ const calm = page => page.addStyleTag({content:'*,*::before,*::after{transition:
 for (const side of ['ct', 't']) for (const mode of ['dark', 'light']) test(`text is readable in ${side} ${mode}`, async ({ page }) => {
   await flatOnly(page); await page.addInitScript(t => localStorage.setItem('theme', t), mode); await open(page, 'mirage/' + side); await calm(page);
   const lineup = await page.evaluate(side => lineups().find(l => l.side === side).id, side);
-  for (const h of [`mirage/${side}`, `mirage/${side}/lineups/all/${lineup}`, `mirage/${side}/positions/1`]) { await to(page, h); for (const y of [0, 700]) { await page.evaluate(y => document.querySelector('#slab').scrollTo(0, y), y); await page.waitForTimeout(250); expect(await contrast(page), `${h} at ${y}`).toEqual({}); } }
+  for (const h of [`mirage/${side}`, `mirage/${side}/lineups/all`, `mirage/${side}/lineups/all/${lineup}`, `mirage/${side}/positions/1`]) { await to(page, h); for (const y of [0, 700]) { await page.evaluate(y => document.querySelector('#slab').scrollTo(0, y), y); await page.waitForTimeout(250); expect(await contrast(page), `${h} at ${y}`).toEqual({}); } }
 });
 test('the side sets the light, and dark or light stays as you chose', async ({ page }) => {
   await flatOnly(page); await open(page, 'mirage/t'); await calm(page); const look = () => page.evaluate(() => [document.documentElement.dataset.sun, document.documentElement.dataset.theme, getComputedStyle(document.body).backgroundColor === getComputedStyle(Object.assign(document.body.appendChild(document.createElement('i')), {style:`color:${document.querySelector('meta[name=theme-color]').content}`})).color]);
@@ -29,11 +31,11 @@ test('the side sets the light, and dark or light stays as you chose', async ({ p
 });
 test('every control has a name', async ({ page }) => {
   await flatOnly(page); await open(page, 'nuke/t');
-  expect(await page.evaluate(() => [...document.querySelectorAll('button,input,a')].filter(e => e.offsetParent && !(e.getAttribute('aria-label') || e.innerText || '').trim()).map(e => e.outerHTML.slice(0, 90)))).toEqual([]);
+  for (const view of ['positions', 'lineups']) { await to(page, `nuke/t/${view}/all`); expect(await page.evaluate(() => [...document.querySelectorAll('button,input,a')].filter(e => e.offsetParent && !(e.getAttribute('aria-label') || e.innerText || '').trim()).map(e => e.outerHTML.slice(0, 90))), view).toEqual([]); }
 });
 test('nothing runs off the side at any width', async ({ page }) => {
   await flatOnly(page); await open(page, 'nuke/ct');
-  for (const width of [320, 360, 390, 768, 1000, 1280, 1920]) { await page.setViewportSize({width, height:800}); await page.waitForTimeout(150);
+  for (const view of ['positions', 'lineups']) for (const width of [320, 360, 390, 768, 1000, 1280, 1920]) { await to(page, `nuke/ct/${view}/all`); await page.setViewportSize({width, height:800}); await page.waitForTimeout(150);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), width + ' px').toBeLessThanOrEqual(0);
     const box = await page.locator('#sides').boundingBox(); expect(box.x + box.width, 'side switch at ' + width).toBeLessThanOrEqual(width); }
 });
