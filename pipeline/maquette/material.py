@@ -163,7 +163,7 @@ class Surfaces:
             if int(p.get(f"F_BLEND_BY_FACING_DIRECTION_{n}", 0)):
                 q = p.get(f"g_vFacingDirectionMaskSoftness{n}", p.get(f"g_vFacingDirectionMaskFalloff{n}", .1)); q = float(q[0] if isinstance(q, (list, tuple)) else q)
                 a = a * sat((N @ np.array(p.get(f"g_vFacingDirection{n}", [0, 0, 1])[:3], np.float32) - 1 + 2 * f(f"g_flFacingDirectionMaskSpread{n}", .5)) / max(2 * q, 1e-4) + .5)
-            if not new and not (a > .001).any(): continue
+            if not new and min(S1, f(f"g_flHeightMapScale{n}", 1)) >= 0 and not (a > .001).any(): continue      # with a negative height scale the layer shows where nothing is painted
             cn, h = s.layer(mi, n, uvs, lod, inst); z, S = f(f"g_flHeightMapZeroPoint{n}", .5), f(f"g_flHeightMapScale{n}", 1); sf = np.clip(B[:, 3] + f(f"g_flBlendSoftness{n}", .01), 1e-4, 1); mk = mix(.5, h[:, 0], f(f"g_flMaskWithHeight{n}", 0))
             bs, bp, bo = f(f"g_flBorderSoftness{n}", .1), f(f"g_flBorderSpread{n}", .1), f(f"g_flBorderOffset{n}", 0); am = p.get(f"g_vBorderLayerAmount{n}", [1, 0]); b0, b1 = (sat(float(am[i]) * mk * 2) for i in (0, 1)); fx = int(p.get(f"F_BLEND_EFFECTS_{n}", 0))
             if new:
