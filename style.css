@@ -133,7 +133,7 @@ h1:focus, h2:focus, main:focus { outline:none; }
 
 .step { display:flex; justify-content:space-between; align-items:center; margin:-6px 0 14px; } .step > span { display:flex; gap:18px; } .step > span button { min-height:40px; font-size:14.5px; color:var(--mute); } .step > span button:hover { color:var(--text); }
 .back::before { content:""; display:inline-block; width:7px; height:7px; margin:0 9px 1.5px 2px; border:solid currentColor; border-width:0 0 1.5px 1.5px; transform:rotate(45deg); }
-.big { width:100%; border-radius:12px; } button.shot { cursor:zoom-in; } button.shot img { transition:transform .7s var(--ease); } button.shot:hover img { transform:scale(1.02); }
+.shot.big { width:100%; border-radius:12px; } button.shot { cursor:zoom-in; } button.shot img { transition:transform .7s var(--ease); } button.shot:hover img { transform:scale(1.02); }
 .cap { margin:10px 0 20px; font-size:14px; color:var(--mute); }
 .how { counter-reset:s; } .how li { counter-increment:s; display:grid; grid-template-columns:28px minmax(0,1fr); padding:14px 0; border-top:1px solid var(--rule); } .how li:has(.shot) { grid-template-columns:28px minmax(0,1fr) 104px; } .how li::before { content:counter(s); color:var(--mute); } .how .shot { grid-column:3; grid-row:1; align-self:start; } .how .shot + div { grid-column:2; grid-row:1; padding-right:16px; } .how .shot img { aspect-ratio:4/3; } .how .aim::after { scale:.7; }
 .how b { display:block; font-weight:500; line-height:1.4; text-wrap:pretty; } .how span { display:block; margin-top:2px; font-size:14px; color:var(--mute); }

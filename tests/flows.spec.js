@@ -92,3 +92,6 @@ test('inside another page it says what is open, and follows that page\'s light o
   expect(await site.locator('html').evaluate(e => e.style.getPropertyValue('--sky-y')), 'the sky lines up').toBe('90px');
   await site.locator('h1').first().dispatchEvent('pointerdown'); await expect.poll(said).toMatchObject({touched:true});
 });
+test('a map point that grows stays the size of its words', async ({ page }) => {
+  await open(page); expect(await page.locator('#labels .mk').evaluateAll(all => Math.max(...all.map(e => { e.classList.remove('mini'); e.classList.add('big'); return e.offsetWidth; })))).toBeLessThan(320);
+});
