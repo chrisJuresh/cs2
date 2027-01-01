@@ -351,7 +351,12 @@ function spot() {
   const top = narrow.matches ? $('#stage').getBoundingClientRect().bottom : 0, y = top + (innerHeight - top) / 3;
   return $$('.group').find(g => { const r = g.getBoundingClientRect(); return r.top <= y && r.bottom > y; })?.dataset.g ?? null;
 }
-function nameSpot() { if (scene && !flat && spot() !== nameSpot.at) scene.setMarkers(markers()); }
+function nameSpot() { if (scene && !flat && spot() !== nameSpot.at) scene.setMarkers([...markers(), ...you()]); }
+let me = null; // where you are, when the page around this one knows: {map, x, y, z, yaw}. Without a height you stand as high as the spot nearest to you
+function you() {
+  if (me?.map !== st.map || st.id) return []; const far = p => Math.hypot(p.x - me.x, p.y - me.y), z = me.z ?? [...M().sides.ct.pos, ...M().sides.t.pos].reduce((a, b) => far(b) < far(a) ? b : a).z;
+  return onFloor(me.x, me.y, z) ? [{key:'me', kind:'me', x:me.x, y:me.y, z, yaw:me.yaw ?? undefined, label:'You', minor:true}] : [];
+}
 function markers() {
   const at = nameSpot.at = spot(); // only the place you opened or are looking at carries its name, so the map stays clear; the rest show which grenades they have
   const lines = st.view === 'positions' ? joins() : [], faint = st.view === 'positions' ? ties().filter((l, i, all) => !all.slice(0, i).some(k => k[0] === l[1] && k[1] === l[0])) : []; if (st.view === 'positions') return st.id ? [] : ranking().map((i, k) => [S().pos[i], i, k + 1]).map(([p, i, n]) => ({key:String(i), kind:'position', x:p.x, y:p.y, z:p.z, label:p.name, n, yaw:p.yaw ?? undefined, active:i === st.pos, dim:st.pos != null && i !== st.pos && !either(P()).includes(i) && !ties().some(([a, b]) => a === i && b === st.pos || b === i && a === st.pos), badge:badge(p) || undefined, ring:p.held >= COVERED, paint:painted(p), joins:lines.filter(j => j[0] === i).map(j => String(j[1])), ties:faint.filter(j => j[0] === i).map(j => String(j[1]))})).concat(st.pos != null ? [] : held().map((h, i) => ({key:'h' + i, kind:'hold', x:h.x, y:h.y, z:h.z, label:h.name, minor:true, soft:h.when !== 'early', active:holding === heldKey(i)}))).filter(m => onFloor(m.x, m.y, m.z));
@@ -365,6 +370,7 @@ function throws() {
   const s = shown().filter(l => onFloor(...l.land)); return st.view === 'positions' ? s.slice(0, 12) : st.place ? s.slice(0, 40) : s.slice(0, narrow.matches ? 4 : 8);
 }
 function pads() {
+  if (self !== top && !narrow.matches) return {left:20, right:slab.getBoundingClientRect().width + 12, top:26, bottom:64}; // in a frame the map gets all the height there is: the buttons stand in its empty corners
   if (narrow.matches) return {left:8, right:8, top:30, bottom:$('#tools').offsetHeight + (st.id ? 22 : 12)};
   return {left:28, right:slab.getBoundingClientRect().width + 24, top:78, bottom:128};
 }
@@ -385,7 +391,7 @@ async function drawMap() {
     if (loaded !== id) return; $('#wait').textContent = ''; showStill(null);
   }
   if (!st.level) { st.level = autoFloor(); if (M().ov.low != null) drawTools(); }
-  scene.setPads(pads()); scene.setView(st.cam); scene.setLevel(st.level); scene.setMarkers(markers()); scene.setThrows(throws());
+  scene.setPads(pads()); scene.setView(st.cam); scene.setLevel(st.level); scene.setMarkers([...markers(), ...you()]); scene.setThrows(throws());
   const l = st.id && LU(st.id); scene.select(l || null, l ? eyeOf(l) : undefined);
 }
 function setHot(id, over = null) { st.over = over; if (st.hot === id) return nameSpot(); st.hot = id; scene && !flat && scene.setHot(id); $$('.row').forEach(r => r.classList.toggle('hot', r.dataset.l === id)); $$('.nade').forEach(n => n.classList.toggle('hot', n.dataset.l === id)); nameSpot(); }
@@ -402,7 +408,7 @@ function drawFlat() {
   box.innerHTML = `<svg viewBox="${flatBox()}" role="group" aria-label="${MAPS[st.map].name} radar"><image href="assets/${st.map}-${lowr ? 'lower' : 'radar'}.png" width="1024" height="1024"/>
   ${throws().map(l => { const [x, y] = px(l.land[0], l.land[1]); return `<g class="nade ${l.type}" data-l="${l.id}"><path class="hit" d="${path(l)}"/><path class="arc" d="${path(l)}"/><circle cx="${x}" cy="${y}" r="${st.id ? R[l.type] / o.s : 8}"/></g>`; }).join('')}
   ${['ties', 'joins'].flatMap(how => markers().flatMap((m, _, all) => (m[how] || []).map(k => all.find(o => o.key === k)).filter(Boolean).map(o => { const [x, y] = px(m.x, m.y), [u, v] = px(o.x, o.y); return `<path class="join ${how === 'ties' ? 'soft' : ''}" d="M${x} ${y}L${u} ${v}"/>`; }))).join('')}
-  ${markers().filter((m, i) => i < 14 || m.kind === 'hold').map(m => { const [x, y] = px(m.x, m.y); if (m.kind === 'hold') return `<g class="pin dot ${m.soft ? 'soft' : ''} ${m.active ? 'on' : ''}" data-hold="${m.key.slice(1)}" tabindex="0" role="button" aria-label="${esc(m.label)}" transform="translate(${x} ${y})"><circle r="7"/>${m.active ? `<text y="-18">${esc(m.label)}</text>` : ''}</g>`; return `<g class="pin ${m.active ? 'on' : ''} ${m.ring ? 'ring' : ''} ${isLow(m.z) !== lowr && o.low != null ? 'away' : ''}" ${m.kind === 'place' ? `data-place="${m.key}"` : `data-p="${m.key}"`} tabindex="0" role="button" aria-label="${esc(m.label)}${m.badge ? ', ' + m.badge : ''}" transform="translate(${x} ${y})"><circle r="17"/><text>${m.n ?? ''}</text>${m.badge ? `<text class="pin-with" x="19" y="-14">${m.badge}</text>` : ''}</g>`; }).join('')}</svg>`;
+  ${markers().filter((m, i) => i < 14 || m.kind === 'hold').map(m => { const [x, y] = px(m.x, m.y); if (m.kind === 'hold') return `<g class="pin dot ${m.soft ? 'soft' : ''} ${m.active ? 'on' : ''}" data-hold="${m.key.slice(1)}" tabindex="0" role="button" aria-label="${esc(m.label)}" transform="translate(${x} ${y})"><circle r="7"/>${m.active ? `<text y="-18">${esc(m.label)}</text>` : ''}</g>`; return `<g class="pin ${m.active ? 'on' : ''} ${m.ring ? 'ring' : ''} ${isLow(m.z) !== lowr && o.low != null ? 'away' : ''}" ${m.kind === 'place' ? `data-place="${m.key}"` : `data-p="${m.key}"`} tabindex="0" role="button" aria-label="${esc(m.label)}${m.badge ? ', ' + m.badge : ''}" transform="translate(${x} ${y})"><circle r="17"/><text>${m.n ?? ''}</text>${m.badge ? `<text class="pin-with" x="19" y="-14">${m.badge}</text>` : ''}</g>`; }).join('')}${you().map(m => { const [x, y] = px(m.x, m.y); return `<path class="you" d="${m.yaw == null ? 'M-9 0a9 9 0 1 0 18 0a9 9 0 1 0-18 0z' : 'M20 0L-13 14L-6 0L-13-14z'}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${-(m.yaw ?? 0)})"/>`; }).join('')}</svg>`;
   if (dot != null) box.querySelector(`.pin[data-hold="${dot}"]`)?.focus({preventScroll:true});
 }
 // The flat map moves under the fingers like the 3D one: x, y is the radar point in the middle, k how far it is zoomed in
@@ -435,8 +441,9 @@ function address() { return `#${st.map}/${st.side}/${st.buy === 'full' ? '' : st
 const tell = (touched = false) => { if (self !== top) parent.postMessage({book:1, at:address(), open:!!st.id || st.pos != null, touched}, '*'); };
 if (self !== top) {
   addEventListener('message', e => {
-    if (e.source !== parent) return; const {theme, sky} = e.data || {}; if (['dark', 'light'].includes(theme)) setLook(st.side, theme);
+    if (e.source !== parent) return; const {theme, sky, me:at} = e.data || {}, n = v => Number.isFinite(v) ? v : null; if (['dark', 'light'].includes(theme)) setLook(st.side, theme);
     if (Array.isArray(sky) && sky.length === 4 && sky.every(Number.isFinite)) for (const [k, v] of Object.entries({'sky-x':sky[0], 'sky-y':sky[1], 'sky-w':sky[2], 'sky-h':sky[3], 'sky-m':Math.max(sky[2], sky[3]), above:$('#stage').getBoundingClientRect().top + scrollY})) root.style.setProperty('--' + k, v + 'px');
+    if (at !== undefined) { me = at && Object.hasOwn(MAPS, at.map) && n(at.x) != null && n(at.y) != null ? {map:at.map, x:at.x, y:at.y, z:n(at.z), yaw:n(at.yaw)} : null; if (flat) drawFlat(); else if (scene && loaded === st.map) scene.setMarkers([...markers(), ...you()]); }
   });
   for (const t of ['pointerdown', 'keydown']) addEventListener(t, () => tell(true), {capture:true, passive:true});
 }

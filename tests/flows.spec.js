@@ -179,6 +179,13 @@ test('inside another page it says what is open, and follows that page\'s light o
   expect(await site.locator('html').evaluate(e => e.style.getPropertyValue('--sky-y')), 'the sky lines up').toBe('90px');
   await site.locator('h1').first().dispatchEvent('pointerdown'); await expect.poll(said).toMatchObject({touched:true});
 });
+test('inside another page the map is bigger, and shows you when that page knows where you are', async ({ page }) => {
+  await page.route('**/holder.html', r => r.fulfill({contentType:'text/html', body:'<!doctype html><body style="margin:0"><iframe src="/#mirage/ct" style="width:1250px;height:580px;border:0"></iframe>'})); await page.setViewportSize({width:1280, height:620}); await page.goto('/holder.html'); const site = page.frames()[1];
+  await expect.poll(() => site.evaluate(() => typeof pads === 'function' && (flat || loaded === st.map)).catch(() => false)).toBe(true); expect(await site.evaluate(() => { const p = pads(); return innerHeight - p.top - p.bottom; })).toBeGreaterThan(480);
+  const say = me => page.evaluate(me => frames[0].postMessage({me}, '*'), me), you = site.locator('.mk-me, .you'), here = () => you.evaluate(e => e.getBoundingClientRect().x); await expect(you).toHaveCount(0);
+  await say({map:'mirage', x:-900, y:-1000, z:null, yaw:30}); await expect(you).toBeVisible(); const was = await here(); await say({map:'mirage', x:0, y:-1000, z:null, yaw:null}); await expect.poll(here).toBeGreaterThan(was + 20);
+  for (const bad of [{map:'nuke', x:0, y:0}, {map:'mirage', x:'1', y:0}, {map:'toString', x:0, y:0}, null]) { await say({map:'mirage', x:0, y:-1000}); await expect(you).toHaveCount(1); await say(bad); await expect(you).toHaveCount(0); }
+});
 test('a map point that grows stays the size of its words', async ({ page }) => {
   await open(page, 'mirage/t/lineups/all'); expect(await page.locator('#labels .mk').evaluateAll(all => Math.max(...all.map(e => { e.classList.remove('mini'); e.classList.add('big'); return e.offsetWidth; })))).toBeLessThan(320);
 });
