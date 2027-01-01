@@ -13,7 +13,7 @@ const half = Array.from({ length: 31 }, (_, i) => { const y = -1 + i / 15, q = y
 const SHAPES = { smoke: star(.88, 16, 1), molotov: outline([...half, ...half.slice().reverse().map(([x, y]) => [-x, y])]), flash: star(1.18, 4, .5), he: star(1.08, 8, .72) };
 function badge(kinds) {
   const pairs = kinds.length === 4 ? [0, 2] : kinds.length > 1 ? [0] : [], most = Math.max(0, ...pairs.map(i => kinds[i][1])), t = document.createElement('template'); // the counts that stand between two shapes need room there
-  t.innerHTML = `<span class="mk-set mk-${kinds.length}${most > 9 ? ' mk-wide' : most > 1 ? ' mk-counted' : ''}">${kinds.map(([k, n]) => `<span class="mk-one" data-type="${k}"><svg viewBox="-1.5 -1.5 3 3" aria-hidden="true"><path d="${SHAPES[k]}"/></svg>${n > 1 ? `<b>${n}</b>` : ''}</span>`).join('')}</span>`;
+  t.innerHTML = `<span class="mk-set mk-${kinds.length}${most > 9 ? ' mk-wide' : most > 1 ? ' mk-counted' : ''}">${kinds.map(([k, n]) => `<span class="mk-one mk-${k}"><svg viewBox="-1.5 -1.5 3 3" aria-hidden="true"><path d="${SHAPES[k]}"/></svg>${n > 1 ? `<b>${n}</b>` : ''}</span>`).join('')}</span>`;
   return t.content.firstChild;
 }
 

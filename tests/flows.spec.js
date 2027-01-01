@@ -73,10 +73,10 @@ test('a small place shows a shape for each type of grenade, and a count when the
   await open(page); test.skip(await page.evaluate(() => flat), 'no 3D in this browser here'); await expect(page.locator('.mk-place.mini').first()).toBeAttached();
   const look = () => page.evaluate(() => { const at = Object.fromEntries(places().map(g => [g.key, g.ls])), out = {got:{}, want:{}};
     for (const e of document.querySelectorAll('.mk-place.mini')) { const ls = at[e.dataset.key]; if (!ls) continue; out.want[e.dataset.key] = Object.keys(TYPES).map(t => [t, ls.filter(l => l.type === t).length]).filter(k => k[1]).map(([t, n]) => t + (n > 1 ? n : '')).join(' ');
-      out.got[e.dataset.key] = [...e.querySelectorAll('.mk-one')].filter(k => k.querySelector('path').getBoundingClientRect().width > 4).map(k => k.dataset.type + k.textContent).join(' '); }
+      out.got[e.dataset.key] = [...e.querySelectorAll('.mk-one')].filter(k => k.querySelector('path').getBoundingClientRect().width > 4).map(k => k.className.replace("mk-one mk-", "") + k.textContent).join(' '); }
     return out; });
   const all = await look(); expect(Object.keys(all.got).length).toBeGreaterThan(5); expect(all.got).toEqual(all.want);
-  const inks = await page.evaluate(() => Object.keys(TYPES).map(t => getComputedStyle(document.querySelector(`.mk-one[data-type=${t}] path`)).fill)); expect(new Set(inks).size, 'each type has its own colour').toBe(4);
+  const inks = await page.evaluate(() => Object.keys(TYPES).map(t => getComputedStyle(document.querySelector(`.mk-${t} path`)).fill)); expect(new Set(inks).size, 'each type has its own colour').toBe(4);
   await press(page, '[data-type=smoke]'); await expect.poll(async () => { const {got, want} = await look(); return JSON.stringify(got) === JSON.stringify(want) && Object.values(got).every(v => /^smoke\d*$/.test(v)); }).toBe(true);
 });
 // where the shapes and counts of every small place really are
