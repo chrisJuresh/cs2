@@ -10,13 +10,15 @@ def drop(c,items,flying=False):
     """fly to each place and let one go there, fires last. Returns when they are all full, as a time"""
     from capture import noclip,place,arm,SLOT
     if not items: return 0
-    c('inferno_flame_lifetime 30; inferno_flame_lifetime_incendiary 30; r_drawviewmodel 0'); ready=0; todo=sorted(items,key=lambda s:s['kind']!='smoke')
+    c('inferno_flame_lifetime 30; inferno_flame_lifetime_incendiary 30; r_drawviewmodel 0; god 1; sv_regeneration_force_on 1'); ready=0; todo=sorted(items,key=lambda s:s['kind']!='smoke')
     if not flying: noclip(c,True)
     for k in range(3):
       with c.lock: mark=time.time()
       for s in todo:
         c(SLOT[s['kind']]); time.sleep(1.1)          # every time: after a throw the game goes back to the gun
-        x,y,z=s['at']; place(c,[x,y,z+(40 if s['kind']=='molotov' else 2)],89,0); time.sleep(.2); c('+attack2'); time.sleep(.4); c('-attack2'); let=time.time(); ready=max(ready,time.time()+FULL[s['kind']]); time.sleep(.9 if s is not todo[-1] else .25)
+        x,y,z=s['at']; place(c,[x,y,z+(40 if s['kind']=='molotov' else 2)],89,0); time.sleep(.2); c('+attack2'); time.sleep(.4); c('-attack2'); let=time.time(); ready=max(ready,time.time()+FULL[s['kind']]); time.sleep(.25)
+        if s['kind']!='smoke': place(c,[x,y,z+500],89,0)          # out of the fire: a few in a row kill
+        if s is not todo[-1]: time.sleep(.65)
       end=time.time()+2.6          # the server says where each one went off
       while True:
         got=[tuple(map(float,q)) for t,l in list(c.buf) if t>=mark for q in re.findall(r'threw (?:smokegrenade|molotov|incgrenade|inferno)\w* \[(-?\d+) (-?\d+) (-?\d+)\]',l)]; left=[s for s in todo if not any(math.dist(s['at'][:2],q[:2])<120 for q in got)]
