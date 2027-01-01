@@ -4,15 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="description" content="Counter-Strike 2 maps as 3D models, with the positions and grenade lineups pros use most.">
-<meta name="theme-color" content="#1b2430">
+<meta name="theme-color" content="#2b1c1a">
 <title>Opening Book: CS2 positions and lineups</title>
 <link rel="icon" href="assets/smokegrenade.svg">
 <link rel="preload" href="fonts/zalando-sans.woff2" as="font" type="font/woff2" crossorigin>
-<script>{ // the look you chose, and a picture of the model to show until the 3D is ready
-  let t = 'dark'; try { if (localStorage.getItem('theme') === 'light') t = 'light'; } catch {} document.documentElement.dataset.theme = t;
+<script>{ // CT is a sunrise and T a sunset, each dark or light as you chose, and a picture of the model to show until the 3D is ready
+  let t = 'dark'; try { if (localStorage.getItem('theme') === 'light') t = 'light'; } catch {} 
+  const h = location.hash.split('/'), own = h.length > 3 && /-(t|ct)-/.exec(h[h.length - 1]), s = own ? own[1] : h[1] === 'ct' ? 'ct' : 't', r = document.documentElement.dataset; r.theme = t; r.sun = s;
+  document.querySelector('meta[name=theme-color]').content = {ct:{dark:'#14243a', light:'#cbdaea'}, t:{dark:'#2b1c1a', light:'#ecd2b6'}}[s][t];
   try { if (localStorage.getItem('sight') === 'reticle') document.documentElement.dataset.sight = 'reticle'; } catch {}
   const m = /^#(dust2|inferno|nuke|ancient|anubis|cache|overpass|train|vertigo)\b/.exec(location.hash), l = document.createElement('link');
-  window.STILL = {map:m ? m[1] : 'mirage', src:`assets/still/${m ? m[1] : 'mirage'}-${t}.webp`}; l.rel = 'preload'; l.as = 'image'; l.fetchPriority = 'high'; l.href = STILL.src; document.head.append(l);
+  window.STILL = {map:m ? m[1] : 'mirage', src:`assets/still/${m ? m[1] : 'mirage'}-${s}-${t}.webp`}; l.rel = 'preload'; l.as = 'image'; l.fetchPriority = 'high'; l.href = STILL.src; document.head.append(l);
 }</script>
 <link rel="stylesheet" href="style.css">
 </head>

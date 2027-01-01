@@ -1,7 +1,7 @@
 // Serves the site exactly as it is in the repository: node serve.mjs [port]
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path';
 export const ROOT = path.resolve(import.meta.dirname, '..');
-const TYPES = {'.html':'text/html; charset=utf-8', '.js':'text/javascript', '.css':'text/css', '.svg':'image/svg+xml', '.webp':'image/webp', '.png':'image/png', '.woff2':'font/woff2', '.mp4':'video/mp4'};
+const TYPES = {'.html':'text/html; charset=utf-8', '.js':'text/javascript', '.css':'text/css', '.svg':'image/svg+xml', '.webp':'image/webp', '.png':'image/png', '.woff2':'font/woff2', '.mp4':'video/mp4', '.webmanifest':'application/manifest+json'};
 http.createServer((q, r) => {
   let f; try { f = path.join(ROOT, decodeURIComponent(new URL(q.url, 'http://x').pathname)); } catch { r.writeHead(400); return r.end(); }
   if (f !== ROOT && !f.startsWith(ROOT + path.sep)) { r.writeHead(403); return r.end(); }

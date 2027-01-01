@@ -1,15 +1,42 @@
 @font-face { font-family:"Zalando Sans"; src:url(fonts/zalando-sans.woff2) format("woff2"); font-weight:200 900; font-display:swap; }
 
-/* One place, two times of day. The air is cool and the light on the model is warm; everything else stays quiet, and colour only ever means a grenade type. */
+/* The side sets the light. CT is a cool sunrise from the east, T a warm sunset in the west, each dark or light. The 3D has the same four looks: THEMES in app.js.
+   These are registered so they can move: the page turns with the sun when you change side. */
+@property --bg { syntax:"<color>"; inherits:true; initial-value:#000; }
+@property --panel { syntax:"<color>"; inherits:true; initial-value:#000; }
+@property --lift { syntax:"<color>"; inherits:true; initial-value:#000; }
+@property --lift-2 { syntax:"<color>"; inherits:true; initial-value:#000; }
+@property --text { syntax:"<color>"; inherits:true; initial-value:#000; }
+@property --mute { syntax:"<color>"; inherits:true; initial-value:#000; }
+@property --rule { syntax:"<color>"; inherits:true; initial-value:#000; }
+@property --strong { syntax:"<color>"; inherits:true; initial-value:#000; }
+@property --on { syntax:"<color>"; inherits:true; initial-value:#000; }
+@property --chip { syntax:"<color>"; inherits:true; initial-value:#000; }
+@property --smoke { syntax:"<color>"; inherits:true; initial-value:#000; }
+@property --molotov { syntax:"<color>"; inherits:true; initial-value:#000; }
+@property --flash { syntax:"<color>"; inherits:true; initial-value:#000; }
+@property --he { syntax:"<color>"; inherits:true; initial-value:#000; }
+@property --glow { syntax:"<color>"; inherits:true; initial-value:#000; }
+@property --glow-2 { syntax:"<color>"; inherits:true; initial-value:#000; }
+@property --sun-x { syntax:"<percentage>"; inherits:true; initial-value:0%; }
 :root {
-  --bg:#1b2430; --panel:#222d3b; --lift:rgb(242 237 228 / .08); --lift-2:rgb(242 237 228 / .15); --text:#f2ede4; --mute:#a7b0ba; --rule:rgb(242 237 228 / .11); --strong:#f7f1e6; --on:#1b2430; --chip:rgb(20 27 37 / .82);
-  --smoke:#f2ede4; --molotov:#ea8a6c; --flash:#ecd27c; --he:#9acb9f;
+  --bg:#2b1c1a; --panel:#382623; --lift:rgb(255 226 200 / .085); --lift-2:rgb(255 222 192 / .17); --text:#fbeee2; --mute:#cdb0a3; --rule:rgb(255 226 200 / .13); --strong:#ffd9ae; --on:#2b1c1a; --chip:rgb(33 17 20 / .84);
+  --smoke:#fbeee2; --molotov:#ff8763; --flash:#f2d774; --he:#9fd0a0; --glow:rgb(255 128 54 / .26); --glow-2:rgb(178 62 92 / .16); --sun-x:4%;
   --font:"Zalando Sans","Segoe UI",system-ui,sans-serif; --slab:clamp(392px, 28vw, 520px); --gut:28px; --ease:cubic-bezier(.22,.8,.24,1);
+  --turn:0ms; --sweep:cubic-bezier(.65,0,.35,1); transition:--bg var(--turn) var(--sweep), --panel var(--turn) var(--sweep), --lift var(--turn) var(--sweep), --lift-2 var(--turn) var(--sweep), --text var(--turn) var(--sweep), --mute var(--turn) var(--sweep), --rule var(--turn) var(--sweep), --strong var(--turn) var(--sweep), --on var(--turn) var(--sweep), --chip var(--turn) var(--sweep), --smoke var(--turn) var(--sweep), --molotov var(--turn) var(--sweep), --flash var(--turn) var(--sweep), --he var(--turn) var(--sweep), --glow var(--turn) var(--sweep), --glow-2 var(--turn) var(--sweep), --sun-x var(--turn) var(--sweep);
   color-scheme:dark;
 }
+:root[data-sun=ct] {
+  --bg:#14243a; --panel:#1e2f4a; --lift:rgb(214 230 255 / .08); --lift-2:rgb(214 230 255 / .16); --text:#eaf1fb; --mute:#b4c5dd; --rule:rgb(214 230 255 / .12); --strong:#fbe6df; --on:#14243a; --chip:rgb(13 24 43 / .84);
+  --smoke:#eaf1fb; --molotov:#f08d70; --flash:#ecd584; --he:#93cfa6; --glow:rgb(255 176 160 / .2); --glow-2:rgb(104 150 232 / .16); --sun-x:96%;
+}
 :root[data-theme=light] {
-  --bg:#d3d6d6; --panel:#e3e5e4; --lift:rgb(23 25 26 / .07); --lift-2:rgb(23 25 26 / .14); --text:#17191a; --mute:#494e51; --rule:rgb(23 25 26 / .13); --strong:#17191a; --on:#eef0ef; --chip:rgb(240 241 240 / .9);
-  --smoke:#17191a; --molotov:#9c371e; --flash:#64510a; --he:#2b5c3c; color-scheme:light;
+  --bg:#ecd2b6; --panel:#f7e6d2; --lift:rgb(94 38 16 / .08); --lift-2:rgb(94 38 16 / .16); --text:#2e160d; --mute:#68432f; --rule:rgb(94 38 16 / .17); --strong:#4b1e0e; --on:#fdf0e0; --chip:rgb(255 244 230 / .9);
+  --smoke:#2e160d; --molotov:#a12d10; --flash:#664a00; --he:#2a5834; --glow:rgb(255 150 60 / .5); --glow-2:rgb(222 112 110 / .2); color-scheme:light;
+}
+:root[data-sun=ct][data-theme=light] {
+  --bg:#cbdaea; --panel:#e0eaf4; --lift:rgb(16 44 84 / .075); --lift-2:rgb(16 44 84 / .15); --text:#10223b; --mute:#3f546f; --rule:rgb(16 44 84 / .15); --strong:#15325a; --on:#f2f7fd; --chip:rgb(242 247 253 / .9);
+  --smoke:#10223b; --molotov:#9c371e; --flash:#5f4c08; --he:#235a3c; --glow:rgb(255 214 196 / .75); --glow-2:rgb(255 255 255 / .3);
 }
 * { box-sizing:border-box; }
 [hidden] { display:none !important; }
@@ -89,9 +116,10 @@ h1:focus, h2:focus, main:focus { outline:none; }
 .shot { position:relative; display:block; overflow:hidden; border-radius:7px; background:var(--lift); } .shot img, .shot video { aspect-ratio:16/9; object-fit:cover; filter:saturate(.82) contrast(1.04); }
 .txt { display:grid; gap:1px; min-width:0; } .txt b { font-weight:500; font-size:15px; line-height:1.35; } .txt b .ic { width:12px; height:14px; margin-right:7px; vertical-align:-1.5px; } .ic.smoke { color:var(--smoke); } .ic.molotov { color:var(--molotov); } .ic.flash { color:var(--flash); } .ic.he { color:var(--he); }
 .txt span { font-size:14px; line-height:1.4; color:var(--mute); }
-.more, .back { min-height:40px; color:var(--mute); font-size:14.5px; transition:color .2s; } .more:hover, .back:hover, .foot button:hover { color:var(--text); }
+.more, .back { min-height:40px; color:var(--mute); font-size:14.5px; transition:color .2s; } .more:hover, .back:hover, .foot :is(button, a):hover { color:var(--text); }
 .none { margin:18px 0 14px; color:var(--mute); }
 
+.by { justify-content:start; margin-top:14px; } .by button { padding:0 13px; }
 .heads { display:flex; justify-content:end; gap:14px; font-size:13px; color:var(--mute); margin-bottom:4px; } .heads span:last-child { width:40px; text-align:right; }
 .rank { width:calc(100% + 20px); margin:0 -10px; display:grid; grid-template-columns:24px minmax(0,1fr) 44px 40px; gap:2px 14px; align-items:baseline; padding:12px 10px; border-radius:11px; transition:background .2s; } .rank:hover, .rank:focus-visible { background:var(--lift); }
 .rank .n { font-size:15px; color:var(--mute); } .rank b { font-weight:500; } .rank .v { text-align:right; } .role { grid-column:2/-1; font-size:14px; line-height:1.4; color:var(--mute); text-wrap:pretty; }
@@ -108,7 +136,7 @@ h1:focus, h2:focus, main:focus { outline:none; }
 .game { display:flex; flex-wrap:wrap; gap:8px; margin-top:14px; } .game .btn { flex:1 1 auto; } .game code { flex:1 1 100%; padding:4px 0 0; color:var(--mute); font:12.5px/1.6 Consolas,"Cascadia Mono",monospace; overflow-wrap:anywhere; user-select:all; } .game p, .fine { flex:1 1 100%; font-size:14px; color:var(--mute); text-wrap:pretty; }
 .fine { margin-top:14px; } .note { margin-top:14px; font-weight:600; } .why { margin-top:22px; text-wrap:pretty; }
 .facts { margin-top:22px; } .facts div { display:flex; justify-content:space-between; gap:16px; padding:9px 0; border-top:1px solid var(--rule); } .facts dt { color:var(--mute); } .facts dd { text-align:right; } .facts small { font-size:13px; color:var(--mute); }
-.foot { position:sticky; bottom:0; display:flex; justify-content:space-between; gap:16px; margin:auto 0 -24px; padding:34px 0 12px; background:linear-gradient(transparent, var(--bg) 34px); pointer-events:none; } .foot button { pointer-events:auto; } .foot button { min-height:40px; font-size:14px; color:var(--mute); }
+.foot { position:sticky; bottom:0; display:flex; flex-wrap:wrap; justify-content:space-between; gap:0 14px; white-space:nowrap; margin:auto 0 -24px; padding:34px 0 12px; background:linear-gradient(transparent, var(--bg) 34px); pointer-events:none; } .foot :is(button, a) { pointer-events:auto; } .foot :is(button, a) { min-height:40px; font-size:14px; color:var(--mute); } .foot a { display:flex; align-items:center; text-decoration:none; }
 
 /* ---- dialogs ---- */
 dialog { border:0; padding:0; color:var(--text); background:var(--panel); border-radius:16px; max-width:none; max-height:none; } dialog::backdrop { background:rgb(10 14 20 / .74); }
@@ -123,7 +151,7 @@ dialog .seg { display:flex; gap:2px; } dialog .seg button { min-height:44px; pad
 .toast { position:fixed; z-index:30; left:50%; bottom:32px; padding:12px 18px; border-radius:10px; background:var(--strong); color:var(--on); opacity:0; transform:translate(-50%,12px); transition:.25s var(--ease); pointer-events:none; } .toast.on { opacity:1; transform:translate(-50%,0); }
 
 /* flat radar, when there is no WebGL */
-#flat { position:absolute; } #flat svg { width:100%; height:100%; } .arc { fill:none; stroke:var(--text); stroke-width:1.8; opacity:.7; } .hit { fill:none; stroke:transparent; stroke-width:16; } .nade, .pin { cursor:pointer; } .nade circle { fill:var(--smoke); fill-opacity:.85; } .nade.molotov circle { fill:var(--molotov); } .nade.flash circle { fill:var(--flash); } .nade.he circle { fill:var(--he); } .nade.hot .arc { stroke-width:4; opacity:1; }
+#flat { position:absolute; } #flat svg { width:100%; height:100%; } #flat image { filter:sepia(.42) saturate(1.15) brightness(1.06); } :root[data-sun=ct] #flat image { filter:none; } .arc { fill:none; stroke:var(--text); stroke-width:1.8; opacity:.7; } .hit { fill:none; stroke:transparent; stroke-width:16; } .nade, .pin { cursor:pointer; } .nade circle { fill:var(--smoke); fill-opacity:.85; } .nade.molotov circle { fill:var(--molotov); } .nade.flash circle { fill:var(--flash); } .nade.he circle { fill:var(--he); } .nade.hot .arc { stroke-width:4; opacity:1; }
 .pin circle { fill:var(--bg); } .pin text { fill:var(--text); font:500 16px var(--font); text-anchor:middle; dominant-baseline:central; } .pin.on circle { fill:var(--strong); } .pin.on text { fill:var(--on); } .pin.away { opacity:.4; } .pin:focus { outline:none; } .pin:focus-visible circle { stroke:var(--strong); stroke-width:3; }
 
 @keyframes turn { from { opacity:0; transform:translateY(6px); } } .page { animation:turn .4s var(--ease); }
@@ -145,11 +173,15 @@ dialog .seg { display:flex; gap:2px; } dialog .seg button { min-height:44px; pad
 .stage::before { content:""; position:absolute; inset:0;  z-index:1; pointer-events:none; background:linear-gradient(var(--bg) 6px, transparent 104px), linear-gradient(transparent calc(100% - 150px), var(--bg) calc(100% - 58px)), linear-gradient(270deg, var(--bg) var(--slab), transparent calc(var(--slab) + 150px)); }
 .mk.dim { opacity:.62; } .mk.mini { background:var(--text); box-shadow:0 0 0 3px var(--chip); }
 .mk-position { min-width:28px; min-height:28px; padding:0; justify-content:center; border-radius:50%; background:var(--bg); --wedge:var(--strong); } .mk-position .mk-n { color:inherit; }
+/* the sun's own corner of the sky: it slides across with the sun in the 3D */
+.stage::after { content:""; position:absolute; inset:0; z-index:1; pointer-events:none; background:radial-gradient(62vmax 46vmax at var(--sun-x) -6%, var(--glow), transparent), radial-gradient(110vmax 60vmax at var(--sun-x) -10%, var(--glow-2), transparent); }
 #labels, #flat { z-index:2; } .tools, .wait { z-index:3; }
 .mk.mini { width:8px; height:8px; box-shadow:0 0 0 2px var(--chip); }
 @media (max-width:899px) { .stage::before { background:linear-gradient(transparent calc(100% - 90px), var(--bg)); } }
 .mk.mini:hover, .mk.mini:focus-visible { background:var(--strong); z-index:6; }
 .mk.mini:is(:hover, :focus-visible) > .mk-label { display:block; position:absolute; left:50%; bottom:calc(100% + 9px); transform:translateX(-50%); padding:7px 9px; border-radius:7px; background:var(--strong); color:var(--on); }
+/* a place with one type of grenade shows its icon, not a dot */
+.mk.mini.typed { width:20px; height:20px; background:var(--chip); box-shadow:none; } .mk-type { position:absolute; inset:0; margin:auto; width:13px; height:14px; } .mk.mini.typed:is(:hover, :focus-visible) { background:var(--strong); } .mk.mini.typed:is(:hover, :focus-visible) > .mk-type { color:var(--on); }
 .mk-position.mini { min-width:0; min-height:0; background:var(--text); }
 @media (hover:none) { .find kbd { display:none; } }
 .wipe { position:absolute; right:0; top:0; width:44px; height:44px; color:var(--mute); } .wipe:hover { color:var(--text); } .wipe::before, .wipe::after { content:""; position:absolute; left:15px; top:21px; width:14px; height:1.5px; background:currentColor; transform:rotate(45deg); } .wipe::after { transform:rotate(-45deg); }
