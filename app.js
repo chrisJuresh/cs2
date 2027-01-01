@@ -356,9 +356,8 @@ function setLook(side, m = mode()) {
   if (root.dataset.sun === side && mode() === m) return;
   const ms = root.dataset.sun === side ? 500 : 1400; root.style.setProperty('--turn', ms + 'ms'); root.dataset.sun = side; root.dataset.theme = m; $('meta[name=theme-color]').content = look().ground;
   if (scene && !flat) scene.setTheme(look(), ms);
-  const e = $('#still'); if (e.classList.contains('on')) e.firstElementChild.style.backgroundImage = `url(${stillOf(st.map)})`;
+  if ($('#still').classList.contains('on')) sketch(st.map, st.cam === 'top');
 }
-const stillOf = id => `assets/still/${id}-${root.dataset.sun}-${mode()}.webp`;
 const still = matchMedia('(prefers-reduced-motion: reduce)'), narrow = matchMedia('(max-width: 899px)'), touch = matchMedia('(hover: none)');
 const eyeOf = l => { const s = l.stand; return {eye:[s[0], s[1], s[2] + (l.crouch ? 46 : 64)], pitch:l.pitch, yaw:l.yaw}; };
 // the place you are looking at in the list: under the pointer or the keyboard, or on a phone the one you have scrolled to
@@ -392,19 +391,21 @@ function pads() {
   if (narrow.matches) return {left:8, right:8, top:30, bottom:$('#tools').offsetHeight + (st.id ? 22 : 12)};
   return {left:28, right:slab.getBoundingClientRect().width + 24, top:78, bottom:128};
 }
-// a picture of the model stands in while the model itself is on its way; on a quick switch it never shows
+// a line drawing of the map stands in while the model itself is on its way, exactly where the model will be; on a quick switch it never shows
 function showStill(id) {
-  const e = $('#still'), pic = e.firstElementChild; clearTimeout(showStill.t); if (!id) return e.classList.remove('on');
-  showStill.t = setTimeout(() => { pic.style.backgroundImage = `url(${stillOf(id)})`; e.classList.add('on'); }, e.classList.contains('on') ? 0 : 450);
+  const e = $('#still'), p = pads(); clearTimeout(showStill.t); e.style.setProperty('--free', `${p.top}px ${p.right}px ${p.bottom}px ${p.left}px`); if (!id) { e.classList.toggle('quick', !drawn()); return e.classList.remove('on'); }
+  showStill.t = setTimeout(() => { sketch(id, st.cam === 'top'); e.classList.add('on'); }, e.classList.contains('on') ? 0 : 450);
 }
+// the model lights up inside its drawing, unless the view goes straight on to a throw
+const drawn = () => !st.id && ['on', 'in'].every(c => $('#still').classList.contains(c));
 async function drawMap() {
   if (flat && scene && loaded !== st.map) { flat = false; drawFlat(); drawTools(); } // one map failed to load: try again on the next
   if (flat || !scene) { if (!st.level) { st.level = autoFloor(); drawTools(); } return drawFlat(); }
   const id = st.map;
   if (loaded !== id) {
     loaded = id; $('#wait').textContent = `Setting up ${MAPS[id].name}`; showStill(id);
-    scene.setMarkers([]); scene.setThrows([]);
-    try { await scene.loadMap(id, {ov:M().ov, name:MAPS[id].name, ground:look().ground}); }
+    scene.setMarkers([]); scene.setThrows([]); scene.setPads(pads()); scene.setView(st.cam);
+    try { await scene.loadMap(id, {ov:M().ov, name:MAPS[id].name, ground:look().ground, drawn}); }
     catch (e) { console.error(e); if (loaded === id) { flat = true; $('#wait').textContent = ''; showStill(null); drawTools(); drawMap(); } return; }
     if (loaded !== id) return; $('#wait').textContent = ''; showStill(null);
   }
@@ -614,7 +615,7 @@ function hold(i, follow) {
   if (holding && !narrow.matches) slab.querySelector(`[data-hold="${i}"]`)?.parentNode.scrollIntoView({block:'nearest', behavior:still.matches ? 'auto' : 'smooth'});
   if (!follow && holding && narrow.matches) scrollTo({top:0, behavior:still.matches ? 'auto' : 'smooth'});
 }
-const refit = () => { if (flat) return drawFlat(); scene?.resize(); scene?.setPads(pads()); };
+const refit = () => { if (flat) return drawFlat(); scene?.resize(); scene?.setPads(pads()); if ($('#still').classList.contains('on')) showStill(st.map); };
 addEventListener('resize', refit); narrow.addEventListener('change', refit); // Safari says the page became narrow or wide only after the resize
 
 /* ---- start ---- */

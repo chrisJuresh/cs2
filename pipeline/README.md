@@ -69,6 +69,6 @@ The lineup pictures and clips (about 600 MB) are too big for Vercel's upload lim
 
 - `maquette/` cuts the roofs off each map and packs it as a small model in `models/<map>.js`. What was cut off goes into `models/<map>-light.js`: it is never drawn, but it casts shade and says which spots are indoors. Its README has the steps and the known flaws.
 - `scene/` is the 3D engine. `npm install`, then `node build.mjs` writes `scene.js` at the root.
-- `scene/stills.mjs` takes the pictures in `assets/still` that show while a model loads. Run it four times, `ct dark`, `ct light`, `t dark` and `t light`, after a model or the lighting changes. With `SOFT=1` it works without a graphics card, a few minutes slower. It needs puppeteer-core and Chrome; point `PUPPETEER` at the `package.json` of a folder that has it.
+- `scene/drawings.mjs` makes the line drawings in `assets/lines` that show while a model loads, from the side and from above. Run it again, for all maps or only those you name, after the shape of a model or the opening view changes; the light does not matter. With `SOFT=1` it works without a graphics card, a few minutes slower. It needs puppeteer-core and Chrome; point `PUPPETEER` at the `package.json` of a folder that has it.
 
 Marker heights come from the data, not the model: on Nuke some throws stand on roofs the model leaves out.
