@@ -12,6 +12,7 @@ if K.OPEN:                                                                      
     A=json.load(open('data/capture/paths.json')); P={f'{i}@{k}':A[f'{m}|{i}'+(f'@{k}' if k else '')] for i in os.environ['OPEN'].split(',') for k in range(6) if f'{m}|{i}'+(f'@{k}' if k else '') in A}; tag=f'pos_{m}_open_retake'
 if os.environ.get('EXTRA'):                                                      # the spots that only matter on another buy, numbered from 100: three real examples each, the first that shows the enemy wins
     A=json.load(open('data/capture/paths.json')); P={f'{i}@{k}':A[f'{m}|{i}'+(f'@{k}' if k else '')] for i in {q.split('|')[1].split('@')[0] for q in A if q.startswith(m+'|')} if int(i.split('-')[2])>=100 for k in [k for k in range(20) if f'{m}|{i}'+(f'@{k}' if k else '') in A][:3]}; tag=f'pos_{m}_extra_retake'
+LATE=float(os.environ.get('LATE',0)); tag+=os.environ.get('SUFFIX','')                     # the enemy was still behind a crest or corner at first contact: take the picture this many seconds later
 CAM=json.load(open(f'data/capture/{m}_standcams.json')); CAM.update({k+'@0':v for k,v in CAM.items() if '@' not in k}); c=cs2.attach(); log=[]; side=None; rec=None
 def track(a):
     a=np.array(a,float); a[:,4]=np.degrees(np.unwrap(np.radians(a[:,4]))); t=np.arange(len(a))/8
@@ -38,7 +39,7 @@ for key in sorted(P):
     A,ta=track(v['me']); B,tb=track(v['foe']); K.noclip(c,True); p=A(0); q=B(0); cuts=[]; far=(0,0,3000)
     c('r_drawviewmodel 1; slot1',put(F,*far)); K.place(c,p[:3],p[3],p[4]); cuts.append(time.time()); c(put(E,*q[:3])); time.sleep(.6); t0=time.time(); con=v['contact']/8
     while (t:=time.time()-t0)<ta: p=A(t); q=B(t); c(f'setpos {p[0]:.2f} {p[1]:.2f} {p[2]:.2f}; setang {p[3]:.2f} {p[4]:.2f} 0; '+put(E,*q[:3])); time.sleep(.0045)
-    e1=dict(id=key,start=t0,contact=t0+con,end=time.time(),cuts=cuts); p=A(con); q=B(con); c(f'setpos {p[0]:.2f} {p[1]:.2f} {p[2]:.2f}; setang {p[3]:.2f} {p[4]:.2f} 0'); c(put(E,*q[:3])); time.sleep(.8); e1['still']=time.time(); time.sleep(.3); c(put(E,*far)); time.sleep(.3); e1['empty']=time.time(); time.sleep(.25)      # the same view without the enemy, to tell whether they can be seen
+    e1=dict(id=key,start=t0,contact=t0+con,end=time.time(),cuts=cuts,late=LATE); con=min(con+LATE,ta); p=A(con); q=B(con); c(f'setpos {p[0]:.2f} {p[1]:.2f} {p[2]:.2f}; setang {p[3]:.2f} {p[4]:.2f} 0'); c(put(E,*q[:3])); time.sleep(.8); e1['still']=time.time(); time.sleep(.3); c(put(E,*far)); time.sleep(.3); e1['empty']=time.time(); time.sleep(.25)      # the same view without the enemy, to tell whether they can be seen
     if key in CAM:
         g=CAM[key]; c(f'bot_stop 0; bot_mimic 1; bot_mimic_yaw_offset {(p[4]-g[4])%360:.1f}')      # the stand-in copies the camera's angles, turned to face the way the pro looked
         c('r_drawviewmodel 0',put(F,p[0],p[1],p[2]),f'setpos {g[0]} {g[1]} {g[2]-64:.1f}; setang {g[3]} {g[4]} 0'); cuts.append(time.time()); time.sleep(1.1); c(put(F,p[0],p[1],p[2])); time.sleep(.3); e1['stand']=time.time(); time.sleep(.3); c('bot_mimic 0; bot_stop 1')

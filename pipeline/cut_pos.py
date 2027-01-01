@@ -15,7 +15,7 @@ def where(me,foe,W=1280,H=720):
     if z<10: return None
     k=W/2/math.tan(math.radians(106.26/2)); return W/2+d@R/z*k, H/2-d@U/z*k, max(16,48*k/z)
 def one(e):
-    base,_,alt=e['id'].partition('@'); v=P[f"{m}|{base}"+(f'@{alt}' if alt not in('','0') else '')]; c=v['contact']; w=where(v['me'][c],v['foe'][min(c,len(v['foe'])-1)]); I=frame(e['still'])
+    base,_,alt=e['id'].partition('@'); v=P[f"{m}|{base}"+(f'@{alt}' if alt not in('','0') else '')]; c=min(v['contact']+round(e.get('late',0)*8),len(v['me'])-1); w=where(v['me'][c],v['foe'][min(c,len(v['foe'])-1)]); I=frame(e['still'])
     if w and 0<w[0]<1280 and 0<w[1]<720:
         big=I.resize((2560,1440)); x,y,r=[q*2 for q in w]; ImageDraw.Draw(big).ellipse((x-r,y-r,x+r,y+r),outline=(255,84,72),width=5); I=big.resize((1280,720),Image.LANCZOS)
     seen=None
