@@ -1,7 +1,9 @@
 // The studio: key light with its shadow map, the ground with the printed name, and the frame pipeline.
-import { Color, DataTexture, DepthTexture, Group, HalfFloatType, LinearFilter, Matrix4, Mesh, NearestFilter, NoBlending, OrthographicCamera, PlaneGeometry, RedFormat, Scene, ShaderMaterial, UnsignedByteType, UnsignedIntType, Vector2, Vector3, Vector4, WebGLRenderTarget, WebGLRenderer, CustomBlending, AddEquation, ConstantAlphaFactor, OneMinusConstantAlphaFactor } from 'three';
+// fast: for tablets and phones. The light is looked up (light.js) and everything is drawn straight to the page, without the large in-between pictures.
+import { Color, DataTexture, DepthTexture, Group, HalfFloatType, LinearFilter, Matrix4, Mesh, NearestFilter, NoBlending, OrthographicCamera, PlaneGeometry, RedFormat, Scene, ShaderMaterial, UnsignedByteType, UnsignedIntType, Vector2, Vector3, Vector4, WebGLRenderTarget, WebGLRenderer, CustomBlending, AddEquation, ConstantAlphaFactor, OneMinusConstantAlphaFactor, FramebufferTexture, RGBFormat } from 'three';
 import * as X from './shaders.js';
 import { PM } from './throws.js';
+import { Light } from './light.js';
 import { RAD, lerp } from './util.js';
 
 const U = value => ({ value }), halton = (i, b) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b); } return r; };
@@ -9,8 +11,9 @@ export const FRAMES = 20;
 export const DARK = { ground: '#101112', line: '#f1efeb', shadow: '#000000', shadowOpacity: .6, exposure: 1, key: '#fff0dc', fill: '#b9bfc9' };
 
 export class Studio {
-  constructor(canvas) {
-    const R = this.R = new WebGLRenderer({ canvas, alpha: true, antialias: false, depth: false, stencil: false, premultipliedAlpha: true, powerPreference: 'high-performance' });
+  constructor(canvas, fast = false) {
+    this.fast = fast; this.frames = fast ? 8 : FRAMES; // an opaque page layer costs the tablet less than one it has to blend
+    const R = this.R = fast ? new WebGLRenderer({ canvas, context: canvas.getContext('webgl2', { alpha: false, antialias: true, depth: true, stencil: false, powerPreference: 'high-performance' }) }) : new WebGLRenderer({ canvas, alpha: true, antialias: false, depth: false, stencil: false, premultipliedAlpha: true, powerPreference: 'high-performance' });
     R.autoClear = false; R.setPixelRatio(1); R.info.autoReset = true;
     const coarse = matchMedia('(pointer: coarse)').matches; this.shadowN = coarse ? 2048 : 4096;
     this.sun = new Vector3();
@@ -26,7 +29,7 @@ export class Studio {
     this.quad = new Mesh(new PlaneGeometry(2, 2)); this.quad.frustumCulled = false; this.qs = new Scene(); this.qs.add(this.quad); this.qcam = new OrthographicCamera(-1, 1, 1, -1, 0, 1); this.mats = new Map();
     this.groundMat = new ShaderMaterial({ vertexShader: X.GROUND_VS, fragmentShader: X.GROUND_FS, defines: { ...this.defines }, ...PM, depthWrite: false, uniforms: { ...this.light, tContact: U(null), tContact2: U(null), uLower: U(0), uContact: U(new Vector4(0, 0, 1, 1)), uShadowCol: U(new Color(0)), uPoolCol: U(new Color(1, 1, 1)), uFarCol: U(new Color(1, 1, 1)), uFloor: U(new Vector4(.5, .15, 40, 0)) } });
     this.ground = new Mesh(new PlaneGeometry(400, 400), this.groundMat); this.ground.rotation.x = -Math.PI / 2; this.ground.renderOrder = 0; this.ground.frustumCulled = false; this.scene.add(this.ground);
-    this.n = 0; this.scale = 1; this.slow = 0; this.shadowDirty = true; this.w = this.h = 0; this.renderer = R; this.aniso = Math.min(8, R.capabilities.getMaxAnisotropy()); this.retheme({})(1);
+    this.n = 0; this.scale = 1; this.slow = 0; this.shadowDirty = true; this.w = this.h = 0; this.renderer = R; this.stored = fast ? new Light(this) : null; if (fast) this.groundFast(); this.aniso = Math.min(fast ? 4 : 8, R.capabilities.getMaxAnisotropy()); this.retheme({})(1);
   }
   makeShadow() {
     if (this.sh) { this.sh.depthTexture.dispose(); this.sh.dispose(); } const n = this.shadowN;
@@ -37,6 +40,7 @@ export class Studio {
   size(W, H) {
     const cap = 5.2e6; let d = Math.min(window.devicePixelRatio || 1, 2); d = Math.min(d, Math.sqrt(cap / (W * H))); const w = Math.max(2, Math.round(W * d)), h = Math.max(2, Math.round(H * d));
     this.dpr = d; if (w === this.w && h === this.h) return false; this.w = w; this.h = h; this.R.setSize(w, h, false);
+    if (this.fast) { this.acc && this.acc.dispose(); this.grab && this.grab.dispose(); this.acc = this.grab = null; this.zoomed = 0; return true; }
     this.rt && this.rt.dispose(); this.acc && this.acc.dispose();
     const o = { type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter, generateMipmaps: false };
     this.rt = new WebGLRenderTarget(w, h, { ...o, samples: w * h > 3.4e6 ? 2 : 4 }); this.acc = new WebGLRenderTarget(w, h, { ...o, depthBuffer: false }); return true;
@@ -63,14 +67,15 @@ export class Studio {
   // In first person the walls lose their dark graphite, so rooms read as rooms.
   inside(k) { this.u.low.value = this.low0 + (1 - this.low0) * k; this.u.walls.value.copy(this.wall0).lerp(this.u.caps.value, k * .75); this.light.uHaze.value = k * this.u.disc.value; }
   // k: 0..1, the light coming up. The key starts low and raking, then climbs to its place.
-  setLight(k) { this.lit = k; this.light.uSunCol.value.copy(this.keyCol).multiplyScalar(k * k); this.light.uSkyCol.value.copy(this.fillCol).multiplyScalar(k); this.light.uGlow.value.copy(this.glow).multiplyScalar(k); this.u.room.value.copy(this.room).multiplyScalar(k); this.light.uLamp.value.setScalar((this.lamp ?? 0) * k); this.groundMat.uniforms.uFloor.value.w = k; }
+  setLight(k) { this.lit = k; this.light.uSunCol.value.copy(this.keyCol).multiplyScalar(k * k); this.light.uSkyCol.value.copy(this.fillCol).multiplyScalar(k); this.light.uGlow.value.copy(this.glow).multiplyScalar(k); this.u.room.value.copy(this.room).multiplyScalar(k); this.light.uLamp.value.setScalar((this.lamp ?? 0) * k); this.groundMat.uniforms.uFloor.value.w = k; if (this.fast) this.stored.u.uLit.value = k; }
   setSun(k) { this.climb = k; const az = (this.az - 14 * (1 - k)) * RAD, el = this.el * (.4 + .6 * k) * RAD; this.sun.set(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)).normalize(); const t = Math.min(1, Math.max(0, .5 + Math.sin(az) * .65)); this.light.uTurn.value.x = t; this.light.uTurn.value.y = 1 - t; if (this.aimed) this.aim(this.aimed); }
-  aim(M) { this.aimed = M; // fit the shadow camera to a model, with headroom for smoke
-    const s = this.sun, v = this.lcam, r = new Vector3(0, 1, 0).cross(s).normalize(), u = s.clone().cross(r), m = new Matrix4().makeBasis(r, u, s), H = Math.max(M.half.y, M.top || 0) + 2.2; let w = 0, h = 0, z = 0;
+  // L: whose light it is, the one on show or one that is being stored
+  aim(M, s = this.sun, L = this.light) { this.aimed = M; if (this.fast && L === this.light) return; // fit the shadow camera to a model, with headroom for smoke
+    const v = this.lcam, r = new Vector3(0, 1, 0).cross(s).normalize(), u = s.clone().cross(r), m = new Matrix4().makeBasis(r, u, s), H = Math.max(M.half.y, M.top || 0) + 2.2; let w = 0, h = 0, z = 0;
     for (const x of [-1, 1]) for (const y of [0, 1]) for (const k of [-1, 1]) { const p = new Vector3(x * (M.half.x + 1), y * H, k * (M.half.z + 1)); w = Math.max(w, Math.abs(p.dot(r))); h = Math.max(h, Math.abs(p.dot(u))); z = Math.max(z, Math.abs(p.dot(s))); }
     const e = Math.max(w, h) + .5; z += 14; let near = z; for (const o of M.real || []) for (const x of ['min', 'max']) for (const y of ['min', 'max']) for (const q of ['min', 'max']) near = Math.max(near, o.box[x].x * s.x + o.box[y].y * s.y + o.box[q].z * s.z + 1);
     Object.assign(v, { left: -e, right: e, top: e, bottom: -e, near: 0, far: near + z }); v.matrix.copy(m).setPosition(s.clone().multiplyScalar(near)); v.matrixWorldNeedsUpdate = true; v.updateMatrixWorld(true); v.updateProjectionMatrix();
-    this.light.uShadowP.value.set(e * 2, near + z, .19, 1 / this.shadowN); this.light.uShadowV.value.copy(v.matrixWorldInverse); this.light.uShadowM.value.multiplyMatrices(v.projectionMatrix, v.matrixWorldInverse); this.shadowDirty = true;
+    L.uShadowP.value.set(e * 2, near + z, .19, 1 / this.shadowN); L.uShadowV.value.copy(v.matrixWorldInverse); L.uShadowM.value.multiplyMatrices(v.projectionMatrix, v.matrixWorldInverse); this.shadowDirty = true;
   }
   pass(fs, vals, target, blend) {
     let m = this.mats.get(fs); if (!m) { const u = {}; for (const k in vals) u[k] = U(Array.isArray(vals[k]) ? new Vector2() : vals[k]); m = new ShaderMaterial({ vertexShader: X.FULL_VS, fragmentShader: fs, uniforms: u, depthTest: false, depthWrite: false, blending: NoBlending }); this.mats.set(fs, m); }
@@ -80,8 +85,22 @@ export class Studio {
   }
   shadow() { const R = this.R, n = this.shadowN; R.setClearColor(0xffffff, 1); for (const real of [0, 1]) { this.reals.visible = !!real; this.sh.viewport.set(real * n, 0, n, n); this.sh.scissor.copy(this.sh.viewport); R.setRenderTarget(this.sh); R.clear(); R.render(this.casters, this.lcam); } this.shadowDirty = false; }
   draw(target, cam) { const R = this.R; this.u.vp.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); R.setRenderTarget(target); R.setClearColor(0, 0); R.clear(); R.render(this.scene, cam); }
+  groundFast() { const g = this.groundMat, u = this.stored.u, old = g.uniforms; g.dispose(); this.groundMat = this.ground.material = new ShaderMaterial({ vertexShader: X.GROUND_VS, fragmentShader: X.finish(X.FLOOR_FS, false), ...PM, depthWrite: false, uniforms: { ...old, tGA: u.tGA, tGB: u.tGB, uLK: u.uLK, uFloorAt2: u.uFloorAt2 } }); }
+  // One frame, straight to the page. At rest eight of them, each a fraction of a pixel aside, are averaged, so edges end up as smooth as on a computer.
+  frameFast(rig, still) {
+    const R = this.R, k = still ? 1 : this.scale, w = Math.round(this.w * k), h = Math.round(this.h * k), i = still ? ++this.n : this.n = 0;
+    rig.jx = i > 1 ? (halton(i, 2) - .5) / this.dpr : 0; rig.jy = i > 1 ? (halton(i, 3) - .5) / this.dpr : 0; rig.update(); this.u.px.value = rig.px; this.u.view.value.set(w, h); this.light.uFrame.value = i % 64;
+    // a slow tablet draws a smaller picture in the corner while things move, and the page stretches it, which costs nothing
+    if (this.zoomed !== k) { this.zoomed = k; R.domElement.style.transformOrigin = '0 0'; R.domElement.style.transform = k < 1 ? `scale(${this.w / w},${this.h / h})` : ''; }
+    R.setRenderTarget(null); R.setViewport(0, 0, w, h); if (k < 1) R.setViewport(0, this.h - h, w, h);
+    this.u.vp.value.multiplyMatrices(rig.cam.projectionMatrix, rig.cam.matrixWorldInverse); R.setClearColor(this.light.uGround.value, 1); R.clear(); R.render(this.scene, rig.cam);
+    if (!still || this.plain) return;
+    if (!this.acc) { this.acc = new WebGLRenderTarget(this.w, this.h, { type: HalfFloatType, minFilter: NearestFilter, magFilter: NearestFilter, depthBuffer: false, generateMipmaps: false }); this.grab = new FramebufferTexture(this.w, this.h); this.grab.format = RGBFormat; this.grab.internalFormat = 'RGB8'; this.grab.minFilter = this.grab.magFilter = NearestFilter; }
+    R.copyFramebufferToTexture(this.grab); this.pass(X.COPY_FS, { tSrc: this.grab, uW: 1 }, this.acc, 1 / i); if (i > 1) this.pass(X.COPY_FS, { tSrc: this.acc.texture, uW: 1 }, null);
+  }
   // still: refine the picture a little more each frame (edges, soft shadows); otherwise draw a single frame.
   frame(rig, still) {
+    if (this.fast) return this.frameFast(rig, still);
     if (this.shadowDirty) this.shadow();
     if (still) { this.n++; const i = this.n; this.light.uFrame.value = i % 64; rig.jx = (halton(i, 2) - .5) / this.dpr; rig.jy = (halton(i, 3) - .5) / this.dpr; } else { this.n = 0; this.light.uFrame.value = 0; rig.jx = rig.jy = 0; }
     rig.update(); this.u.px.value = rig.px; const k = still ? 1 : this.scale, w = Math.round(this.w * k), h = Math.round(this.h * k); this.u.view.value.set(w, h); this.rt.viewport.set(0, 0, w, h); this.rt.scissor.set(0, 0, w, h);
@@ -91,6 +110,16 @@ export class Studio {
   }
   out(tex, target, k = 1) { this.pass(X.OUT_FS, { tSrc: tex, uSeed: 0, uK: k }, target); }
   // Slow machines draw at a lower resolution while things move; the resting picture is always full quality.
-  pace(dt) { if (dt > 27) this.slow++; else this.slow = Math.max(0, this.slow - 1); if (this.slow > 10 && this.scale > .5) { this.scale = Math.max(.5, this.scale - .17); this.slow = 0; } }
-  dispose() { for (const m of this.mats.values()) m.dispose(); this.sh.depthTexture.dispose(); this.sh.dispose(); this.white.dispose(); this.rt && this.rt.dispose(); this.acc && this.acc.dispose(); this.groundMat.dispose(); this.ground.geometry.dispose(); this.quad.geometry.dispose(); this.instDepth.dispose(); this.meshDepth.dispose(); this.R.dispose(); }
+  pace(dt) {
+    if (this.fast) return this.paceFast(dt);
+    if (dt > 27) this.slow++; else this.slow = Math.max(0, this.slow - 1); if (this.slow > 10 && this.scale > .5) { this.scale = Math.max(.5, this.scale - .17); this.slow = 0; if (this.scale <= .5) try { localStorage.setItem('slow', 1); } catch {} } // next time this computer looks the light up too (index.js)
+  }
+  // Here other work can hold frames up for a moment (a map that loads, light being stored), so that doesn't count, and a sharper picture gets another chance, twice at most.
+  paceFast(dt) {
+    if (this.stored.busy || dt > 120) { this.slow = this.quick = 0; return; }
+    if (dt > 27) { this.slow++; this.quick = 0; } else { this.slow = Math.max(0, this.slow - 1); this.quick = dt < 20 ? (this.quick || 0) + 1 : 0; }
+    if (this.slow > 14 && this.scale > .5) { this.scale = Math.max(.5, this.scale - .17); this.slow = 0; }
+    else if (this.quick > 150 && this.scale < 1 && (this.raised || 0) < 2) { this.scale = Math.min(1, this.scale + .17); this.raised = (this.raised || 0) + 1; this.quick = 0; }
+  }
+  dispose() { this.stored?.dispose(); this.grab?.dispose(); for (const m of this.mats.values()) m.dispose(); this.sh.depthTexture.dispose(); this.sh.dispose(); this.white.dispose(); this.rt && this.rt.dispose(); this.acc && this.acc.dispose(); this.groundMat.dispose(); this.ground.geometry.dispose(); this.quad.geometry.dispose(); this.instDepth.dispose(); this.meshDepth.dispose(); this.R.dispose(); }
 }

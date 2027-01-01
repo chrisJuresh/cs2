@@ -1,9 +1,11 @@
 // DOM markers: real buttons placed over the canvas, with calm overlap avoidance.
 import { Vector3 } from 'three';
 
-const CSS = '.mk{will-change:transform;z-index:1}.mk.mini{z-index:0;min-height:0;width:12px;height:12px;padding:0;border-radius:50%;gap:0}.mk.mini>:not(.mk-paint){display:none}.mk.mini::after{content:"";position:absolute;inset:-8px}' +
+// Each button sits in a bare holder that carries its place on the screen. Working out the style of a button takes the browser about twenty times as long as that of a plain box, and every one of them moves in every frame.
+// The holder also says what lies on top, as the button's own z-index only counts inside it.
+const CSS = '.mk-at{position:absolute;left:0;top:0;will-change:transform;z-index:1}.mk-at.z0{z-index:0}.mk-at.z2{z-index:2}.mk-at.z3{z-index:3}.mk-at.z5{z-index:5}.mk-at:is(:hover,:has(>:focus-visible)){z-index:6}.mk-at>.mk{position:relative}.mk{z-index:1}.mk.mini{z-index:0;min-height:0;width:12px;height:12px;padding:0;border-radius:50%;gap:0}.mk.mini>:not(.mk-paint){display:none}.mk.mini::after{content:"";position:absolute;inset:-8px}' +
   '.mk>.mk-set{display:none}.mk.mini.kinds{width:auto;height:auto;background:none;box-shadow:none}.mk.mini>.mk-set{display:grid}.mk-measure .mk-set{transform:none!important;transition:none!important}' +
-  '.mk-position.has-yaw::before{content:"";position:absolute;z-index:-1;left:50%;top:50%;width:0;height:0;margin:-6px 0 0 0;border:6px solid transparent;border-right:0;border-left:9px solid var(--wedge,#14110f);transform-origin:0 50%;transform:rotate(var(--yaw)) translateX(15px)}.mk-position.ring.has-yaw::before{transform:rotate(var(--yaw)) translateX(19px)}.mk-joins{position:absolute;inset:0;z-index:-1;pointer-events:none}.mk-join,.mk-leash{position:absolute;left:0;top:0;visibility:hidden}.mk-leash{height:1.5px;margin-top:-.75px;transform-origin:0 50%;background:var(--wedge,#14110f)}.mk-leash::after{content:"";position:absolute;right:-2.5px;top:-1.75px;width:5px;height:5px;border-radius:50%;background:inherit}.mk-position.mini::before{display:none}';
+  '.mk-turn{position:absolute;z-index:-1;left:50%;top:50%;width:0;height:0}.mk-turn::before{content:"";position:absolute;left:0;top:0;width:0;height:0;margin:-6px 0 0 0;border:6px solid transparent;border-right:0;border-left:9px solid var(--wedge,#14110f);transform:translateX(15px)}.mk-position.ring .mk-turn::before{transform:translateX(19px)}.mk-joins{position:absolute;inset:0;z-index:-1;pointer-events:none;contain:strict}.mk-join,.mk-leash{position:absolute;left:0;top:0;visibility:hidden}.mk-leash{height:1.5px;margin-top:-.75px;transform-origin:0 50%;background:var(--wedge,#14110f)}.mk-leash::after{content:"";position:absolute;right:-2.5px;top:-1.75px;width:5px;height:5px;border-radius:50%;background:inherit}';
 
 // What a small place shows: a tiny shape for each type of grenade, the same as where it lands (MARK_FS), with a count when there is more than one lineup.
 // The shapes of one place touch, so their edges run together and it reads as one thing. The group is centred on its exact spot.
@@ -23,12 +25,13 @@ const ROOM = '(min-width:600px) and (min-height:500px)', GAP = 10, FAR = 34; // 
 
 export class Markers {
   constructor(root, emit) {
-    this.root = root; this.emit = emit; this.room = matchMedia(ROOM); this.items = new Map(); this.order = []; this.sig = ''; this.show = 1;
+    this.root = root; this.emit = emit; this.room = matchMedia(ROOM); this.items = new Map(); this.sizes = new Map(); this.order = []; this.sig = ''; this.show = 1;
     root.style.pointerEvents = 'none'; root.style.isolation = 'isolate';
     this.joins = []; this.lines = document.createElement('div'); this.lines.className = 'mk-joins'; root.append(this.lines); // lines between markers, under them all
     // defaults come first in the head, so the page's own stylesheet always wins
     this.style = document.createElement('style'); this.style.textContent = CSS; document.head.prepend(this.style);
-    this.dead = false; document.fonts && document.fonts.ready.then(() => { if (!this.dead) { this.measure(); this.onfonts && this.onfonts(); } });
+    this.dead = false; document.fonts && document.fonts.ready.then(() => { if (!this.dead) this.anew(); });
+    this.anew = () => { this.measure(true); this.onfonts && this.onfonts(); }; this.looks = ['(max-width:899px)', '(max-width:599px), (max-height:499px)', '(pointer:coarse)'].map(q => matchMedia(q)); for (const q of this.looks) q.addEventListener('change', this.anew); // style.css gives markers other sizes there
   }
   set(list, toWorld) {
     const sig = JSON.stringify(list.map(m => [m.key, m.kind, m.x, m.y, m.z, m.label, m.n, !!m.active, !!m.look, !!m.dim, !!m.minor, m.yaw ?? null, m.kinds ?? null, m.badge ?? null, !!m.ring, !!m.soft, m.paint ?? null, m.joins ?? null, m.ties ?? null]));
@@ -36,8 +39,8 @@ export class Markers {
     const seen = new Set(); this.order = list.map(m => {
       const id = m.kind + ' ' + m.key; seen.add(id); let it = this.items.get(id);
       if (!it) {
-        const el = document.createElement('button'); el.type = 'button'; el.dataset.key = m.key; el.style.position = 'absolute'; el.style.left = el.style.top = '0'; el.style.pointerEvents = 'auto'; el.style.touchAction = 'none'; el.style.visibility = 'hidden';
-        it = { el, kind: m.kind, key: m.key, mini: false, w: 0, h: 0, world: new Vector3(), scr: new Vector3(), vis: null, since: -1e9 };
+        const el = document.createElement('button'); el.type = 'button'; el.dataset.key = m.key; const at = document.createElement('div'); at.append(el); el.style.pointerEvents = 'auto'; el.style.touchAction = 'none'; el.style.visibility = 'hidden';
+        it = { el, at, kind: m.kind, key: m.key, mini: false, w: 0, h: 0, world: new Vector3(), scr: new Vector3(), vis: null, since: -1e9 };
         el.addEventListener('click', e => { // the room to press around small shapes overlaps its neighbours', so take the one closest to the finger
           e.stopPropagation(); const o = this.root.getBoundingClientRect(), to = e.detail && it.mini && this.closest({ x: e.clientX - o.left, y: e.clientY - o.top }, 40) || it; this.emit('pick', { kind: to.kind, key: to.key });
         });
@@ -45,11 +48,11 @@ export class Markers {
         el.addEventListener('pointerenter', on); el.addEventListener('pointerleave', off); el.addEventListener('focus', on); el.addEventListener('blur', off);
         this.items.set(id, it);
       }
-      const html = JSON.stringify([m.label, m.n, m.kinds, m.badge, m.paint]);
+      const html = JSON.stringify([m.label, m.n, m.kinds, m.badge, m.paint, m.yaw != null]);
       if (it.html !== html) {
         it.html = html; it.el.textContent = '';
         const add = (c, t) => { const s = document.createElement('span'); s.className = c; s.textContent = t; it.el.append(s); };
-        if (m.kind === 'position') { if (m.paint) { add('mk-paint', ''); it.arcs = null; if (m.paint.length < 2) it.el.lastChild.style.background = `var(--p${m.paint[0][0]})`; } add('mk-n', m.n ?? ''); if (m.badge) add(`mk-badge ${m.badge === 'solo' ? 'solo' : ''}`, m.badge); } else { add('mk-label', m.label ?? ''); if (m.n != null) add('mk-n', m.n); if (m.kinds) it.el.append(badge(m.kinds)); }
+        if (m.kind === 'position') { if (m.paint) { add('mk-paint', ''); it.arcs = null; if (m.paint.length < 2) it.el.lastChild.style.background = `var(--p${m.paint[0][0]})`; } add('mk-n', m.n ?? ''); if (m.badge) add(`mk-badge ${m.badge === 'solo' ? 'solo' : ''}`, m.badge); it.yy = null; if (m.yaw != null) { add('mk-turn', ''); it.turn = it.el.lastChild; } } else { add('mk-label', m.label ?? ''); if (m.n != null) add('mk-n', m.n); if (m.kinds) it.el.append(badge(m.kinds)); }
         it.el.title = m.kind === 'position' ? m.label ?? '' : ''; it.el.setAttribute('aria-label', m.kind === 'position' ? `${m.n}. ${m.label ?? ''}${m.badge ? `, ${m.badge}` : ''}` : m.n != null ? `${m.label}, ${m.n}` : m.label ?? ''); it.w = 0;
       }
       it.active = !!m.active; it.look = it.active || !!m.look; it.kinds = m.kinds; it.yaw = m.yaw; it.dim = !!m.dim; it.minor = !!m.minor; it.ring = !!m.ring; it.soft = !!m.soft; it.paint = m.paint; toWorld(m.x, m.y, m.z, it.world);
@@ -57,25 +60,35 @@ export class Markers {
     });
     this.lines.textContent = ''; this.joins = ['ties', 'joins'].flatMap(how => list.flatMap((m, i) => (m[how] || []).map(k => ({ soft: how === 'ties', a: this.order[i], b: this.order.find(o => o.kind === m.kind && o.key === k) })))).filter(j => j.b); // the faint ones first, so they lie under the others
     for (const j of this.joins) { j.el = document.createElement('div'); j.el.className = `mk-join${j.soft ? ' soft' : ''}${j.a.dim || j.b.dim ? ' dim' : ''}`; this.lines.append(j.el); }
-    for (const it of this.order) if (it.kind === 'position') { it.leash = document.createElement('div'); it.leash.className = 'mk-leash'; it.lcss = null; this.lines.append(it.leash); } // from a moved position back to its exact spot
-    for (const [id, it] of this.items) if (!seen.has(id)) { it.el.remove(); this.items.delete(id); }
+    for (const it of this.order) if (it.kind === 'position') { it.leash = { el: document.createElement('div') }; it.leash.el.className = 'mk-leash'; this.lines.append(it.leash.el); } // from a moved position back to its exact spot
+    for (const [id, it] of this.items) if (!seen.has(id)) { it.at.remove(); this.items.delete(id); }
     // keep the DOM in list order, so tabbing follows it; only touch it when needed
     const held = this.root.contains(document.activeElement) ? document.activeElement : null; // moving an element drops its focus
-    this.order.forEach((it, i) => { if (this.root.children[i] !== it.el) this.root.insertBefore(it.el, this.root.children[i] || null); });
+    this.order.forEach((it, i) => { if (this.root.children[i] !== it.at) this.root.insertBefore(it.at, this.root.children[i] || null); });
     if (held && document.activeElement !== held && held.isConnected) held.focus({ preventScroll: true });
     this.measure(); return true;
   }
-  cls(it) { const c = `mk mk-${it.kind}${it.mini ? ' mini' : ''}${it.kinds ? ' kinds' : ''}${it.dim ? ' dim' : ''}${it.active ? ' active' : ''}${it.yaw != null ? ' has-yaw' : ''}${it.ring ? ' ring' : ''}${it.soft ? ' soft' : ''}${it.paint ? ' painted' : ''}`; if (it.c !== c) it.el.className = it.c = c; }
-  measure() {
+  // On a tablet or phone a mask over the whole layer costs as much as drawing the map, so there each marker fades by itself. --edge0 and --edge1 (top, right, bottom) say where it is gone and where it is whole.
+  rim() { const css = getComputedStyle(this.root), len = n => css.getPropertyValue(n).trim().split(/\s+/).map(parseFloat), a = len('--edge0'), b = len('--edge1'); this.edges = a.length === 3 && b.length === 3 && !(a.concat(b).some(isNaN)) ? [a, b] : null; }
+  fade(it, x, y, W, H) {
+    const d = [y, W - x, H - y], a = this.edges ? d.reduce((a, v, i) => a * Math.min(1, Math.max(0, (v - this.edges[0][i]) / (this.edges[1][i] - this.edges[0][i]))), 1) : 1, o = a > .995 ? '' : a.toFixed(2);
+    if (it.o !== o) it.at.style.opacity = it.o = o;
+  }
+  cls(it) { const c = `mk mk-${it.kind}${it.mini ? ' mini' : ''}${it.kinds ? ' kinds' : ''}${it.dim ? ' dim' : ''}${it.active ? ' active' : ''}${it.yaw != null ? ' has-yaw' : ''}${it.ring ? ' ring' : ''}${it.soft ? ' soft' : ''}${it.paint ? ' painted' : ''}`; if (it.c === c) return; it.el.className = it.c = c;
+    it.at.className = `mk-at z${it.active ? 5 : it.kind === 'me' ? 3 : !it.mini ? 1 : it.kind === 'position' ? 2 : 0}`; }
+  // Measuring makes the browser lay out the page on the spot, so only what was never measured before is: the same words and shapes keep their size.
+  measure(all) {
+    if (all) this.sizes.clear(); if (all || this.edges === undefined) this.rim();
+    const fresh = this.order.filter(it => { const s = !all && this.sizes.get(it.kind + it.html); if (s) Object.assign(it, s); return !s; }); if (!fresh.length) return;
     this.root.classList.add('mk-measure');
-    for (const it of this.order) it.el.classList.remove('mini');
-    for (const it of this.order) { it.w = it.el.offsetWidth; it.h = it.el.offsetHeight; }
-    for (const it of this.order) if (it.kinds) it.el.classList.add('mini');
-    for (const it of this.order) if (it.kinds) { // where its shapes and counts are, seen from the exact spot
+    for (const it of fresh) it.el.classList.remove('mini');
+    for (const it of fresh) { it.w = it.el.offsetWidth; it.h = it.el.offsetHeight; }
+    for (const it of fresh) if (it.kinds) it.el.classList.add('mini');
+    for (const it of fresh) if (it.kinds) { // where its shapes and counts are, seen from the exact spot
       const c = it.el.getBoundingClientRect(), x = (c.left + c.right) / 2, y = (c.top + c.bottom) / 2;
       it.parts = [...it.el.querySelectorAll('path, b')].map(e => { const q = e.getBoundingClientRect(); return { x0: q.left - x, x1: q.right - x, y0: q.top - y, y1: q.bottom - y }; });
     }
-    for (const it of this.order) it.el.classList.toggle('mini', it.mini);
+    for (const it of fresh) { it.el.classList.toggle('mini', it.mini); if (it.w) this.sizes.set(it.kind + it.html, { w: it.w, h: it.h, parts: it.parts }); }
     this.root.classList.remove('mk-measure');
   }
   // Places labels in list order (the open one and the one being looked at first). A label only changes size after a clear margin and a short dwell, so nothing flickers.
@@ -106,21 +119,24 @@ export class Markers {
       } else if (it.gone) { it.gone = false; it.el.style.visibility = 'visible'; }
       it.boxes = it.mini ? at(it, d.x, d.y, 1) : [full(1)]; if (round) Object.assign(it.boxes[0], it.mini ? { x: d.x, y: d.y, r: 0 } : { x, y, r: it.w / 2 }); if (it.kind === 'place' || !it.mini) done.push(...it.boxes); // a small position is see-through, so nothing makes room for it
       const t = `translate(${(it.mini ? d.x : x).toFixed(1)}px,${(it.mini ? d.y : y).toFixed(1)}px) translate(-50%,${it.mini || up === .5 ? '-50%' : '-100%'})`;
-      if (it.t !== t) it.el.style.transform = it.t = t; it.px = it.mini ? d.x : x; it.py = it.mini ? d.y : y; // where it is drawn, for the lines
-      if (it.yaw != null) { const y = screenYaw(it).toFixed(1) + 'deg'; if (it.yy !== y) it.el.style.setProperty('--yaw', it.yy = y); }
+      if (it.t !== t) it.at.style.transform = it.t = t; it.px = it.mini ? d.x : x; it.py = it.mini ? d.y : y; this.fade(it, it.px, it.py, W, H); // where it is drawn, for the lines
+      if (it.yaw != null) { const y = screenYaw(it).toFixed(1) + 'deg'; if (it.yy !== y) { it.yy = y; if (round) it.turn.style.transform = `rotate(${y})`; else it.el.style.setProperty('--yaw', y); } } // a custom property is slower: everything inside the button could depend on it
     };
     for (const it of this.order) if (it.look) run(it);
     for (const it of this.order) if (!it.look) run(it);
     for (const j of this.joins) {
-      const a = j.a, b = j.b, x = b.px - a.px, y = b.py - a.py, css = a.scr.z > 0 && b.scr.z > 0 ? `visibility:visible;width:${Math.hypot(x, y).toFixed(1)}px;transform:translate(${a.px.toFixed(1)}px,${a.py.toFixed(1)}px) rotate(${Math.atan2(y, x).toFixed(4)}rad)` : '';
-      if (j.css !== css) j.el.style.cssText = j.css = css;
+      const a = j.a, b = j.b, x = b.px - a.px, y = b.py - a.py; this.line(j, a.scr.z > 0 && b.scr.z > 0, a, x, y, Math.hypot(x, y));
     }
     for (const it of this.order) if (it.leash) {
-      const x = it.scr.x - it.px, y = it.scr.y - it.py, d = Math.hypot(x, y), css = it.vis && !it.mini && d > it.w / 2 + 6 ? `visibility:visible;width:${d.toFixed(1)}px;transform:translate(${it.px.toFixed(1)}px,${it.py.toFixed(1)}px) rotate(${Math.atan2(y, x).toFixed(4)}rad)` : '';
-      if (it.lcss !== css) it.leash.style.cssText = it.lcss = css;
+      const x = it.scr.x - it.px, y = it.scr.y - it.py, d = Math.hypot(x, y); this.line(it.leash, it.vis && !it.mini && d > it.w / 2 + 6, it, x, y, d);
     }
     this.face();
     return again;
+  }
+  // from a marker, x and y further on. Each part is set by itself and only when it changed, which is much quicker than a whole style text
+  line(o, on, from, x, y, d) {
+    if (o.on !== on) o.el.style.visibility = (o.on = on) ? 'visible' : 'hidden'; if (!on) return;
+    const w = d.toFixed(1) + 'px', t = `translate(${from.px.toFixed(1)}px,${from.py.toFixed(1)}px) rotate(${Math.atan2(y, x).toFixed(4)}rad)`; if (o.w !== w) o.el.style.width = o.w = w; if (o.t !== t) o.el.style.transform = o.t = t;
   }
   // Where there is room, positions that would overlap move apart, no further than they need to. Worked out afresh from the exact spots each time, so the same view always looks the same.
   spread(where, now, instant) {
@@ -163,5 +179,5 @@ export class Markers {
     return best;
   }
   tmp(w, lift) { return (this._v || (this._v = new Vector3())).set(w.x, w.y + lift, w.z); }
-  dispose() { this.dead = true; for (const it of this.items.values()) it.el.remove(); this.items.clear(); this.order = []; this.joins = []; this.lines.remove(); this.style.remove(); }
+  dispose() { this.dead = true; for (const q of this.looks) q.removeEventListener('change', this.anew); for (const it of this.items.values()) it.at.remove(); this.items.clear(); this.order = []; this.joins = []; this.lines.remove(); this.style.remove(); }
 }

@@ -20,6 +20,9 @@ test('every map has its light worked out: sky, bounced light on each level, lamp
     for (const k of levels) { const v = l.bounce.levels[k]; assert.ok(v && v.up.startsWith('data:image/webp') && v.side.startsWith('data:image/webp') && v.floor[1] >= v.floor[0], `${m} ${k}`); }
     assert.ok(l.glow && (m === 'dust2' || levels.some(k => l.glow[k]?.halo?.length)), m + ' has no shining lamps: run glow.py after light.py'); }        // Dust2's few lamps all hang above the cut or under the floor
 });
+test('every map is laid out flat for tablets, from the model it has now', () => {
+  for (const m of maps) { const b = {window:{}}; vm.runInNewContext(read(`models/${m}-unfold.js`), b); assert.ok(b.window.MAQUETTE_UNFOLD?.[m], m + ': run pipeline/maquette/unfold.mjs'); }
+});
 test('lineups have what the page needs', () => {
   for (const m of maps) { const o = D.maps['de_' + m], ids = new Set(o.lineups.map(l => l.id)); assert.equal(ids.size, o.lineups.length, m + ' has a repeated id');
     for (const l of o.lineups) { assert.ok(['smoke', 'molotov', 'flash', 'he'].includes(l.type) && ['t', 'ct'].includes(l.side), l.id); for (const p of [l.stand, l.land]) assert.ok(p.length === 3 && p.every(Number.isFinite), l.id); assert.ok(l.path.length >= 6 && l.path.length % 3 === 0 && l.path.every(Number.isFinite), l.id + ' path'); }

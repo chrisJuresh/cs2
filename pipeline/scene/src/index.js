@@ -1,7 +1,7 @@
 // window.Maquette: the 3D map behind the page. See README.md for the API.
-import { Color, Group, HalfFloatType, Matrix4, Mesh, PlaneGeometry, ShaderMaterial, SphereGeometry, Vector3, WebGLRenderTarget } from 'three';
+import { Color, CustomBlending, NoBlending, Group, HalfFloatType, Matrix4, Mesh, PlaneGeometry, ShaderMaterial, SphereGeometry, Vector3, WebGLRenderTarget } from 'three';
 import { RAD, S, Tweens, clamp, ease, lerp, wrap } from './util.js';
-import { Studio, FRAMES } from './studio.js';
+import { Studio } from './studio.js';
 import { Rig, attachInput, clone } from './camera.js';
 import { attachTouch } from './touch.js';
 import { buildModel, survey } from './model.js';
@@ -13,19 +13,21 @@ const HOME = { az: 11 * RAD, el: 47 * RAD, fov: 23 }, OWN = { nuke: { az: 30 * R
    TOP = { az: 0, el: 90 * RAD, fov: 4 }, LIFT = 9;
 const base = (() => { const s = document.currentScript && document.currentScript.src; return s ? s.replace(/[^/]*([?#].*)?$/, '') : ''; })();
 
-function create({ canvas, labels, reducedMotion = false, theme, models, standCentre } = {}) {
+const wasSlow = () => { try { return !!localStorage.getItem('slow'); } catch { return false; } };
+// fast: store the light and look it up (light.js). For anything you touch with a finger, and for a computer that was too slow for the other way last time.
+function create({ canvas, labels, reducedMotion = false, theme, models, standCentre, fast = matchMedia('(pointer: coarse)').matches || wasSlow() } = {}) {
   const test = document.createElement('canvas').getContext('webgl2'); if (!test) throw new Error('WebGL2 is unavailable');
   test.getExtension('WEBGL_lose_context')?.loseContext();
-  const st = new Studio(canvas), tw = new Tweens(wake), rig = new Rig(tw), R = st.R; tw.instant = reducedMotion; rig.freeCentre = standCentre === 'free'; if (theme) st.retheme(theme)(1);
-  const env = { renderer: R, u: st.u, defines: st.defines, aniso: st.aniso, white: st.white, pass: st.pass.bind(st), instDepth: st.instDepth, meshDepth: st.meshDepth, toWorld: (...a) => M.toWorld(...a), floorAt: (...a) => M.floorAt(...a), levelAt: (...a) => M.levelAt(...a) };
+  const st = new Studio(canvas, fast), stored = st.stored, tw = new Tweens(wake), rig = new Rig(tw), R = st.R; tw.instant = reducedMotion; rig.freeCentre = standCentre === 'free'; if (theme) st.retheme(theme)(1);
+  const env = { fast, stored, finish: fast ? X.finish : f => f, renderer: R, u: st.u, defines: st.defines, aniso: st.aniso, white: st.white, pass: st.pass.bind(st), instDepth: st.instDepth, meshDepth: st.meshDepth, toWorld: (...a) => M.toWorld(...a), floorAt: (...a) => M.floorAt(...a), levelAt: (...a) => M.levelAt(...a) };
   const world = new Group(), fx = new Group(), fxCast = new Group(); st.scene.add(world, fx); st.casters.add(fxCast);
   const on = {}, cache = new Map(), loading = new Map();
-  let M = null, token = 0, mapId = null, view = '3d', level = 'upper', arcs = [], throwSig = '', hot = null, sel = null, selArc = null, effect = null, foot = null, playing = false, standing = false, moved = false, userPose = null;
+  let looks = 0, lightTurn = 0; let M = null, token = 0, mapId = null, view = '3d', level = 'upper', arcs = [], throwSig = '', hot = null, sel = null, selArc = null, effect = null, foot = null, playing = false, standing = false, moved = false, userPose = null;
   let overlay = 0, alive = true, raf = 0, last = 0, lost = false, active = true, busyUntil = 0, stateSig = '', introDone = false, flight = null, hovered = null, markerTimer = 0;
   const marks = new Marks(env), pins = new Pins(env); fx.add(marks.mesh, pins.group);
   const markers = new Markers(labels, (e, v) => emit(e, v)); markers.onfonts = () => wake();
-  const ball = new Mesh(new SphereGeometry(1, 20, 14), new ShaderMaterial({ vertexShader: X.SOLID_VS, fragmentShader: X.SOLID_FS, defines: { ...st.defines }, ...PM, uniforms: { ...st.light, uCol: { value: new Color() }, uCol2: { value: new Color() }, uA: { value: 1 }, uFlame: { value: 0 }, uGrowR: { value: 1 } } })); ball.visible = false; ball.frustumCulled = false; ball.renderOrder = 25; fx.add(ball);
-  const sky = new Mesh(new PlaneGeometry(2, 2), new ShaderMaterial({ vertexShader: X.FULL_VS, fragmentShader: X.SKY_FS, ...PM, depthTest: false, depthWrite: false, uniforms: { uTop: st.u.top, uAir: st.light.uAir, uAirSun: st.light.uAirSun, uSun: st.light.uSun, uDisc: st.u.disc, uA: { value: 0 }, uInv: { value: new Matrix4() }, uEye: { value: new Vector3() } } })); sky.frustumCulled = false; sky.renderOrder = -1; st.scene.add(sky);
+  const ball = new Mesh(new SphereGeometry(1, 20, 14), new ShaderMaterial({ vertexShader: X.SOLID_VS, fragmentShader: env.finish(X.SOLID_FS), defines: { ...st.defines }, ...PM, uniforms: { ...st.light, uCol: { value: new Color() }, uCol2: { value: new Color() }, uA: { value: 1 }, uFlame: { value: 0 }, uGrowR: { value: 1 } } })); ball.visible = false; ball.frustumCulled = false; ball.renderOrder = 25; fx.add(ball);
+  const sky = new Mesh(new PlaneGeometry(2, 2), new ShaderMaterial({ vertexShader: X.FULL_VS, fragmentShader: env.finish(X.SKY_FS, false), ...PM, depthTest: false, depthWrite: false, uniforms: { uTop: st.u.top, uAir: st.light.uAir, uAirSun: st.light.uAirSun, uSun: st.light.uSun, uDisc: st.u.disc, uA: { value: 0 }, uInv: { value: new Matrix4() }, uEye: { value: new Vector3() } } })); sky.frustumCulled = false; sky.renderOrder = -1; st.scene.add(sky);
   const ballPos = new Vector3(), tmp = new Vector3();
 
   function emit(e, v) { for (const f of on[e] || []) try { f(v); } catch (x) { console.error(x); } }
@@ -67,7 +69,7 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
   }
   function fetchModel(id) {
     if (cache.has(id)) { const m = cache.get(id); cache.delete(id); cache.set(id, m); return Promise.resolve(m); }
-    if (!loading.has(id)) loading.set(id, Promise.all([script(id), script(id, 'MAQUETTE_LIGHT', '-light').catch(() => null)]).then(([b, light]) => { delete window.MAQUETTE_MODELS[id]; if (light) delete window.MAQUETTE_LIGHT[id]; return buildModel(id, b, env, light); }).then(m => { if (!alive) { m.dispose(); return m; } cache.set(id, m); return m; }).finally(() => loading.delete(id)));
+    if (!loading.has(id)) loading.set(id, Promise.all([script(id), script(id, 'MAQUETTE_LIGHT', '-light').catch(() => null), fast && script(id, 'MAQUETTE_UNFOLD', '-unfold')]).then(([b, light, fold]) => { delete window.MAQUETTE_MODELS[id]; if (light) delete window.MAQUETTE_LIGHT[id]; if (fold) delete window.MAQUETTE_UNFOLD[id]; return buildModel(id, b, env, light, fold); }).then(m => { if (!alive) { m.dispose(); return m; } cache.set(id, m); return m; }).finally(() => loading.delete(id)));
     return loading.get(id);
   }
   const trim = () => { for (const [k, m] of cache) { if (cache.size <= 3) break; if (m === M) continue; cache.delete(k); m.dispose(); } };
@@ -80,7 +82,7 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
     // the light goes down on the old map while the new one is fetched
     const down = first || reducedMotion ? null : new Promise(r => { const a = st.lit; tw.run('light', 380, k => { st.setLight(a * (1 - k)); fade(1 - k); }, { fn: ease.soft, done: r }); });
     let m; try { m = await fetchModel(id); } catch (e) { if (my === token) { mapId = null; if (M) { mapId = M.id; lightUp(500); } throw e; } return; }
-    if (down) await Promise.race([down, pause(420)]); if (my !== token || !alive) return;
+    if (down) await Promise.race([down, pause(420)]); if (my !== token || !alive) return; if (fast) { lower = inside = false; const ok = lightFor(m); wake(); if (!await ok || my !== token || !alive) return; stored.show(); }
     if (M) { world.remove(...M.all); st.casters.remove(...M.casts); st.reals.clear(); }
     M = m; world.add(...M.all); st.casters.add(...M.casts); if (M.real.length) st.reals.add(...M.real); level = 'upper'; for (const l of Object.values(M.levels)) { l.uLift.value = 0; l.uAlpha.value = 1; l.show = 1; if (l.uSkirt.value.x > 0) l.uSkirt.value.y = 0; } levelLook();
     M.top = Math.max(...Object.values(M.levels).map(l => l.top)); rig.radius = M.rad + 6; st.aim(M);
@@ -95,16 +97,24 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
   function lightUp(ms) { tw.run('light', ms, (k, u) => { const a = clamp(u * 3.2, 0, 1); fade(ease.soft(a)); st.setLight(ease.soft(clamp(u * 1.05, 0, 1))); st.setSun(1 - (1 - u) ** 3); }, { done: () => { st.setLight(1); st.setSun(1); fade(1); } }); }
   // Applies lift and opacity of both storeys. A fading storey is drawn depth first, so it fades as one clean surface.
   function levelLook() {
-    if (!M) return; for (const l of Object.values(M.levels)) { const a = (l.show ?? 1) * (l.fade ?? 1), solid = a > .999; l.uAlpha.value = a; const vis = a > .004; for (const m of l.meshes) m.visible = vis; for (const m of l.pre) m.visible = vis && !solid; for (const m of l.casts) m.visible = (l.show ?? 1) > .004; }
+    if (!M) return; for (const l of Object.values(M.levels)) { const a = (l.show ?? 1) * (l.fade ?? 1), solid = a > .999; l.uAlpha.value = a; const vis = a > .004; for (const m of l.meshes) { m.visible = vis; if (fast && m.isMesh) m.material.blending = solid ? NoBlending : CustomBlending; } for (const m of l.pre) m.visible = vis && !solid; for (const m of l.casts) m.visible = (l.show ?? 1) > .004; }
     for (const m of M.real) m.visible = !m.lifted || (M.levels.upper.show ?? 1) < .5; // the storey above still stands over the lower one
+    if (fast) st.ground.renderOrder = Object.values(M.levels).every(l => (l.show ?? 1) * (l.fade ?? 1) > .999 || (l.show ?? 1) < .004) ? 5 : 0; // after the map, so that the floor under it is never drawn at all
     st.shadowDirty = true;
   }
   function setLevel(v) {
     v = v === 'lower' ? 'lower' : 'upper'; if (v === level) return; level = v; if (!M || !M.hasLower) { for (const l of M ? Object.values(M.levels) : []) l.show = 1; return; }
     const L = M.levels.upper, a = (L.uLift.value) / LIFT, b = v === 'lower' ? 1 : 0;
     tw.run('level', 750, k => { const t = lerp(a, b, k); L.uLift.value = t * LIFT; if (L.foot > .1) L.uSkirt.value.y = ease.soft(clamp(t * 5, 0, 1)); st.groundMat.uniforms.uLower.value = t; L.show = 1 - ease.soft(clamp((t - .12) / .7, 0, 1)); levelLook(); }, { fn: ease.io });
-    measureHome(); reframe(750, false); wake();
+    if (fast) { lower = v === 'lower'; relight(400); } measureHome(); reframe(750, false); wake();
   }
+
+  /* ---- stored light ---- */
+  const kept = new Map(), lookOf = t => { const k = JSON.stringify(t); if (!kept.has(k)) kept.set(k, Object.assign(st.resolve(t), { key: ++looks })); return kept.get(k); }; // the same look is the same object, so its light can be found again
+  let lower = false, inside = false, goalLook = lookOf(st.theme); // what the light is stored for: with the upper storey lifted off or not, and for standing in the map
+  function lightFor(m = M) { const key = [m.id, goalLook.key, lower, inside].join(); return stored.want({ key, M: m, look: goalLook, lower, inside }); }
+  // Stores the light for what is asked now, then fades it in beside run, which gets 0..1.
+  function relight(ms, run) { const my = ++lightTurn; lightFor().then(ok => { if (!ok || my !== lightTurn || !alive) return; tw.run('relight', ms, k => { stored.show(k); run && run(k); effect?.relight?.(); }, { fn: ease.soft }); }); wake(); }
 
   /* ---- throws ---- */
   function setThrows(list) {
@@ -128,7 +138,7 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
   function select(L, v) {
     if (!L) { if (!sel) return; if (standing) leaveStand(500); const e = effect, a = selArc; effect = selArc = null; flight = null; playing = false; ball.visible = false; tw.stop('bloom'); tw.stop('wait'); sel = null;
       if (a) { fx.remove(a.group); fxCast.remove(a.cast); a.dispose(); }
-      if (e) tw.run('out', 320, k => { e.set(e.k, 1 - k); st.shadowDirty = true; }, { done: () => { fx.remove(e.group); fxCast.remove(e.cast); e.dispose(); st.shadowDirty = true; } });
+      if (e) tw.run('out', 320, k => { e.set(e.k, 1 - k); stored?.cast(e, 1 - k); st.shadowDirty = true; }, { done: () => { fx.remove(e.group); fxCast.remove(e.cast); e.dispose(); st.shadowDirty = true; } });
       reframe(1000); return; }
     if (!M || !L.path) return;
     if (sel && sel.id === L.id && selArc.map === M) { if (v) aimAt(L, v); return; }
@@ -148,11 +158,11 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
   function replay() { if (!sel) return; play(standing ? 350 : 200); wake(); }
   function stand(v) {
     v = !!v; if (v === standing || (v && !sel)) return; if (!v) return leaveStand(1000);
-    standing = true; const a = rig.fp, L = rig.look; aimAt(sel, { eye: null, ...lastAim() }); tw.run('fp', 1300, k => { rig.fp = lerp(a, 1, k); }, { fn: ease.io }); state(); wake(); return L;
+    standing = true; const a = rig.fp, L = rig.look; aimAt(sel, { eye: null, ...lastAim() }); tw.run('fp', 1300, k => { rig.fp = lerp(a, 1, k); }, { fn: ease.io }); if (fast) { inside = true; relight(400); } state(); wake(); return L;
   }
   let aim0 = null; const lastAim = () => { const l = rig.look; return aim0 && aim0.id === sel.id ? aim0.v : (aim0 = { id: sel.id, v: { eye: fromWorld(l.eye), yaw: l.yaw / RAD, pitch: l.pitch / RAD } }).v; };
   const fromWorld = p => [(p.x - M.off.x) / S, -(p.z - M.off.z) / S, (p.y - M.off.y) / S];
-  function leaveStand(ms) { if (!standing) return; standing = false; aim0 = null; const a = rig.fp; tw.run('fp', ms, k => { rig.fp = lerp(a, 0, k); if (k >= 1 && sel) { /* back to the framed view */ } }, { fn: ease.io }); state(); wake(); }
+  function leaveStand(ms) { if (!standing) return; standing = false; aim0 = null; if (fast) { inside = false; relight(400); } const a = rig.fp; tw.run('fp', ms, k => { rig.fp = lerp(a, 0, k); if (k >= 1 && sel) { /* back to the framed view */ } }, { fn: ease.io }); state(); wake(); }
 
   /* ---- markers ---- */
   function setMarkers(list) {
@@ -229,21 +239,29 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
     }
     if (markers.changed) { markers.changed = false; pins.set(markers.order.filter(m => m.kind === 'place' && !m.mini && m.vis).map(m => m.world)); }
     if (!sel) for (const m of markers.order) if (m.kind === 'place' && !m.mini && m.vis) marks.add(m.world, 0, 3 * mz, line, show); // every leader stands on a point
+    if (fast && !tw.has('out')) stored.cast(effect);
     marks.end(); pins.sync(up, sel ? 0 : show); markers.show = show;
     if (foot) foot.mesh.visible = !sel && show > .02;
     if (flight) { ball.position.copy(ballPos); ball.material.depthTest = !(level === 'upper' && !standing && M.coveredAt(ballPos.x, ballPos.y, ballPos.z)); const d = rig.project(ballPos, tmp).z; ball.scale.setScalar(Math.max(.05, 4.6 * rig.px * Math.max(.1, d))); ball.material.uniforms.uCol.value.copy(sel.type === 'smoke' ? WHITE : COL[sel.type]); }
     return M ? markers.update(rig, sel ? Math.max(up, sel.type === 'smoke' ? 3.1 : sel.type === 'molotov' ? 1.1 : .9) * (1 - ease.soft(clamp((rig.cur.el / RAD - 72) / 16, 0, 1))) : up, now, yawOnScreen, reducedMotion) : false;
   }
+  // ?speed in the address: what this device makes of it, in a corner of the screen, to read out or take a picture of.
+  const gauge = /[?&]speed\b/.test(location.search) ? (() => {
+    const el = document.createElement('pre'), gl = R.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info'), name = x ? gl.getParameter(x.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER), ms = []; let shown = 0;
+    el.style.cssText = 'position:fixed;left:8px;top:64px;z-index:99;margin:0;padding:8px 10px;border-radius:6px;background:#000c;color:#fff;font:12px/1.45 monospace;pointer-events:none;white-space:pre-wrap;max-width:60vw'; el.textContent = 'Turn the map'; document.body.append(el);
+    return raw => { if (raw > 1000) return; ms.push(raw); if (ms.length > 120) ms.shift(); const now = performance.now(); if (now - shown < 500 || ms.length < 20) return; shown = now; const s = [...ms].sort((a, b) => a - b), at = q => s[Math.floor(q * (s.length - 1))].toFixed(0);
+      el.textContent = `${(1000 / (ms.reduce((a, b) => a + b) / ms.length)).toFixed(0)} frames a second while moving\nmiddle ${at(.5)} ms, slow ones ${at(.95)} ms\n${st.w} x ${st.h}, drawn at ${Math.round(st.scale * 100)}%\n${fast ? `stored light ${stored.size}${stored.busy ? ', still storing' : ''}` : 'live light'}\n${name}`; };
+  })() : null;
   function tick(now) {
     raf = 0; if (!alive || lost) return; const raw = last ? now - last : 16, dt = Math.min(raw, 50); last = now;
     if (!rig.W || rig.W < 2) return;
     raf = 1; fingers.step(dt); raf = 0; /* it may ask for this very frame, not for another */ let busy = active; active = false; if (tw.tick(dt)) busy = true; if (rig.damp(dt)) busy = true;
     if (flight && sel) { flight.t += dt / 1000; selArc.head = flight.t / selArc.fly; selArc.at(Math.min(flight.t, selArc.fly), ballPos); st.shadowDirty = true; busy = true; if (flight.t >= selArc.fly) finish(); }
-    if (busy) { if (raw < 200) st.pace(raw); rig.update(); clearTimeout(markerTimer); if (sync(now)) markerTimer = setTimeout(wake, 280); }
-    if (M || !introDone) st.frame(rig, !busy);
-    if (busy || st.n < FRAMES) raf = requestAnimationFrame(tick);
+    if (busy) { if (raw < 200) st.pace(raw); gauge?.(raw); rig.update(); clearTimeout(markerTimer); if (sync(now)) markerTimer = setTimeout(wake, 280); }
+    if (M && (busy || st.n < st.frames) || !introDone && !fast) st.frame(rig, !busy); const more = fast && !(busy && stored.job?.shown) && stored.step();
+    if (busy || more || st.n < st.frames) raf = requestAnimationFrame(tick);
   }
-  function resize() { const w = canvas.clientWidth, h = canvas.clientHeight; if (w < 2 || h < 2) return; const same = w === rig.W && h === rig.H; rig.W = w; rig.H = h; const changed = st.size(w, h); if (same && !changed) return; measureHome(); if (M) reframe(0, false); wake(); }
+  function resize() { const w = canvas.clientWidth, h = canvas.clientHeight; if (w < 2 || h < 2) return; const same = w === rig.W && h === rig.H; rig.W = w; rig.H = h; const changed = st.size(w, h); if (same && !changed) return; markers.rim(); measureHome(); if (M) reframe(0, false); wake(); }
   function setPads(p) {
     const a = { ...rig.pads }, b = { left: p.left || 0, top: p.top || 0, right: p.right || 0, bottom: p.bottom || 0 }; if (padGoal && ['left', 'top', 'right', 'bottom'].every(k => Math.abs(padGoal[k] - b[k]) < .5)) return; const first = !padGoal; padGoal = b;
     const goal = (rig.pads = b, measureHome(), M && !moved ? framing() : null); rig.pads = a; if (first || !M) { rig.pads = b; if (goal) rig.to(goal, 0); wake(); return; }
@@ -251,9 +269,11 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
   }
   let padGoal = null;
   function setView(v) { v = v === 'top' ? 'top' : '3d'; if (v === view) return; view = v; if (standing) leaveStand(700); measureHome(); reframe(1000); }
-  function setTheme(t, ms = 0) { if (Object.keys(t).every(k => String(st.theme[k]) === String(t[k]))) return; tw.run('theme', M ? ms : 0, st.retheme(t)); wake(); }
+  function setTheme(t, ms = 0) { if (Object.keys(t).every(k => String(st.theme[k]) === String(t[k]))) return;
+    if (fast) { const turn = st.retheme(t); goalLook = lookOf(st.theme); if (!M) return turn(1); tw.stop('relight'); stored.settle(); return relight(stored.has([M.id, goalLook.key, lower, inside].join()) ? ms : Math.min(ms, 600), turn); }
+    tw.run('theme', M ? ms : 0, st.retheme(t)); wake(); }
   async function snapshot(w = 480, h = 360, o = {}) {
-    if (!M) return null; const W = rig.W, H = rig.H, pads = rig.pads, keep = [rig.cur, rig.fp], dpr = st.dpr, vis = [fx.visible, st.ground.visible], lit = st.lit;
+    if (!M || fast) return null; const W = rig.W, H = rig.H, pads = rig.pads, keep = [rig.cur, rig.fp], dpr = st.dpr, vis = [fx.visible, st.ground.visible], lit = st.lit;
     const a = new WebGLRenderTarget(w, h, { type: HalfFloatType, samples: 4 }), b = new WebGLRenderTarget(w, h, { type: HalfFloatType, depthBuffer: false }), c = new WebGLRenderTarget(w, h, { depthBuffer: false });
     rig.W = w; rig.H = h; rig.pads = { left: 0, top: 0, right: 0, bottom: 0 }; rig.fp = 0; st.dpr = 1; fx.visible = false; st.ground.visible = !!o.ground; st.setLight(1); fade(1); st.shadow();
     const lv = M.levels[level] ? level : 'upper'; rig.cur = rig.fit(M.hull[lv], { ...(o.view === 'top' ? TOP : HOME), fill: o.fill || .96, level: 1 });
@@ -262,7 +282,7 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
     [rig.cur, rig.fp] = keep; rig.W = W; rig.H = H; rig.pads = pads; st.dpr = dpr; [fx.visible, st.ground.visible] = vis; st.setLight(lit); wake();
     const k = document.createElement('canvas'); k.width = w; k.height = h; const g = k.getContext('2d'), im = g.createImageData(w, h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const s = ((h - 1 - y) * w + x) * 4, d = (y * w + x) * 4, al = px[s + 3]; for (let i = 0; i < 3; i++) im.data[d + i] = al ? Math.min(255, px[s + i] * 255 / al) : 0; im.data[d + 3] = al; } g.putImageData(im, 0, 0); return k.toDataURL(o.type || 'image/png', o.quality);
   }
-  const lose = e => { e.preventDefault(); lost = true; cancelAnimationFrame(raf); raf = 0; }, back = () => { lost = false; st.makeShadow(); st.w = 0; st.size(rig.W, rig.H); for (const m of cache.values()) survey(m, env); if (M) { contacts(); st.casters.add(...M.casts); } st.shadowDirty = true; wake(); };
+  const lose = e => { e.preventDefault(); lost = true; cancelAnimationFrame(raf); raf = 0; }, back = () => { lost = false; st.makeShadow(); st.w = 0; st.size(rig.W, rig.H); stored?.free(); for (const m of cache.values()) survey(m, env); if (M) { contacts(); st.casters.add(...M.casts); } st.shadowDirty = true; if (fast && M) { M.waves?.forEach(w => w.rebake?.()); effect?.rebake?.(); lightFor().then(ok => { if (ok) { stored.show(); wake(); } }); } wake(); };
   canvas.addEventListener('webglcontextlost', lose); canvas.addEventListener('webglcontextrestored', back);
   const ro = new ResizeObserver(() => resize()); ro.observe(canvas); resize();
 

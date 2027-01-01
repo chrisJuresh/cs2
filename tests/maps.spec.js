@@ -11,6 +11,25 @@ for (const map of MAPS) test(`${map} in 3D`, async ({ page }) => {
     for (let k = 4; k < d.length; k += 4) if (Math.abs(d[k] - d[k - 4]) > 12) n++; return n / (d.length / 4); }, shot.toString('base64'));
   expect(share, 'share of the picture with detail in it').toBeGreaterThan(.02);
 });
+// Tablets and phones look the light up instead of working it out in every frame (pipeline/scene/README.md, the fast path). It has to look the same.
+test.describe('on a touch screen', () => {
+  test.use({hasTouch:true, isMobile:true, viewport:{width:1000, height:640}});
+  for (const map of MAPS) test(`${map} with stored light`, async ({ page }) => {
+    const warned = []; page.on('console', m => /THREE|WebGL|GL_/.test(m.text()) && m.type() === 'error' && warned.push(m.text().slice(0, 300)));
+    await open(page, map + '/t'); await expect(page.locator('#flat')).toBeHidden();
+    expect(await page.evaluate('!!scene._.st.stored?.on && scene._.st.fast'), 'the stored light is on show').toBe(true);
+    await page.addStyleTag({content:'#labels,#tools,#still,.top,.tray{display:none!important}'}); const clip = {x:40, y:80, width:540, height:430};
+    await page.waitForFunction('scene.info.idle', null, {timeout:60_000}); const look = async () => (await page.screenshot({clip})).toString('base64'), fast = await look();
+    // the same view with the live light, in a second scene on top
+    await page.evaluate(async m => { const c = scene._.st.R.domElement.cloneNode(), l = document.createElement('div'); c.id = 'live'; c.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;z-index:0'; document.querySelector('#scene').after(c);
+      const live = Maquette.create({canvas:c, labels:l, theme:scene._.st.theme, reducedMotion:true, fast:false}); live.setPads({...scene._.rig.pads}); await live.loadMap(m); Object.assign(live._.rig.cur, scene._.rig.cur, {t:scene._.rig.cur.t.clone()}); Object.assign(live._.rig.goal, scene._.rig.goal, {t:scene._.rig.goal.t.clone()}); document.querySelector('#scene').style.visibility = 'hidden'; window.live = live; }, map);
+    await page.waitForFunction('live.info.frames > 2 && live.info.idle', null, {timeout:60_000}); const real = await look(); if (process.env.KEEP) { const fs = await import('node:fs'); fs.writeFileSync(process.env.KEEP + map + '-a.png', Buffer.from(fast, 'base64')); fs.writeFileSync(process.env.KEEP + map + '-b.png', Buffer.from(real, 'base64')); }
+    const off = await page.evaluate(async ([a, b]) => { // mean difference of blocks of 8 pixels: edges may differ by a hair, areas may not
+      const px = async s => { const i = new Image(); i.src = 'data:image/png;base64,' + s; await i.decode(); const c = document.createElement('canvas'); c.width = i.width / 8 | 0; c.height = i.height / 8 | 0; const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(i, 0, 0, c.width, c.height); return g.getImageData(0, 0, c.width, c.height).data; };
+      const p = await px(a), q = await px(b); let n = 0; for (let k = 0; k < p.length; k++) n += Math.abs(p[k] - q[k]); return n / (p.length * .75); }, [fast, real]);
+    expect(off, 'difference from the live light, of 255').toBeLessThan(6); expect(warned).toEqual([]);
+  });
+});
 // A label stands above its place, so the ones at the far edge of a map are the first to run out of room
 for (const [hash, width, height] of [['mirage/t/lineups/all', 788, 1050], ['cache/t/lineups/all', 360, 640], ['dust2/ct/lineups/all', 412, 818], ['mirage/t/lineups/all', 1260, 840]]) test(`no label is cut off: ${hash} at ${width} px`, async ({ page }) => {
   await page.setViewportSize({width, height}); await open(page, hash); await expect(page.locator('.mk').first()).toBeAttached(); await page.waitForTimeout(1200);
