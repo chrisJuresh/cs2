@@ -29,7 +29,10 @@ def cached(tag):
     import os; f=f'data/capture/{tag}_t0.json'
     if not os.path.exists(f):
         t0,sh,err,dur=offset(f'data/capture/{tag}.mkv',json.load(open(f'data/capture/{tag}_log.json'))); print(tag,'sync %.2f'%sh,err,'%.0fs'%dur,flush=True)
-        assert sh>.5 and err[2]-err[0]<200 and abs(err[1])<30,'recording and log do not line up'; json.dump(t0,open(f,'w'))
+        if not(sh>.5 and err[2]-err[0]<200 and abs(err[1])<30):      # plain walls hide some cuts: ask five separate stretches of the film instead
+            from syncproof import proof
+            t1,ok=proof(tag); assert ok and abs(t1-t0)<.05,'recording and log do not line up'
+        json.dump(t0,open(f,'w'))
     return json.load(open(f))
 if __name__=='__main__':
     import sys; t=sys.argv[1]; print(offset(f'data/capture/{t}.mkv',json.load(open(f'data/capture/{t}_log.json'))))
