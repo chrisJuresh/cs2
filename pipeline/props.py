@@ -16,7 +16,7 @@ def drop(c,items,flying=False):
       with c.lock: mark=time.time()
       for s in todo:
         c(SLOT[s['kind']]); time.sleep(1.1)          # every time: after a throw the game goes back to the gun
-        x,y,z=s['at']; place(c,[x,y,z+(40 if s['kind']=='molotov' else 2)],89,0); time.sleep(.2); c('+attack2'); time.sleep(.4); c('-attack2'); ready=max(ready,time.time()+FULL[s['kind']]); time.sleep(.9 if s is not todo[-1] else .25)
+        x,y,z=s['at']; place(c,[x,y,z+(40 if s['kind']=='molotov' else 2)],89,0); time.sleep(.2); c('+attack2'); time.sleep(.4); c('-attack2'); let=time.time(); ready=max(ready,time.time()+FULL[s['kind']]); time.sleep(.9 if s is not todo[-1] else .25)
       end=time.time()+2.6          # the server says where each one went off
       while True:
         got=[tuple(map(float,q)) for t,l in list(c.buf) if t>=mark for q in re.findall(r'threw (?:smokegrenade|molotov|incgrenade|inferno)\w* \[(-?\d+) (-?\d+) (-?\d+)\]',l)]; left=[s for s in todo if not any(math.dist(s['at'][:2],q[:2])<120 for q in got)]
@@ -25,6 +25,7 @@ def drop(c,items,flying=False):
       if not left: break
       todo=left; print('dropped again',[s['kind'] for s in left],flush=True); arm(c,SIDE)
     else: print('NOT THERE',[(s['kind'],s['at']) for s in left],flush=True)
+    time.sleep(max(0,let+1.1-time.time()))          # the switch back to the gun comes late, and would undo the next slot key
     if not flying: noclip(c,False)
     c('r_drawviewmodel 1'); return ready
 def wait(t): time.sleep(max(0,t-time.time()))
