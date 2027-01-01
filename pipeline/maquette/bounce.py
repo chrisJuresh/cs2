@@ -124,7 +124,9 @@ def stray(v, l, most=.09):
 
 def main(m, rays, part=0):
     t0 = time.time(); c = cfg(m); lvs = list(c["z"]); info = json.load(open(f"{WORK}/mats_{m}.json")); z = mapped(f"{WORK}/soup_{m}.npz"); P, M, C = z["P"], z["M"], z["C"]
-    T, G = through(info, c.get("drop", "$^"))[M], glow(info)[M]
+    g = glow(info)[:, [0, 1, 1, 1]]
+    if c.get("lit"): g[[i["kind"] == "water" for i in info], 1:] = c["lit"]      # lamps under the water
+    T, G = through(info, c.get("drop", "$^"))[M], g[M]
     L = {lv: pickle.load(open(f"{WORK}/plan_{m}_{lv}.pkl", "rb")) for lv in lvs}; E = {lv: pickle.load(open(f"{WORK}/final_{m}_{lv}.pkl", "rb")) for lv in lvs}; H, ras = fine(Grid(L[lvs[0]]["ov"])); side = H.n * FINE
     k = (T >= 0) & (normals(P)[1] > 1.5); P, C, T, G = P[k], C[k], T[k], G[k]; del M, z; J = lamps(m); S = Light(P, C, T, G, J, np.random.default_rng(7 + part)); print(m, "triangles", len(P), "see-through", int((T > 0).sum()), "glowing", int((G.max(1) > 0).sum()), "lamps", len(J["o"]) if J else 0, f"{time.time()-t0:.0f}s", flush=True)
     up2 = lambda r: np.repeat(np.repeat(r, CELL // FINE, 0), CELL // FINE, 1); at = lambda r, x, y: r[np.clip(((y - H.y0) / FINE).astype(int), 0, H.n - 1), np.clip(((x - H.x0) / FINE).astype(int), 0, H.n - 1)]

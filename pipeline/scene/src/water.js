@@ -2,12 +2,13 @@
 // with still ripples, the sky mirrored in it and the sun glinting off it. Nothing here moves with time, so a resting view costs nothing.
 import { COMMON, INDIRECT } from './shaders.js';
 
+const N2 = `float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hash13(vec3(i, 7.)), hash13(vec3(i + vec2(1, 0), 7.)), f.x), mix(hash13(vec3(i + vec2(0, 1), 7.)), hash13(vec3(i + 1., 7.)), f.x), f.y); }`;
 export const WATER_FS = /* glsl */`
 ${COMMON}
 varying vec3 vW; centroid varying vec3 vN; centroid varying vec4 vC; centroid varying vec2 vUv;
 uniform sampler2D tMap, tSky; uniform float uAlpha, uLift; uniform vec3 uRoom; uniform vec2 uLiftC; uniform vec4 uSkyAt;
 ${INDIRECT}
-float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hash13(vec3(i, 7.)), hash13(vec3(i + vec2(1, 0), 7.)), f.x), mix(hash13(vec3(i + vec2(0, 1), 7.)), hash13(vec3(i + 1., 7.)), f.x), f.y); }
+${N2}
 // Small waves from several sides, bent by slow noise so they never line up. xy: slope, z: height, w: how much of them was too
 // small for this picture and was left out, which the glint makes up for by spreading wider.
 vec4 waves(vec2 p, float px){
@@ -34,6 +35,7 @@ void main(){
 #endif
   // light gathered by the crests plays over the bed
   float net = web(p + n.xz * .4) * (1. - smoothstep(.06, .2, px)); vec3 body = c * (uSunCol * nl * sh * (.85 + .9 * net) + fill * (1.12 + .38 * net * open));
+  float lit = (1. - vC.r) * min(1., uLamp.g * 1.6); body += c * lit * (1.25 + .5 * net); // lamps under the water (vertex colour 0)
   vec3 R = reflect(-V, n); R.y = abs(R.y);
   float s = max(dot(R, uSun), 0.), F = .035 + .62 * pow(1. - nv, 3.);
   // what it mirrors: pale sky low down, deeper overhead, warm near the sun; under a roof only the room
@@ -42,4 +44,25 @@ void main(){
   float glint = pow(s, mix(420., 90., wv.w)) * mix(1.7, .35, wv.w) + pow(s, 40.) * .12;
   vec3 o = mix(body, mirror, F) + uSunCol * glint * sh;
   gl_FragColor = vec4(air(o, vW, cameraPosition), 1.) * uAlpha;
+}`;
+
+// Falling water: streaks running down, white where it is thin and where it lands. Vertex colour: how high in the fall, how much water.
+export const FALLS_FS = /* glsl */`
+${COMMON}
+varying vec3 vW; centroid varying vec3 vN; centroid varying vec4 vC;
+uniform sampler2D tSky; uniform float uAlpha, uLift; uniform vec3 uRoom; uniform vec4 uSkyAt;
+${INDIRECT}
+${N2}
+void main(){
+  vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n; vec2 a = normalize(vec2(-n.z, n.x) + 1e-5); float x = dot(vW.xz, a), y = vW.y - uLift, flat_ = smoothstep(.6, .95, abs(n.y));
+  vec2 p = mix(vec2(x * 13., y * 1.6), vW.xz * 7., flat_); p.x += .5 * n2(vec2(x * 3., y * 2.2));
+  float s = .6 * n2(p) + .4 * n2(p * vec2(2.3, 1.7) + 7.), foam = smoothstep(.42, .78, s + .35 * pow(1. - vC.r, 4.));
+  if (vC.g * 1.25 + s * .55 < .5) discard;
+  float sky = texture2D(tSky, (vW.xz + n.xz * .22 - uSkyAt.xy) / uSkyAt.z).r, real = step(sky, .9), open = mix(1., smoothstep(.02, .42, sky * 1.275), real);
+  float nl = .35 + .65 * max(dot(n, uSun), 0.), sh = sunlight(real, vW, n, 1.3, 1.); vec3 fill = mix(uRoom, ambient(n), open);
+#ifdef BOUNCE
+  if (real > .5) fill = indirect(vec3(vW.x, vW.y - uLift, vW.z), n);
+#endif
+  vec3 c = mix(vec3(.20, .33, .35), vec3(.80, .87, .87), foam);
+  gl_FragColor = vec4(air(c * (uSunCol * nl * sh + fill * 1.1), vW, cameraPosition), 1.) * uAlpha;
 }`;
