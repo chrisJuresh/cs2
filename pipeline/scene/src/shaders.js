@@ -2,14 +2,15 @@
 export const COMMON = /* glsl */`
 precision highp float;
 precision highp sampler2D;
-uniform vec3 uSun, uSunCol, uSkyCol, uGround, uGlow, uAir, uAirSun; uniform float uHaze;
+uniform vec3 uSun, uSunCol, uSkyCol, uGround, uGlow, uAir, uAirSun; uniform float uHaze, uTime; // uTime: seconds, standing still for people who asked for less motion
 uniform sampler2D tShadow; // two maps side by side, so a pixel only ever reads one: left the model as it stands, right the real map with its full walls, roofs and ceilings
 uniform mat4 uShadowM, uShadowV;
 uniform vec4 uShadowP; // x: world width of the shadow map, y: depth range, z: softness (tangent), w: 1/resolution
 uniform float uFrame;
 float ign(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(.06711056, .00583715))) + uFrame * .61803399); } // golden steps, so a resting picture averages out evenly
 vec2 vogel(float i, float n, float r){ float a = i * 2.39996323 + r * 6.2831853; return sqrt((i + fract(.5 + uFrame * .75487767)) / n) * vec2(cos(a), sin(a)); } // other rings in every frame
-float depthAt(vec2 u, float real){ return textureLod(tShadow, vec2((clamp(u.x, 0., .9999) + real) * .5, u.y), 0.).r; }
+// nothing in the way is further than anything, also for ground beyond the reach of the shadow picture
+float depthAt(vec2 u, float real){ float d = textureLod(tShadow, vec2((clamp(u.x, 0., .9999) + real) * .5, u.y), 0.).r; return d < 1. ? d : 9.; }
 // Soft shadow that is sharp at the contact and widens with distance to the caster, like a large studio light.
 float sunlight(float real, vec3 wp, vec3 n, float reach, float spread){
   float nz = dot(n, uSun);
@@ -60,7 +61,7 @@ vec3 air(vec3 c, vec3 wp, vec3 eye){
 }
 `;
 
-const GROW = /* glsl */`
+export const GROW = /* glsl */`
 uniform float uLift; uniform vec2 uSkirt;
 // The upper storey stands on the ground: the foot of its skirt (below uSkirt.x) reaches down, and draws back up when it is lifted off.
 vec3 grown(vec3 w){ if (w.y < uSkirt.x) w.y *= uSkirt.y; w.y = max(w.y, 0.) + uLift; return w; }`;
@@ -89,9 +90,18 @@ export const MODEL_VS = /* glsl */`
 attribute vec4 color;
 varying vec3 vW; centroid varying vec3 vN; centroid varying vec4 vC; centroid varying vec2 vUv;
 ${GROW}
-uniform mat3 uUvM;
+uniform mat3 uUvM; uniform float uTime, uAlpha, uFoot;
 void main(){
   vec4 w = modelMatrix * vec4(position, 1.); w.xyz = grown(w.xyz);
+  // a light wind: gusts pass over the map, and every leaf trembles a little by itself. Not while a storey fades, which is drawn depth first
+#ifdef LEAVES
+  float gust = .55 + .45 * sin(uTime * .47 + w.x * .31 + w.z * .23), q = w.x * 2.1 + w.z * 1.7;
+  w.xyz += step(.999, uAlpha) * gust * (vec3(.9, .15, .5) * .017 * sin(uTime * 1.5 + q) + vec3(sin(uTime * 4.1 + w.x * 37.), sin(uTime * 3.7 + w.z * 41.), cos(uTime * 4.4 + w.y * 43.)) * .0055);
+#endif
+#ifdef SWAY
+  float up = clamp(w.y - uLift - uFoot, 0., 1.3), q = w.x * 1.3 + w.z * 1.1;
+  w.xyz += step(.999, uAlpha) * up * up * (vec3(.07, 0., .03) * sin(uTime * .9 + q) + vec3(-.02, .012, .05) * sin(uTime * 1.43 + q * 1.7));
+#endif
   vW = w.xyz; vN = mat3(modelMatrix) * normal; vC = color; vUv = (uUvM * vec3(uv, 1.)).xy;
   gl_Position = projectionMatrix * viewMatrix * w;
 }`;
@@ -106,9 +116,9 @@ varying vec3 vC; varying vec3 vW; uniform float uAlpha; uniform vec3 uLamp;
 void main(){ vec3 c = vC * vC; float l = max(c.r, max(c.g, c.b)); gl_FragColor = vec4(mix(c, vec3(l), .12 * l) * (1.5 + 1.1 * l) * min(1., uLamp.g * 1.6), 1.) * uAlpha; }`;
 
 export const HALO_VS = /* glsl */`
-attribute vec4 color; varying vec3 vC; uniform vec2 uView;
+attribute vec4 color; varying vec3 vC; uniform vec2 uView; uniform float uTime, uFlame;
 ${GROW}
-void main(){ vec4 w = modelMatrix * vec4(position, 1.); w.xyz = grown(w.xyz); w.xyz += normalize(cameraPosition - w.xyz) * .07; vC = color.rgb; gl_Position = projectionMatrix * viewMatrix * w; gl_PointSize = min(color.a * uView.y * projectionMatrix[1][1] / gl_Position.w, 400.); }`;
+void main(){ vec4 w = modelMatrix * vec4(position, 1.); w.xyz = grown(w.xyz); float q = dot(w.xz, vec2(7.1, 11.3)), lick = color.b < .7 ? uFlame * (.6 * sin(uTime * 7.3 + q) * sin(uTime * 2.9 + q * 1.7) + .4 * sin(uTime * 12.7 + q * 2.3)) : 0.; w.xyz += normalize(cameraPosition - w.xyz) * .07; vC = color.rgb * (1. + lick * .5); gl_Position = projectionMatrix * viewMatrix * w; gl_PointSize = min(color.a * (1. + lick * .3) * uView.y * projectionMatrix[1][1] / gl_Position.w, 400.); }`;
 export const HALO_FS = /* glsl */`
 varying vec3 vC; uniform float uAlpha; uniform vec3 uLamp;
 void main(){ float r = length(gl_PointCoord - .5) * 2., a = max(0., 1. - r); gl_FragColor = vec4(vC * vC * a * a * a * .5 * min(1., uLamp.g * 1.6) * uAlpha, 0.); }`;
@@ -208,11 +218,11 @@ void main(){
 }`;
 // Final step: soft shoulder, sRGB, dither against banding.
 export const OUT_FS = /* glsl */`
-precision highp float; varying vec2 vUv; uniform sampler2D tSrc; uniform float uSeed, uK;
+precision highp float; varying vec2 vUv; uniform sampler2D tSrc, tTop; uniform float uSeed, uK, uTop;
 vec3 srgb(vec3 c){ return mix(c * 12.92, 1.055 * pow(max(c, vec3(1e-5)), vec3(1. / 2.4)) - .055, step(.0031308, c)); }
 float h(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 void main(){
-  vec4 c = texture2D(tSrc, vUv * uK); float a = clamp(c.a, 0., 1.);
+  vec4 c = texture2D(tSrc, vUv * uK); if (uTop > .5) { vec4 t = texture2D(tTop, vUv); c = t + c * (1. - clamp(t.a, 0., 1.)); } float a = clamp(c.a, 0., 1.); // tTop: what moves, over the picture of what does not
   if (a <= .0005) { gl_FragColor = vec4(0.); return; }
   vec3 k = max(c.rgb / a, 0.);
   k = mix(k, .72 + .28 * (1. - exp(-(k - .72) / .28)), step(.72, k));
@@ -299,8 +309,8 @@ float flame(vec3 p, out float hh){
   float f = texelFetch(tHigh, ivec2((vec2(p.x, -p.z) / uSize + .5) * 2048.), 0).r; if (abs(f - uC.y) > .55) return -1.;
   float edge = r + (vnoise(vec3(q * 2.6, 3.)) - .5) * .5, body = 1. - smoothstep(uK * .55, uK * .98, edge); if (body <= 0.) return -1.;
   // narrow tongues that lean and thin out as they rise
-  vec2 w = q + vec2(vnoise(vec3(q * 3., p.y * 2.)) - .5, vnoise(vec3(q * 3. + 9., p.y * 2.)) - .5) * (p.y - f) * .7;
-  float t = vnoise(vec3(w * 7.5, 1.)) * .6 + vnoise(vec3(w * 15., 4.)) * .4; t = smoothstep(.28, .8, t);
+  vec2 w = q + vec2(vnoise(vec3(q * 3., p.y * 2. - uTime * 2.6)) - .5, vnoise(vec3(q * 3. + 9., p.y * 2. - uTime * 2.6)) - .5) * (p.y - f) * .7;
+  float t = vnoise(vec3(w * 7.5, 1. + uTime * 1.9)) * .6 + vnoise(vec3(w * 15., 4. + uTime * 3.4)) * .4; t = smoothstep(.28, .8, t);
   float H = .03 + body * (.05 + .80 * t * t) * (1.1 - .55 * r); hh = (p.y - f) / H; return 1. - hh;
 }
 void main(){
@@ -348,7 +358,7 @@ varying vec3 vW; uniform vec4 uPuff[PUFFS]; uniform vec3 uC, uRoom; uniform floa
 ${INDIRECT}
 uniform mat4 uVP;
 float base(vec3 p){ float d = 1e3; for (int i = 0; i < PUFFS; i++) { vec4 b = uPuff[i]; if (b.w < .01) continue; float e = length(p - b.xyz) - b.w; float h = max(.24 - abs(d - e), 0.) / .24; d = min(d, e) - h * h * .06; } return d; }
-float rough(vec3 p){ vec3 q = p * 3.1 + uC * 7.; return (vnoise(q * .8) - .5) * .30 + (vnoise(q * 1.9 + 4.) - .5) * .11 + (vnoise(q * 4.3) - .5) * .022; }
+float rough(vec3 p){ vec3 q = p * 3.1 + uC * 7. + vec3(.07, -.16, .05) * uTime; return (vnoise(q * .8) - .5) * .30 + (vnoise(q * 1.9 + 4.) - .5) * .11 + (vnoise(q * 4.3) - .5) * .022; }
 float map(vec3 p){ float d = base(p); if (d < .35) d += rough(p) * uK; return d; }
 void main(){
   vec3 ro = cameraPosition, rd = normalize(vW - ro), oc = ro - uC; float b = dot(oc, rd), c = dot(oc, oc) - 2.1 * 2.1, h = b * b - c;

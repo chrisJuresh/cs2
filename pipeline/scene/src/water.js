@@ -1,5 +1,5 @@
 // Water: a flat sheet that carries the map's own picture (the bed seen through the water, worked out by pipeline/maquette),
-// with still ripples, the sky mirrored in it and the sun glinting off it. Nothing here moves with time, so a resting view costs nothing.
+// with small ripples, the sky mirrored in it and the sun glinting off it.
 import { COMMON, INDIRECT } from './shaders.js';
 
 const N2 = `float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hash13(vec3(i, 7.)), hash13(vec3(i + vec2(1, 0), 7.)), f.x), mix(hash13(vec3(i + vec2(0, 1), 7.)), hash13(vec3(i + 1., 7.)), f.x), f.y); }`;
@@ -12,16 +12,16 @@ ${N2}
 // Small waves from several sides, bent by slow noise so they never line up. xy: slope, z: height, w: how much of them was too
 // small for this picture and was left out, which the glint makes up for by spreading wider.
 vec4 waves(vec2 p, float px){
-  vec4 r = vec4(0.); p += .5 * vec2(n2(p * .55), n2(p * .55 + 19.)) + .16 * vec2(n2(p * 1.9 + 5.), n2(p * 1.9 + 31.));
+  vec4 r = vec4(0.); p += .5 * vec2(n2(p * .55 + uTime * .05), n2(p * .55 + 19. - uTime * .04)) + .16 * vec2(n2(p * 1.9 + 5. + uTime * .11), n2(p * 1.9 + 31. - uTime * .09));
   for (int i = 0; i < 7; i++) {
     float k = float(i), f = 8.5 * exp2(k * .4), a = .5 + k * 2.4 + .6 * sin(k * 5.); vec2 d = vec2(cos(a), sin(a));
-    float keep = 1. - smoothstep(.9, 2.4, px * f), w = (.55 + .9 * n2(p * .4 + k * 3.7)) * exp2(-k * .1), t = dot(d, p) * f + k * 1.7;
+    float keep = 1. - smoothstep(.9, 2.4, px * f), w = (.55 + .9 * n2(p * .4 + k * 3.7)) * exp2(-k * .1), t = dot(d, p) * f + k * 1.7 - uTime * 1.5 * exp2(k * .2);
     r.xy += d * cos(t) * w * keep; r.z += sin(t) * w * keep * exp2(-k * .2); r.w += (1. - keep) / 7.;
   }
   return r;
 }
 // The bright web that light gathered by the ripples draws on the bed.
-float web(vec2 p){ p += .12 * vec2(n2(p * 3.1), n2(p * 3.1 + 9.)); float a = 1. - abs(2. * n2(p * 4.3) - 1.), b = 1. - abs(2. * n2(p * 5.9 + 23.) - 1.); return pow(a, 7.) + .7 * pow(b, 7.); }
+float web(vec2 p){ p += .12 * vec2(n2(p * 3.1 + uTime * .33), n2(p * 3.1 + 9. - uTime * .29)); float a = 1. - abs(2. * n2(p * 4.3 + uTime * vec2(.23, .17)) - 1.), b = 1. - abs(2. * n2(p * 5.9 + 23. - uTime * vec2(.19, .27)) - 1.); return pow(a, 7.) + .7 * pow(b, 7.); }
 void main(){
   vec3 V = normalize(cameraPosition - vW); vec2 p = vW.xz; float px = max(length(dFdx(p)), length(dFdy(p)));
   vec4 wv = waves(p, px); vec3 n = normalize(vec3(-wv.x * .05, 1., -wv.y * .05)); float nv = clamp(dot(n, V), 0., 1.);
@@ -55,7 +55,7 @@ ${INDIRECT}
 ${N2}
 void main(){
   vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n; vec2 a = normalize(vec2(-n.z, n.x) + 1e-5); float x = dot(vW.xz, a), y = vW.y - uLift, flat_ = smoothstep(.6, .95, abs(n.y));
-  vec2 p = mix(vec2(x * 13., y * 1.6), vW.xz * 7., flat_); p.x += .5 * n2(vec2(x * 3., y * 2.2));
+  vec2 down = normalize(n.xz + 1e-5), p = mix(vec2(x * 13., y * 1.6 + uTime * 3.6), vec2(x * 9., uTime * 2.4 - dot(vW.xz, down) * 4.), flat_); p.x += .5 * n2(vec2(x * 3., y * 2.2 + uTime * 2.1)); // the streaks run down with the water
   float s = .6 * n2(p) + .4 * n2(p * vec2(2.3, 1.7) + 7.), foam = smoothstep(.42, .78, s + .35 * pow(1. - vC.r, 4.));
   if (vC.g * 1.25 + s * .55 < .5) discard;
   float sky = texture2D(tSky, (vW.xz + n.xz * .22 - uSkyAt.xy) / uSkyAt.z).r, real = step(sky, .9), open = mix(1., smoothstep(.02, .42, sky * 1.275), real);

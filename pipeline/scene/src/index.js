@@ -4,7 +4,7 @@ import { RAD, S, Tweens, clamp, ease, lerp, wrap } from './util.js';
 import { Studio, FRAMES } from './studio.js';
 import { Rig, attachInput, clone } from './camera.js';
 import { attachTouch } from './touch.js';
-import { buildModel, survey } from './model.js';
+import { MOVES, buildModel, survey } from './model.js';
 import { Arc, COL, Effect, Footprint, Marks, PM, Pins, RADIUS, markKind } from './throws.js';
 import { Markers } from './markers.js';
 import * as X from './shaders.js';
@@ -21,6 +21,7 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
   const world = new Group(), fx = new Group(), fxCast = new Group(); st.scene.add(world, fx); st.casters.add(fxCast);
   const on = {}, cache = new Map(), loading = new Map();
   let M = null, token = 0, mapId = null, view = '3d', level = 'upper', arcs = [], throwSig = '', hot = null, sel = null, selArc = null, effect = null, foot = null, playing = false, standing = false, moved = false, userPose = null;
+  let drawn = 0, late = 0, tired = 0, touched = 0, inView = true; // for what moves while the view rests
   let overlay = 0, alive = true, raf = 0, last = 0, lost = false, active = true, busyUntil = 0, stateSig = '', introDone = false, flight = null, hovered = null, markerTimer = 0;
   const marks = new Marks(env), pins = new Pins(env); fx.add(marks.mesh, pins.group);
   const markers = new Markers(labels, (e, v) => emit(e, v)); markers.onfonts = () => wake();
@@ -31,6 +32,15 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
   function emit(e, v) { for (const f of on[e] || []) try { f(v); } catch (x) { console.error(x); } }
   function state() { const s = { standing, playing, moved, view, level }, k = JSON.stringify(s); if (k !== stateSig) { stateSig = k; emit('state', s); } }
   function wake() { active = true; if (!raf && alive && !lost) { last = 0; raf = requestAnimationFrame(tick); } }
+
+  // Water, leaves, rain and fire go on moving at rest, 30 times a second, but only while someone is looking: not behind another window
+  // (such as the game itself), scrolled away, left alone for a few minutes, or on a machine that cannot keep up.
+  const IDLE = 180000, moves = () => !!M && (Object.values(M.levels).some(l => l.moves && (l.show ?? 1) > .004) || !!sel && (sel.type === 'smoke' || sel.type === 'molotov') && !!effect);
+  const watched = () => !reducedMotion && !document.hidden && inView && late < 8 && tired < 3 && performance.now() - touched < IDLE && (window.parent !== window || document.hasFocus());
+  function stir() { if (reducedMotion || raf || !alive || lost || !moves() || !watched()) return; if (!st.split) wake(); else { last = 0; raf = requestAnimationFrame(tick); } }
+  const look = e => { if (e && e.type !== 'focus') touched = performance.now(); stir(); }, LOOKS = ['pointermove', 'pointerdown', 'keydown', 'wheel', 'focus']; touched = performance.now();
+  for (const t of LOOKS) addEventListener(t, look, { passive: true, capture: t !== 'focus' }); document.addEventListener('visibilitychange', stir);
+  const io = new IntersectionObserver(e => { inView = e[e.length - 1].isIntersecting; stir(); }); io.observe(canvas);
 
   /* ---- framing ---- */
   function framing() {
@@ -236,13 +246,16 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
     return M ? markers.update(rig, sel ? Math.max(up, sel.type === 'smoke' ? 3.1 : sel.type === 'molotov' ? 1.1 : .9) * (1 - ease.soft(clamp((rig.cur.el / RAD - 72) / 16, 0, 1))) : up, now, yawOnScreen, reducedMotion) : false;
   }
   function tick(now) {
-    raf = 0; if (!alive || lost) return; const raw = last ? now - last : 16, dt = Math.min(raw, 50); last = now;
-    if (!rig.W || rig.W < 2) return;
+    raf = 0; if (!alive || lost) return; const resting = !active && !tw.m.size && st.n >= FRAMES && !flight;
+    if (resting && st.split && now - drawn < 30) { raf = requestAnimationFrame(tick); return; } const raw = last ? now - last : 16, dt = Math.min(raw, 50); last = now;
+    if (!rig.W || rig.W < 2) return; if (!reducedMotion) st.light.uTime.value += dt / 1000;
     raf = 1; fingers.step(dt); raf = 0; /* it may ask for this very frame, not for another */ let busy = active; active = false; if (tw.tick(dt)) busy = true; if (rig.damp(dt)) busy = true;
     if (flight && sel) { flight.t += dt / 1000; selArc.head = flight.t / selArc.fly; selArc.at(Math.min(flight.t, selArc.fly), ballPos); st.shadowDirty = true; busy = true; if (flight.t >= selArc.fly) finish(); }
     if (busy) { if (raw < 200) st.pace(raw); rig.update(); clearTimeout(markerTimer); if (sync(now)) markerTimer = setTimeout(wake, 280); }
-    if (M || !introDone) st.frame(rig, !busy);
-    if (busy || st.n < FRAMES) raf = requestAnimationFrame(tick);
+    if (busy) late = 0; else if (!st.n) { st.split = moves() && watched(); if (st.split) fx.traverse(o => o.layers.set(MOVES)); }
+    else if (st.n >= FRAMES && st.split) { if (raw > 75 && raw < 1000) { if (++late === 8) tired++; } else late = Math.max(0, late - 1); }
+    if (M || !introDone) st.frame(rig, !busy); drawn = now;
+    if (busy || st.n < FRAMES || st.split && watched()) { if (!raf) raf = requestAnimationFrame(tick); }
   }
   function resize() { const w = canvas.clientWidth, h = canvas.clientHeight; if (w < 2 || h < 2) return; const same = w === rig.W && h === rig.H; rig.W = w; rig.H = h; const changed = st.size(w, h); if (same && !changed) return; measureHome(); if (M) reframe(0, false); wake(); }
   function setPads(p) {
@@ -272,8 +285,8 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
     covered: (x, y, z) => { if (!M || M.id !== mapId || !M.hasLower) return false; const p = M.toWorld(x, y, z, tmp); return M.coveredAt(p.x, p.y, p.z); },
     reset() { if (standing) { const v = lastAim(); aimAt(sel, v); wake(); return; } reframe(1000); },
     on(e, f) { (on[e] || (on[e] = [])).push(f); return () => { on[e] = on[e].filter(x => x !== f); }; },
-    dispose() { if (!alive) return; alive = false; cancelAnimationFrame(raf); clearTimeout(markerTimer); ro.disconnect(); detach(); fingers.detach(); canvas.removeEventListener('webglcontextlost', lose); canvas.removeEventListener('webglcontextrestored', back); markers.dispose(); drop(); setThrows([]); for (const a of arcs) a.dispose(); if (foot) foot.dispose(); marks.dispose(); pins.dispose(); sky.geometry.dispose(); sky.material.dispose(); ball.geometry.dispose(); ball.material.dispose(); for (const m of cache.values()) m.dispose(); cache.clear(); st.dispose(); },
-    get info() { return { frames: st.n, scale: st.scale, dpr: st.dpr, memory: { ...R.info.memory }, calls: R.info.render.calls, programs: R.info.programs?.length, pose: { az: rig.cur.az / RAD, el: rig.cur.el / RAD, h: rig.cur.h }, idle: !raf }; },
+    dispose() { if (!alive) return; alive = false; cancelAnimationFrame(raf); clearTimeout(markerTimer); for (const t of LOOKS) removeEventListener(t, look, { capture: t !== 'focus' }); document.removeEventListener('visibilitychange', stir); io.disconnect(); ro.disconnect(); detach(); fingers.detach(); canvas.removeEventListener('webglcontextlost', lose); canvas.removeEventListener('webglcontextrestored', back); markers.dispose(); drop(); setThrows([]); for (const a of arcs) a.dispose(); if (foot) foot.dispose(); marks.dispose(); pins.dispose(); sky.geometry.dispose(); sky.material.dispose(); ball.geometry.dispose(); ball.material.dispose(); for (const m of cache.values()) m.dispose(); cache.clear(); st.dispose(); },
+    get info() { return { frames: st.n, scale: st.scale, dpr: st.dpr, memory: { ...R.info.memory }, calls: R.info.render.calls, programs: R.info.programs?.length, pose: { az: rig.cur.az / RAD, el: rig.cur.el / RAD, h: rig.cur.h }, idle: !raf || !active && st.n >= FRAMES, moving: st.split && !!raf }; },
     _: { st, rig, tw, surface, beside: ([x, y]) => nearThrow({ x, y }, 99).d, get M() { return M; } },
   };
 }

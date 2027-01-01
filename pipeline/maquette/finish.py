@@ -1,5 +1,5 @@
 """Simplify, colour-grade, bake ambient occlusion and pack models/<map>.js."""
-import json, os, pickle, subprocess, sys, time
+import re, json, os, pickle, subprocess, sys, time
 import cv2, numpy as np
 from scipy import ndimage as ndi
 from scipy.spatial import cKDTree
@@ -106,11 +106,11 @@ def true_normals(P, N, Q, r=16.):
 def main(m, lvs):
     c = cfg(m); parts = []; t0 = time.time(); rng = np.random.default_rng(0); budget = int(os.environ.get("TRIS") or c.get("tris", 80000)); Z = {lv: np.load(f"{WORK}/cut_{m}_{lv}.npz") for lv in lvs}; tot = sum(len(z["Q"]) for z in Z.values()); lo = np.array([1e9] * 3); hi = -lo
     for lv in lvs:
-        z = Z[lv]; Q, C, wet = z["Q"], z["C"], z["wet"]; WQ = Q[wet & (np.abs(normals(Q)[0][:, 2]) > .5)]; Q, C = Q[~wet], C[~wet]; X0, Y0, side = z["frame"]; ZB = z["Z4"]; have = z["have"]; caps, walls, decks, inside, ic = z["caps"], z["walls"], z["decks"], z["inside"], z["ic"]; n4 = ZB.shape[0]
+        z = Z[lv]; Q, C, wet = z["Q"], z["C"], z["wet"]; WQ = Q[wet & (np.abs(normals(Q)[0][:, 2]) > .5)]; light_ = np.isin(z["M"], [i for i, n in enumerate(json.load(open(f"{WORK}/mats_{m}.json"))) if re.search(c["sway"], n["name"])]) & ~wet if c.get("sway") else np.zeros(len(Q), bool); SQ, SC = Q[light_], C[light_]; wet = wet | light_; Q, C = Q[~wet], C[~wet]; X0, Y0, side = z["frame"]; ZB = z["Z4"]; have = z["have"]; caps, walls, decks, inside, ic = z["caps"], z["walls"], z["decks"], z["inside"], z["ic"]; n4 = ZB.shape[0]
         rgb = z["rgb"].astype(np.float64); lum = (rgb[have] * [.2126, .7152, .0722]).sum(1); med = np.median(lum)
         # dark maps are lifted to a readable lightness, but stay darker than the bright ones
         gain = c.get("gain") or float(np.clip(min(c.get("mid", .37) * (med / .25) ** .35 / med, .74 / np.percentile(lum, 92)), .7, 4)); sat = c.get("sat", 1.25)
-        rgb = grade(rgb, gain, sat); C = grade(C.astype(np.float64), gain, sat)
+        rgb = grade(rgb, gain, sat); C = grade(C.astype(np.float64), gain, sat); SC = grade(SC.astype(np.float64), gain, sat)
         # which triangles own the texture beneath them
         nn, _ = normals(Q); own = np.zeros(len(Q)); bs = [(1/3, 1/3, 1/3), (.8, .1, .1), (.1, .8, .1), (.1, .1, .8), (.45, .45, .1), (.1, .45, .45), (.45, .1, .45)]
         for b in bs: p = np.einsum("k,tkc->tc", np.array(b), Q); i = np.clip(((p[:, 0] - X0) / side * n4).astype(int), 0, n4 - 1); j = np.clip(((p[:, 1] - Y0) / side * n4).astype(int), 0, n4 - 1); own += np.abs(ZB[j, i] - p[:, 2]) < 2.5
@@ -138,6 +138,7 @@ def main(m, lvs):
         ins = np.repeat(normals(inside)[0][:, None], 3, 1); wc = np.concatenate([np.broadcast_to(np.array(c.get("side", (.70, .655, .58))), walls.shape), np.repeat(grade(ic.astype(np.float64), gain, sat)[:, None], 3, 1)]); wn = np.concatenate([wn, ins]); wp = np.concatenate([walls, inside])
         out["walls"] = merge(wp, wn, wc, shade(wp, wn)); t = cls == 2
         if t.any(): up = np.zeros_like(P[t]); up[..., 2] = 1; out["water"] = merge(P[t], up, np.ones(3) * (0 if c.get("lit") else 1), np.ones((t.sum(), 3)), True)
+        if len(SQ): SN = crease(SQ); out["sway"] = merge(SQ, SN, np.repeat(SC[:, None], 3, 1), shade(SQ, SN))      # hangs free, so the wind moves it
         if len(z["leafP"]): out["leaves"] = merge(z["leafP"], z["leafN"], np.repeat(grade(z["leafC"].astype(np.float64), gain, sat)[:, None], 3, 1), shade(z["leafP"], z["leafN"]))
         if len(z["fallP"]): q = z["fallP"]; n = np.repeat(normals(q)[0][:, None], 3, 1); K = z["fallK"]; out["falls"] = merge(q, n, np.concatenate([K, np.zeros(K.shape[:2] + (1,))], 2), np.ones(q.shape[:2]))
         if len(decks): dp = refine(decks, np.zeros((len(decks), 3)), 170)[0]; dn = np.zeros_like(dp); dn[..., 2] = 1; out["decks"] = merge(dp, dn, np.array(c.get("deckc", (.25, .225, .19))), shade(dp, dn))
