@@ -17,7 +17,9 @@ for i,b in best.items():
 print('to cut',sum(map(len,G.values())),'| waiting for a new recording',len(wait),'| done before',len(done),flush=True); n=0; t=time.time()
 for tag,ids in sorted(G.items()):
     if n>=limit: break
-    m=tag.split('_')[0]; src=f'data/capture/{tag}.mkv'; t0=sync.cached(tag); L={}
+    m=tag.split('_')[0]; src=f'data/capture/{tag}.mkv'; L={}
+    try: t0=sync.cached(tag)
+    except (ValueError,AssertionError) as x: print('SKIPPED',tag,'for now:','still recording' if isinstance(x,ValueError) else x,flush=True); continue
     for d in('img','clips'): os.makedirs(f'{out}/{d}/{m}',exist_ok=True)
     for e in json.load(open(f'data/capture/{tag}_log.json')):
         b=best.get(e['id'])
