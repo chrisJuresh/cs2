@@ -42,4 +42,5 @@ As in the contract, plus:
 - `Maquette.attachTouch(element, labels, cam, calm)` is the same gestures for something else; the page uses it for the flat radar.
 - In the top view, dragging pans. In first person, zoom narrows the view and `reset()` looks back at the aim point.
 - A label that has no room gets the class `mini` (a dot). `dim`, `active` and `has-yaw` are set too. `--yaw` is the facing on screen in degrees, clockwise, 0 pointing right. `--wedge` colours the wedge.
+- A small place with `kinds: [[type, count], …]` shows a tiny shape for each type (`.mk-one`, the same shapes as the landing marks), centred on its exact spot. Where places crowd together, the ones later in the list wait until you zoom in.
 - Labels contain `.mk-label` and `.mk-n`; positions show only the number and carry the name in `title` and `aria-label`.

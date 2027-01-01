@@ -19,7 +19,7 @@ const SIDES = {t:'T', ct:'CT'};
 const BUYS = {full:'Full buy', half:'Half buy', eco:'Eco', pistol:'Pistol'}, BUYIN = {full:'full buys', half:'half buys', eco:'ecos', pistol:'pistol rounds'};
 const FULL = 'demos' in D.totals; // the larger data set: every repeated lineup, first-contact positions, clips
 
-const st = {map:'mirage', side:'t', view:'lineups', pos:null, place:null, id:null, type:'all', q:'', spawn:false, level:'upper', want:'upper', cam:'3d', by:'best', buy:'full', hot:null, over:null};
+const st = {map:'mirage', side:'t', view:'positions', pos:null, place:null, id:null, type:'all', q:'', spawn:false, level:'upper', want:'upper', cam:'3d', by:'best', buy:'full', hot:null, over:null};
 const M = () => D.maps['de_' + st.map], S = () => M().sides[st.side].on[st.buy], P = () => S().pos[st.pos], LU = id => all(st.map).find(l => l.id === id);
 
 /* Best positions first: rounds won 50%, kills per death 30%, how often pros use it 20%. Each part runs from 0 to 1, with average at .5 for the first two.
@@ -51,6 +51,9 @@ const either = p => (p.either || []).map(c => S().pos.findIndex(q => q.c === c))
 const rarely = p => either(p).length > 1 ? 'rarely two at once' : 'rarely both';
 const badge = p => p.group ? p.solo ? 'solo' : '×' + p.group : '';
 const jobs = () => S().pos.map((p, i) => [i, ...either(p)].sort((a, b) => a - b)).filter((g, i) => g[0] === i).sort((a, b) => S().pos[b[0]].held - S().pos[a[0]].held);
+// the faint lines. CT: from this spot a player moves to the other when several Ts are near it, in this share of the rounds it is held. T: both are often played at the same time, in this share of all rounds
+const ties = () => (S().links || []).map(([a, b, r]) => [a, b].map(c => S().pos.findIndex(p => p.c === c)).concat(r)).filter(l => l[0] >= 0 && l[1] >= 0);
+const tied = i => ties().filter(l => l[0] === i || l[1] === i && st.side === 't').map(l => [l[0] === i ? l[1] : l[0], l[2]]).sort((a, b) => b[1] - a[1]);
 // the lines on the map: each spot to the nearest one already joined, so three spots get two lines
 function joins() {
   const ps = S().pos, far = (a, b) => Math.hypot(ps[a].x - ps[b].x, ps[a].y - ps[b].y, ps[a].z - ps[b].z), out = [];
@@ -227,8 +230,8 @@ function positionsHTML() {
   <p class="fine">${SIDES[st.side]} sides win ${pct(s.base)} of these ${FULL && s.rounds ? num(s.rounds) + ' ' : ''}rounds.</p>${ABOUT[st.buy] ? `<p class="fine">${ABOUT[st.buy]}${s.pos.some(p => p.n < 40) ? ' Spots here rest on as few as ' + Math.min(...s.pos.map(p => p.n)) + ' rounds, so take the win rates as a hint.' : ''}</p>` : ''}`;
 }
 // what the marks on the map mean
-const key = () => st.side === 'ct' ? `<ul class="key">${S().pos.some(p => p.either.length) ? '<li><i class="k-join"></i>Usually one or the other</li>' : ''}${S().pos.some(p => p.held >= COVERED) ? `<li><i class="k-ring"></i>Covered at least ${pct(COVERED)} of the time</li>` : ''}</ul>`
-  : S().pos.some(badge) ? `<ul class="key"><li><i class="with">×3</i>How many usually play it together</li>${S().pos.some(p => p.solo) ? '<li><i class="with solo">solo</i>Often played alone</li>' : ''}</ul>` : '';
+const key = () => st.side === 'ct' ? `<ul class="key">${S().pos.some(p => p.either.length) ? '<li><i class="k-join"></i>Usually one or the other</li>' : ''}${ties().length ? '<li><i class="k-join soft"></i>Where a player goes to help</li>' : ''}${S().pos.some(p => p.held >= COVERED) ? `<li><i class="k-ring"></i>Covered at least ${pct(COVERED)} of the time</li>` : ''}</ul>`
+  : S().pos.some(badge) ? `<ul class="key"><li><i class="with">×3</i>How many usually play it together</li>${ties().length ? '<li><i class="k-join soft"></i>Often played at the same time</li>' : ''}${S().pos.some(p => p.solo) ? '<li><i class="with solo">solo</i>Often played alone</li>' : ''}</ul>` : '';
 function setupHTML() {
   const ps = S().pos;
   return `<p class="heads one" aria-hidden="true"><span>Covered</span></p><ol class="jobs">${jobs().map(g => { const held = ps[g[0]].held; return `<li class="${held < SPARE ? 'spare' : ''}"><div>${g.map(i => `<button class="rank" data-p="${i}"><span class="n ${held >= COVERED ? 'ring' : ''}">${i + 1}</span><b>${esc(ps[i].name)}</b></button>`).join('<span class="or">or</span>')}${ps[g[0]].two >= DOUBLE ? '<span class="or two">Often two players</span>' : ''}</div><span class="v">${pct(held)}<span class="vh"> of the time</span></span></li>`; }).join('')}</ol>
@@ -236,9 +239,9 @@ function setupHTML() {
 }
 // the same for one position, in words
 function withHTML(p) {
-  const e = either(p).map(i => `<button class="link" data-p="${i}">${esc(S().pos[i].name.split(',')[0])}</button>`).join(' or '), b = badge(p);
-  return p.held != null ? `<p class="why">${e ? `Usually here or ${e}, ${rarely(p)}. ` : ''}A CT covers this area ${pct(p.held)} of the time${p.two >= DOUBLE ? ', often with two players' : ''}${p.held >= COVERED ? ', so don\'t leave it empty' : p.held < SPARE ? ', so it can be left empty' : ''}.</p>`
-    : b ? `<p class="why">${p.solo ? `Often played alone: ${pct(p.alone)} of the time no teammate is near.` : `Usually ${p.group} Ts play here together.`}</p>` : '';
+  const e = either(p).map(i => `<button class="link" data-p="${i}">${esc(S().pos[i].name.split(',')[0])}</button>`).join(' or '), b = badge(p), t = tied(st.pos).map(([i, r]) => `<button class="link" data-p="${i}">${esc(S().pos[i].name)}</button> (${st.side === 'ct' ? `in ${pct(r)} of the rounds someone plays here` : `${pct(r)} of rounds`})`).join(' or '), also = t ? `<p class="why">${st.side === 'ct' ? 'When Ts build up elsewhere, players here sometimes go to help at ' : 'Often played at the same time as '}${t}.</p>` : '';
+  return (p.held != null ? `<p class="why">${e ? `Usually here or ${e}, ${rarely(p)}. ` : ''}A CT covers this area ${pct(p.held)} of the time${p.two >= DOUBLE ? ', often with two players' : ''}${p.held >= COVERED ? ', so don\'t leave it empty' : p.held < SPARE ? ', so it can be left empty' : ''}.</p>`
+    : b ? `<p class="why">${p.solo ? `Often played alone: ${pct(p.alone)} of the time no teammate is near.` : `Usually ${p.group} Ts play here together.`}</p>` : '') + also;
 }
 function positionHTML() {
   const p = P(), id = `pos-${st.side}-${p.c}`, has = k => p.lineups.some(q => LU(q.id).type === k), won = p.fk ?? p.ok, lost = p.fd ?? p.od, duels = won + lost, o = ranking(), next = d => o[(o.indexOf(st.pos) + d + o.length) % o.length];
@@ -347,7 +350,7 @@ function spot() {
 function nameSpot() { if (scene && !flat && spot() !== nameSpot.at) scene.setMarkers(markers()); }
 function markers() {
   const at = nameSpot.at = spot(); // only the place you opened or are looking at carries its name, so the map stays clear; the rest show which grenades they have
-  const lines = st.view === 'positions' ? joins() : []; if (st.view === 'positions') return st.id ? [] : ranking().map((i, k) => [S().pos[i], i, k + 1]).map(([p, i, n]) => ({key:String(i), kind:'position', x:p.x, y:p.y, z:p.z, label:p.name, n, yaw:p.yaw ?? undefined, active:i === st.pos, dim:st.pos != null && i !== st.pos && !either(P()).includes(i), badge:badge(p) || undefined, ring:p.held >= COVERED, joins:lines.filter(j => j[0] === i).map(j => String(j[1]))})).filter(m => onFloor(m.x, m.y, m.z));
+  const lines = st.view === 'positions' ? joins() : [], faint = st.view === 'positions' ? ties().filter((l, i, all) => !all.slice(0, i).some(k => k[0] === l[1] && k[1] === l[0])) : []; if (st.view === 'positions') return st.id ? [] : ranking().map((i, k) => [S().pos[i], i, k + 1]).map(([p, i, n]) => ({key:String(i), kind:'position', x:p.x, y:p.y, z:p.z, label:p.name, n, yaw:p.yaw ?? undefined, active:i === st.pos, dim:st.pos != null && i !== st.pos && !either(P()).includes(i) && !ties().some(([a, b]) => a === i && b === st.pos || b === i && a === st.pos), badge:badge(p) || undefined, ring:p.held >= COVERED, joins:lines.filter(j => j[0] === i).map(j => String(j[1])), ties:faint.filter(j => j[0] === i).map(j => String(j[1]))})).filter(m => onFloor(m.x, m.y, m.z));
   if (st.id) { const l = LU(st.id); return [{key:slug(l.place), kind:'place', x:l.land[0], y:l.land[1], z:l.land[2], label:l.place, active:true}]; }
   const gs = places(); if (st.place) gs.sort((a, b) => (b.key === st.place) - (a.key === st.place));
   return gs.map(g => ({key:g.key, kind:'place', x:g.x, y:g.y, z:g.z, label:g.name, n:g.ls.length, kinds:Object.keys(TYPES).map(t => [t, g.ls.filter(l => l.type === t).length]).filter(k => k[1]), active:g.key === st.place, dim:!!st.place && g.key !== st.place, look:g.key === at, minor:g.key !== st.place && g.key !== at})).filter(m => onFloor(m.x, m.y, m.z));
@@ -393,7 +396,7 @@ function drawFlat() {
   const pad = pads(); box.style.inset = `${pad.top}px ${pad.right}px ${pad.bottom}px ${pad.left}px`;
   box.innerHTML = `<svg viewBox="${flatBox()}" role="group" aria-label="${MAPS[st.map].name} radar"><image href="assets/${st.map}-${lowr ? 'lower' : 'radar'}.png" width="1024" height="1024"/>
   ${throws().map(l => { const [x, y] = px(l.land[0], l.land[1]); return `<g class="nade ${l.type}" data-l="${l.id}"><path class="hit" d="${path(l)}"/><path class="arc" d="${path(l)}"/><circle cx="${x}" cy="${y}" r="${st.id ? R[l.type] / o.s : 8}"/></g>`; }).join('')}
-  ${markers().flatMap((m, _, all) => (m.joins || []).map(k => all.find(o => o.key === k)).filter(Boolean).map(o => { const [x, y] = px(m.x, m.y), [u, v] = px(o.x, o.y); return `<path class="join" d="M${x} ${y}L${u} ${v}"/>`; })).join('')}
+  ${['ties', 'joins'].flatMap(how => markers().flatMap((m, _, all) => (m[how] || []).map(k => all.find(o => o.key === k)).filter(Boolean).map(o => { const [x, y] = px(m.x, m.y), [u, v] = px(o.x, o.y); return `<path class="join ${how === 'ties' ? 'soft' : ''}" d="M${x} ${y}L${u} ${v}"/>`; }))).join('')}
   ${markers().slice(0, 14).map(m => { const [x, y] = px(m.x, m.y); return `<g class="pin ${m.active ? 'on' : ''} ${m.ring ? 'ring' : ''} ${isLow(m.z) !== lowr && o.low != null ? 'away' : ''}" ${m.kind === 'place' ? `data-place="${m.key}"` : `data-p="${m.key}"`} tabindex="0" role="button" aria-label="${esc(m.label)}${m.badge ? ', ' + m.badge : ''}" transform="translate(${x} ${y})"><circle r="17"/><text>${m.n ?? ''}</text>${m.badge ? `<text class="pin-with" x="19" y="-14">${m.badge}</text>` : ''}</g>`; }).join('')}</svg>`;
 }
 // The flat map moves under the fingers like the 3D one: x, y is the radar point in the middle, k how far it is zoomed in
@@ -450,7 +453,7 @@ function go(change, {push = true, focus = true} = {}) {
 }
 function read(ev) {
   let h = location.hash.slice(1); try { h = decodeURIComponent(h); } catch {}
-  const a = h.split('/'), buy = a[2] !== 'full' && BUYS[a[2]] ? a.splice(2, 1)[0] : 'full', n = {buy, map:'mirage', side:'t', view:'lineups', pos:null, place:null, id:null, type:'all', q:'', spawn:false, ...(ev?.state || history.state || {})};
+  const a = h.split('/'), buy = a[2] !== 'full' && BUYS[a[2]] ? a.splice(2, 1)[0] : 'full', n = {buy, map:'mirage', side:'t', view:a[2] === 'lineups' || a[3] ? 'lineups' : 'positions', pos:null, place:null, id:null, type:'all', q:'', spawn:false, ...(ev?.state || history.state || {})};
   if (MAPS[a[0]]) n.map = a[0]; if (SIDES[a[1]]) n.side = a[1];
   const last = a[a.length - 1], own = a.length > 3 && last.match(/-(t|ct)-/); if (own) n.side = own[1]; // a lineup belongs to one side
   const ps = D.maps['de_' + n.map].sides[n.side].on[n.buy].pos;
@@ -475,7 +478,7 @@ function openPic(list, caps, i = 0) {
   pic.list = list; pic.caps = caps; if (!pic.open) pic.showModal(); else pic.querySelector(`[data-show="${i}"]`)?.focus();
 }
 function openAbout() {
-  const order = '<p>Best first. The score out of 100 is half rounds won (pulled toward average when the sample is small), 30% kills per death and 20% how often pros use the spot. Scores a few points apart are close to a tie.</p><p>Kills orders them by how many kills a player gets per round from that first moment on.</p><p>Joined CT spots are both held in under a tenth of the moments either one is, and the same players switch between them. How often an area is covered comes from every player\'s place 15, 20 and 30 seconds into the round. Whether doubling up loses rounds is too close to call, so nothing here says it does. For Ts, together means within about 17 metres when the first enemy appears, and solo spots are the ones clearly played alone more than usual.</p>';
+  const order = '<p>Best first. The score out of 100 is half rounds won (pulled toward average when the sample is small), 30% kills per death and 20% how often pros use the spot. Scores a few points apart are close to a tie.</p><p>Kills orders them by how many kills a player gets per round from that first moment on.</p><p>Joined CT spots are both held in under a tenth of the moments either one is, and the same players switch between them. How often an area is covered comes from every player\'s place 15, 20 and 30 seconds into the round. Whether doubling up loses rounds is too close to call, so nothing here says it does. For Ts, together means within about 17 metres when the first enemy appears, and solo spots are the ones clearly played alone more than usual.</p><p>The dashed lines: a CT moves there from another part of the map while several Ts are near it and the round is still open. Moves during the setup, after the plant, near the end or to save are not counted. Players also move out of habit, so a line is only drawn when it happens clearly more often than it would with the Ts somewhere else. For Ts they join spots that different players fill at the same moment more often than chance.</p>';
   const t = D.totals, sec = (h, p) => `<section><h3>${h}</h3>${p}</section>`;
   about.innerHTML = `<header><h2 id="about-title" tabindex="-1">Where the numbers come from</h2><button class="btn" data-x>Close</button></header><p class="fact"><b>${num(t.games)}</b> professional games from S-tier events</p><div class="cols">
   ${sec('The games', `<p>From the CS2 S-Tier Demos data set. ${FULL ? `Exact aims and first contacts need full recordings, which cover ${num(t.demos)} of them. ` : ''}Current maps use 2026 games up to November (Cache since its July return). Overpass, Train and Vertigo use the last seasons they were played, so they may have changed since. The aim shown for a lineup can come from an older match, such as the 2024 and 2025 Majors.</p><p>On ${MAPS[st.map].name}: ${num(M().games)} games from ${M().events} events, ${esc(M().first)} to ${esc(M().last)}.</p>`)}
@@ -543,7 +546,7 @@ document.addEventListener('click', ev => {
   else if ((e = c('[data-p]'))) go({pos:+e.dataset.p, id:null, type:'all'});
   else if ((e = c('[data-place]'))) { const k = e.dataset.place || null; go({place:k === st.place ? null : k, id:null}); }
   else if ((e = c('[data-l]'))) go({id:e.dataset.l});
-  else if (c('.mark')) { ev.preventDefault(); go({...FRESH, map:'mirage', side:'t', view:'lineups', buy:'full'}, {focus:false}); scrollTo(0, 0); }
+  else if (c('.mark')) { ev.preventDefault(); go({...FRESH, map:'mirage', side:'t', view:'positions', buy:'full'}, {focus:false}); scrollTo(0, 0); }
 });
 document.addEventListener('input', ev => { if (ev.target.id === 'q') { st.q = ev.target.value; st.place = null; clearTimeout(refind.t); refind.t = setTimeout(refind, 90); } });
 document.addEventListener('mouseover', ev => { const e = ev.target.closest?.('.row,.nade'), g = ev.target.closest?.('.group')?.dataset.g; if (e) setHot(e.dataset.l, g); else if ((st.hot || st.over || g) && ev.target.closest?.('#slab')) setHot(null, g); });
