@@ -37,7 +37,8 @@ def film():
 def cut(out):
     import anchor
     log=json.load(open(f'data/capture/{TAG}_log.json')); T0=f'data/capture/{TAG}_t0.json'
-    if not os.path.exists(T0): json.dump(anchor.anchor(TAG)[0],open(T0,'w'))
+    if not os.path.exists(T0):
+        t,sure=anchor.anchor(TAG); assert sure>.3,'the film does not clearly match its log'; json.dump(t,open(T0,'w'))
     t0=json.load(open(T0)); src=f'data/capture/{TAG}.mkv'; os.makedirs(f'{out}/img/{m}',exist_ok=True)
     made=max(os.path.getmtime(f'data/capture/{TAG}_log.json'),os.path.getmtime(T0))
     def one(e):
