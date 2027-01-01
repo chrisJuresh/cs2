@@ -1,19 +1,31 @@
 // Contrast, names for screen readers, widths, and opening the page straight from disk
 import path from 'node:path'; import { pathToFileURL } from 'node:url'; import { test, expect, open, to, settled, flatOnly } from './page.js';
-const contrast = page => page.evaluate(() => {
-  const cv = document.createElement('canvas').getContext('2d', {willReadFrequently:true}), rgb = c => { cv.clearRect(0, 0, 1, 1); cv.fillStyle = c; cv.fillRect(0, 0, 1, 1); return [...cv.getImageData(0, 0, 1, 1).data]; };
-  const lum = c => { const f = c.slice(0, 3).map(v => (v /= 255) <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * f[0] + .7152 * f[1] + .0722 * f[2]; };
-  const back = e => { for (; e; e = e.parentElement) { const c = rgb(getComputedStyle(e).backgroundColor); if (c[3] > 250) return c; } return rgb(getComputedStyle(document.documentElement).backgroundColor); };
-  const low = {}; for (const e of document.querySelectorAll('body *')) {
-    if (!e.offsetParent || ![...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())) continue;
-    const s = getComputedStyle(e), g = back(e), c = rgb(s.color), a = c[3] / 255, x = lum(c.map((v, i) => v * a + g[i] * (1 - a))), y = lum(g), r = (Math.max(x, y) + .05) / (Math.min(x, y) + .05);
-    if (r < (parseFloat(s.fontSize) >= 24 ? 3 : 4.5)) low[e.className || e.tagName] = +r.toFixed(2);
-  } return low;
+// The page is lit by a gradient, so each text is held against the pixels really behind it: a picture of the page with the text hidden.
+async function contrast(page) {
+  const hide = await page.addStyleTag({content:'body *{color:transparent!important}'}), shot = (await page.screenshot()).toString('base64'); await hide.evaluate(e => e.remove());
+  return page.evaluate(async b64 => {
+    const i = new Image(); i.src = 'data:image/png;base64,' + b64; await i.decode(); const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const px = c.getContext('2d', {willReadFrequently:true}); px.drawImage(i, 0, 0); const k = i.width / innerWidth;
+    const cv = document.createElement('canvas').getContext('2d', {willReadFrequently:true}), rgb = c => { cv.clearRect(0, 0, 1, 1); cv.fillStyle = c; cv.fillRect(0, 0, 1, 1); return [...cv.getImageData(0, 0, 1, 1).data]; };
+    const lum = c => { const f = c.slice(0, 3).map(v => (v /= 255) <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * f[0] + .7152 * f[1] + .0722 * f[2]; };
+    const low = {}; let n = 0; for (const e of document.querySelectorAll('body *')) {
+      if (!e.offsetParent || ![...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())) continue;
+      const s = getComputedStyle(e), c = rgb(s.color), a = c[3] / 255, r = e.getBoundingClientRect(); let worst = 99;
+      for (const u of [.05, .35, .65, .95]) for (const v of [.2, .8]) { const x = r.left + r.width * u, y = r.top + r.height * v; if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) continue;
+        const g = [...px.getImageData(x * k, y * k, 1, 1).data], p = lum(c.map((v, i) => v * a + g[i] * (1 - a))), q = lum(g); worst = Math.min(worst, (Math.max(p, q) + .05) / (Math.min(p, q) + .05)); }
+      if (worst < 99) n++; if (worst < (parseFloat(s.fontSize) >= 24 ? 3 : 4.5)) low[`${e.className || e.tagName} ${e.textContent.trim().slice(0, 20)}`] = +worst.toFixed(2);
+    } return n > 20 ? low : {texts:n}; }, shot);
+}
+const calm = page => page.addStyleTag({content:'*,*::before,*::after{transition:none!important;animation:none!important}'});
+for (const side of ['ct', 't']) for (const mode of ['dark', 'light']) test(`text is readable in ${side} ${mode}`, async ({ page }) => {
+  await flatOnly(page); await page.addInitScript(t => localStorage.setItem('theme', t), mode); await open(page, 'mirage/' + side); await calm(page);
+  const lineup = await page.evaluate(side => lineups().find(l => l.side === side).id, side);
+  for (const h of [`mirage/${side}`, `mirage/${side}/lineups/all/${lineup}`, `mirage/${side}/positions/1`]) { await to(page, h); for (const y of [0, 700]) { await page.evaluate(y => document.querySelector('#slab').scrollTo(0, y), y); await page.waitForTimeout(250); expect(await contrast(page), `${h} at ${y}`).toEqual({}); } }
 });
-for (const theme of ['dark', 'light']) test(`text is readable in ${theme}`, async ({ page }) => {
-  await flatOnly(page); await page.addInitScript(t => localStorage.setItem('theme', t), theme); await open(page); await page.addStyleTag({content:'*{transition:none!important;animation:none!important}'});
-  const lineup = await page.evaluate(() => lineups().find(l => l.side === 'ct').id);
-  for (const h of ['mirage/t', 'mirage/ct/lineups/all/' + lineup, 'mirage/ct/positions/1']) { await to(page, h); await page.waitForTimeout(400); expect(await contrast(page), h).toEqual({}); }
+test('the side sets the light, and dark or light stays as you chose', async ({ page }) => {
+  await flatOnly(page); await open(page, 'mirage/t'); await calm(page); const look = () => page.evaluate(() => [document.documentElement.dataset.sun, document.documentElement.dataset.theme, getComputedStyle(document.body).backgroundColor === getComputedStyle(Object.assign(document.body.appendChild(document.createElement('i')), {style:`color:${document.querySelector('meta[name=theme-color]').content}`})).color]);
+  expect(await look()).toEqual(['t', 'dark', true]); await page.click('#sides [data-side=ct]'); expect(await look()).toEqual(['ct', 'dark', true]);
+  await page.click('[data-theme-to]'); expect(await look()).toEqual(['ct', 'light', true]); await page.goBack(); await expect.poll(look).toEqual(['t', 'light', true]);
+  await page.reload(); await settled(page); await calm(page); expect(await look()).toEqual(['t', 'light', true]);
 });
 test('every control has a name', async ({ page }) => {
   await flatOnly(page); await open(page, 'nuke/t');

@@ -16,7 +16,7 @@ const base = (() => { const s = document.currentScript && document.currentScript
 function create({ canvas, labels, reducedMotion = false, theme, models, standCentre } = {}) {
   const test = document.createElement('canvas').getContext('webgl2'); if (!test) throw new Error('WebGL2 is unavailable');
   test.getExtension('WEBGL_lose_context')?.loseContext();
-  const st = new Studio(canvas), tw = new Tweens(wake), rig = new Rig(tw), R = st.R; tw.instant = reducedMotion; rig.freeCentre = standCentre === 'free'; if (theme) st.setTheme(theme);
+  const st = new Studio(canvas), tw = new Tweens(wake), rig = new Rig(tw), R = st.R; tw.instant = reducedMotion; rig.freeCentre = standCentre === 'free'; if (theme) st.retheme(theme)(1);
   const env = { renderer: R, u: st.u, defines: st.defines, aniso: st.aniso, pass: st.pass.bind(st), instDepth: st.instDepth, meshDepth: st.meshDepth, toWorld: (...a) => M.toWorld(...a), floorAt: (...a) => M.floorAt(...a), levelAt: (...a) => M.levelAt(...a) };
   const world = new Group(), fx = new Group(), fxCast = new Group(); st.scene.add(world, fx); st.casters.add(fxCast);
   const on = {}, cache = new Map(), loading = new Map();
@@ -25,7 +25,7 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
   const marks = new Marks(env), pins = new Pins(env); fx.add(marks.mesh, pins.group);
   const markers = new Markers(labels, (e, v) => emit(e, v)); markers.onfonts = () => wake();
   const ball = new Mesh(new SphereGeometry(1, 20, 14), new ShaderMaterial({ vertexShader: X.SOLID_VS, fragmentShader: X.SOLID_FS, defines: { ...st.defines }, ...PM, uniforms: { ...st.light, uCol: { value: new Color() }, uCol2: { value: new Color() }, uA: { value: 1 }, uFlame: { value: 0 }, uGrowR: { value: 1 } } })); ball.visible = false; ball.frustumCulled = false; ball.renderOrder = 25; fx.add(ball);
-  const sky = new Mesh(new PlaneGeometry(2, 2), new ShaderMaterial({ vertexShader: X.FULL_VS, fragmentShader: X.SKY_FS, ...PM, depthTest: false, depthWrite: false, uniforms: { uTop: st.light.uGround, uLow: st.u.sky, uA: { value: 0 }, uInv: { value: new Matrix4() }, uEye: { value: new Vector3() } } })); sky.frustumCulled = false; sky.renderOrder = -1; st.scene.add(sky);
+  const sky = new Mesh(new PlaneGeometry(2, 2), new ShaderMaterial({ vertexShader: X.FULL_VS, fragmentShader: X.SKY_FS, ...PM, depthTest: false, depthWrite: false, uniforms: { uTop: st.u.top, uAir: st.light.uAir, uAirSun: st.light.uAirSun, uSun: st.light.uSun, uDisc: st.u.disc, uA: { value: 0 }, uInv: { value: new Matrix4() }, uEye: { value: new Vector3() } } })); sky.frustumCulled = false; sky.renderOrder = -1; st.scene.add(sky);
   const ballPos = new Vector3(), tmp = new Vector3();
 
   function emit(e, v) { for (const f of on[e] || []) try { f(v); } catch (x) { console.error(x); } }
@@ -249,7 +249,7 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
   }
   let padGoal = null;
   function setView(v) { v = v === 'top' ? 'top' : '3d'; if (v === view) return; view = v; if (standing) leaveStand(700); measureHome(); reframe(1000); }
-  function setTheme(t) { if (Object.keys(t).every(k => st.theme[k] === t[k])) return; st.setTheme(t); wake(); }
+  function setTheme(t, ms = 0) { if (Object.keys(t).every(k => String(st.theme[k]) === String(t[k]))) return; tw.run('theme', M ? ms : 0, st.retheme(t)); wake(); }
   async function snapshot(w = 480, h = 360, o = {}) {
     if (!M) return null; const W = rig.W, H = rig.H, pads = rig.pads, keep = [rig.cur, rig.fp], dpr = st.dpr, vis = [fx.visible, st.ground.visible], lit = st.lit;
     const a = new WebGLRenderTarget(w, h, { type: HalfFloatType, samples: 4 }), b = new WebGLRenderTarget(w, h, { type: HalfFloatType, depthBuffer: false }), c = new WebGLRenderTarget(w, h, { depthBuffer: false });

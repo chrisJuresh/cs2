@@ -2,7 +2,7 @@
 export const COMMON = /* glsl */`
 precision highp float;
 precision highp sampler2D;
-uniform vec3 uSun, uSunCol, uSkyCol, uGround;
+uniform vec3 uSun, uSunCol, uSkyCol, uGround, uGlow, uAir, uAirSun; uniform float uHaze;
 uniform sampler2D tShadow;
 uniform mat4 uShadowM, uShadowV;
 uniform vec4 uShadowP; // x: world width of the shadow map, y: depth range, z: softness (tangent), w: 1/resolution
@@ -41,8 +41,16 @@ float vnoise(vec3 p){
   return mix(mix(mix(hash13(i), hash13(i + vec3(1,0,0)), f.x), mix(hash13(i + vec3(0,1,0)), hash13(i + vec3(1,1,0)), f.x), f.y),
              mix(mix(hash13(i + vec3(0,0,1)), hash13(i + vec3(1,0,1)), f.x), mix(hash13(i + vec3(0,1,1)), hash13(i + vec3(1,1,1)), f.x), f.y), f.z);
 }
-// Sky fill from above, light bounced off the coloured ground from below.
-vec3 ambient(vec3 n){ return mix(uGround * .5 + uSkyCol * .32, uSkyCol, smoothstep(-1., .9, n.y)); }
+// Sky fill from above, light bounced off the coloured ground from below, and the bright horizon around a low sun from the side.
+vec3 ambient(vec3 n){
+  float g = .5 + .5 * dot(n, normalize(vec3(uSun.x, .12, uSun.z)));
+  return mix(uGround * .5 + uSkyCol * .32, uSkyCol, smoothstep(-1., .9, n.y)) + uGlow * g * g * g;
+}
+// Air between the eye and a surface, brighter when you look toward the sun. Only in first person, where distances are real.
+vec3 air(vec3 c, vec3 wp, vec3 eye){
+  if (uHaze < .001) return c; vec3 d = wp - eye; float l = length(d), s = max(dot(d / l, uSun), 0.);
+  return mix(c, mix(uAir, uAirSun, s * s), (1. - exp(-max(l - 2., 0.) * .017)) * uHaze);
+}
 `;
 
 const GROW = /* glsl */`
@@ -90,7 +98,7 @@ void main(){
   vec3 fill = ambient(n) * (1. + .22 * dot(n, normalize(vec3(uSun.x, 0., -uSun.z))));
   fill *= mix(1., mix(uLow, 1., smoothstep(-.2, uTall, vW.y - uLift)), 1. - smoothstep(.2, .7, abs(n.y)));
   vec3 L = uSunCol * nl * sh * mix(ao, 1., .6) + fill * ao;
-  gl_FragColor = vec4(c * L * (1. + uRim * rim), 1.) * uAlpha;
+  gl_FragColor = vec4(air(c * L * (1. + uRim * rim), vW, cameraPosition), 1.) * uAlpha;
 }`;
 
 export const DEPTH_VS = /* glsl */`
@@ -113,7 +121,7 @@ ${COMMON}
 varying vec3 vW;
 uniform sampler2D tContact, tContact2; uniform float uLower;
 uniform vec4 uContact; // centre x, z, size
-uniform vec3 uShadowCol, uPoolCol; uniform vec4 uFloor; // shadow opacity, pool opacity, pool radius, overall
+uniform vec3 uShadowCol, uPoolCol, uFarCol; uniform vec4 uFloor; // shadow opacity, pool opacity, pool radius, overall
 void main(){
   vec2 c = (vW.xz - uContact.xy) / uContact.z + .5;
   vec2 ct = (c.x > 0. && c.y > 0. && c.x < 1. && c.y < 1.) ? mix(texture2D(tContact, vec2(c.x, 1. - c.y)).rg, texture2D(tContact2, vec2(c.x, 1. - c.y)).rg, uLower) : vec2(0.);
@@ -124,7 +132,9 @@ void main(){
   float r = length(vW.xz * vec2(.86, 1.)) / uFloor.z, f = max(0., 1. - r * r), pool = uFloor.y * f * f * f * mix(.22, 1., lit) * (1. - occ * .8);
   float s = 1. - (1. - (1. - lit) * uFloor.x) * (1. - occ * uFloor.x * 1.1);
   s = clamp(s, 0., 1.);
-  vec4 o = vec4(uPoolCol, 1.) * pool;
+  // a low sun rakes across the floor: bright on its own side, the colour of the sky on the far side
+  float side = clamp(.5 + .8 * dot(vW.xz, normalize(uSun.xz)) / uFloor.z, 0., 1.); side *= side * (3. - 2. * side);
+  vec4 o = vec4(mix(uFarCol, uPoolCol, side), 1.) * min(pool * mix(.75, 1.3, side), 1.);
   o = vec4(uShadowCol, 1.) * s + o * (1. - s);
   gl_FragColor = o * uFloor.w;
 }`;
@@ -297,11 +307,20 @@ void main(){
   float th = 0.; for (int i = 1; i <= 4; i++) { float s = float(i) * .13; th += max(0., s - map(p + uSun * s)); } float soft = exp(-th * 1.7);
   float nl = dot(n, uSun), dif = smoothstep(-.6, 1., nl) * soft;
   float low = smoothstep(-.1, .9, p.y - uFloor);
-  vec3 L = uSunCol * dif * .95 + ambient(n) * mix(.62, 1.12, low) * mix(ao, 1., .3) + .1;
+  vec3 L = uSunCol * dif * .95 + ambient(n) * mix(.62, 1.12, low) * mix(ao, 1., .3) + uSkyCol * .18;
+  // thin edges let the sun through, strongest when you look toward it
+  float edge = 1. - max(dot(n, -rd), 0.); L += uSunCol * edge * edge * edge * smoothstep(-.35, .7, nl) * soft * (.3 + .7 * max(dot(rd, uSun), 0.));
   vec4 cp = uVP * vec4(p, 1.); float z = cp.z / cp.w * .5 + .5; gl_FragDepth = clamp(z, 0., 1.);
-  gl_FragColor = vec4(vec3(.97, .975, .985) * L, 1.) * a;
+  gl_FragColor = vec4(air(vec3(.97, .975, .985) * L, p, ro), 1.) * a;
 }`;
 
 export const SKY_FS = /* glsl */`
-precision highp float; varying vec2 vUv; uniform vec3 uTop, uLow; uniform float uA; uniform mat4 uInv; uniform vec3 uEye;
-void main(){ vec4 p = uInv * vec4(vUv * 2. - 1., 1., 1.); float y = normalize(p.xyz / p.w - uEye).y; float k = exp(-max(y, 0.) * 4.); gl_FragColor = vec4(mix(uTop, uLow, k), 1.) * uA; }`;
+precision highp float; varying vec2 vUv; uniform vec3 uTop, uAir, uAirSun, uSun; uniform float uA, uDisc; uniform mat4 uInv; uniform vec3 uEye;
+void main(){
+  vec4 p = uInv * vec4(vUv * 2. - 1., 1., 1.); vec3 d = normalize(p.xyz / p.w - uEye); float y = max(d.y, 0.);
+  // the horizon is brightest under the sun, and the glow climbs higher there
+  float to = .5 + .5 * dot(normalize(d.xz + 1e-5), normalize(uSun.xz)), s = max(dot(d, uSun), 0.);
+  vec3 c = mix(uTop, mix(uAir, uAirSun, to * to * to), exp(-y * mix(4.2, 2., to * to)));
+  c = mix(c, uAirSun, uDisc * (.45 * pow(s, 14.) + .4 * pow(s, 160.))); c += uAirSun * uDisc * smoothstep(.9990, .9996, s);
+  gl_FragColor = vec4(c, 1.) * uA;
+}`;

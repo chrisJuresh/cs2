@@ -49,7 +49,7 @@ export function attachTouch(canvas, labels, cam, calm) {
       // two fingers side by side going up or down together tilt the map; if only one has set off, wait a little for the other
       const up = (x, y) => Math.abs(y) > 3 && Math.abs(y) > 1.6 * Math.abs(x), A = up(ax, ay), B = up(bx, by), beside = Math.abs(g.ax - g.bx) > Math.abs(g.ay - g.by) * .8;
       if (cam.turns() && beside && (A || B) && far < 2 * SLOP && !(A && B) && Math.min(Math.hypot(ax, ay), Math.hypot(bx, by)) < 3) return;
-      g.tilt = cam.turns() && beside && A && B && ay * by > 0; g.on = true; g.ty = m.y; g.z0 = Math.abs(m.d - g.m.d) > ZOOM_SLOP ? m.d : null; g.r0 = null; g.m = m; cam.begin(m.x, m.y, g.tilt ? 'tilt' : 'pinch'); return;
+      g.tilt = cam.turns() && beside && A && B && ay * by > 0; g.on = true; g.ty = m.y; g.z0 = Math.abs(m.d - g.m.d) > ZOOM_SLOP ? m.d : null; g.r0 = cam.turns() && Math.abs(g.turn) * m.d / 2 > (g.z0 == null ? TURN : TURN_ZOOMING) ? g.turn : null; g.m = m; if (g.tilt) g.log = []; cam.begin(m.x, m.y, g.tilt ? 'tilt' : 'pinch'); return;
     }
     if (g.tilt) { put(g.m.x, g.m.y, 1, 0, (m.y - g.ty) * TILT); return; }
     if (g.z0 == null && Math.abs(m.d - g.m.d) > ZOOM_SLOP) g.z0 = m.d;
@@ -57,9 +57,9 @@ export function attachTouch(canvas, labels, cam, calm) {
     const z = g.z0 == null ? 1 : m.d / g.z0, r = g.r0 == null ? 0 : g.turn - g.r0; put(m.x, m.y, z, r, 0);
   }
   const read = () => { if (!dirty || !g) return; dirty = false; g.n === 1 ? one() : pair(); };
-  function note(t) { // a sample for the glide
-    if (!g || !g.on) return; if (g.n === 1) { if (!g.slide) { const [p] = pts.values(); log(t, p.x, p.y); } return; }
-    if (!g.tilt) { const m = two(); log(t, m.x, m.y, g.z0 == null ? 0 : Math.log(m.d / g.z0), g.r0 == null ? 0 : g.turn + wrap(m.t - g.t) - g.r0); }
+  function note(t) { // a sample for the glide, also before the first drawn frame: a quick flick can be over by then
+    if (!g) return; if (g.n === 1) { if (!g.slide) { const [p] = pts.values(); log(t, p.x, p.y); } return; }
+    if (!g.tilt) { const m = two(); log(t, m.x, m.y, !g.on || g.z0 == null ? 0 : Math.log(m.d / g.z0), !g.on || g.r0 == null ? 0 : g.turn + wrap(m.t - g.t) - g.r0); }
   }
   function letGo(v, x, y) { if (calm || !v || Math.hypot(v.x, v.y) < .06 && Math.abs(v.z) < 4e-4 && Math.abs(v.r) < 4e-4) return; cam.begin(x, y, 'glide'); glide = { v, x, y, z: 0, r: 0 }; cam.wake(); }
 

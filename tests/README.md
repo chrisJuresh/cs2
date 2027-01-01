@@ -9,7 +9,7 @@ GitHub runs these on every pull request and every push to `main` (`.github/workf
 | `maps.spec.js` | All ten models load and are really drawn |
 | `flows.spec.js` | Back, search, floors, focus and bad links, in Chrome, Firefox, Safari's engine and two phone sizes |
 | `flows-touch.spec.js` | Fingers on the map: move, pinch, twist, tilt, glide, taps, and drags that start on a name |
-| `look.spec.js` | Contrast in both looks, control names, widths from 320 to 1920 px, opening from disk |
+| `look.spec.js` | Contrast in all four looks (CT and T, dark and light), the side setting the light, control names, widths from 320 to 1920 px, opening from disk |
 | `live.spec.js` | A short check that also runs against the live site |
 
 The workflow also rebuilds `scene.js` and fails if it doesn't match `pipeline/scene/src`.
