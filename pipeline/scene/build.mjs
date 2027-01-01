@@ -1,7 +1,7 @@
 import { build } from 'esbuild'; import fs from 'fs'; import path from 'path'; import zlib from 'zlib';
 const here = import.meta.dirname, out = path.resolve(here, process.argv[2] || '../../scene.js'), tmp = out + '.tmp';
 // comments and indentation inside shader strings are only for people
-const glsl = { name: 'glsl', setup(b) { b.onLoad({ filter: /src[\\/](shaders|water)\.js$/ }, async a => ({ loader: 'js', contents: fs.readFileSync(a.path, 'utf8').replace(/^\s*\/\/.*$/gm, '').replace(/ \/\/ .*$/gm, '').replace(/^\s+/gm, '') })); } };
+const glsl = { name: 'glsl', setup(b) { b.onLoad({ filter: /src[\\/](shaders|water|moving)\.js$/ }, async a => ({ loader: 'js', contents: fs.readFileSync(a.path, 'utf8').replace(/^\s*\/\/.*$/gm, '').replace(/ \/\/ .*$/gm, '').replace(/^\s+/gm, '') })); } };
 const T = path.join(here, 'node_modules/three/src');
 const chunks = ['colorspace_pars_fragment', 'tonemapping_pars_fragment'];
 const stubs = {
