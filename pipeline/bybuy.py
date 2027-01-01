@@ -5,6 +5,7 @@ ZN={'SnipersNest':'window','TopofMid':'top mid','CTSpawn':'CT spawn','TSpawn':'T
 Z=lambda a:ZN.get(a) or re.sub(r'(?<=[a-z])(?=[A-Z])',' ',a).lower()
 WITH=('held','two','either','group','alone','solo')
 def join(maps,out=None):
+    K='data/capture/pos_pick.json'; PICK=json.load(open(K)) if os.path.exists(K) else {}          # the real example a picture shows, when the first one hides the enemy
     B=json.load(open('data/buys.json')); T=json.load(open('data/together_buys.json')); TF=json.load(open('data/together.json')); bare=[]
     for mk,M in maps.items():
         m=mk[3:]; L=json.load(open(f'data/links/{mk}.json')); N=json.load(open(f'data/names2/{m}.json',encoding='utf8'))['positions']; ids={l['id'] for l in M['lineups']}; has=lambda p:bool(out) and os.path.exists(out+p)
@@ -22,6 +23,7 @@ def join(maps,out=None):
             for p in side['pos']: p.update(num(now[p['c']],'full'))
             side['rounds']=G['buys']['full']['rounds']; side['games']=G['buys']['full']['games']; side['links']=links('full'); side['extra']=[]
             for e in G['extra']:
+                if x:=PICK.get(f"{m}|pos-{sd}-{e['c']}"): x=e['ex'][x]; e={**e,**{k:x[k] for k in('x','y','z','pitch','yaw')},'enemy':[x['ex'],x['ey'],x['ez'],x['eyaw']]}
                 w=N.get(f"{sd}-{e['c']}"); bare+=[] if w else [f"{m} {sd}-{e['c']}"]; assert not w or math.dist(w['seed'],e['seed'])<=190,f"{m} {sd}-{e['c']} is named {w['name']}, but it is another spot now"; e={k:v for k,v in e.items() if k not in('ex','t','dist','seed')}; f=f"pos-{sd}-{e['c']}"
                 e.update({k:v for k,v in w.items() if k!='seed'} if w else dict(name=Z(e['place']).capitalize(),role=''))
                 if out: e['pics']=has(f"img/{m}/{f}-view.webp") and has(f"img/{m}/{f}-stand.webp"); e['clip']=has(f"clips/{m}/{f}-view.mp4")
