@@ -1,12 +1,13 @@
 """Film the where-to-stand pictures that came out badly again, from up to three viewpoints each, and lay them out to choose from.
-Usage (from F:/cs2-data): python code/standredo.py film | sheet      ids from data/capture/stand_redo.json; pictures in check/redo<viewpoint>/"""
+Usage (from F:/cs2-data): python code/standredo.py film [map] | sheet      ids from data/capture/stand_redo.json; pictures in check/redo<viewpoint>/"""
 import sys,json,os,subprocess,collections
 B=json.load(open('data/capture/stand_redo.json')); G=collections.defaultdict(list)
 for i in B: G[i.split('-')[0]].append(i)
 if sys.argv[1]=='film':
     for m,ids in G.items():
+        if len(sys.argv)>2 and m!=sys.argv[2]: continue
         for n in range(3):
-            e=dict(os.environ,IDS=','.join(ids),CAM=str(n),TAG=f'standredo{n}_{m}',**({'NOLOAD':'1'} if n else {})); e.pop('GROUND',None)
+            e=dict(os.environ,IDS=','.join(ids),CAM=str(n),TAG=f'standredo{n}_{m}',**({'NOLOAD':'1'} if n or os.environ.get('NOLOAD') else {})); e.pop('GROUND',None)
             r=subprocess.run([sys.executable,'code/stands.py',m],env=e,capture_output=True,text=True); print(m,n,(r.stdout.strip().splitlines() or ['?'])[-1],r.stderr[-200:],flush=True)
 else:
     from PIL import Image,ImageDraw

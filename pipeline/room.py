@@ -1,4 +1,4 @@
-"""Wait until the PC has room for CS2 for a whole minute: graphics card under 45%, 12 GB of RAM free and 16 GB of commit left. `now` prints one reading instead."""
+"""Wait until the PC has room for CS2 for a whole minute: graphics card under 45%, and enough memory that 3 GB of RAM and 5 GB of commit stay free with the game loaded (it takes about 7.5). `now` prints one reading instead."""
 import ctypes,subprocess,sys,time
 class M(ctypes.Structure): _fields_=[('n',ctypes.c_ulong),('load',ctypes.c_ulong)]+[(k,ctypes.c_ulonglong) for k in('total','ram','ctotal','commit','vt','va','x')]
 def look():
@@ -7,6 +7,6 @@ def look():
 if __name__=='__main__':
     n=0
     while True:
-        g,r,c=look(); n=n+1 if g<45 and r>=12 and c>=16 else 0
+        g,r,c=look(); n=n+1 if g<45 and r>=10.5 and c>=12.5 else 0
         if n>=12 or 'now' in sys.argv: print(time.strftime('%X'),f'graphics {g}%, RAM free {r:.1f} GB, commit left {c:.1f} GB',flush=True); break
         time.sleep(5)
