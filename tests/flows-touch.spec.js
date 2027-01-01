@@ -77,7 +77,7 @@ test('lifting one of two fingers does not make the map jump', async ({ page }) =
 test('the end of a pinch never opens the place under the last finger', async ({ page }) => {
   const f = await ready(page), url = page.url();
   for (let i = 0; i < 3; i++) { // one finger beside a name, the other on it; the one on the name lifts last
-    const c = await page.evaluate(() => { const s = document.querySelector('#scene').getBoundingClientRect(); for (const e of document.querySelectorAll('.mk-place:not(.mini)')) { const r = e.getBoundingClientRect(), x = r.x - s.x + r.width / 2, y = r.y - s.y + r.height / 2; if (e.style.visibility === 'visible' && x > 110 && x < s.width - 20 && y > 20 && y < s.height - 80) return [x, y]; } });
+    const c = await page.evaluate(() => { const s = document.querySelector('#scene').getBoundingClientRect(); for (const e of document.querySelectorAll('.mk-place')) { const r = e.getBoundingClientRect(), x = r.x - s.x + r.width / 2, y = r.y - s.y + r.height / 2; if (e.style.visibility === 'visible' && x > 110 && x < s.width - 20 && y > 20 && y < s.height - 80) return [x, y]; } });
     if (!c) break; await f.go([c, [c[0] - 70, c[1]]], [c, [c[0] - 90, c[1]]], {steps:3, hold:80, lift:false}); await f.send('touchEnd', [c]); await f.send('touchEnd', []); await drawn(page); expect(page.url()).toBe(url);
   }
 });
@@ -91,7 +91,7 @@ test('double tap, hold and slide zooms with one hand', async ({ page }) => {
   await f.tap(e); await f.go([e], [[e[0], e[1] + 120]], {hold:80}); expect(was.h / (await pose(page)).h).toBeGreaterThan(1.8);
 });
 test('a drag or pinch that starts on a name moves the map, a tap on it opens it', async ({ page }) => {
-  const f = await ready(page), top = await page.locator('#scene').boundingBox(), l = page.locator('.mk-place:not(.mini)').first(), b = await l.boundingBox(), c = [b.x - top.x + b.width / 2, b.y - top.y + b.height / 2], url = page.url(), was = await pose(page), key = await l.getAttribute('data-key');
+  const f = await ready(page), top = await page.locator('#scene').boundingBox(), l = page.locator('.mk-place').filter({visible:true}).first(), b = await l.boundingBox(), c = [b.x - top.x + b.width / 2, b.y - top.y + b.height / 2], url = page.url(), was = await pose(page), key = await l.getAttribute('data-key');
   await f.go([c], [[c[0] + 50, c[1] + 40]], {hold:120}); const now = await pose(page); expect(Math.hypot(now.x - was.x, now.z - was.z)).toBeGreaterThan(1); expect(page.url()).toBe(url);
   f.rest(350); const k = page.locator(`.mk[data-key="${key}"]`), n = await still(k); await f.tap([n.x - top.x + n.width / 2, n.y - top.y + n.height / 2]); await expect(page).toHaveURL(new RegExp(key));
 });
@@ -114,7 +114,7 @@ async function pull(page, f, sel, dy) { // up or down from the middle of an elem
   await f.go([p], [[p[0], p[1] + dy]], {steps:10, hold:200}); await drawn(page); await page.waitForTimeout(150); return (await scrolled(page)) - was;
 }
 test('pulling on the map never scrolls, pulling on anything else does', async ({ page }) => {
-  const f = await ready(page); expect(await pull(page, f, '#scene', -110)).toBe(0); expect(await pull(page, f, '.mk-place:not(.mini)', -60)).toBe(0);
+  const f = await ready(page); expect(await pull(page, f, '#scene', -110)).toBe(0); expect(await pull(page, f, '.mk-place[style*="visibility: visible"]', -60)).toBe(0);
   for (const sel of ['#tray', '.slab h1', '.row', '[data-reset]']) { expect(await pull(page, f, sel, -80), sel).toBeGreaterThan(30); await expect(page).toHaveURL(/lineups\/all/); await page.evaluate(() => scrollTo(0, 0)); await drawn(page); }
   await page.evaluate(() => scrollTo(0, 60)); await drawn(page); expect(await pull(page, f, '#scene', 90)).toBe(0); // further down the list slides over the map, and then the finger is on the list
   await page.evaluate(() => scrollTo(0, 500)); await drawn(page); expect(await pull(page, f, '.group:nth-child(2) .row', 90)).toBeLessThan(-30);
