@@ -32,6 +32,13 @@ Needs Python with polars, numpy, scipy and pillow; Node with puppeteer-core, thr
 
 To correct a callout, edit `data/names2/<map>.json` (copies are in `names2/` here) and rerun `publish.py`.
 
+### Smokes, fires and the dots
+
+- `holdviews.py` works out the view usually held from every dot, and `smokesight.mjs` with `holdsmokes.py` which smokes can really be seen from it. `holdshots.py` films them.
+- `always_pick.py` finds the lineups and positions where a smoke or fire is up in at least 60% of pro rounds at the throw or the landing. `smoke_examples.py` picks real rounds for the positions. With `PROPS=1`, `capture.py`, `capture_pos.py` and `stands.py` film with those up; `props.py` drops them and checks each one landed.
+- `inside.json` lists lineups whose whole view would be smoke: they keep the clip without it. `covered.json` lists those where the smoke hides only the aim point: the aim picture is the clear one (`aimback.py`).
+- `smokes.sh` to `smokes5.sh` are the filming queues, in order; `follow4.sh` to `follow6.sh` cut each film as it finishes. `plainpos.py` uses a take as it is, for a position whose first enemy is still just out of sight.
+
 ## Where the data is kept
 Everything the scripts read or produced is in `F:\cs2-data`. Run the scripts from there, because they use relative paths:
 - `data/raw`: the ten raw match archives (about 17 GB). `data/sums_*.txt` has their published checksums.

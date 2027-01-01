@@ -12,6 +12,8 @@ if K.OPEN:                                                                      
     A=json.load(open('data/capture/paths.json')); P={f'{i}@{k}':A[f'{m}|{i}'+(f'@{k}' if k else '')] for i in os.environ['OPEN'].split(',') for k in range(6) if f'{m}|{i}'+(f'@{k}' if k else '') in A}; tag=f'pos_{m}_open_retake'
 if os.environ.get('EXTRA'):                                                      # the spots that only matter on another buy, numbered from 100: three real examples each, the first that shows the enemy wins
     A=json.load(open('data/capture/paths.json')); P={f'{i}@{k}':A[f'{m}|{i}'+(f'@{k}' if k else '')] for i in {q.split('|')[1].split('@')[0] for q in A if q.startswith(m+'|')} if int(i.split('-')[2])>=100 for k in [k for k in range(20) if f'{m}|{i}'+(f'@{k}' if k else '') in A][:3]}; tag=f'pos_{m}_extra_retake'
+if os.environ.get('TAKES'):                                                     # chosen real examples by name, pos-t-8@3,pos-t-8@4: the one on the site glitches
+    A=json.load(open('data/capture/paths.json')); P={k:A[f'{m}|{k}'] for k in os.environ['TAKES'].split(',')}; tag=f'pos_{m}_takes_retake'
 import props; PROPS=props.wanted(m)
 if PROPS:                                                                         # the spots that usually have a smoke or fire in view, again with it there: a few real examples each
     P={k.split('|')[1]:v for k,v in json.load(open('data/capture/paths_smoke.json')).items() if k.startswith(m+'|')}; tag=f'pos_{m}_smoke_retake'          # smoke_examples.py: real rounds that had it up and the enemy in view
