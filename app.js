@@ -260,7 +260,7 @@ function drawChrome() {
 function drawTools() {
   const seg = (o, cur, k, name) => `<div class="seg" role="group" aria-label="${name}">${Object.entries(o).map(([v, n]) => `<button data-${k}="${v}" aria-pressed="${v === cur}">${n}</button>`).join('')}</div>`;
   $('#tools').innerHTML = `${st.id && !flat ? `<div class="seg act"><button data-replay>Replay throw</button></div>` : ''}
-  ${flat ? '' : seg({'3d':'3D', top:'Top down'}, st.cam, 'cam', 'Camera')}${M().ov.low != null ? seg({upper:'Upper', lower:'Lower'}, st.level, 'level', 'Floor') : ''}${flat ? '' : '<div class="seg zoom"><button data-zoom="1.35" aria-label="Zoom in">+</button><button data-zoom=".74" aria-label="Zoom out">−</button><button data-reset>Reset</button></div>'}`;
+  ${flat ? '' : seg({'3d':'3D', top:'Top down'}, st.cam, 'cam', 'Camera')}${M().ov.low != null ? seg({upper:'Upper', lower:'Lower'}, st.level, 'level', 'Floor') : ''}${flat && !flatHand ? '' : '<div class="seg zoom"><button data-zoom="1.35" aria-label="Zoom in">+</button><button data-zoom=".74" aria-label="Zoom out">−</button><button data-reset>Reset</button></div>'}`;
 }
 
 /* ---- the map ---- */
@@ -332,10 +332,30 @@ function drawFlat() {
   const path = l => { let s = ''; for (let i = 0; i < l.path.length; i += 3) s += (i ? 'L' : 'M') + px(l.path[i], l.path[i + 1]).map(v => v.toFixed(1)).join(' '); return s; };
   const R = {smoke:144, molotov:110, flash:50, he:60};
   const pad = pads(); box.style.inset = `${pad.top}px ${pad.right}px ${pad.bottom}px ${pad.left}px`;
-  box.innerHTML = `<svg viewBox="${a - 10} ${c - 10} ${b - a + 20} ${d - c + 20}" role="group" aria-label="${MAPS[st.map].name} radar"><image href="assets/${st.map}-${lowr ? 'lower' : 'radar'}.png" width="1024" height="1024"/>
+  box.innerHTML = `<svg viewBox="${flatBox()}" role="group" aria-label="${MAPS[st.map].name} radar"><image href="assets/${st.map}-${lowr ? 'lower' : 'radar'}.png" width="1024" height="1024"/>
   ${throws().map(l => { const [x, y] = px(l.land[0], l.land[1]); return `<g class="nade ${l.type}" data-l="${l.id}"><path class="hit" d="${path(l)}"/><path class="arc" d="${path(l)}"/><circle cx="${x}" cy="${y}" r="${st.id ? R[l.type] / o.s : 8}"/></g>`; }).join('')}
   ${markers().flatMap((m, _, all) => (m.joins || []).map(k => all.find(o => o.key === k)).filter(Boolean).map(o => { const [x, y] = px(m.x, m.y), [u, v] = px(o.x, o.y); return `<path class="join" d="M${x} ${y}L${u} ${v}"/>`; })).join('')}
   ${markers().slice(0, 14).map(m => { const [x, y] = px(m.x, m.y); return `<g class="pin ${m.active ? 'on' : ''} ${m.ring ? 'ring' : ''} ${isLow(m.z) !== lowr && o.low != null ? 'away' : ''}" ${m.kind === 'place' ? `data-place="${m.key}"` : `data-p="${m.key}"`} tabindex="0" role="button" aria-label="${esc(m.label)}${m.badge ? ', ' + m.badge : ''}" transform="translate(${x} ${y})"><circle r="17"/><text>${m.n ?? ''}</text>${m.badge ? `<text class="pin-with" x="19" y="-14">${m.badge}</text>` : ''}</g>`; }).join('')}</svg>`;
+}
+// The flat map moves under the fingers like the 3D one: x, y is the radar point in the middle, k how far it is zoomed in
+const fv = {map:null}; let flatHand = null;
+function flatBox() {
+  const [a, b, c, d] = BOX[st.map], w = b - a + 20, h = d - c + 20; if (fv.map !== st.map) Object.assign(fv, {map:st.map, x:(a + b) / 2, y:(c + d) / 2, k:1});
+  return `${fv.x - w / 2 / fv.k} ${fv.y - h / 2 / fv.k} ${w / fv.k} ${h / fv.k}`;
+}
+function flatMove(u, v, k) { const [a, b, c, d] = BOX[st.map], was = flatBox(); fv.k = Math.max(1, Math.min(k, 8)); fv.x = Math.max(a, Math.min(u, b)); fv.y = Math.max(c, Math.min(v, d)); const box = flatBox(); $('#flat svg')?.setAttribute('viewBox', box); return box !== was; }
+function flatZoom(f) { if (!f) fv.map = null; flatBox(); flatMove(fv.x, fv.y, fv.k * (f || 1)); }
+function flatTouch() {
+  const box = $('#flat'); let held = null, frame = 0, last = 0;
+  const from = (x, y, k) => { const [a, b, c, d] = BOX[st.map], W = box.clientWidth, H = box.clientHeight, s = Math.min(W / (b - a + 20), H / (d - c + 20)) * k; return [(x - W / 2) / s, (y - H / 2) / s]; }; // radar units from the middle to a pixel
+  const cam = {
+    turns: () => false, tap: () => false, // the pins and throws answer their own taps
+    wake() { frame ||= requestAnimationFrame(t => { const dt = Math.min(t - last, 50); last = t; frame = 0; flatHand.step(dt); }); },
+    begin(x, y) { flatBox(); const [u, v] = from(x, y, fv.k); held = {map:st.map, u:fv.x + u, v:fv.y + v, k:fv.k}; },
+    hold(x, y, z) { if (held?.map !== st.map) return 'gone'; const k = Math.max(1, Math.min(held.k * z, 8)), [u, v] = from(x, y, k); return flatMove(held.u - u, held.v - v, k); },
+    zoomTo(x, y, f) { cam.begin(x, y); cam.hold(x, y, f); },
+  };
+  flatHand = Maquette.attachTouch(box, null, cam, still.matches);
 }
 
 /* ---- state and address ---- */
@@ -434,8 +454,8 @@ document.addEventListener('click', ev => {
   else if ((e = c('[data-view]'))) go({...FRESH, view:e.dataset.view}, {focus:false}), $(`[data-view=${st.view}]`).focus();
   else if ((e = c('[data-cam]'))) { st.cam = e.dataset.cam; scene.setView(st.cam); drawTools(); $(`[data-cam="${st.cam}"]`).focus(); }
   else if ((e = c('[data-level]'))) { st.level = e.dataset.level; if (!st.id && !st.place && st.pos == null) st.want = st.level; drawMap(); drawTools(); $(`[data-level=${st.level}]`).focus(); }
-  else if ((e = c('[data-zoom]'))) scene.zoom(+e.dataset.zoom);
-  else if (c('[data-reset]')) scene.reset();
+  else if ((e = c('[data-zoom]'))) flat ? flatZoom(+e.dataset.zoom) : scene.zoom(+e.dataset.zoom);
+  else if (c('[data-reset]')) flat ? flatZoom(0) : scene.reset();
   else if ((e = c('[data-theme-to]'))) { setLook(st.side, mode() === 'light' ? 'dark' : 'light'); e.textContent = other(); try { localStorage.setItem('theme', mode()); } catch {} }
   else if (c('[data-replay]')) scene.replay();
   else if ((e = c('[data-type]'))) { go({type:e.dataset.type}, {push:false, focus:false}); $(`[data-type=${st.type}]`)?.focus({preventScroll:true}); }
@@ -487,5 +507,6 @@ try {
     else go({id:e.key}); });
   scene.on('hover', e => { if (!st.id) setHot(e?.kind === 'throw' ? e.key : null); });
 } catch (e) { console.warn('3D is not available, showing the flat radar.', e); flat = true; }
+if (window.Maquette) flatTouch();
 read();
 document.documentElement.classList.add('ready');
