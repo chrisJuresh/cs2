@@ -333,7 +333,7 @@
    ]
   },
   "ct-202": {
-   "name": "Cave, mid side",
+   "name": "Mid side of cave",
    "role": "Watches the way into cave from mid; the first enemy is usually right outside cave.",
    "at": [
     26.0,
