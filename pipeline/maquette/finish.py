@@ -67,26 +67,31 @@ def soften(P, N, a, r=44):
 def mend(P, C, cls, Q, QC, ZB, rgb, frame, F, R, G, op, g=16):
     """Simplifying can drop loose floor pieces. Lay small quads where the floor is now open, also beneath trains and cars."""
     X0, Y0, side = frame; n4 = ZB.shape[0]; h = 4; n = int(side // g); k = g // h; a = (np.arange(n * k) + .5) * h; xx, yy = np.meshgrid(X0 + a, Y0 + a); z0 = ZB[((yy - Y0) / side * n4).astype(int), ((xx - X0) / side * n4).astype(int)]
-    gi, gj = G.ij(xx, yy); near = ndi.minimum_filter(np.where(R, F, 1e5), 61); S0, S1 = scene(Q.astype(np.float32)), scene(P.astype(np.float32)); nq, np_ = normals(Q)[0][:, 2], normals(P)[0][:, 2]; T, CT, cT = [], [], []
+    gi, gj = G.ij(xx, yy); near = ndi.minimum_filter(np.where(R, F, 1e5), 61); S0, S1 = scene(Q.astype(np.float32)), scene(np.where((normals(P)[0][:, 2] > .02)[:, None, None], P, P[:, :1]).astype(np.float32)); nq, np_ = normals(Q)[0][:, 2], normals(P)[0][:, 2]; T, CT, cT = [], [], []      # back sides are not drawn: squeeze them to nothing
     for f in (F, near):
         jj, ii = np.nonzero((R & ((f is near) | (F < near + 60)))[gj, gi]); fz = f[gj[jj, ii], gi[jj, ii]]; o = np.c_[xx[jj, ii], yy[jj, ii], fz + 30].astype(np.float32); d = np.tile(np.array([0, 0, -1], np.float32), (len(o), 1)); r0 = S0.run(o, d, output=True); r1 = S1.run(o, d, output=True)
-        t0, t1 = r0["primID"], r1["primID"]; ok = (t0 >= 0) & (r0["tfar"] < 70) & (nq[np.maximum(t0, 0)] > .5); bad = ok & ((t1 < 0) | (r1["tfar"] > r0["tfar"] + 14) | (np_[np.maximum(t1, 0)] < 0)); z = o[:, 2] - r0["tfar"]
+        t0, t1 = r0["primID"], r1["primID"]; ok = (t0 >= 0) & (r0["tfar"] < 220) & (nq[np.maximum(t0, 0)] > .5); bad = ok & ((t1 < 0) | (r1["tfar"] > r0["tfar"] + 14) | (np_[np.maximum(t1, 0)] < 0)); z = o[:, 2] - r0["tfar"]
         hole = np.zeros(xx.shape, bool); hole[jj[bad], ii[bad]] = True; zz = np.full(xx.shape, np.nan); zz[jj[bad], ii[bad]] = z[bad]; tt = np.full(xx.shape, -1); tt[jj[bad], ii[bad]] = t0[bad]; cell = lambda a: a.reshape(n, k, n, k).transpose(0, 2, 1, 3).reshape(n, n, -1); J, I = np.nonzero(cell(hole).any(2))
         if not len(J): continue
-        v = np.nanmedian(cell(zz)[J, I], 1); top = np.median(cell(z0)[J, I], 1); hid = top > v + 20; v = v - .6; s = np.zeros((n + 1, n + 1)); w = np.zeros((n + 1, n + 1))
+        c_ = cell(zz)[J, I]; v = np.nanmedian(np.where(c_ > np.nanmax(c_, 1, keepdims=True) - 14, c_, np.nan), 1); top = np.median(cell(z0)[J, I], 1); hid = top > v + 20; v = v - .6; s = np.zeros((n + 1, n + 1)); w = np.zeros((n + 1, n + 1))
         for dj in (0, 1):
             for di in (0, 1): np.add.at(s, (J + dj, I + di), v); np.add.at(w, (J + dj, I + di), 1)
         s /= np.maximum(w, 1); p = lambda dj, di: np.c_[X0 + (I + di) * g, Y0 + (J + dj) * g, np.where(np.abs(s[J + dj, I + di] - v) < 12, s[J + dj, I + di], v)]; a_, b_, c_, d_ = p(0, 0), p(0, 1), p(1, 1), p(1, 0)
         q = lambda x: ((x + .5) * g / side * len(rgb)).astype(int); col = np.where(hid[:, None], QC[cell(tt)[J, I].max(1)], rgb[q(J), q(I)]); new = np.concatenate([np.stack([a_, b_, c_], 1), np.stack([a_, c_, d_], 1)]).astype(P.dtype)
         T.append(new); CT.append(np.repeat(np.tile(col, (2, 1))[:, None], 3, 1)); cT.append(np.tile(~hid, 2).astype(cls.dtype)); print("   mended", len(J), "open floor cells,", int(hid.sum()), "of them under props", flush=True); S1 = scene(np.concatenate([P, *T]).astype(np.float32)); np_ = np.r_[np_, np.ones(len(new))]
-    # nothing at all below, mostly under trains: one plain sheet at the lowest floor nearby
-    # and something dark below the gaps between planks, so the studio never shows through a floor
-    flat = R & ((F < near + 12) | (F > near + 60)); q = (np.arange(n) + .5) * g; xx, yy = np.meshgrid(X0 + q, Y0 + q); gi, gj = G.ij(xx, yy); J, I = np.nonzero(flat[gj, gi])
+    # nothing at all below, mostly under trains, in pits or between planks: something dark, so the studio never shows through a floor. Back sides are not drawn, so they do not count
+    up = lambda A: A[normals(A)[0][:, 2] > .02].astype(np.float32); S1, SQ = scene(up(np.concatenate([P, *T]))), scene(up(Q)); q = (np.arange(n) + .5) * g; xx, yy = np.meshgrid(X0 + q, Y0 + q); gi, gj = G.ij(xx, yy); J, I = np.nonzero((R & (F < 1e5))[gj, gi])
     if len(J):
-        v = near[gj[J, I], gi[J, I]] - 2.; w = (np.arange(k) + .5) * h - g / 2; wy, wx = [a.ravel() for a in np.meshgrid(w, w, indexing="ij")]; o = np.c_[(xx[J, I][:, None] + wx).ravel(), (yy[J, I][:, None] + wy).ravel(), np.repeat(v + 32, k * k)].astype(np.float32); r = S1.run(o, np.tile(np.array([0, 0, -1], np.float32), (len(o), 1)), output=True); u = ((r["primID"] < 0) | (r["tfar"] > 80)).reshape(-1, k * k).mean(1); e = u > 0; J, I, v, u = J[e], I[e], v[e], u[e]
+        v, zt = near[gj[J, I], gi[J, I]], F[gj[J, I], gi[J, I]] + 30; w = (np.arange(k) + .5) * h - g / 2; wy, wx = [a.ravel() for a in np.meshgrid(w, w, indexing="ij")]; o = np.c_[(xx[J, I][:, None] + wx).ravel(), (yy[J, I][:, None] + wy).ravel(), np.repeat(zt, k * k)].astype(np.float32); d = np.tile(np.array([0, 0, -1], np.float32), (len(o), 1))
+        r = SQ.run(o, d, output=True); z = np.where((r["primID"] >= 0) & (r["tfar"] < 220), o[:, 2] - r["tfar"], 1e9).reshape(-1, k * k).min(1); low = np.full((n, n), 1e9); low[J, I] = np.where(z < 1e8, z, v) - 2.; r = S1.run(o, d, output=True); u = np.zeros((n, n)); u[J, I] = ((r["primID"] < 0) | (o[:, 2] - r["tfar"] < np.repeat(low[J, I] - 46, k * k))).reshape(-1, k * k).mean(1)
+        on = np.zeros((n, n), bool); on[J, I] = True; J, I = np.nonzero(ndi.binary_dilation(u > 0, np.ones((3, 3))) & on); v = low[J, I]; u = u[J, I]        # a cell further, for a slanted view
         if len(J):
             p = lambda dj, di: np.c_[X0 + (I + di) * g, Y0 + (J + dj) * g, v]; a_, b_, c_, d_ = p(0, 0), p(0, 1), p(1, 1), p(1, 0); new = np.concatenate([np.stack([a_, b_, c_], 1), np.stack([a_, c_, d_], 1)]).astype(P.dtype); fl = (cls == 1); col = np.median(C[fl].reshape(-1, 3), 0) * .8
-            T.append(new); CT.append(np.broadcast_to(col * np.tile(np.where(u > .9, 1., .4), 2)[:, None, None], new.shape)); cT.append(np.zeros(len(new), cls.dtype)); print("   sheet under", len(J), "cells", flush=True)
+            side_ = []      # and a side down every step between two such cells, facing the lower one
+            for dj, di, e0, e1 in ((0, 1, (0, 1), (1, 1)), (0, -1, (1, 0), (0, 0)), (1, 0, (1, 1), (1, 0)), (-1, 0, (0, 0), (0, 1))):
+                h2 = np.pad(low, 1, constant_values=1e9)[J + 1 + dj, I + 1 + di]; e = (h2 < 1e8) & (h2 > v + 8); b0, b1 = p(*e0)[e], p(*e1)[e]; t0, t1 = b0.copy(), b1.copy(); t0[:, 2] = t1[:, 2] = h2[e]; side_ += [np.stack([b0, t1, b1], 1), np.stack([b0, t0, t1], 1)]
+            side_ = np.concatenate(side_).astype(P.dtype); shade_ = np.r_[np.tile(np.where(u > .9, 1., .4), 2), np.full(len(side_), .4)]; new = np.concatenate([new, side_])
+            T.append(new); CT.append(np.broadcast_to(col * shade_[:, None, None], new.shape)); cT.append(np.zeros(len(new), cls.dtype)); print("   sheet under", len(J), "cells,", len(side_), "sides", flush=True)
     if not T: return P, C, cls
     T, CT, cT = np.concatenate(T), np.concatenate([np.broadcast_to(c, t.shape) for c, t in zip(CT, T)]), np.concatenate(cT); k = contains_xy(op.buffer(3), T[..., 0].ravel(), T[..., 1].ravel()).reshape(-1, 3).all(1)      # never out through a thin wall
     return np.concatenate([P, T[k]]), np.concatenate([C, CT[k]]).astype(C.dtype), np.concatenate([cls, cT[k]])
@@ -99,7 +104,7 @@ def true_normals(P, N, Q, r=16.):
     return np.where((l > 1e-6)[:, None], s / np.maximum(l, 1e-9)[:, None], N.reshape(-1, 3)).reshape(N.shape)
 
 def main(m, lvs):
-    c = cfg(m); parts = []; t0 = time.time(); rng = np.random.default_rng(0); budget = c.get("tris", 80000); Z = {lv: np.load(f"{WORK}/cut_{m}_{lv}.npz") for lv in lvs}; tot = sum(len(z["Q"]) for z in Z.values()); lo = np.array([1e9] * 3); hi = -lo
+    c = cfg(m); parts = []; t0 = time.time(); rng = np.random.default_rng(0); budget = int(os.environ.get("TRIS") or c.get("tris", 80000)); Z = {lv: np.load(f"{WORK}/cut_{m}_{lv}.npz") for lv in lvs}; tot = sum(len(z["Q"]) for z in Z.values()); lo = np.array([1e9] * 3); hi = -lo
     for lv in lvs:
         z = Z[lv]; Q, C, wet = z["Q"], z["C"], z["wet"]; WQ = Q[wet & (np.abs(normals(Q)[0][:, 2]) > .5)]; Q, C = Q[~wet], C[~wet]; X0, Y0, side = z["frame"]; ZB = z["Z4"]; have = z["have"]; caps, walls, decks, inside, ic = z["caps"], z["walls"], z["decks"], z["inside"], z["ic"]; n4 = ZB.shape[0]
         rgb = z["rgb"].astype(np.float64); lum = (rgb[have] * [.2126, .7152, .0722]).sum(1); med = np.median(lum)
