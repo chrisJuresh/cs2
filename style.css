@@ -189,6 +189,7 @@ dialog .seg { display:flex; gap:2px; } dialog .seg button { min-height:44px; pad
 .mk .mk-badge { position:absolute; left:19px; top:-8px; padding:2px 4px; border-radius:6px; background:var(--strong); color:var(--on); font:600 11px/1.1 var(--font); box-shadow:0 0 0 1.5px var(--bg); } .mk .mk-badge.solo { background:var(--bg); color:var(--strong); box-shadow:0 0 0 1.5px var(--strong); }
 .join { stroke:var(--strong); stroke-width:3; fill:none; } .pin.ring circle { stroke:var(--strong); stroke-width:3; } .pin .pin-with { font-size:13px; text-anchor:start; paint-order:stroke; stroke:var(--bg); stroke-width:4px; fill:var(--strong); }
 .mk.mini:hover, .mk.mini:focus-visible { background:var(--strong); z-index:6; }
+@media (hover:none) { .mk.mini:hover:not(:focus-visible) > .mk-label { display:none !important; } } /* a tap leaves :hover behind */
 .mk.mini:is(:hover, :focus-visible) > .mk-label { display:block; position:absolute; left:50%; bottom:calc(100% + 9px); transform:translateX(-50%); padding:7px 9px; border-radius:7px; background:var(--strong); color:var(--on); }
 /* a small place is a point: a disc with the icon of its one type of grenade, or split into the colours of several. Every colour comes from the look. */
 .mk.mini.kinds { width:auto; height:auto; border-radius:11px; background:none; box-shadow:none; }

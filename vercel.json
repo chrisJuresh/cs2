@@ -1,4 +1,5 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "git": { "deploymentEnabled": { "**": false, "main": true } },
   "redirects": [{ "source": "/live", "destination": "https://cs2-live.chrisj.uk/", "permanent": false }]
 }

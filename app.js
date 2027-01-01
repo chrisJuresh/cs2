@@ -19,7 +19,7 @@ const SIDES = {t:'T', ct:'CT'};
 const BUYS = {full:'Full buy', half:'Half buy', eco:'Eco', pistol:'Pistol'}, BUYIN = {full:'full buys', half:'half buys', eco:'ecos', pistol:'pistol rounds'};
 const FULL = 'demos' in D.totals; // the larger data set: every repeated lineup, first-contact positions, clips
 
-const st = {map:'mirage', side:'t', view:'lineups', pos:null, place:null, id:null, type:'all', q:'', spawn:false, level:'upper', want:'upper', cam:'3d', by:'best', buy:'full', hot:null};
+const st = {map:'mirage', side:'t', view:'lineups', pos:null, place:null, id:null, type:'all', q:'', spawn:false, level:'upper', want:'upper', cam:'3d', by:'best', buy:'full', hot:null, over:null};
 const M = () => D.maps['de_' + st.map], S = () => M().sides[st.side].on[st.buy], P = () => S().pos[st.pos], LU = id => all(st.map).find(l => l.id === id);
 
 /* Best positions first: rounds won 50%, kills per death 30%, how often pros use it 20%. Each part runs from 0 to 1, with average at .5 for the first two.
@@ -323,14 +323,23 @@ function setLook(side, m = mode()) {
   const e = $('#still'); if (e.classList.contains('on')) e.firstElementChild.style.backgroundImage = `url(${stillOf(st.map)})`;
 }
 const stillOf = id => `assets/still/${id}-${root.dataset.sun}-${mode()}.webp`;
-const still = matchMedia('(prefers-reduced-motion: reduce)'), narrow = matchMedia('(max-width: 899px)');
+const still = matchMedia('(prefers-reduced-motion: reduce)'), narrow = matchMedia('(max-width: 899px)'), touch = matchMedia('(hover: none)');
 const eyeOf = l => { const s = l.stand; return {eye:[s[0], s[1], s[2] + (l.crouch ? 46 : 64)], pitch:l.pitch, yaw:l.yaw}; };
+// the place you are looking at in the list: under the pointer or the keyboard, or on a phone the one you have scrolled to
+function spot() {
+  if (st.view === 'positions' || st.place || st.id) return null;
+  const l = st.hot && LU(st.hot); if (st.over || l) return st.over || slug(l.place);
+  if (!narrow.matches && !touch.matches) return null;
+  const top = narrow.matches ? $('#stage').getBoundingClientRect().bottom : 0, y = top + (innerHeight - top) / 3;
+  return $$('.group').find(g => { const r = g.getBoundingClientRect(); return r.top <= y && r.bottom > y; })?.dataset.g ?? null;
+}
+function nameSpot() { if (scene && !flat && spot() !== nameSpot.at) scene.setMarkers(markers()); }
 function markers() {
+  const at = nameSpot.at = spot(); // only the place you opened or are looking at carries its name, so the map stays clear; the rest show which grenades they have
   const lines = st.view === 'positions' ? joins() : []; if (st.view === 'positions') return st.id ? [] : ranking().map((i, k) => [S().pos[i], i, k + 1]).map(([p, i, n]) => ({key:String(i), kind:'position', x:p.x, y:p.y, z:p.z, label:p.name, n, yaw:p.yaw ?? undefined, active:i === st.pos, dim:st.pos != null && i !== st.pos && !either(P()).includes(i), badge:badge(p) || undefined, ring:p.held >= COVERED, joins:lines.filter(j => j[0] === i).map(j => String(j[1]))})).filter(m => onFloor(m.x, m.y, m.z));
   if (st.id) { const l = LU(st.id); return [{key:slug(l.place), kind:'place', x:l.land[0], y:l.land[1], z:l.land[2], label:l.place, active:true}]; }
   const gs = places(); if (st.place) gs.sort((a, b) => (b.key === st.place) - (a.key === st.place));
-  const named = narrow.matches ? 5 : 9; // the busiest places carry their name, the rest show an icon for each type of grenade, and how many lineups it has, until you point at them
-  return gs.map((g, i) => ({key:g.key, kind:'place', x:g.x, y:g.y, z:g.z, label:g.name, n:g.ls.length, kinds:Object.keys(TYPES).map(t => [t, g.ls.filter(l => l.type === t).length]).filter(k => k[1]), active:g.key === st.place, dim:!!st.place && g.key !== st.place, minor:i >= named || (!!st.place && g.key !== st.place)})).filter(m => onFloor(m.x, m.y, m.z));
+  return gs.map(g => ({key:g.key, kind:'place', x:g.x, y:g.y, z:g.z, label:g.name, n:g.ls.length, kinds:Object.keys(TYPES).map(t => [t, g.ls.filter(l => l.type === t).length]).filter(k => k[1]), active:g.key === st.place, dim:!!st.place && g.key !== st.place, look:g.key === at, minor:g.key !== st.place && g.key !== at})).filter(m => onFloor(m.x, m.y, m.z));
 }
 // at rest the model carries the eight most thrown lineups, so it explains itself; more would be a tangle
 function throws() {
@@ -361,7 +370,7 @@ async function drawMap() {
   scene.setPads(pads()); scene.setView(st.cam); scene.setLevel(st.level); scene.setMarkers(markers()); scene.setThrows(throws());
   const l = st.id && LU(st.id); scene.select(l || null, l ? eyeOf(l) : undefined);
 }
-function setHot(id) { if (st.hot === id) return; st.hot = id; scene && !flat && scene.setHot(id); $$('.row').forEach(r => r.classList.toggle('hot', r.dataset.l === id)); $$('.nade').forEach(n => n.classList.toggle('hot', n.dataset.l === id)); }
+function setHot(id, over = null) { st.over = over; if (st.hot === id) return nameSpot(); st.hot = id; scene && !flat && scene.setHot(id); $$('.row').forEach(r => r.classList.toggle('hot', r.dataset.l === id)); $$('.nade').forEach(n => n.classList.toggle('hot', n.dataset.l === id)); nameSpot(); }
 
 /* flat radar, for browsers without WebGL */
 const BOX = {ancient:[127,872,77,936], anubis:[153,885,27,985], cache:[31,965,176,875], dust2:[54,973,15,1004], inferno:[70,971,66,948], mirage:[78,988,95,927], nuke:[0,1023,0,1023], overpass:[163,934,20,1023], train:[29,1005,69,955], vertigo:[128,817,145,865]};
@@ -412,7 +421,7 @@ if (self !== top) {
   for (const t of ['pointerdown', 'keydown']) addEventListener(t, () => tell(true), {capture:true, passive:true});
 }
 function go(change, {push = true, focus = true} = {}) {
-  const before = {...st}; Object.assign(st, change, {hot:null});
+  const before = {...st}; Object.assign(st, change, {hot:null, over:null});
   if (st.id && !LU(st.id)) st.id = null;
   if (before.map !== st.map) st.want = 'upper'; // want: the floor you chose yourself, which you come back to
   if (['map', 'side', 'buy', 'view', 'id', 'place', 'pos'].some(k => before[k] !== st[k])) st.level = null; // drawMap picks the floor once the model is there
@@ -525,8 +534,9 @@ document.addEventListener('click', ev => {
   else if (c('.mark')) { ev.preventDefault(); go({...FRESH, map:'mirage', side:'t', view:'lineups', buy:'full'}, {focus:false}); scrollTo(0, 0); }
 });
 document.addEventListener('input', ev => { if (ev.target.id === 'q') { st.q = ev.target.value; st.place = null; clearTimeout(refind.t); refind.t = setTimeout(refind, 90); } });
-document.addEventListener('mouseover', ev => { const e = ev.target.closest?.('.row,.nade'); if (e) setHot(e.dataset.l); else if (st.hot && ev.target.closest?.('#slab')) setHot(null); });
-document.addEventListener('focusin', ev => { if (ev.target.matches?.('.row:focus-visible')) setHot(ev.target.dataset.l); });
+document.addEventListener('mouseover', ev => { const e = ev.target.closest?.('.row,.nade'), g = ev.target.closest?.('.group')?.dataset.g; if (e) setHot(e.dataset.l, g); else if ((st.hot || st.over || g) && ev.target.closest?.('#slab')) setHot(null, g); });
+document.addEventListener('focusin', ev => { const g = ev.target.closest?.('.group')?.dataset.g; if (ev.target.matches?.('.row:focus-visible')) setHot(ev.target.dataset.l, g); else if (g && ev.target.matches(':focus-visible')) setHot(null, g); });
+document.addEventListener('scroll', () => { nameSpot.f ||= requestAnimationFrame(() => { nameSpot.f = 0; nameSpot(); }); }, {passive:true, capture:true});
 slab.addEventListener('mouseleave', () => setHot(null));
 document.addEventListener('keydown', ev => {
   if (pic.open || about.open || ev.ctrlKey || ev.metaKey || ev.altKey) return;
