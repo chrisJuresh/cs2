@@ -3,6 +3,7 @@ import { Color, Group, HalfFloatType, Matrix4, Mesh, PlaneGeometry, ShaderMateri
 import { RAD, S, Tweens, clamp, ease, lerp, wrap } from './util.js';
 import { Studio, FRAMES } from './studio.js';
 import { Rig, attachInput, clone } from './camera.js';
+import { attachTouch } from './touch.js';
 import { buildModel, survey } from './model.js';
 import { Arc, COL, Effect, Footprint, Marks, PM, Pins, RADIUS, markKind } from './throws.js';
 import { Markers } from './markers.js';
@@ -146,11 +147,11 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
   function replay() { if (!sel) return; play(standing ? 350 : 200); wake(); }
   function stand(v) {
     v = !!v; if (v === standing || (v && !sel)) return; if (!v) return leaveStand(1000);
-    standing = true; canvas.style.touchAction = 'none'; const a = rig.fp, L = rig.look; aimAt(sel, { eye: null, ...lastAim() }); tw.run('fp', 1300, k => { rig.fp = lerp(a, 1, k); }, { fn: ease.io }); state(); wake(); return L;
+    standing = true; const a = rig.fp, L = rig.look; aimAt(sel, { eye: null, ...lastAim() }); tw.run('fp', 1300, k => { rig.fp = lerp(a, 1, k); }, { fn: ease.io }); state(); wake(); return L;
   }
   let aim0 = null; const lastAim = () => { const l = rig.look; return aim0 && aim0.id === sel.id ? aim0.v : (aim0 = { id: sel.id, v: { eye: fromWorld(l.eye), yaw: l.yaw / RAD, pitch: l.pitch / RAD } }).v; };
   const fromWorld = p => [(p.x - M.off.x) / S, -(p.z - M.off.z) / S, (p.y - M.off.y) / S];
-  function leaveStand(ms) { if (!standing) return; standing = false; aim0 = null; canvas.style.touchAction = 'pan-y'; const a = rig.fp; tw.run('fp', ms, k => { rig.fp = lerp(a, 0, k); if (k >= 1 && sel) { /* back to the framed view */ } }, { fn: ease.io }); state(); wake(); }
+  function leaveStand(ms) { if (!standing) return; standing = false; aim0 = null; const a = rig.fp; tw.run('fp', ms, k => { rig.fp = lerp(a, 0, k); if (k >= 1 && sel) { /* back to the framed view */ } }, { fn: ease.io }); state(); wake(); }
 
   /* ---- markers ---- */
   function setMarkers(list) {
@@ -161,15 +162,16 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
   const yawOnScreen = it => { const a = rig.project(it.world, tmp).clone(), y = it.yaw * RAD, b = rig.project(new Vector3(it.world.x + Math.cos(y) * .5, it.world.y, it.world.z - Math.sin(y) * .5), tmp); return Math.atan2(b.y - a.y, b.x - a.x) / RAD; };
 
   /* ---- picking ---- */
-  function pickThrow(p, r) {
-    if (sel || rig.fp > 0 || overlay < .5) return null; let best = r, id = null;
+  function nearThrow(p, r) {
+    if (sel || rig.fp > 0 || overlay < .5) return { id: null, d: r }; let best = r, id = null;
     for (const a of arcs) { const s = a.scr; for (let i = 0; i < s.length - 2; i += 2) { const x = s[i], y = s[i + 1], dx = s[i + 2] - x, dy = s[i + 3] - y, t = clamp(((p.x - x) * dx + (p.y - y) * dy) / (dx * dx + dy * dy || 1), 0, 1), d = Math.hypot(p.x - x - dx * t, p.y - y - dy * t) - (i > s.length - 6 ? 5 : 0); if (d < best) { best = d; id = a.id; } } }
-    return id;
+    return { id, d: best };
   }
+  const pickThrow = (p, r) => nearThrow(p, r).id;
   const touch = () => { if (!moved) { moved = true; state(); } wake(); };
   const detach = attachInput(canvas, labels, {
     hover(p) { const id = p && pickThrow(p, 8); if ((id || null) !== hovered) { hovered = id || null; canvas.style.cursor = hovered ? 'pointer' : ''; emit('hover', hovered ? { kind: 'throw', key: hovered } : null); } },
-    click(p, finger) { const id = pickThrow(p, finger ? 18 : 9); if (id) emit('pick', { kind: 'throw', key: id }); },
+    click(p) { const id = pickThrow(p, 9); if (id) emit('pick', { kind: 'throw', key: id }); },
     orbit(dx, dy) {
       if (!M) return;
       if (standing) { const l = rig.lookGoal, k = l.fov * RAD / rig.H; l.yaw += dx * k; l.pitch = clamp(l.pitch - dy * k, -85 * RAD, 85 * RAD); wake(); return; }
@@ -178,6 +180,29 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
     pan(dx, dy) { if (!M) return; if (standing) return this.orbit(dx, dy); rig.grab(); rig.panBy(dx, dy); rig.bound(limits()); touch(); },
     zoomAt(x, y, f) { zoom(f, x, y); }, zoom,
   });
+  /* ---- fingers ---- */
+  // What a finger rests on: the first surface its line of sight meets, or the ground around the map.
+  function surface(x, y) {
+    const { o, d } = rig.ray(x, y), low = level === 'lower'; if (d.y > -1e-4) return null; const to = -o.y / d.y, p = new Vector3(), step = .12 / Math.hypot(d.x, d.y, d.z);
+    for (let s = Math.max(0, (M.top + .1 - o.y) / d.y), n = 0; s < to && n < 700; s += step, n++) { p.copy(o).addScaledVector(d, s); if (M.topAt(p.x, p.z, low) >= p.y) return p; }
+    return rig.under(x, y, 0, 3.5);
+  }
+  let held = null; // {look} in first person, {dy} on the map
+  const fingers = attachTouch(canvas, labels, {
+    wake, turns: () => view !== 'top' && !standing,
+    begin(x, y) {
+      held = null; if (!M) return; if (standing) { const l = rig.look; held = { look: { yaw: l.yaw, pitch: l.pitch, fov: l.fov }, x, y }; return; }
+      if (tw.has('cam')) rig.grab(); rig.goal = clone(rig.cur); let dy = 0, a = surface(x, y); while (!a && dy < rig.H) { dy += 12; a = surface(x, y + dy); } // above the horizon: hold the nearest ground below it
+      if (a) { rig.take(a); held = { dy }; }
+    },
+    hold(x, y, z, turn, tilt) {
+      if (!held || !M || !!held.look !== standing || !standing && tw.has('cam')) return 'gone';
+      if (standing) { const s = held.look, k = s.fov * RAD / rig.H, a = { yaw: s.yaw + (x - held.x) * k, pitch: clamp(s.pitch - (y - held.y) * k, -85 * RAD, 85 * RAD), fov: clamp(s.fov / z, 18, 90) }; Object.assign(rig.look, a); Object.assign(rig.lookGoal, a); wake(); return true; }
+      const go = rig.place(x, y + held.dy, z, turn, tilt, limits()); touch(); return go;
+    },
+    zoomTo(x, y, f) { if (!M) return; if (standing) return zoom(f); this.begin(x, y); if (held) { const dy = held.dy; tw.run('cam', 260, k => rig.place(x, y + dy, f ** k, 0, 0, limits()), { fn: ease.soft }); touch(); } },
+    tap(p) { const t = nearThrow(p, 18), m = markers.closest(p, 22); if (m && (!t.id || m.d < t.d)) { emit('pick', { kind: m.kind, key: m.key }); return true; } if (t.id) emit('pick', { kind: 'throw', key: t.id }); return !!t.id; },
+  }, reducedMotion);
   function zoom(f, x, y) {
     if (!M || !(f > 0)) return; if (standing) { rig.lookGoal.fov = clamp(rig.lookGoal.fov / f, 18, 90); wake(); return; }
     rig.grab(); const g = rig.goal, l = limits(), h = clamp(g.h / f, l.minH, l.maxH), k = h / g.h, c = x == null ? null : rig.under(x, y, g.t.y);
@@ -210,7 +235,7 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
   function tick(now) {
     raf = 0; if (!alive || lost) return; const raw = last ? now - last : 16, dt = Math.min(raw, 50); last = now;
     if (!rig.W || rig.W < 2) return;
-    let busy = active; active = false; if (tw.tick(dt)) busy = true; if (rig.damp(dt)) busy = true;
+    raf = 1; fingers.step(dt); raf = 0; /* it may ask for this very frame, not for another */ let busy = active; active = false; if (tw.tick(dt)) busy = true; if (rig.damp(dt)) busy = true;
     if (flight && sel) { flight.t += dt / 1000; selArc.head = flight.t / selArc.fly; selArc.at(Math.min(flight.t, selArc.fly), ballPos); st.shadowDirty = true; busy = true; if (flight.t >= selArc.fly) finish(); }
     if (busy) { if (raw < 200) st.pace(raw); rig.update(); clearTimeout(markerTimer); if (sync(now)) markerTimer = setTimeout(wake, 280); }
     if (M || !introDone) st.frame(rig, !busy);
@@ -244,10 +269,10 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
     covered: (x, y, z) => { if (!M || M.id !== mapId || !M.hasLower) return false; const p = M.toWorld(x, y, z, tmp); return M.coveredAt(p.x, p.y, p.z); },
     reset() { if (standing) { const v = lastAim(); aimAt(sel, v); wake(); return; } reframe(1000); },
     on(e, f) { (on[e] || (on[e] = [])).push(f); return () => { on[e] = on[e].filter(x => x !== f); }; },
-    dispose() { if (!alive) return; alive = false; cancelAnimationFrame(raf); clearTimeout(markerTimer); ro.disconnect(); detach(); canvas.removeEventListener('webglcontextlost', lose); canvas.removeEventListener('webglcontextrestored', back); markers.dispose(); drop(); setThrows([]); for (const a of arcs) a.dispose(); if (foot) foot.dispose(); marks.dispose(); pins.dispose(); sky.geometry.dispose(); sky.material.dispose(); ball.geometry.dispose(); ball.material.dispose(); for (const m of cache.values()) m.dispose(); cache.clear(); st.dispose(); },
+    dispose() { if (!alive) return; alive = false; cancelAnimationFrame(raf); clearTimeout(markerTimer); ro.disconnect(); detach(); fingers.detach(); canvas.removeEventListener('webglcontextlost', lose); canvas.removeEventListener('webglcontextrestored', back); markers.dispose(); drop(); setThrows([]); for (const a of arcs) a.dispose(); if (foot) foot.dispose(); marks.dispose(); pins.dispose(); sky.geometry.dispose(); sky.material.dispose(); ball.geometry.dispose(); ball.material.dispose(); for (const m of cache.values()) m.dispose(); cache.clear(); st.dispose(); },
     get info() { return { frames: st.n, scale: st.scale, dpr: st.dpr, memory: { ...R.info.memory }, calls: R.info.render.calls, programs: R.info.programs?.length, pose: { az: rig.cur.az / RAD, el: rig.cur.el / RAD, h: rig.cur.h }, idle: !raf }; },
-    _: { st, rig, tw, get M() { return M; } },
+    _: { st, rig, tw, surface, beside: ([x, y]) => nearThrow({ x, y }, 99).d, get M() { return M; } },
   };
 }
 const WHITE = new Color('#f4f2ee'), BLACK = new Color('#000000');
-window.Maquette = { create };
+window.Maquette = { create, attachTouch };
