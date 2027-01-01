@@ -66,12 +66,13 @@ test('the map names only the place you open or look at', async ({ page }) => {
   if (phone) await page.evaluate(() => scrollTo(0, 0)); else await page.locator('.sh h1').hover();
   await expect.poll(named).toEqual([]);
   await page.evaluate(k => document.querySelector(`.mk[data-key="${k}"]`).click(), key); await expect(page).toHaveURL(new RegExp(key)); await expect.poll(named).toEqual([key]);
+  expect(await page.locator('.mk-place.active').evaluate(e => e.offsetWidth), 'the name is only as wide as its words').toBeLessThan(220);
   if (!phone) for (let i = 0; i < 2; i++) { await page.goBack(); await page.mouse.move(5, 300); await expect.poll(named).toEqual([]); await group.locator('h2').hover(); await expect.poll(named).toEqual([key]); await group.locator('h2 button').click(); await expect(page).toHaveURL(new RegExp(key)); } // and again after coming back
 });
 test('a small place shows what is thrown there: a point, or an icon and a count for each type where there is room', async ({ page }) => {
   await open(page); test.skip(await page.evaluate(() => flat), 'no 3D in this browser here'); await expect(page.locator('.mk-place.mini').first()).toBeAttached();
   const look = () => page.evaluate(() => { const at = Object.fromEntries(places().map(g => [g.key, g.ls])), out = {got:{}, want:{}}, on = e => getComputedStyle(e).display !== 'none';
-    for (const e of document.querySelectorAll('.mk-place.mini')) { const ls = at[e.dataset.key], k = Object.keys(TYPES).map(t => [t, ls.filter(l => l.type === t).length]).filter(k => k[1]), point = e.querySelector('.mk-point'), all = e.querySelector('.mk-kinds'), big = e.matches('.big');
+    for (const e of document.querySelectorAll('.mk-place.mini')) { const ls = at[e.dataset.key], k = Object.keys(TYPES).map(t => [t, ls.filter(l => l.type === t).length]).filter(k => k[1]), point = e.querySelector('.mk-point'), all = e.querySelector('.mk-kinds'), big = e.matches('.mk-big');
       out.want[e.dataset.key] = [big ? 'icons' : 'point', k.length === 1 ? k[0][0] : 'split', k.map(([t, n]) => t + (n > 1 ? n : '')).join(' ')];
       out.got[e.dataset.key] = [on(all) && !on(point) ? 'icons' : on(point) && !on(all) ? 'point' : 'both or neither', point.querySelector('.ic')?.classList[1] ?? (point.style.background.includes('conic') ? 'split' : 'empty'), [...e.querySelectorAll('.mk-kind')].map(k => k.querySelector('.ic').classList[1] + k.textContent).join(' ')]; }
     return out; });

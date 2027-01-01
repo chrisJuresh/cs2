@@ -17,7 +17,7 @@ for (const [hash, width, height] of [['mirage/t', 788, 1050], ['cache/t', 360, 6
   const cut = async () => { await page.evaluate(() => scene.setMarkers(markers().map(m => ({...m, look:true})))); // the map names one place at a time; here it names them all at once
     await expect(page.locator('.mk-place:not(.mini)').filter({visible:true}).first()).toBeVisible(); await expect(page.locator('.mk-place.mini').filter({visible:true})).toHaveCount(0);
     return page.evaluate(() => { const s = document.querySelector('#stage').getBoundingClientRect(), right = innerWidth > 899 ? document.querySelector('#slab').getBoundingClientRect().left : s.right;
-      return [...document.querySelectorAll('.mk:not(.mini)')].filter(e => e.checkVisibility({visibilityProperty:true})).filter(e => { const r = e.getBoundingClientRect(); return r.top < s.top || r.left < s.left || r.right > right; }).map(e => e.textContent); }); };
+      return [...document.querySelectorAll('.mk:not(.mini)')].filter(e => e.checkVisibility({visibilityProperty:true})).filter(e => { const r = e.getBoundingClientRect(); return r.width > 220 || r.top < s.top || r.left < s.left || r.right > right; }).map(e => e.textContent); }); };
   expect(await cut()).toEqual([]);
   const b = await page.locator('#scene').boundingBox(), x = Math.min(b.width, 700) / 2, y = b.y + b.height / 2; // and none when it is zoomed into, which puts places at every edge
   await page.mouse.move(x, y); for (let i = 0; i < 3; i++) { await page.mouse.wheel(0, -240); await page.waitForTimeout(250); } await page.waitForTimeout(900);

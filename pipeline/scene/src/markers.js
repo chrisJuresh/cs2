@@ -2,7 +2,7 @@
 import { Vector3 } from 'three';
 
 const CSS = '.mk{will-change:transform;z-index:1}.mk.mini{z-index:0;min-height:0;width:12px;height:12px;padding:0;border-radius:50%;gap:0}.mk.mini>*{display:none}.mk.mini::after{content:"";position:absolute;inset:-8px}' +
-  '.mk>.mk-point,.mk>.mk-kinds{display:none}.mk.mini.kinds{width:auto;height:auto;background:none;box-shadow:none}.mk.mini:not(.big)>.mk-point,.mk.mini.big>.mk-kinds{display:flex}' +
+  '.mk>.mk-point,.mk>.mk-kinds{display:none}.mk.mini.kinds{width:auto;height:auto;background:none;box-shadow:none}.mk.mini:not(.mk-big)>.mk-point,.mk.mini.mk-big>.mk-kinds{display:flex}' +
   '.mk-position.has-yaw::before{content:"";position:absolute;z-index:-1;left:50%;top:50%;width:0;height:0;margin:-6px 0 0 0;border:6px solid transparent;border-right:0;border-left:9px solid var(--wedge,#14110f);transform-origin:0 50%;transform:rotate(var(--yaw)) translateX(15px)}.mk-position.ring.has-yaw::before{transform:rotate(var(--yaw)) translateX(19px)}.mk-joins{position:absolute;inset:0;z-index:-1;pointer-events:none}.mk-join{position:absolute;left:0;top:0;visibility:hidden}.mk-position.mini::before{display:none}';
 
 // What a small place shows. The point sits exactly on its spot: the icon of its one type of grenade, or a disc split into the colours of several.
@@ -57,14 +57,14 @@ export class Markers {
     if (held && document.activeElement !== held && held.isConnected) held.focus({ preventScroll: true });
     this.measure(); return true;
   }
-  cls(it) { const c = `mk mk-${it.kind}${it.mini ? ' mini' : ''}${it.kinds ? ' kinds' : ''}${it.big ? ' big' : ''}${it.dim ? ' dim' : ''}${it.active ? ' active' : ''}${it.yaw != null ? ' has-yaw' : ''}${it.ring ? ' ring' : ''}`; if (it.c !== c) it.el.className = it.c = c; }
+  cls(it) { const c = `mk mk-${it.kind}${it.mini ? ' mini' : ''}${it.kinds ? ' kinds' : ''}${it.big ? ' mk-big' : ''}${it.dim ? ' dim' : ''}${it.active ? ' active' : ''}${it.yaw != null ? ' has-yaw' : ''}${it.ring ? ' ring' : ''}`; if (it.c !== c) it.el.className = it.c = c; }
   measure() {
     const size = (list, f) => { for (const it of list) f(it, it.el.offsetWidth / 2, it.el.offsetHeight / 2); }, K = this.order.filter(it => it.kinds);
-    for (const it of this.order) it.el.classList.remove('mini', 'big');
+    for (const it of this.order) it.el.classList.remove('mini', 'mk-big');
     size(this.order, (it, w, h) => { it.w = w * 2; it.h = h * 2; });
     for (const it of K) it.el.classList.add('mini'); size(K, (it, w) => { it.r = w; });
-    for (const it of K) it.el.classList.add('big'); size(K, (it, w, h) => { it.bw = w; it.bh = h; it.up = it.kinds.length === 1 && it.kinds[0][1] > 1 ? 6 : 0; }); // a lone icon's number stands out at its top right
-    for (const it of this.order) { it.el.classList.toggle('mini', it.mini); it.el.classList.toggle('big', !!it.big); }
+    for (const it of K) it.el.classList.add('mk-big'); size(K, (it, w, h) => { it.bw = w; it.bh = h; it.up = it.kinds.length === 1 && it.kinds[0][1] > 1 ? 6 : 0; }); // a lone icon's number stands out at its top right
+    for (const it of this.order) { it.el.classList.toggle('mini', it.mini); it.el.classList.toggle('mk-big', !!it.big); }
   }
   // Places labels in list order (the open one and the one being looked at first). A label only changes size after a clear margin and a short dwell, so nothing flickers.
   update(rig, lift, now, screenYaw, instant) {
