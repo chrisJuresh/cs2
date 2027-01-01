@@ -364,7 +364,10 @@ function address() { return `#${st.map}/${st.side}/${st.view === 'positions' ? '
 // inside another page: say where you are and when you touch the map, and take dark or light from that page
 const tell = (touched = false) => { if (self !== top) parent.postMessage({book:1, at:address(), open:!!st.id || st.pos != null, touched}, '*'); };
 if (self !== top) {
-  addEventListener('message', e => { if (e.source === parent && ['dark', 'light'].includes(e.data?.theme)) setLook(st.side, e.data.theme); });
+  addEventListener('message', e => {
+    if (e.source !== parent) return; const {theme, sky} = e.data || {}; if (['dark', 'light'].includes(theme)) setLook(st.side, theme);
+    if (Array.isArray(sky) && sky.length === 4 && sky.every(Number.isFinite)) for (const [k, v] of Object.entries({'sky-x':sky[0], 'sky-y':sky[1], 'sky-w':sky[2], 'sky-h':sky[3], 'sky-m':Math.max(sky[2], sky[3]), above:$('#stage').getBoundingClientRect().top + scrollY})) root.style.setProperty('--' + k, v + 'px');
+  });
   for (const t of ['pointerdown', 'keydown']) addEventListener(t, () => tell(true), {capture:true, passive:true});
 }
 function go(change, {push = true, focus = true} = {}) {
