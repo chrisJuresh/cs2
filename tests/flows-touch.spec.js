@@ -77,7 +77,7 @@ test('lifting one of two fingers does not make the map jump', async ({ page }) =
 test('the end of a pinch never opens the place under the last finger', async ({ page }) => {
   const f = await ready(page), url = page.url();
   for (let i = 0; i < 3; i++) { // one finger beside a name, the other on it; the one on the name lifts last
-    const c = await page.evaluate(() => { const s = document.querySelector('#scene').getBoundingClientRect(); for (const e of document.querySelectorAll('.mk-place:not(.mini)')) { const r = e.getBoundingClientRect(), x = r.x - s.x + r.width / 2, y = r.y - s.y + r.height / 2; if (e.style.visibility === 'visible' && x > 110 && x < s.width - 20 && y > 20 && y < s.height - 80) return [x, y]; } });
+    const c = await page.evaluate(() => { const s = document.querySelector('#scene').getBoundingClientRect(); for (const e of document.querySelectorAll('.mk-place')) { const r = e.getBoundingClientRect(), x = r.x - s.x + r.width / 2, y = r.y - s.y + r.height / 2; if (e.style.visibility === 'visible' && x > 110 && x < s.width - 20 && y > 20 && y < s.height - 80) return [x, y]; } });
     if (!c) break; await f.go([c, [c[0] - 70, c[1]]], [c, [c[0] - 90, c[1]]], {steps:3, hold:80, lift:false}); await f.send('touchEnd', [c]); await f.send('touchEnd', []); await drawn(page); expect(page.url()).toBe(url);
   }
 });
@@ -91,14 +91,14 @@ test('double tap, hold and slide zooms with one hand', async ({ page }) => {
   await f.tap(e); await f.go([e], [[e[0], e[1] + 120]], {hold:80}); expect(was.h / (await pose(page)).h).toBeGreaterThan(1.8);
 });
 test('a drag or pinch that starts on a name moves the map, a tap on it opens it', async ({ page }) => {
-  const f = await ready(page), top = await page.locator('#scene').boundingBox(), l = page.locator('.mk-place:not(.mini)').first(), b = await l.boundingBox(), c = [b.x - top.x + b.width / 2, b.y - top.y + b.height / 2], url = page.url(), was = await pose(page), key = await l.getAttribute('data-key');
+  const f = await ready(page), top = await page.locator('#scene').boundingBox(), l = page.locator('.mk-place').filter({visible:true}).first(), b = await l.boundingBox(), c = [b.x - top.x + b.width / 2, b.y - top.y + b.height / 2], url = page.url(), was = await pose(page), key = await l.getAttribute('data-key');
   await f.go([c], [[c[0] + 50, c[1] + 40]], {hold:120}); const now = await pose(page); expect(Math.hypot(now.x - was.x, now.z - was.z)).toBeGreaterThan(1); expect(page.url()).toBe(url);
   f.rest(350); const k = page.locator(`.mk[data-key="${key}"]`), n = await still(k); await f.tap([n.x - top.x + n.width / 2, n.y - top.y + n.height / 2]); await expect(page).toHaveURL(new RegExp(key));
 });
 test('a tap just beside a small point opens it', async ({ page }) => {
-  const f = await ready(page), find = () => page.evaluate(() => { // a small point with bare map 14 px from it, closer to it than to anything else
+  const f = await ready(page), find = () => page.evaluate(() => { // a small point with bare map 12 px from it, clearly closer to it than to anything else; above it first, where its name comes up under the finger
     const c = document.querySelector('#scene'), o = c.getBoundingClientRect(), all = [...document.querySelectorAll('.mk')].filter(e => e.style.visibility === 'visible').map(e => [e, e.getBoundingClientRect()]), gap = (r, x, y) => Math.hypot(Math.max(r.left - x, 0, x - r.right), Math.max(r.top - y, 0, y - r.bottom));
-    for (const [e, r] of all.filter(([e]) => e.matches('.mk-place.mini'))) for (let a = 0; a < 6.3; a += .4) { const x = r.left + r.width / 2 + Math.cos(a) * (r.width / 2 + 12), y = r.top + r.height / 2 + Math.sin(a) * (r.height / 2 + 12); if (y > o.top + 10 && document.elementFromPoint(x, y) === c && all.every(([q, b]) => q === e || gap(b, x, y) > 24) && !document.querySelector('.tools')?.contains(document.elementFromPoint(x, y)) && scene._.beside([x - o.left, y - o.top]) > 20) return {key:e.dataset.key, p:[x - o.left, y - o.top]}; }
+    for (const [e, r] of all.filter(([e]) => e.matches('.mk-place.mini'))) for (let a = -1.57; a < 4.7; a += .4) { const x = r.left + r.width / 2 + Math.cos(a) * (r.width / 2 + 12), y = r.top + r.height / 2 + Math.sin(a) * (r.height / 2 + 12); if (y > o.top + 10 && document.elementFromPoint(x, y) === c && all.every(([q, b]) => q === e || gap(b, x, y) > 18) && !document.querySelector('.tools')?.contains(document.elementFromPoint(x, y)) && scene._.beside([x - o.left, y - o.top]) > 20) return {key:e.dataset.key, p:[x - o.left, y - o.top]}; }
   });
   let t; await expect.poll(async () => { const was = t?.key; t = await find(); return !!t && t.key === was; }, 'a small point with room beside it, once they have settled').toBe(true); await f.tap(t.p); await expect(page).toHaveURL(new RegExp(t.key));
 });
@@ -114,7 +114,8 @@ async function pull(page, f, sel, dy) { // up or down from the middle of an elem
   await f.go([p], [[p[0], p[1] + dy]], {steps:10, hold:200}); await drawn(page); await page.waitForTimeout(150); return (await scrolled(page)) - was;
 }
 test('pulling on the map never scrolls, pulling on anything else does', async ({ page }) => {
-  const f = await ready(page); expect(await pull(page, f, '#scene', -110)).toBe(0); expect(await pull(page, f, '.mk-place:not(.mini)', -60)).toBe(0);
+  test.slow(); // each pull waits for the map to be drawn, which takes a second or more without a graphics card
+  const f = await ready(page); expect(await pull(page, f, '#scene', -110)).toBe(0); expect(await pull(page, f, '.mk-place[style*="visibility: visible"]', -60)).toBe(0);
   for (const sel of ['#tray', '.slab h1', '.row', '[data-reset]']) { expect(await pull(page, f, sel, -80), sel).toBeGreaterThan(30); await expect(page).toHaveURL(/lineups\/all/); await page.evaluate(() => scrollTo(0, 0)); await drawn(page); }
   await page.evaluate(() => scrollTo(0, 60)); await drawn(page); expect(await pull(page, f, '#scene', 90)).toBe(0); // further down the list slides over the map, and then the finger is on the list
   await page.evaluate(() => scrollTo(0, 500)); await drawn(page); expect(await pull(page, f, '.group:nth-child(2) .row', 90)).toBeLessThan(-30);
@@ -129,7 +130,7 @@ test('the flat map, without 3D, moves and zooms under the fingers too', async ({
 test.describe('on a tablet', () => {
   test.use({viewport:{width:1180, height:820}});
   test('pulling on the list scrolls it, pulling on the map does not', async ({ page }) => {
-    const f = await ready(page); expect(await pull(page, f, '.row', -120)).toBeGreaterThan(50); await page.evaluate(() => { document.querySelector('.slab').scrollTop = 0; }); await drawn(page); expect(await pull(page, f, '.slab h1', -60)).toBeGreaterThan(20); expect(await pull(page, f, '#scene', -120)).toBe(0);
+    test.slow(); const f = await ready(page); expect(await pull(page, f, '.row', -120)).toBeGreaterThan(50); await page.evaluate(() => { document.querySelector('.slab').scrollTop = 0; }); await drawn(page); expect(await pull(page, f, '.slab h1', -60)).toBeGreaterThan(20); expect(await pull(page, f, '#scene', -120)).toBe(0);
   });
   test('dragging straight up or down moves the map', async ({ page }) => {
     const f = await ready(page, 'mirage/ct/positions/1'), was = await pose(page), a = [380, 300]; await f.go([a], [[a[0], a[1] + 160]], {hold:120});
