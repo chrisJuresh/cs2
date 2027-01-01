@@ -293,14 +293,15 @@ function lineupHTML(l) {
   <ol class="steps" aria-label="How to throw it">
   <li class="s-stand"><div class="pic">${x.stand ? `<button class="shot big" ${open('stand')} aria-label="Enlarge where to stand"><img src="${x.stand}" alt="A player standing where this ${kind} is thrown from"></button>` : ''}${x.ground ? `<button class="shot inset" ${open('ground')} aria-label="Enlarge: looking straight down from the spot" title="Look straight down and match the ground"><img src="${x.ground}" alt="The ground at your feet when you look straight down"></button>` : ''}</div>${say(l.where || (l.spawn ? 'Spawn on this spot' : 'Stand at ' + low(l.from)), move)}</li>
   <li class="s-aim"><div class="pic"><button class="shot big aim" ${open('aim')} aria-label="Enlarge the aim picture"><img src="${x.aim}" alt="What you see when you aim this lineup"></button>${sightHTML()}</div>${say(l.aim || 'Put your crosshair on the mark', `Pitch ${l.pitch.toFixed(1)}, yaw ${l.yaw.toFixed(1)}.`)}</li>
-  <li class="s-throw"><div class="pic">${l.clip ? `<button class="shot big" ${open('clip')} aria-label="Enlarge the clip of the throw"><video autoplay muted loop playsinline poster="${x.aim}" src="${clip(l.id)}"></video></button>` : '<div class="shot big noclip"><span>No clip of this throw yet</span></div>'}</div>${say(technique(l), `Lands after ${l.fly.toFixed(1)} seconds.`, doors ? ` <strong class="note">${doors}</strong>` : '')}</li>
+  <li class="s-throw"><div class="pic">${l.clip ? `<button class="shot big" ${open('clip')} aria-label="Enlarge the clip of the throw"><video autoplay muted loop playsinline poster="${x.aim}" src="${clip(l.id)}"></video></button>` : `<div class="shot big noclip"><span>${l.unsure ? 'No clip: this one missed when it was tested in the game, so try it in practice first' : 'No clip of this throw yet'}</span></div>`}</div>${say(technique(l), `Lands after ${l.fly.toFixed(1)} seconds.`, doors ? ` <strong class="note">${doors}</strong>` : '')}</li>
   </ol>
+  <div class="strip">
+  <dl class="facts">${q?.uses ? `<div><dt>Used by players at ${esc(P().name)}</dt><dd>${pct(q.share)} of rounds</dd></div>` : ''}${FULL ? '' : `<div><dt>This spot and aim</dt><dd>${plural(l.repeat, 'throw')} by ${l.players} pros</dd></div><div><dt>Consistency</dt><dd>${ql}</dd></div>`}${l.t25 == null ? '' : `<div><dt>Usually on the clock at</dt><dd>${clock(l.t25)} to ${clock(l.t75)}</dd></div>`}${FULL && count(l) >= 20 ? `<div><dt>Rounds won when thrown${st.buy === 'full' ? '' : ' in ' + BUYIN[st.buy]}</dt><dd>${pct(used3(l)[1])} <small>${pm(used3(l)[2])}</small></dd></div>` : ''}${FULL ? `<div><dt>Same spot and aim</dt><dd>${l.players} pros, ${l.repeat} throws</dd></div><div><dt>Consistency</dt><dd>${ql}</dd></div>` : ''}${FULL && l.uses ? `<div><dt>Thrown in</dt><dd>${l.buy ? [st.buy, ...Object.keys(BUYS).filter(b => b !== st.buy)].filter(b => l.buy[b]).map(b => `${num(l.buy[b][0])} ${l.buy[b][0] === 1 ? BUYS[b].toLowerCase() : BUYIN[b]}`).reduce((all, x) => !all ? x : `${all}<span class="rest">, ${x}</span>`, '') || plural(l.uses, 'round') : plural(l.uses, 'round')}</dd></div>` : ''}</dl>
+  <div class="game">${LOCAL ? `<button class="btn main" data-play>Open in CS2</button>` : ''}<button class="btn ${LOCAL ? '' : 'main'}" data-copy>Copy console command</button><p id="play" class="${LOCAL ? 'live' : ''}" role="status">${LOCAL ? PLAY_NOTE : window.SPOTS ? 'In a private match, type exec practice first, then paste this.' : 'In a private match, enter sv_cheats 1 in the console first, then paste this.'}</p></div>
+  </div>
   <div class="info">
-  <div class="game">${LOCAL ? `<button class="btn main" data-play>Open in CS2</button>` : ''}<button class="btn ${LOCAL ? '' : 'main'}" data-copy>Copy console command</button><p id="play" role="status">${LOCAL ? PLAY_NOTE : window.SPOTS ? 'In a private match, type exec practice first, then paste this.' : 'In a private match, enter sv_cheats 1 in the console first, then paste this.'}</p></div>
-  ${l.unsure ? '<p class="fine">This one missed when it was thrown in the game to test it, so try it in practice first.</p>' : ''}
   ${l.up ? `<p class="fine">The ${upWords(l.up)} already in the clip ${l.up.length > 1 ? "are" : "is"} not part of this throw. Pros usually have ${l.up.length > 1 ? "them" : "it"} up around then.</p>` : ''}
   ${l.why ? `<p class="why">${esc(l.why)}</p>` : ''}
-  <dl class="facts">${q?.uses ? `<div><dt>Used by players at ${esc(P().name)}</dt><dd>${pct(q.share)} of rounds</dd></div>` : ''}${FULL ? '' : `<div><dt>This spot and aim</dt><dd>${plural(l.repeat, 'throw')} by ${l.players} pros</dd></div><div><dt>Consistency</dt><dd>${ql}</dd></div>`}${l.t25 == null ? '' : `<div><dt>Usually on the clock at</dt><dd>${clock(l.t25)} to ${clock(l.t75)}</dd></div>`}${FULL && count(l) >= 20 ? `<div><dt>Rounds won when thrown${st.buy === 'full' ? '' : ' in ' + BUYIN[st.buy]}</dt><dd>${pct(used3(l)[1])} <small>${pm(used3(l)[2])}</small></dd></div>` : ''}${FULL ? `<div><dt>Same spot and aim</dt><dd>${l.players} pros, ${l.repeat} throws</dd></div><div><dt>Consistency</dt><dd>${ql}</dd></div>` : ''}${FULL && l.uses ? `<div><dt>Thrown in</dt><dd>${l.buy ? Object.keys(BUYS).filter(b => l.buy[b]).map(b => `${num(l.buy[b][0])} ${l.buy[b][0] === 1 ? BUYS[b].toLowerCase() : BUYIN[b]}`).join('<br>') || plural(l.uses, 'round') : plural(l.uses, 'round')}</dd></div>` : ''}</dl>
   <p class="fine">${QTXT[ql]}${FULL ? '' : ' It hasn\'t been tested in the game yet.'}${l.ex?.teams ? ` The aim shown is a real throw${l.ex.player ? ' by ' + esc(l.ex.player) : ''}, ${esc(team(l.ex.teams[0]))} against ${esc(team(l.ex.teams[1]))}, ${esc(l.ex.event)}.` : ''}</p>
   <code id="cmd">${command(l).split(/(?<=; )/).map(x => `<span>${x}</span>`).join('')}</code>
   ${foot()}</div>`;
@@ -313,14 +314,14 @@ function drawSlab() {
   slab.innerHTML = `<div class="page">${l ? lineupHTML(l) : (st.view === 'lineups' ? lineupsHTML() : st.pos == null ? positionsHTML() : positionHTML()) + foot()}</div>`;
   fit();
 }
-// The three steps of a throw are always on screen together, pictures and words. On a wide page they stand side by side under the map, on a phone below each other;
-// either way the pictures get as large as the window lets them. --w is how wide a picture is, --deck how high the row of steps is.
+// The three steps of a throw are always on screen together, pictures and words, in the column where the list was: the map keeps all its room.
+// --w sets how large the pictures are. Each has its own share of it in style.css, the aim the most, and none grows past its full 16:9.
 function fit() {
-  const e = $('.steps'); if (!e) return root.style.removeProperty('--deck');
-  const s = getComputedStyle(e), fold = parseFloat(s.getPropertyValue('--fold')), head = $('.lh').offsetHeight, room = narrow.matches ? fold - head : Math.max(fold - head - 78, fold * .5), set = w => e.style.setProperty('--w', w + 'px');
-  let lo = 60, hi = parseFloat(s.getPropertyValue('--most')) || 2000; e.classList.remove('tight'); set(hi);
-  if (e.offsetHeight > room) { set(200); e.classList.toggle('tight', e.offsetHeight > room); while (hi - lo > 1) { const w = (lo + hi) >> 1; set(w); if (e.offsetHeight <= room) lo = w; else hi = w; } set(lo); } // tight: a long text on a small phone, without the angles and the seconds
-  root.style.setProperty('--deck', e.offsetHeight + 'px');
+  const e = $('.steps'); if (!e) return;
+  const fold = parseFloat(getComputedStyle(e).getPropertyValue('--fold')), above = e.getBoundingClientRect().top - $('.lh').getBoundingClientRect().top + (narrow.matches ? 0 : parseFloat(getComputedStyle(e.parentNode).paddingTop)), room = fold - above, set = w => e.style.setProperty('--w', w + 'px');
+  let lo = 60, hi = Math.ceil(e.clientWidth * 1.3); e.classList.remove('tight'); set(hi); if (e.offsetHeight <= room) return;
+  set(200); e.classList.toggle('tight', e.offsetHeight > room); // a long text in a small window: without the angles and the seconds
+  while (hi - lo > 1) { const w = (lo + hi) >> 1; set(w); if (e.offsetHeight <= room) lo = w; else hi = w; } set(lo);
 }
 
 /* ---- header, tray, tools ---- */
@@ -400,11 +401,6 @@ function throws() {
   const s = shown().filter(l => onFloor(...l.land)); return st.view === 'positions' ? s.slice(0, 12) : st.place ? s.slice(0, 40) : s.slice(0, narrow.matches ? 4 : 8);
 }
 function pads() {
-  const deck = $('.steps')?.offsetHeight ?? 0;
-  if (deck && !narrow.matches) { // above the steps and beside the title. In a short window also beside the buttons, where that leaves enough width
-    const left = $('.lh').getBoundingClientRect().right + 20, beside = $('#tools').offsetWidth + 44, short = innerHeight - deck < 340 && innerWidth - left - beside > 360;
-    return {left, right:short ? beside : 36, top:short ? 34 : self === top ? 78 : 62, bottom:deck + (short ? 14 : 30)};
-  }
   if (self !== top && !narrow.matches) return {left:20, right:slab.getBoundingClientRect().width + 12, top:26, bottom:64}; // in a frame the map gets all the height there is: the buttons stand in its empty corners
   if (narrow.matches) return {left:8, right:8, top:30, bottom:$('#tools').offsetHeight + (st.id ? 22 : 12)};
   return {left:28, right:slab.getBoundingClientRect().width + 24, top:78, bottom:128};

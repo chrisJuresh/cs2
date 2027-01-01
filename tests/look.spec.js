@@ -10,10 +10,9 @@ async function contrast(page) {
     const foot = document.querySelector('.foot'), under = getComputedStyle(foot).position === 'sticky' ? foot.getBoundingClientRect().top : Infinity; // the list scrolls away behind the links at its end
     const low = {}; let n = 0; for (const e of document.querySelectorAll('body *')) {
       if (!e.offsetParent || ![...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())) continue;
-      const box = getComputedStyle(document.querySelector('.info') ?? e).overflowY === 'auto' && e.closest('.info')?.getBoundingClientRect(); // a list that scrolls by itself: only what shows, above its fading edge
       const s = getComputedStyle(e), c = rgb(s.color), a = c[3] / 255; let worst = 99;
       const lines = [...e.childNodes].filter(n => n.nodeType === 3 && n.textContent.trim()).flatMap(n => { const t = document.createRange(); t.selectNodeContents(n); return [...t.getClientRects()]; }).filter(r => r.width > 1); // its own words, not a badge beside them or its own border
-      for (const r of lines) for (const u of [.05, .35, .65, .95]) for (const v of [.2, .8]) { const x = r.left + r.width * u, y = r.top + r.height * v; if (box && (y < box.top || y > box.bottom - 24) || x < 0 || y < 0 || x >= innerWidth || y >= innerHeight || y > under && e.closest('.slab') && !foot.contains(e)) continue;
+      for (const r of lines) for (const u of [.05, .35, .65, .95]) for (const v of [.2, .8]) { const x = r.left + r.width * u, y = r.top + r.height * v; if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight || y > under && e.closest('.slab') && !foot.contains(e)) continue;
         const g = [...px.getImageData(x * k, y * k, 1, 1).data], p = lum(c.map((v, i) => v * a + g[i] * (1 - a))), q = lum(g); worst = Math.min(worst, (Math.max(p, q) + .05) / (Math.min(p, q) + .05)); }
       if (worst < 99) n++; if (worst < (parseFloat(s.fontSize) >= 24 ? 3 : 4.5)) low[`${e.className || e.tagName} ${e.textContent.trim().slice(0, 20)}`] = +worst.toFixed(2);
     } return n > 20 ? low : {texts:n}; }, shot);
@@ -22,7 +21,7 @@ const calm = page => page.addStyleTag({content:'*,*::before,*::after{transition:
 for (const side of ['ct', 't']) for (const mode of ['dark', 'light']) test(`text is readable in ${side} ${mode}`, async ({ page }) => {
   await flatOnly(page); await page.addInitScript(t => localStorage.setItem('theme', t), mode); await open(page, 'mirage/' + side); await calm(page);
   const lineup = await page.evaluate(side => lineups().find(l => l.side === side).id, side);
-  for (const h of [`mirage/${side}`, `mirage/${side}/lineups/all`, `mirage/${side}/lineups/all/${lineup}`, `mirage/${side}/positions/1`]) { await to(page, h); for (const y of [0, 700]) { await page.evaluate(y => { for (const e of document.querySelectorAll('#slab, .info')) e.scrollTo(0, y); }, y); await page.waitForTimeout(250); expect(await contrast(page), `${h} at ${y}`).toEqual({}); } }
+  for (const h of [`mirage/${side}`, `mirage/${side}/lineups/all`, `mirage/${side}/lineups/all/${lineup}`, `mirage/${side}/positions/1`]) { await to(page, h); for (const y of [0, 700]) { await page.evaluate(y => document.querySelector('#slab').scrollTo(0, y), y); await page.waitForTimeout(250); expect(await contrast(page), `${h} at ${y}`).toEqual({}); } }
 });
 test('the side sets the light, and dark or light stays as you chose', async ({ page }) => {
   await flatOnly(page); await open(page, 'mirage/t'); await calm(page); const look = () => page.evaluate(() => [document.documentElement.dataset.sun, document.documentElement.dataset.theme, getComputedStyle(document.body).backgroundColor === getComputedStyle(Object.assign(document.body.appendChild(document.createElement('i')), {style:`color:${document.querySelector('meta[name=theme-color]').content}`})).color]);
