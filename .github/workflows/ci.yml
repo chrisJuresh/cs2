@@ -1,5 +1,5 @@
-# Tests every pull request. Vercel publishes main by itself. The repository is private, so test minutes are limited:
-# a push to main was already tested as a pull request, so after it only "Live site" runs, which waits for that and checks the published copy.
+# Tests every pull request. Vercel publishes main by itself.
+# A push to main was already tested as a pull request, so after it only "Live site" runs, which waits for that and checks the published copy.
 name: CI
 on:
   pull_request:
