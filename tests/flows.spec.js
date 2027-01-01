@@ -47,6 +47,11 @@ test('held spots are quiet dots, and the list names them on the map', async ({ p
   const name = await rows.first().locator('b').textContent(); await rows.first().click(); await expect(rows.first()).toHaveAttribute('aria-pressed', 'true'); await expect(page.locator(has3D ? '#scene' : '#flat')).toBeInViewport(); await expect(page.locator(has3D ? '.mk-hold.active .mk-label' : '.pin.dot.on text')).toHaveText(name); await rows.first().click(); await expect(rows.first()).toHaveAttribute('aria-pressed', 'false'); await expect(page.locator('.mk-hold.active, .pin.dot.on')).toHaveCount(0);
   await press(page, '[data-side=t]'); await expect(page.locator('.held h2').first()).toContainText('After planting A'); await press(page, '[data-buy=pistol]'); await expect(page.locator('.held')).toHaveCount(0);
 });
+test('a held spot shows the view usually held from it', async ({ page }) => {
+  await open(page, 'mirage/ct/positions/all'); const i = await page.evaluate(() => S().holds.findIndex(h => h.views?.length)); expect(i).toBeGreaterThan(-1); const row = page.locator(`#slab [data-hold="${i}"]`), phone = await page.evaluate(() => narrow.matches), box = page.locator(phone ? '.heldtop' : '.heldshot');
+  await row.click(); const shots = box.locator('.shot'); await expect(shots).toHaveCount(await page.evaluate(i => S().holds[i].views.length, i)); await expect(shots.first()).toBeInViewport(); await expect(box.locator('.cap').first()).toContainText(/% of the time/); await expect(shots.first().locator('img')).toHaveAttribute('src', /hold-ct-(early|late)-.+-view\.webp$/);
+  await shots.first().click(); await expect(page.locator('#pic')).toBeVisible(); await page.keyboard.press('Escape'); await row.click(); await expect(page.locator('.heldshot')).toHaveCount(0); await expect(page.locator('.heldtop')).toBeEmpty();
+});
 test('the flat map has the held spots too, and a key press names one', async ({ page }) => {
   await flatOnly(page); await open(page, 'mirage/ct/positions/all'); const dots = page.locator('.pin.dot'); await expect(dots).toHaveCount(await page.evaluate(() => S().holds.length));
   const name = await dots.first().getAttribute('aria-label'); await dots.first().focus(); await page.keyboard.press('Enter'); await expect(page.locator('.pin.dot.on text')).toHaveText(name); await expect(dots.first()).toBeFocused(); await expect(page.locator('#slab [data-hold][aria-pressed=true] b')).toHaveText(name); await expect(page.locator('#flat')).toBeInViewport(); await expect(page.locator('#still')).not.toHaveClass(/on/);
@@ -169,6 +174,25 @@ test('the floor returns after a lineup on the lower one', async ({ page }) => {
   await open(page, 'vertigo/t/lineups/all'); test.skip(await page.evaluate(() => flat), 'no 3D in this browser here');
   const id = await page.evaluate(() => lineups().find(l => l.side === 't' && isLow(l.land[2]) && isLow(l.stand[2]) && under(...l.land))?.id); test.skip(!id, 'no such lineup in this data');
   await page.evaluate(id => go({id}), id); await expect.poll(() => page.evaluate(() => st.level)).toBe('lower'); await press(page, '[data-close]'); await expect.poll(() => page.evaluate(() => st.level)).toBe('upper');
+});
+test('the lineup reticle can be switched on, and stays on', async ({ page }) => {
+  await open(page, 'mirage/t/lineups/all'); await press(page, '.group:nth-child(2) .row'); await expect(page).toHaveURL(/-t-/);
+  const mark = () => page.evaluate(() => getComputedStyle(document.querySelector('.big.aim'), '::after').backgroundImage), button = name => page.getByRole('button', {name, exact:true});
+  await expect(button('Crosshair')).toHaveAttribute('aria-pressed', 'true'); expect(await mark()).not.toContain('reticle.svg');
+  await button('Lineup reticle').click(); await expect(button('Lineup reticle')).toHaveAttribute('aria-pressed', 'true'); await expect(button('Crosshair')).toHaveAttribute('aria-pressed', 'false'); expect(await mark()).toContain('reticle.svg');
+  expect(await page.evaluate(async () => { const i = new Image(); i.src = 'assets/reticle.svg'; await i.decode(); return i.naturalWidth / i.naturalHeight; })).toBeCloseTo(16 / 9, 2);
+  await page.reload(); await settled(page); await expect(button('Lineup reticle')).toHaveAttribute('aria-pressed', 'true'); expect(await mark()).toContain('reticle.svg');
+  await button('Crosshair').click(); expect(await mark()).not.toContain('reticle.svg');
+});
+test('a lineup shows where to stand and the ground to line up on', async ({ page }) => {
+  await open(page); const id = await page.evaluate(() => lineups().find(l => l.standpic && l.groundpic)?.id); test.skip(!id, 'no such lineup in this data');
+  await to(page, `mirage/${id.split('-')[1]}/lineups/all/${id}`);
+  for (const w of ['stand', 'ground']) { const i = page.locator(`#slab img[src*="${id}-${w}."]`); await i.scrollIntoViewIfNeeded(); await expect.poll(() => i.evaluate(i => i.complete && i.naturalWidth), {timeout:30_000}).toBeGreaterThan(0); expect(await i.getAttribute('alt')).toBeTruthy(); }
+  await page.locator('#slab button', {has:page.locator(`img[src*="${id}-stand."]`)}).click(); await expect(page.locator('#pic')).toBeVisible(); await expect(page.locator('#pic img')).toHaveAttribute('src', new RegExp(id + '-stand'));
+});
+test('a throw that needs an open door says so', async ({ page }) => {
+  await open(page, 'mirage/t/lineups/all'); await press(page, '.group:nth-child(2) .row'); await expect(page).toHaveURL(/-t-/); await expect(page.locator('#slab')).not.toContainText('swung away');
+  await page.evaluate(() => { LU(st.id).doors = 'away'; drawSlab(); }); await expect(page.locator('#slab .note', {hasText:'swung away from you'})).toBeVisible();
 });
 test('inside another page it says what is open, and follows that page\'s light or dark', async ({ page }) => {
   await flatOnly(page); await page.route('**/holder.html', r => r.fulfill({contentType:'text/html', body:'<!doctype html><script>window.heard = []; onmessage = e => heard.push(e.data);</script><iframe src="/#mirage/t" style="width:1000px;height:600px"></iframe>'}));

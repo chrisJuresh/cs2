@@ -12,6 +12,7 @@
   let t = 'dark'; try { if (localStorage.getItem('theme') === 'light') t = 'light'; } catch {} 
   const h = location.hash.split('/'), own = h.length > 3 && /-(t|ct)-/.exec(h[h.length - 1]), s = own ? own[1] : h[1] === 'ct' ? 'ct' : 't', r = document.documentElement.dataset; r.theme = t; r.sun = s; if (self !== top) r.framed = '';
   document.querySelector('meta[name=theme-color]').content = {ct:{dark:'#14243a', light:'#cbdaea'}, t:{dark:'#2b1c1a', light:'#ecd2b6'}}[s][t];
+  try { if (localStorage.getItem('sight') === 'reticle') document.documentElement.dataset.sight = 'reticle'; } catch {}
   const m = /^#(dust2|inferno|nuke|ancient|anubis|cache|overpass|train|vertigo)\b/.exec(location.hash), l = document.createElement('link');
   window.STILL = {map:m ? m[1] : 'mirage', src:`assets/still/${m ? m[1] : 'mirage'}-${s}-${t}.webp`}; l.rel = 'preload'; l.as = 'image'; l.fetchPriority = 'high'; l.href = STILL.src; document.head.append(l);
 }</script>

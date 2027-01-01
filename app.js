@@ -163,7 +163,7 @@ const QTXT = {Exact:'Many pros use this same spot and aim, and it lands in the s
 /* ---- pictures ---- */
 // data.js names the media host; without one, pictures and clips sit next to this page
 const MEDIA = window.OPENING_BOOK.media || '', file = f => `${MEDIA}img/${st.map}/${f}.webp`, clip = f => `${MEDIA}clips/${st.map}/${f}.mp4`;
-const pics = l => FULL ? {aim:file(l.id)} : {aim:file(l.id + '-aim'), stand:file(l.id + '-stand'), zoom:file(l.id + '-zoom')};
+const pics = l => FULL ? {aim:file(l.id), ...(l.standpic && {stand:file(l.id + '-stand')}), ...(l.groundpic && {ground:file(l.id + '-ground')})} : {aim:file(l.id + '-aim'), stand:file(l.id + '-stand'), zoom:file(l.id + '-zoom')};
 const icon = t => `<i class="ic ${t}" aria-hidden="true"></i>`;
 
 /* ---- the slab ---- */
@@ -222,7 +222,7 @@ const guns = p => (p.guns || []).filter(g => g[1] >= .1).slice(0, 3);
 function positionsHTML() {
   const s = S(), by = order(), kills = by === 'kills', setup = by === 'setup', no = ranking(), name = i => `${no.indexOf(i) + 1} ${low1(s.pos[i].name.split(',')[0])}`, cell = (v, before, after) => `<span class="v"><span class="vh">${before} </span>${v}<span class="vh"> ${after}</span></span>`;
   if (!s.pos.length) return `<header class="sh"><h1 tabindex="-1">${MAPS[st.map].name}</h1>${buyTabs()}<p>Too few ${BUYIN[st.buy]} on ${MAPS[st.map].name} have full recordings to say where pros stand on the ${SIDES[st.side]} side. ${lineups().some(l => l.side === st.side) ? 'The lineups come from more games, so those are there.' : ''}</p></header>`;
-  return `<header class="sh"><h1 tabindex="-1">${MAPS[st.map].name}</h1>${buyTabs()}<p>${FULL ? 'Where pros stand when the first enemy comes into view' : 'Where pros stand 20 seconds into a round'} on the ${SIDES[st.side]} side in ${BUYIN[st.buy]}. ${setup ? 'Each row is an area to cover.' : kills ? 'Most kills per round first, counted from that moment on.' : 'Best first, by rounds won, kills and use.'}</p></header>
+  return `<div class="heldtop">${held1()}</div><header class="sh"><h1 tabindex="-1">${MAPS[st.map].name}</h1>${buyTabs()}<p>${FULL ? 'Where pros stand when the first enemy comes into view' : 'Where pros stand 20 seconds into a round'} on the ${SIDES[st.side]} side in ${BUYIN[st.buy]}. ${setup ? 'Each row is an area to cover.' : kills ? 'Most kills per round first, counted from that moment on.' : 'Best first, by rounds won, kills and use.'}</p></header>
   <div class="types by" role="group" aria-label="Order positions by">${Object.entries({best:'Best overall', kills:'Kills', ...(planned() && {setup:'Setup'})}).map(([k, n]) => `<button data-by="${k}" aria-pressed="${by === k}">${n}</button>`).join('')}</div>
   ${key()}
   ${five() ? `<div class="types by" role="group" aria-label="Player colours">${Object.entries({on:'Player colours', off:'No colours'}).map(([k, n]) => `<button data-paint="${k}" aria-pressed="${paint === k}">${n}</button>`).join('')}</div>${paint === 'off' ? '' : `<ul class="five">${five()}</ul><p class="fine">One colour is one of the five CTs: the spots they move between, or pick from round to round. Two colours on a spot means two players share it.</p>`}` : ''}
@@ -235,8 +235,15 @@ function positionsHTML() {
 const HELD = {ct:{early:['Also held early', 'Spots CTs hold in the first 40 seconds, where the first enemy rarely shows up.'], late:['Later in the round', 'Where CTs go and hold after 40 seconds, before the bomb is planted.']}, t:{A:['After planting A', 'Where Ts hold while CTs try to retake.'], B:['After planting B', 'Where Ts hold while CTs try to retake.']}};
 const held = () => S().holds || [], heldKey = i => [st.map, st.side, i].join(); let holding = null;
 const heldShare = h => st.side === 't' ? h.share : h.when === 'early' ? h.early : h.late;
+const upWords = up => up.map(k => k === 'smoke' ? 'smoke' : 'fire').join(' and '); // what is usually burning or smoking in view, so the pictures have it too
+// what players on a dot usually look at, and the other angle where they are split
+function holdShot(i) {
+  const h = held()[i], vs = h?.views || [], fs = vs.map((_, k) => file(`hold-${st.side}-${h.when}-${h.x}_${h.y}-view${k ? k + 1 : ''}`)), caps = vs.map((_, k) => k ? 'The other usual view' : 'The usual view');
+  return vs.map((v, k) => { const o = [k, ...fs.keys()].filter((x, n, a) => a.indexOf(x) === n); return `<button class="shot big" data-pic="${o.map(x => fs[x]).join('|')}" data-cap="${o.map(x => caps[x]).join('|')}" aria-label="Enlarge ${low1(caps[k])} from ${esc(h.name)}"><img loading="lazy" src="${fs[k]}" alt="${caps[k]} from ${esc(h.name)}"></button><p class="cap">${caps[k]}, ${pct(v.share)} of the time${v.smoke ? '. A smoke is nearly always up here' : ''}</p>`; }).join('');
+}
+const held1 = () => { const i = held().findIndex((_, i) => holding === heldKey(i)); return i < 0 ? '' : `<h2>${esc(held()[i].name)}</h2>${holdShot(i)}`; };
 function heldHTML() {
-  return Object.entries(HELD[st.side]).map(([w, [title, text]]) => { const hs = held().map((h, i) => [h, i]).filter(([h]) => h.when === w).sort(([a], [b]) => heldShare(b) - heldShare(a)); return hs.length ? `<section class="held"><h2><i class="k-dot ${w === 'early' ? '' : 'soft'}"></i>${title}<span>${st.side === 't' ? 'Plants' : 'Rounds'}</span></h2><p class="cap">${text}</p><ul>${hs.map(([h, i]) => `<li><button data-hold="${i}" aria-pressed="${holding === heldKey(i)}"><b>${esc(h.name)}</b><span class="v">${pct(heldShare(h))}</span></button></li>`).join('')}</ul></section>` : ''; }).join('');
+  return Object.entries(HELD[st.side]).map(([w, [title, text]]) => { const hs = held().map((h, i) => [h, i]).filter(([h]) => h.when === w).sort(([a], [b]) => heldShare(b) - heldShare(a)); return hs.length ? `<section class="held"><h2><i class="k-dot ${w === 'early' ? '' : 'soft'}"></i>${title}<span>${st.side === 't' ? 'Plants' : 'Rounds'}</span></h2><p class="cap">${text}</p><ul>${hs.map(([h, i]) => `<li><button data-hold="${i}" aria-pressed="${holding === heldKey(i)}"><b>${esc(h.name)}</b><span class="v">${pct(heldShare(h))}</span></button>${holding === heldKey(i) ? `<div class="heldshot">${holdShot(i)}</div>` : ''}</li>`).join('')}</ul></section>` : ''; }).join('');
 }
 // what the marks on the map mean
 // the spots that are one CT's, by colour. A spot two players share shows both, each as large as its share
@@ -264,7 +271,7 @@ function positionHTML() {
   return `<nav class="step"><button class="back" data-pos="">All positions</button><span><button data-p="${next(-1)}" aria-label="Previous position">Previous</button><button data-p="${next(1)}" aria-label="Next position">Next</button></span></nav>
   <header class="sh"><h1 tabindex="-1">${esc(p.name)}</h1><p>${esc(p.role)}</p><p class="lead"><b>${pct(p.win)}</b> ${pm(p.ci)} of rounds won from here. The ${SIDES[st.side]} side average is ${pct(S().base)}.${p.n < 40 ? ` That is from only ${num(p.n)} rounds, so take it as a hint.` : ''}</p>${withHTML(p)}${buyTabs(b => M().sides[st.side].on[b].pos.some(q => q.c === p.c))}</header>
   ${p.pics === false ? '<p class="cap">There is no picture of this spot yet. The map shows where it is and which way to look.</p>' : `<button class="shot big" data-pic="${file(id + '-view')}|${file(id + '-stand')}" data-cap="Your view|Where to stand" aria-label="Enlarge the view from ${esc(p.name)}">${p.clip ? `<video muted loop playsinline autoplay poster="${file(id + '-view')}" src="${clip(id + '-view')}"></video>` : `<img src="${file(id + '-view')}" alt="View from ${esc(p.name)}">`}</button>
-  <p class="cap">${FULL ? 'Your view as the first enemy appears' : p.yaw == null ? 'The view from here' : 'Facing where most kills from here happen'}</p>
+  <p class="cap">${FULL ? 'Your view as the first enemy appears' + (p.up ? `, with the ${upWords(p.up)} usually there` : '') : p.yaw == null ? 'The view from here' : 'Facing where most kills from here happen'}</p>
   <button class="shot big" data-pic="${file(id + '-stand')}|${file(id + '-view')}" data-cap="Where to stand|Your view" aria-label="Enlarge where to stand"><img src="${file(id + '-stand')}" alt="Where to stand at ${esc(p.name)}"></button>
   <p class="cap">The most common spot</p>`}
   <dl class="facts">${st.buy !== 'pistol' && guns(p).length ? `<div><dt>Guns here</dt><dd>${guns(p).map(([g, v]) => `${cap(GUNS[g])} ${pct(v)}`).join('<br>')}</dd></div>` : ''}<div><dt>Survive the round</dt><dd>${pct(p.surv)}</dd></div>${duels >= 20 ? `<div><dt>${FULL ? 'Win the first fight' : 'Win the opening duel'}</dt><dd>${pct(won / duels)}</dd></div>` : ''}${p.sees ? `<div><dt>First enemy at</dt><dd>${clock(p.t25)} to ${clock(p.t75)}</dd></div>` : ''}<div><dt>Kills per round</dt><dd>${perRound(p).toFixed(2)}</dd></div><div><dt>Kills per death</dt><dd>${p.kd.toFixed(2)}</dd></div>${p.hold && st.buy === 'full' ? `<div><dt>Held early in</dt><dd>${pct(p.hold)} of rounds</dd></div>` : ''}<div><dt>${p.hold && st.buy === 'full' ? 'First enemy seen in' : 'Used in'}</dt><dd>${pct(p.pick)} of rounds</dd></div><div><dt>Rounds in the sample</dt><dd>${num(p.n)}</dd></div></dl>
@@ -275,17 +282,20 @@ const LOCAL = location.protocol === 'http:' && location.hostname === 'localhost'
 const PLAY_NOTE = 'Starts CS2 if it is closed, loads the map and puts you on the spot with the grenade.';
 function lineupHTML(l) {
   const list = shown().map(x => x.id), at = list.indexOf(l.id), go = d => list[(at + d + list.length) % list.length], x = pics(l), all = Object.entries(x), ql = quality(l), kind = l.type === 'he' ? 'HE' : TYPES[l.type].toLowerCase();
-  const caps = {aim:'Your view', stand:'Where to stand', zoom:'Aim point up close'};
+  const caps = {aim:'Your view', stand:'Where to stand', ground:'Straight down', zoom:'Aim point up close'};
   const pic = k => { const order = [k, ...Object.keys(x).filter(o => o !== k)]; return `data-pic="${order.map(o => x[o]).join('|')}" data-cap="${order.map(o => caps[o]).join('|')}"`; };
   const move = l.move === 'stand' ? (l.crouch ? 'Hold crouch the whole time.' : l.air ? `Stand still, then hold ${l.dir} as you jump.` : 'Stand still before you throw.') : l.runup ? `Start here, then ${l.move} ${l.dir || 'forward'} as you throw.` : `The grenade leaves your hand here, so start a few steps back and ${l.move} ${l.dir || 'forward'} through this spot.`;
+  const doors = {open:'Doors on the way have to be open, and any glass broken.', away:'The door has to be open, swung away from you, and any glass on the way broken.', toward:'The door has to be open, swung toward you, and any glass on the way broken.', gone:'The door or glass on the way has to be broken first.'}[l.doors];
   const line = s => esc(String(s).replace(/\.$/, ''));
-  const step = (k, title, text) => `<li>${x[k] ? `<button class="shot ${k === 'stand' ? '' : 'aim'}" ${pic(k)} aria-label="Enlarge: ${caps[k]}"><img src="${x[k]}" alt="${caps[k]}"></button>` : ''}<div><b>${line(title)}</b><span>${text}</span></div></li>`;
+  const step = (k, title, text) => `<li>${x[k] && !(FULL && k === 'stand') ? `<button class="shot ${k === 'stand' ? '' : 'aim'}" ${pic(k)} aria-label="Enlarge: ${caps[k]}"><img src="${x[k]}" alt="${caps[k]}"></button>` : ''}<div><b>${line(title)}</b><span>${text}</span></div></li>`;
   const q = st.view === 'positions' ? P()?.lineups.find(o => o.id === l.id) : null;
   return `<nav class="step"><button class="back" data-close>${st.view === 'positions' ? esc(P().name) : st.place ? esc(l.place) : 'All of ' + MAPS[st.map].name}</button>${list.length > 1 && at >= 0 ? `<span><button data-l="${go(-1)}" aria-label="Previous lineup">Previous</button><button data-l="${go(1)}" aria-label="Next lineup">Next</button></span>` : ''}</nav>
   <header class="sh"><h1 tabindex="-1">${icon(l.type)}${esc(l.place)} ${kind}</h1><p>From ${low1(l.from)}</p></header>
+  ${l.standpic ? `<button class="shot big" ${pic('stand')} aria-label="Enlarge where to stand"><img src="${x.stand}" alt="A player standing where this ${kind} is thrown from"></button><div class="cap"><p>${l.move === 'stand' ? 'Stand here' : l.runup ? 'Start here' : 'Throw from here'}</p></div>` : ''}
   <button class="shot big aim" ${pic('aim')} aria-label="Enlarge the aim picture"><img src="${x.aim}" alt="What you see when you aim this lineup"></button>
-  <p class="cap">Put your crosshair on the mark</p>
-  <ol class="how">${step('stand', l.where || (l.spawn ? 'Spawn on this spot' : 'Stand at ' + l.from), move)}${step('zoom', l.aim || 'Match the picture above', `Pitch ${l.pitch.toFixed(1)}, yaw ${l.yaw.toFixed(1)}`)}${step('', technique(l), `Lands after ${l.fly.toFixed(1)} seconds`)}</ol>
+  <div class="cap sight"><p>Put your crosshair on the mark</p>${sightHTML()}</div>
+  ${doors ? `<p class="note">${doors}</p>` : ''}${l.up ? `<p class="note">The ${upWords(l.up)} already in the clip ${l.up.length > 1 ? "are" : "is"} not part of this throw. Pros usually have ${l.up.length > 1 ? "them" : "it"} up around then.</p>` : ''}
+  <ol class="how">${step(x.ground ? 'ground' : 'stand', l.where || (l.spawn ? 'Spawn on this spot' : 'Stand at ' + l.from), x.ground ? 'To find the exact spot, look straight down and match the ground to this picture. ' + move : move)}${step('zoom', l.aim || 'Match the picture above', `Pitch ${l.pitch.toFixed(1)}, yaw ${l.yaw.toFixed(1)}`)}${step('', technique(l), `Lands after ${l.fly.toFixed(1)} seconds`)}</ol>
   ${l.unsure ? '<p class="fine">This one missed when it was thrown in the game to test it, so try it in practice first.</p>' : ''}
   ${l.clip ? `<div class="shot big"><video controls muted loop playsinline poster="${x.aim}" src="${clip(l.id)}" aria-label="The throw, recorded in the game"></video></div>` : ''}
   <div class="game">${LOCAL ? `<button class="btn main" data-play>Open in CS2</button>` : ''}<button class="btn ${LOCAL ? '' : 'main'}" data-copy>Copy console command</button><code id="cmd">${command(l).split(/(?<=; )/).map(x => `<span>${x}</span>`).join('')}</code><p id="play" role="status">${LOCAL ? PLAY_NOTE : window.SPOTS ? 'In a private match, type exec practice first, then paste this.' : 'In a private match, enter sv_cheats 1 in the console first, then paste this.'}</p></div>
@@ -317,6 +327,14 @@ function drawTools() {
   const seg = (o, cur, k, name) => `<div class="seg" role="group" aria-label="${name}">${Object.entries(o).map(([v, n]) => `<button data-${k}="${v}" aria-pressed="${v === cur}">${n}</button>`).join('')}</div>`;
   $('#tools').innerHTML = `${st.id && !flat ? `<div class="seg act"><button data-replay>Replay throw</button></div>` : ''}
   ${flat ? '' : seg({'3d':'3D', top:'Top down'}, st.cam, 'cam', 'Camera')}${M().ov.low != null ? seg({upper:'Upper', lower:'Lower'}, st.level, 'level', 'Floor') : ''}${flat && !flatHand ? '' : '<div class="seg zoom"><button data-zoom="1.35" aria-label="Zoom in">+</button><button data-zoom=".74" aria-label="Zoom out">−</button><button data-reset>Reset</button></div>'}`;
+}
+
+/* ---- the sight on the aim picture: a plain crosshair, or the reticle the game draws while you hold a grenade ---- */
+const sight = () => document.documentElement.dataset.sight === 'reticle' ? 'reticle' : 'cross';
+const sightHTML = () => `<div class="seg" role="group" aria-label="Mark on the aim picture">${[['cross', 'Crosshair'], ['reticle', 'Lineup reticle']].map(([k, n]) => `<button data-sight="${k}" aria-pressed="${sight() === k}">${n}</button>`).join('')}</div>`;
+function setSight(k) {
+  document.documentElement.dataset.sight = k; try { localStorage.setItem('sight', k); } catch {}
+  document.querySelectorAll('[data-sight]:is(button)').forEach(b => b.setAttribute('aria-pressed', b.dataset.sight === k));
 }
 
 /* ---- the map ---- */
@@ -486,8 +504,8 @@ function refind() { history.replaceState(filter(), ''); $('#found').innerHTML = 
 /* ---- dialogs ---- */
 const pic = $('#pic'), about = $('#about');
 function openPic(list, caps, i = 0) {
-  const l = st.id && LU(st.id), note = !l ? '' : /stand/i.test(caps[i]) ? l.where : l.aim;
-  pic.innerHTML = `<div class="shot ${/view|up close/i.test(caps[i]) && st.id ? 'aim' : ''}"><img src="${list[i]}" alt="${esc(caps[i])}"></div><div class="bar">${list.length > 1 ? `<div class="seg">${caps.map((c, k) => `<button data-show="${k}" aria-pressed="${k === i}">${esc(c)}</button>`).join('')}</div>` : ''}<p>${esc(note)}</p><button class="btn" data-x>Close</button></div>`;
+  const l = st.id && LU(st.id), note = !l ? '' : /stand|down/i.test(caps[i]) ? l.where : l.aim;
+  pic.innerHTML = `<div class="shot ${/view|up close|down/i.test(caps[i]) && st.id ? 'aim' : ''}"><img src="${list[i]}" alt="${esc(caps[i])}"></div><div class="bar">${list.length > 1 ? `<div class="seg">${caps.map((c, k) => `<button data-show="${k}" aria-pressed="${k === i}">${esc(c)}</button>`).join('')}</div>` : ''}<p>${esc(note)}</p>${/view|up close/i.test(caps[i]) && l ? sightHTML() : ''}<button class="btn" data-x>Close</button></div>`;
   pic.list = list; pic.caps = caps; if (!pic.open) pic.showModal(); else pic.querySelector(`[data-show="${i}"]`)?.focus();
 }
 function openAbout() {
@@ -538,6 +556,7 @@ document.addEventListener('click', ev => {
   else if ((e = c('[data-zoom]'))) flat ? flatZoom(+e.dataset.zoom) : scene.zoom(+e.dataset.zoom);
   else if (c('[data-reset]')) flat ? flatZoom(0) : scene.reset();
   else if ((e = c('[data-theme-to]'))) { setLook(st.side, mode() === 'light' ? 'dark' : 'light'); e.textContent = other(); try { localStorage.setItem('theme', mode()); } catch {} }
+  else if ((e = c('button[data-sight]'))) setSight(e.dataset.sight);
   else if (c('[data-replay]')) scene.replay();
   else if ((e = c('[data-type]'))) { go({type:e.dataset.type}, {push:false, focus:false}); $(`[data-type=${st.type}]`)?.focus({preventScroll:true}); }
   else if (c('[data-spawn]')) { go({spawn:!st.spawn, place:null}); $('[data-spawn]').focus(); }
@@ -583,8 +602,9 @@ document.addEventListener('keydown', ev => {
 addEventListener('popstate', read);
 // names one of the quiet dots on the map, or lets go of it. From the map the list follows; from the list a phone scrolls back up to the map
 function hold(i, follow) {
-  const k = heldKey(i); holding = holding === k ? null : k; slab.querySelectorAll('[data-hold]').forEach(b => b.setAttribute('aria-pressed', holding === heldKey(+b.dataset.hold))); drawMap();
-  if (follow && holding && !narrow.matches) slab.querySelector(`[data-hold="${i}"]`)?.scrollIntoView({block:'nearest', behavior:still.matches ? 'auto' : 'smooth'});
+  const k = heldKey(i); holding = holding === k ? null : k; slab.querySelectorAll('.heldshot').forEach(e => e.remove()); drawMap();
+  slab.querySelectorAll('[data-hold]').forEach(b => { const on = holding === heldKey(+b.dataset.hold); b.setAttribute('aria-pressed', on); if (on) b.insertAdjacentHTML('afterend', `<div class="heldshot">${holdShot(i)}</div>`); }); const top = slab.querySelector('.heldtop'); if (top) top.innerHTML = held1(); // a phone shows the picture right below the map
+  if (holding && !narrow.matches) slab.querySelector(`[data-hold="${i}"]`)?.parentNode.scrollIntoView({block:'nearest', behavior:still.matches ? 'auto' : 'smooth'});
   if (!follow && holding && narrow.matches) scrollTo({top:0, behavior:still.matches ? 'auto' : 'smooth'});
 }
 const refit = () => { if (flat) return drawFlat(); scene?.resize(); scene?.setPads(pads()); };

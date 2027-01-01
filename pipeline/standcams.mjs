@@ -1,14 +1,20 @@
-// A clear third-person view of every position, from behind the player so you also see what they face. Usage (from F:/cs2-data/render): node standcams.mjs <map>  ->  data/capture/<map>_standcams.json
+// Third-person cameras for "where to stand": behind and a little above the player, looking the way they throw, with their whole body and feet in clear view.
+// Usage (from F:/cs2-data/render): node standcams.mjs <map>  ->  data/capture/<map>_stand.json  {id: {at:[x,y,z feet], yaw, pitch, duck, cams:[[world yaw, down, distance, share of body seen], ...]}}
 import fs from 'fs';
-let s=fs.readFileSync('contact3.mjs','utf8');s=s.slice(0,s.indexOf('const meta='));
-fs.writeFileSync(`_sc_${process.argv[2]}.mjs`,s+`
-const S=JSON.parse(fs.readFileSync(ROOT+'data/capture/paths.json')),out={};let bad=0;
-const free=(x,y,z)=>[[14,0,0],[-14,0,0],[0,14,0],[0,-14,0],[0,0,14],[0,0,-14]].every(d=>clear(x,y,z,x+d[0],y+d[1],z+d[2]));
-for(const [key,v] of Object.entries(S)){const [mm,id]=key.split('|');if(mm!==m)continue;const [X,Y,Z,,yaw]=v.me[v.contact],b0=(yaw+180)*Math.PI/180;let best=null;
- for(let k=-9;k<=9;k++)for(const el of [10,18,28,42,60])for(const d of [260,220,180,140,105,80]){const a=b0+k*Math.PI/12,e=el*Math.PI/180,x=X+Math.cos(a)*Math.cos(e)*d,y=Y+Math.sin(a)*Math.cos(e)*d,z=Z+50+Math.sin(e)*d;
-  const sc=d*.45-Math.abs(Math.abs(k)-2)*13-Math.abs(el-18)*1.3;if(best&&sc<=best.sc)continue;
-  if(!clear(X,Y,Z+62,x,y,z)||!clear(X,Y,Z+20,x,y,z)||!free(x,y,z))continue;best={sc,x,y,z}}
- if(!best){bad++;continue}const fx=X+Math.cos(yaw*Math.PI/180)*50,fy=Y+Math.sin(yaw*Math.PI/180)*50,dx=fx-best.x,dy=fy-best.y,dz=Z+48-best.z;
- out[id]=[+best.x.toFixed(1),+best.y.toFixed(1),+best.z.toFixed(1),+(-Math.atan2(dz,Math.hypot(dx,dy))*180/Math.PI).toFixed(2),+(Math.atan2(dy,dx)*180/Math.PI).toFixed(2)]}
-fs.writeFileSync(ROOT+'data/capture/'+m+'_standcams.json',JSON.stringify(out));console.log(m,'views',Object.keys(out).length,'none for',bad);process.exit(0);`);
-await import(`./_sc_${process.argv[2]}.mjs`);
+let s=fs.readFileSync('contact3.mjs','utf8');s=s.slice(0,s.indexOf('const meta='));const tmp=`_sc_${process.argv[2]}.mjs`;
+fs.writeFileSync(tmp,s+`
+const S=JSON.parse(fs.readFileSync(ROOT+'data/site3.json'))['de_'+m],B=JSON.parse(fs.readFileSync(ROOT+'data/capture/results.json')),out={},Q=Math.PI/180,none=[];let low=0;
+const room=(x,y,z,r)=>[[r,0,0],[-r,0,0],[0,r,0],[0,-r,0],[0,0,r],[0,0,-r]].every(d=>clear(x,y,z,x+d[0],y+d[1],z+d[2]));
+const reach=(ax,ay,az,ux,uy,uz)=>{ray.origin.set(ax,ay,az);ray.direction.set(ux,uy,uz);const h=bvh.raycastFirst(ray,T.DoubleSide,0,1500);return h?h.distance:1500};
+for(const l of S.lineups){const b=B[l.id]||{},[X,Y,Z]=b.start||b.spot||(l.runup&&Math.hypot(l.runup[0]-l.stand[0],l.runup[1]-l.stand[1])<260?l.runup:l.stand),eye=l.crouch?46:64,a0=l.yaw*Q,rx=Math.sin(a0),ry=-Math.cos(a0),hd=eye-2;
+ const body=[[0,0,hd],[0,0,eye*.72],[0,0,eye*.45],[rx*9,ry*9,eye*.65],[-rx*9,-ry*9,eye*.65],[rx*6,ry*6,5],[-rx*6,-ry*6,5],[0,0,18]].map(p=>[X+p[0],Y+p[1],Z+p[2]]),C=[];
+ for(let k=-11;k<=12;k++)for(const el of [6,12,18,26,36,48])for(const d of [105,130,155,185,220]){const turn=k*15,a=a0+Math.PI+turn*Q,e=el*Q,x=X+Math.cos(a)*Math.cos(e)*d,y=Y+Math.sin(a)*Math.cos(e)*d,z=Z+eye+Math.sin(e)*d;
+  if(!clear(X,Y,Z+eye,x,y,z)||!room(x,y,z,9))continue;
+  const vis=body.filter(p=>clear(...p,x,y,z)).length/body.length,ux=(X-x)/d,uy=(Y-y)/d;            // how far past the player the picture reaches: a wall right behind them says little about where they are
+  const deep=[-22,0,22].map(t=>{const c=Math.cos(t*Q),q=Math.sin(t*Q);return Math.min(700,reach(X,Y,Z+eye,(ux*c-uy*q),(ux*q+uy*c),-.12))}).reduce((p,q)=>p+q,0)/3;
+  C.push({a,el,d,vis,sc:vis*400-Math.abs(Math.abs(turn)-25)*.9-(Math.abs(turn)>90?60:0)-Math.abs(el-17)*1.6-Math.abs(d-150)*.35+deep*.09})}
+ C.sort((p,q)=>q.sc-p.sc);const P=[];for(const c of C)if(P.length<3&&P.every(p=>Math.abs(Math.atan2(Math.sin(p.a-c.a),Math.cos(p.a-c.a)))>.5))P.push(c);
+ if(!P.length){none.push(l.id)}else if(P[0].vis<.8)low++;
+ out[l.id]={at:[X,Y,Z].map(v=>+v.toFixed(2)),side:l.side,yaw:l.yaw,pitch:l.pitch,duck:!!l.crouch,type:l.type,cams:P.map(c=>[+(((c.a/Q+180)%360+540)%360-180).toFixed(1),c.el,c.d,+c.vis.toFixed(2)])}}
+fs.writeFileSync(ROOT+'data/capture/'+m+'_stand.json',JSON.stringify(out));console.log(m,Object.keys(out).length,'lineups, body partly hidden in',low,'| no camera for',none.join(' ')||'none');`);
+await import('./'+tmp);fs.unlinkSync(tmp);
