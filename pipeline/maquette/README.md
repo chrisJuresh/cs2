@@ -12,6 +12,7 @@ Turns the exported CS2 maps into roofless scale models, one `models/<map>.js` pe
     PY tracks.py mirage              # once per map: walked cells from the player tracks
     PY load.py mirage                # once per map: world.glb to a triangle soup
     sh run.sh mirage nuke            # plan, cut, finish, review pictures
+    PY light.py mirage nuke          # what was cut off, for shade: models/<map>-light.js
     PY check.py                      # numbers for all finished maps
     PY sheet.py                      # contact sheets
 
@@ -26,6 +27,7 @@ Set `NUMBA_NUM_THREADS` to use fewer cores. One map takes about a minute.
 | `plan.py` | Open area from the radar mask, floor height from the tracks, cut height in steps, wall rims and sunken decks |
 | `cut.py`, `clip.py` | Clips the real map along the plan, drops ceilings, wires, leaves and hidden faces, builds the walls, bakes the top-down colour |
 | `finish.py`, `simplify.mjs`, `pack.mjs` | Grades colour, simplifies, bakes shade, compresses, writes the model |
+| `light.py`, `light.mjs` | Packs what was cut off as invisible shadow casters, and a picture of how much sky each spot sees in the whole map. Run it again after a cut, or if the sun in `THEMES` (`app.js`) moves outside the angles in `suns()` |
 | `view.mjs`, `view.html`, `zoom.sh` | Review pictures in headless Chrome |
 | `check.py`, `unpack.mjs`, `sheet.py` | Decodes finished models and measures them; contact sheets |
 

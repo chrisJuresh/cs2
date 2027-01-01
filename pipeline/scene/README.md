@@ -14,10 +14,13 @@ The 3D map behind the page. `src/` is bundled with three.js into one classic scr
 | `index.js` | The public API, map changes, selection, the frame loop |
 | `studio.js` | Theme, key light and shadow map, ground, the frame pipeline |
 | `model.js`, `glb.js` | Reads a map model, learns floor heights and outline, sets up its materials |
-| `camera.js` | Camera poses, framing inside the free area, pointer, touch and wheel input |
+| `camera.js` | Camera poses, framing inside the free area, mouse, wheel and key input |
+| `touch.js` | Fingers and pens: move, pinch, twist, tilt, glide, double tap |
 | `throws.js` | Arcs, marks, footprint, smoke, fire and bursts |
 | `markers.js` | The DOM buttons and how they avoid each other |
 | `shaders.js` | All GLSL |
+
+The model is cut open, but the light is the real map's. `models/<map>-light.js` (made by `../maquette/light.py`) holds the walls, roofs and ceilings that were cut off, and a picture of how much sky each spot sees. There are two shadow maps, side by side in one texture so that each pixel reads only one: the model as it stands shades the cut tops and the studio floor, and the model plus its missing parts shades everything inside. Under a roof the sky gives way to `room`. Without that file a map is lit as it stands.
 
 How a frame works: nothing is drawn unless something changes. While things move, one frame is drawn at a time. When everything rests, 20 more frames with tiny offsets are averaged, which smooths edges and soft shadows, and then drawing stops. Slow machines draw moving frames at a lower resolution.
 
@@ -27,7 +30,7 @@ How a frame works: nothing is drawn unless something changes. While things move,
 
 As in the contract, plus:
 
-- `create({theme, models, standCentre})` and `setTheme(theme, ms)`, which moves the light there over `ms`; when the new sun is on the other side of the map it crosses the sky. Theme: `ground, line, shadow, shadowOpacity, exposure, key, fill`, and optionally `rim, wall, deck` (plaster colours) `pool` (strength of the light on the floor) and `power` (strength of the sun against the sky). For a low sun: `sun` (`[direction, height]` in degrees, 0 is south, 90 east, 180 north), `glow` (light from the bright horizon around it), `far` (colour of the floor away from it), and for first person `top`, `air` and `airSun` (the sky overhead, at the horizon, and toward the sun). The four looks of the page are `THEMES` in `app.js`.
+- `create({theme, models, standCentre})` and `setTheme(theme, ms)`, which moves the light there over `ms`; when the new sun is on the other side of the map it crosses the sky. Theme: `ground, line, shadow, shadowOpacity, exposure, key, fill`, and optionally `room` (the light under a roof), `rim, wall, deck` (plaster colours) `pool` (strength of the light on the floor) and `power` (strength of the sun against the sky). For a low sun: `sun` (`[direction, height]` in degrees, 0 is south, 90 east, 180 north), `glow` (light from the bright horizon around it), `far` (colour of the floor away from it), and for first person `top`, `air` and `airSun` (the sky overhead, at the horizon, and toward the sun). The four looks of the page are `THEMES` in `app.js`.
 - `standCentre: 'free'` puts the first-person view in the middle of the free area; by default it is the middle of the canvas.
 - `name` and `ground` in `loadMap` are accepted and ignored.
 - A marker with `minor: true` is a dot from the start; its name shows on hover or focus.
@@ -35,6 +38,8 @@ As in the contract, plus:
 - `setLevel('upper')` shows the whole building, the lower storey in its true place under the upper one. `setLevel('lower')` lifts the upper storey off. The skirt of the upper storey is stretched down to the ground so it never floats; both views share the same ground.
 - `covered(x, y, z)` (game units) is true when a point of the lower storey is hidden under the upper one. It reads a height grid made at load. False on maps with one storey and until the model has loaded.
 - A selected landing that walls or the upper storey would hide is drawn through them, and the hidden part of its arc is dashed.
+- With a mouse, dragging turns the map. With fingers it works like a map app: one finger moves it, two pinch, twist and tilt (side by side, up or down), a double tap zooms in, a double tap held and slid zooms with one hand, a two-finger tap zooms out. The spot under the finger stays there. Labels let drags through. The top view never turns, so north stays up.
+- `Maquette.attachTouch(element, labels, cam, calm)` is the same gestures for something else; the page uses it for the flat radar.
 - In the top view, dragging pans. In first person, zoom narrows the view and `reset()` looks back at the aim point.
 - A label that has no room gets the class `mini` (a dot). `dim`, `active` and `has-yaw` are set too. `--yaw` is the facing on screen in degrees, clockwise, 0 pointing right. `--wedge` colours the wedge.
 - Labels contain `.mk-label` and `.mk-n`; positions show only the number and carry the name in `title` and `aria-label`.

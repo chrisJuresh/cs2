@@ -5,7 +5,7 @@ BLANK=set(__import__('json').load(open('data/capture/ground_skip.json')))       
 from lift import lift,settle
 OUT=sys.argv[1].rstrip('/\\')+'/'; S=json.load(open('data/site3.json')); OLD=json.load(open('data/old_words.json')); bad=[]; tested=json.load(open('data/capture/results.json')) if os.path.exists('data/capture/results.json') else {}; ALT=json.load(open('data/capture/alts.json')); unsure=0; PICK=json.load(open('data/capture/pos_pick.json')) if os.path.exists('data/capture/pos_pick.json') else {}
 REL=json.load(open('data/capture/release.json')); flat=moved=0
-CON=json.load(open('data/positions2.json'))
+CON=json.load(open('data/positions2.json')); TOG=json.load(open('data/together.json'))
 TY=dict(smoke='smoke',molotov='molotov',flash='flash',he='HE'); miss=clips=0
 cap=lambda s:s[0].upper()+s[1:]
 for mk,M in S.items():
@@ -52,6 +52,7 @@ for mk,M in S.items():
     for sd,side in M['sides'].items():
         g=CON[f'{mk}|{sd}']; full={p['c']:p for p in g['pos']}
         for p in side['pos']: o=full[p['c']]; p['kills']=round(o['kd']*((1-o['surv'])*o['n_player']+20)-20*g['kd0'])     # undoes the smoothing in contacts.py: the real count after first contact
+        for p in side['pos']: p.update(TOG.get(f"{mk}|{sd}|{p['c']}",{}))
         for p in side['pos']:
             w=N['positions'][f"{sd}-{p['c']}"]; p.update(w); p['clip']=has(f"clips/{m}/pos-{sd}-{p['c']}-view.mp4"); p['lineups']=[q for q in p['lineups'] if q['id'] in ids]; e=p['ex'][PICK.get(f"{m}|pos-{sd}-{p['c']}",0)]; p.update(x=e['x'],y=e['y'],z=e['z'],pitch=e['pitch'],yaw=e['yaw'],enemy=[e['ex'],e['ey'],e['ez'],e['eyaw']]); p.pop('ex',None); p['sees']=[[Z(a),b] for a,b in p['sees'] if b>=.15][:2] if 0 else [x for x in p['sees'] if x[1]>=.15][:2]
             if len(p['name'])>28 or len(p['role'])>95 or '\u2014' in p['role']: bad.append((m,sd,p['c'],p['name'],p['role']))
@@ -61,6 +62,8 @@ def Z(a): return ZN.get(a) or re.sub(r'(?<=[a-z])(?=[A-Z])',' ',a).lower()
 for M in S.values():
     for side in M['sides'].values():
         for p in side['pos']: p['sees']=[[Z(a),b] for a,b in p['sees']]
+from bybuy import join
+print('spots without a name',join(S,OUT))
 r=lambda o:round(o,3) if isinstance(o,float) else {k:r(v) for k,v in o.items()} if isinstance(o,dict) else [r(v) for v in o] if isinstance(o,list) else o
 demos=sum(max(s['demos'] for s in M['sides'].values()) for M in S.values())
 D=dict(maps=S,totals=dict(games=sum(M['games'] for M in S.values()),demos=demos,lineups=sum(len(M['lineups']) for M in S.values()),tested=clips,ingame=True),**({'media':os.environ['MEDIA']} if os.environ.get('MEDIA') else {}))

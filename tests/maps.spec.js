@@ -2,10 +2,24 @@
 import { test, expect, MAPS, open } from './page.js';
 for (const map of MAPS) test(`${map} in 3D`, async ({ page }) => {
   await open(page, map + '/t'); await expect(page.locator('#flat')).toBeHidden(); await expect(page.locator('#scene')).toBeVisible(); await expect(page.locator('.mk').first()).toBeAttached(); await page.waitForTimeout(500);
+  // the walls, roofs and ceilings that were cut off still cast shade, and every storey knows where the sky is
+  expect(await page.evaluate('(() => { const m = scene._.M; return m.real.length > 0 && Object.values(m.levels).every(l => l.tSky.value.image.width > 1); })()'), 'light of the real map').toBe(true);
   await page.addStyleTag({content:'#labels,#tools,#still,.top,.tray{visibility:hidden!important}'}); // the model alone
   const shot = await page.screenshot({clip:{x:60, y:80, width:page.viewportSize().width * .55, height:page.viewportSize().height * .7}});
   const share = await page.evaluate(async b => { // pixels that differ sharply from their neighbour: a soft empty backdrop has none
     const i = new Image(); i.src = 'data:image/png;base64,' + b; await i.decode(); const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const g = c.getContext('2d'); g.drawImage(i, 0, 0); const d = g.getImageData(0, 0, c.width, c.height).data; let n = 0;
     for (let k = 4; k < d.length; k += 4) if (Math.abs(d[k] - d[k - 4]) > 12) n++; return n / (d.length / 4); }, shot.toString('base64'));
   expect(share, 'share of the picture with detail in it').toBeGreaterThan(.02);
+});
+// A label stands above its place, so the ones at the far edge of a map are the first to run out of room
+for (const [hash, width, height] of [['mirage/t', 788, 1050], ['cache/t', 360, 640], ['dust2/ct', 412, 818], ['mirage/t', 1260, 840]]) test(`no label is cut off: ${hash} at ${width} px`, async ({ page }) => {
+  await page.setViewportSize({width, height}); await open(page, hash); await expect(page.locator('.mk').first()).toBeAttached(); await page.waitForTimeout(1200);
+  const cut = async () => { await page.evaluate(() => scene.setMarkers(markers().map(m => ({...m, look:true})))); // the map names one place at a time; here it names them all at once
+    await expect(page.locator('.mk-place:not(.mini)').filter({visible:true}).first()).toBeVisible(); await expect(page.locator('.mk-place.mini').filter({visible:true})).toHaveCount(0);
+    return page.evaluate(() => { const s = document.querySelector('#stage').getBoundingClientRect(), right = innerWidth > 899 ? document.querySelector('#slab').getBoundingClientRect().left : s.right;
+      return [...document.querySelectorAll('.mk:not(.mini)')].filter(e => e.checkVisibility({visibilityProperty:true})).filter(e => { const r = e.getBoundingClientRect(); return r.width > 220 || r.top < s.top || r.left < s.left || r.right > right; }).map(e => e.textContent); }); };
+  expect(await cut()).toEqual([]);
+  const b = await page.locator('#scene').boundingBox(), x = Math.min(b.width, 700) / 2, y = b.y + b.height / 2; // and none when it is zoomed into, which puts places at every edge
+  await page.mouse.move(x, y); for (let i = 0; i < 3; i++) { await page.mouse.wheel(0, -240); await page.waitForTimeout(250); } await page.waitForTimeout(900);
+  expect(await cut(), 'zoomed in').toEqual([]);
 });

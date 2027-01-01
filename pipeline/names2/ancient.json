@@ -225,6 +225,94 @@
   "t-7": {
    "name": "B site, watching long",
    "role": "Looks into long from the front of B site; the first enemy is usually in the alley behind."
+  },
+  "ct-102": {
+   "name": "A site, by temple door",
+   "role": "Holds A from beside the temple door; the first enemy is usually on the site or in main.",
+   "seed": [
+    -1399.3,
+    1186.9,
+    162.0,
+    -204.5,
+    -105.2
+   ]
+  },
+  "ct-103": {
+   "name": "B long",
+   "role": "Looks down long from the back alley end; the first enemy is usually on B site.",
+   "seed": [
+    1242.6,
+    728.9,
+    193.0,
+    -10.8,
+    -229.7
+   ]
+  },
+  "ct-104": {
+   "name": "Donut A exit",
+   "role": "Watches across A from the donut exit; the first enemy is usually on the main side of the site.",
+   "seed": [
+    -1353.8,
+    500.4,
+    116.8,
+    -205.9,
+    102.6
+   ]
+  },
+  "ct-105": {
+   "name": "Temple, CT entrance",
+   "role": "Looks through temple from the CT side; the first enemy is usually on A by the temple door.",
+   "seed": [
+    -1191.4,
+    1421.0,
+    152.5,
+    -159.2,
+    -166.0
+   ]
+  },
+  "ct-106": {
+   "name": "Behind A boxes",
+   "role": "Holds A from behind the boxes; the first enemy is usually on the main side of the site.",
+   "seed": [
+    -1145.4,
+    756.2,
+    88.7,
+    -220.6,
+    -65.0
+   ]
+  },
+  "t-100": {
+   "name": "Donut, A side",
+   "role": "Looks out of donut onto A; the first enemy is usually on the CT side of the site.",
+   "seed": [
+    -1419.0,
+    258.9,
+    144.1,
+    104.3,
+    205.0
+   ]
+  },
+  "t-101": {
+   "name": "A main",
+   "role": "Looks through main onto A; the first enemy is usually on the site, often by temple door.",
+   "seed": [
+    -2032.4,
+    98.4,
+    118.6,
+    46.9,
+    225.2
+   ]
+  },
+  "t-103": {
+   "name": "Outside A main",
+   "role": "Looks into main from outside; the first enemy is usually at the far end of main.",
+   "seed": [
+    -1819.4,
+    -843.5,
+    22.8,
+    -6.7,
+    229.9
+   ]
   }
  }
 }

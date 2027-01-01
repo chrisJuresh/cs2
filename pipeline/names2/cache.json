@@ -207,6 +207,28 @@
   "t-12": {
    "name": "Mid below vents",
    "role": "Looks across mid from below the vents; the first enemy is usually at the foot of highway."
+  },
+  "ct-100": {
+   "name": "Heaven",
+   "role": "Looks down on B from heaven; the first enemy is usually on the site or in B main.",
+   "seed": [
+    -518.0,
+    -698.5,
+    2873.6,
+    202.8,
+    -108.5
+   ]
+  },
+  "ct-101": {
+   "name": "A site, truck side",
+   "role": "Looks across A from the truck side; the first enemy is usually on site, sometimes by quad.",
+   "seed": [
+    -423.7,
+    1489.9,
+    2700.8,
+    147.6,
+    176.4
+   ]
   }
  }
 }

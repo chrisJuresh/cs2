@@ -17,8 +17,8 @@ for (const map of MAPS) for (const width of [1440, 360]) test(`${map} at ${width
       if (s.scrollWidth > s.clientWidth + 1 || document.documentElement.scrollWidth > innerWidth) bad.add('too wide: ' + t);
       const w = /undefined|NaN|\bnull\b/.exec(s.innerText); if (w) bad.add(`"${w[0]}" shown: ${t}`);
       for (const e of s.querySelectorAll('img[src],video[src],video[poster],source[src]')) for (const a of ['src', 'poster']) if (e.getAttribute(a)) files.add(e.getAttribute(a)); };
-    for (const side of ['t', 'ct']) {
-      go({...FRESH, view:'lineups', side}, o); look(side); const ls = lineups().filter(l => l.side === side);
+    for (const side of ['t', 'ct']) for (const buy of Object.keys(BUYS)) {
+      go({...FRESH, view:'lineups', side, buy}, o); look(side); const ls = lineups().filter(l => l.side === side);
       for (const g of places()) { go({...FRESH, view:'lineups', place:g.key}, o); look('place ' + g.key); }
       for (const l of ls) { go({...FRESH, view:'lineups', id:l.id}, o); look(l.id); }
       go({...FRESH, view:'positions'}, o); look('positions');

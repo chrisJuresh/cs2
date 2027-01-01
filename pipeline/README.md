@@ -14,7 +14,9 @@ Order:
    - `cut_all.sh <site folder> <maps>` can run beside it. It ties each video to its log (`sync.py`), finds Steam pop-ups (`toasts.py`), scores the landings (`results.py`) and cuts pictures and clips (`cut.py`, `cut_pos.py`).
    - Then `results.py`, copy `misses.json` to `misses1.json`, and `retry_all.sh <maps>` retakes what missed or was spoiled, using the spare examples. `cut_retry.sh <site folder>` cuts those and rebuilds the data.
    - A round starts with doors shut and glass whole, but pros have usually been through. Copy `misses.json` to `misses2.json` and `open_all.sh` tries what is left with everything open; `cut_retry.sh` cuts those too.
-7. `publish.py <site folder>` writes `data.js`. It leaves out any lineup without a picture, and marks those that never landed in the game with `unsure`. `results.py <site folder>/spots.js` writes the teleport spots.
+   - `together.py` writes `data/together.json`: which CT spots are usually one or the other, how often each area is covered, and how many Ts play a spot together. Run it after `contacts.py`.
+   - By buy: `kits.py <tar>...` reads what every player carried, `contact_prep.py --rest` and `contact.mjs` with `DIR=contact_rest` find the first contacts of the rounds that are not full buys, and `buys.py` counts positions and lineups for full buys, half buys, ecos and pistol rounds (`data/buys.json`; `data/buys/<map>.txt` is a list to read). Spots that only matter on another buy are numbered from 100. `spotsheet.py <repo folder>` makes the sheets to name them from; the names go in `data/names2/<map>.json`. Then `together.py --buys`.
+7. `publish.py <site folder>` writes `data.js`. `bybuy.py` adds the numbers for each buy; alone, `bybuy.py <site folder>` brings an existing `data.js` up to date. It leaves out any lineup without a picture, and marks those that never landed in the game with `unsure`. `results.py <site folder>/spots.js` writes the teleport spots.
 
 A landing counts when it is within 60 units of the pros' for smokes and fire, and 100 for flashes and HE grenades. Throws made late in a jump or while dropping off a ledge are the ones that usually miss.
 To check by eye: `look.py <recording>` makes sheets of throws.
@@ -54,7 +56,7 @@ The lineup pictures and clips (about 600 MB) are too big for Vercel's upload lim
 
 ## The 3D maps
 
-- `maquette/` cuts the roofs off each map and packs it as a small model in `models/<map>.js`. Its README has the steps and the known flaws.
+- `maquette/` cuts the roofs off each map and packs it as a small model in `models/<map>.js`. What was cut off goes into `models/<map>-light.js`: it is never drawn, but it casts shade and says which spots are indoors. Its README has the steps and the known flaws.
 - `scene/` is the 3D engine. `npm install`, then `node build.mjs` writes `scene.js` at the root.
 - `scene/stills.mjs` takes the pictures in `assets/still` that show while a model loads. Run it four times, `ct dark`, `ct light`, `t dark` and `t light`, after a model or the lighting changes. It needs puppeteer-core and Chrome; point `PUPPETEER` at the `package.json` of a folder that has it.
 
