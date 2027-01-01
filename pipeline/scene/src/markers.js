@@ -51,14 +51,16 @@ export class Markers {
   }
   // Places labels in list order (active ones first). A label only changes size after a clear margin and a short dwell, so nothing flickers.
   update(rig, lift, now, screenYaw, instant) {
-    const W = rig.W, H = rig.H, P = rig.pads, done = []; let again = false;
+    const W = rig.W, H = rig.H, P = rig.pads, done = [], edge = p => Math.max(p - 20, 4), held = (v, lo, hi) => Math.max(lo, Math.min(v, hi)); let again = false;
     const run = it => {
       const s = rig.project(it.kind === 'place' ? this.tmp(it.world, lift) : it.world, it.scr), d = it.mini && it.kind === 'place' ? rig.project(it.world, this._d || (this._d = new Vector3())) : s; // a dot sits on the floor, a label above it
       const vis = this.show > .02 && s.z > 0 && s.x > P.left - 4 && s.x < W - P.right + 4 && s.y > P.top - 6 && s.y < H - P.bottom + 6;
       if (vis !== it.vis) { it.vis = vis; it.gone = false; this.changed = true; it.el.style.visibility = vis ? 'visible' : 'hidden'; }
       if (!vis) return;
       const op = this.show < .999 ? this.show.toFixed(2) : ''; if (it.op !== op) it.el.style.opacity = it.op = op;
-      const up = it.kind === 'place' ? 1 : .5, full = m => ({ x0: s.x - it.w / 2 - m, x1: s.x + it.w / 2 + m, y0: s.y - it.h * up - m, y1: s.y + it.h * (1 - up) + m });
+      // a label whose place is near an edge is held inside it, so that none of its words are cut off
+      const up = it.kind === 'place' ? 1 : .5, x = held(s.x, edge(P.left) + it.w / 2, W - edge(P.right) - it.w / 2), y = Math.max(s.y, edge(P.top) + it.h * up);
+      const full = m => ({ x0: x - it.w / 2 - m, x1: x + it.w / 2 + m, y0: y - it.h * up - m, y1: y + it.h * (1 - up) + m });
       const b = full(it.kind === 'place' ? (it.mini ? 11 : 5) : it.mini ? 5 : -1); let hit = !!it.minor; // a minor place is a dot from the start
       if (it.active) hit = false; else if (!hit) for (const o of done) if (b.x0 < o.x1 && b.x1 > o.x0 && b.y0 < o.y1 && b.y1 > o.y0) { hit = true; break; }
       if (hit !== it.mini) { if (instant || now - it.since > 260 || it.fresh !== false) { it.mini = hit; this.changed = again = true; it.since = now; this.cls(it); } else again = true; }
@@ -69,7 +71,7 @@ export class Markers {
         if (gone !== !!it.gone) { it.gone = gone; it.el.style.visibility = gone ? 'hidden' : 'visible'; } if (gone) return;
       } else if (it.gone) { it.gone = false; it.el.style.visibility = 'visible'; }
       const r = it.type ? 8 : 7; done.push(it.mini ? { x0: d.x - r, x1: d.x + r, y0: d.y - r, y1: d.y + r } : full(1));
-      const t = `translate(${d.x.toFixed(1)}px,${d.y.toFixed(1)}px) translate(-50%,${it.mini || up === .5 ? '-50%' : '-100%'})`;
+      const t = `translate(${(it.mini ? d.x : x).toFixed(1)}px,${(it.mini ? d.y : y).toFixed(1)}px) translate(-50%,${it.mini || up === .5 ? '-50%' : '-100%'})`;
       if (it.t !== t) it.el.style.transform = it.t = t;
       if (it.yaw != null) { const y = screenYaw(it).toFixed(1) + 'deg'; if (it.yy !== y) it.el.style.setProperty('--yaw', it.yy = y); }
     };
