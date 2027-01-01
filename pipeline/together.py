@@ -5,7 +5,7 @@ CT: everyone's place 15, 20 and 30 seconds into full-buy rounds while all five l
 T: who is near when a player at the spot first sees an enemy."""
 import sys; sys.path.insert(0,'code')
 from common import *
-import json, itertools
+import json, itertools, os
 NEAR,AT,AREA,PACK=320,450,700,900      # units: on the spot, at it or close by, in its area, close enough to play together
 RARE,BOTH,SWAP,APART=.6,.1,1.05,1300    # held at once under 60% as often as chance and in under 1 in 10 of the moments either is, by players who move between them, not across the map
 MIN,SOLO=15,.25                 # a T spot seen fewer times than this says nothing; solo when even the low end of the margin is over a quarter alone (the usual is a sixth)
@@ -46,15 +46,16 @@ def players(R):
     return P.filter(pl.col('alive').all().over('map_uid','real_round','t')&(pl.len().over('map_uid','real_round','t')==5)).sort('map_name','map_uid','real_round','t','steamid')
 def buys(maps):
     from buys import classes
-    S=json.load(open('data/buys.json')); A=pl.read_parquet('data/assign_buys.parquet').filter(pl.col('side')=='t'); K=classes(rounds()); O=json.load(open('data/positions2.json')); out={}
+    S=json.load(open('data/buys.json')); A=pl.read_parquet('data/assign_buys.parquet').filter(pl.col('side')=='t'); K=classes(rounds()); O=json.load(open('data/positions2.json')); maps=maps or sorted(S); F='data/together_buys.json'
+    out={k:v for k,v in (json.load(open(F)) if os.path.exists(F) else {}).items() if k.split('|')[0] not in maps}      # the other maps keep what they had
     for b in('half','eco','pistol'):
         P=players(K.filter((pl.col('side')=='ct')&(pl.col('buy')==b)).select('map_uid','real_round','map_name'))
-        for m in maps or sorted(S):
+        for m in maps:
             where={sd:{p['c']:p for p in O[f'{m}|{sd}']['pos']+S[m][sd]['extra']} for sd in('ct','t')}; pos={sd:[where[sd][p['c']] for p in S[m][sd]['buys'][b]['pos']] for sd in('ct','t')}; r={}
             if pos['ct'] and P.filter(pl.col('map_name')==m).height>=5*3*40: r.update(ct(m,pos['ct'],P))
             if pos['t']: r.update(t(m,pos['t'],A.filter(pl.col('buy')==b),'contact_rest'))
-            out.update({k.replace('|',f'|{b}|',1):v for k,v in r.items()})
-    json.dump(out,open('data/together_buys.json','w')); print(len(out),'positions')
+            out.update({k.replace('|',f'|{b}|',1):v for k,v in r.items()}); out[f'{m}|{b}']={sd:[[p['c'],p['n']] for p in S[m][sd]['buys'][b]['pos']] for sd in('ct','t')}      # what this was worked out for, so bybuy.py can tell when it is out of date
+    json.dump(out,open(F,'w')); print(len(out),'entries')
 if __name__=='__main__':
     if '--buys' in sys.argv: buys([a for a in sys.argv[1:] if a!='--buys']); sys.exit()
     S=json.load(open('data/positions2.json')); maps=sys.argv[1:] or sorted({k.split('|')[0] for k in S}); A=pl.read_parquet('data/assign2.parquet').filter(pl.col('side')=='t')

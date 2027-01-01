@@ -27,8 +27,8 @@ const M = () => D.maps['de_' + st.map], S = () => M().sides[st.side].on[st.buy],
 for (const m of Object.values(D.maps)) for (const side of Object.values(m.sides)) {
   // a spot keeps its name, place and pictures on every buy; the numbers are that buy's own
   const spots = new Map([...side.pos, ...(side.extra || [])].map(p => [p.c, p])); side.on = {full:side};
-  for (const b of Object.keys(BUYS).slice(1)) { const o = side.buys?.[b]; side.on[b] = {base:side.base, rounds:0, games:0, ...o, pos:(o?.pos || []).map(p => { const at = spots.get(p.c), was = at.sees?.[0]?.[0], now = p.sees[0]?.[0]; // the first enemy can come from somewhere else on this buy, so say so
-    return {...at, held:null, either:[], group:null, solo:false, two:0, ...p, ...(now && was && now !== was && {role:at.role.split(';')[0].replace(/\.$/, '') + `; the first enemy is usually around ${now}.`})}; })}; }
+  for (const b of Object.keys(BUYS).slice(1)) { const o = side.buys?.[b]; side.on[b] = {base:side.base, rounds:0, games:0, ...o, pos:(o?.pos || []).map(p => { const at = spots.get(p.c), was = at.sees?.[0]?.[0], [now, often] = p.sees[0] || []; // when most first enemies come from somewhere else on this buy, say so
+    return {...at, held:null, either:[], group:null, solo:false, two:0, ...p, ...(often >= .5 && was && now !== was && {role:at.role.split(';')[0].replace(/\.$/, '') + `; the first enemy is usually around ${now}.`})}; })}; }
   for (const s of Object.values(side.on)) if (s.pos.length) rate(s);
 }
 function rate(s) {
@@ -45,7 +45,8 @@ function ranking() { const ps = S().pos, o = ps.map((p, i) => i); return order()
 
 /* who plays with whom. CT: spots one player picks between, and how often anyone covers that area. T: how many usually play a spot together */
 const COVERED = .75, SPARE = .4, DOUBLE = 1 / 3;
-const order = () => st.by === 'setup' && st.side !== 'ct' ? 'best' : st.by; // only CTs have a setup to show
+const planned = () => st.side === 'ct' && S().pos.some(p => p.held != null);
+const order = () => st.by === 'setup' && !planned() ? 'best' : st.by; // only CTs have a setup to show, and only where enough rounds were followed
 const either = p => (p.either || []).map(c => S().pos.findIndex(q => q.c === c)).filter(i => i >= 0);
 const badge = p => p.group ? p.solo ? 'solo' : '×' + p.group : '';
 const jobs = () => S().pos.map((p, i) => [i, ...either(p)].sort((a, b) => a - b)).filter((g, i) => g[0] === i).sort((a, b) => S().pos[b[0]].held - S().pos[a[0]].held);
@@ -121,8 +122,12 @@ function near(x, h) {
 function find(map, side, loose) { const w = words(st.q);
   return lineups(map).filter(l => l.side === side && (st.type === 'all' || l.type === st.type) && (!st.spawn || l.spawn) && w.every(x => l.hay.some(h => h.startsWith(x) || loose && near(x, h)))); }
 const matches = () => { const f = find(st.map, st.side); return f.length || !st.q ? f : find(st.map, st.side, true); };
-// nothing here: say which side or map does have it
-const elsewhere = () => st.q ? Object.keys(MAPS).flatMap(m => Object.keys(SIDES).map(s => ({m, s, n:find(m, s).length}))).filter(x => x.n).sort((a, b) => (b.m === st.map) - (a.m === st.map) || b.n - a.n).slice(0, 5) : [];
+// the same question as if another buy were in view
+const inBuy = (buy, f) => { const was = st.buy; st.buy = buy; try { return f(); } finally { st.buy = was; } };
+// nothing here: say which buy, side or map does have it
+const elsewhere = () => !st.q ? [] : [
+  ...Object.keys(FULL ? BUYS : {full:1}).filter(b => b !== st.buy).map(b => ({b, m:st.map, s:st.side, n:inBuy(b, () => find(st.map, st.side).length)})).filter(x => x.n).slice(0, 1),
+  ...Object.keys(MAPS).flatMap(m => Object.keys(SIDES).map(s => ({b:st.buy, m, s, n:find(m, s).length}))).filter(x => x.n).sort((a, b) => (b.m === st.map) - (a.m === st.map) || b.n - a.n)].slice(0, 5);
 /* lineups on show: a position's own, a place's, or everything that matches */
 function shown() {
   if (st.view === 'positions') return st.pos == null ? [] : P().lineups.map(q => LU(q.id)).filter(l => st.type === 'all' || l.type === st.type);
@@ -165,10 +170,11 @@ function row(l, title, stat) {
 }
 const used = l => FULL && count(l) ? `Thrown in ${plural(count(l), 'round')}` : `${plural(l.repeat, 'throw')} by ${l.players} pros`;
 
-const buyTabs = (has = () => true) => FULL && S() ? `<div class="buys" role="group" aria-label="What your team bought">${Object.entries(BUYS).map(([b, n]) => `<button data-buy="${b}" aria-pressed="${b === st.buy}" ${has(b) ? '' : 'disabled title="Too rarely played on this buy to say anything"'}>${n}</button>`).join('')}</div>` : '';
+const buyTabs = (has = () => true, why = 'Not one of the most used spots on this buy') => FULL && S() ? `<div class="buys" role="group" aria-label="What your team bought">${Object.entries(BUYS).map(([b, n]) => `<button data-buy="${b}" aria-pressed="${b === st.buy}" ${has(b) ? '' : `disabled title="${why}"`}>${n}</button>`).join('')}</div>` : '';
 function setBuy(buy) { // an open spot or place stays open where the other buy has it too
   const c = st.pos != null ? P().c : null, pos = c == null ? -1 : M().sides[st.side].on[buy].pos.findIndex(p => p.c === c);
-  go({buy, pos:pos < 0 ? null : pos, id:null}, {focus:false}); if (st.place && !places().some(g => g.key === st.place)) go({place:null}, {push:false, focus:false}); $(`[data-buy=${st.buy}]`)?.focus({preventScroll:true});
+  const was = st.buy; st.buy = buy; const ls = lineups().filter(l => l.side === st.side), none = {...(st.type !== 'all' && !ls.some(l => l.type === st.type) && {type:'all'}), ...(st.spawn && !ls.some(l => l.spawn) && {spawn:false})}; st.buy = was; // a filter this buy has nothing for would leave an empty page
+  go({buy, pos:pos < 0 ? null : pos, id:null, ...none}, {focus:false}); if (st.place && !places().some(g => g.key === st.place)) go({place:null}, {push:false, focus:false}); $(`[data-buy=${st.buy}]`)?.focus({preventScroll:true});
 }
 function lineupsHTML() {
   const g = st.place && places().find(o => o.key === st.place);
@@ -182,7 +188,7 @@ function lineupsHTML() {
 function foundHTML() {
   const gs = places();
   if (!gs.length) { const e = elsewhere();
-    return `<p class="none">${e.length ? `Not on the ${SIDES[st.side]} side of ${MAPS[st.map].name}, but it is here:` : 'Nothing matches. Check the spelling or try another grenade.'}</p>${e.length ? `<ul class="else">${e.map(x => `<li><button data-jump="${x.m}/${x.s}"><b>${MAPS[x.m].name}, ${SIDES[x.s]} side</b><span>${plural(x.n, 'lineup')}</span></button></li>`).join('')}</ul>` : ''}<button class="btn" data-clear>Clear the search</button>`; }
+    return `<p class="none">${e.length ? `Not on the ${SIDES[st.side]} side of ${MAPS[st.map].name}${st.buy === 'full' ? '' : ' in ' + BUYIN[st.buy]}, but it is here:` : 'Nothing matches. Check the spelling or try another grenade.'}</p>${e.length ? `<ul class="else">${e.map(x => `<li><button data-jump="${x.m}/${x.s}/${x.b}"><b>${MAPS[x.m].name}, ${SIDES[x.s]} side${x.b === st.buy ? '' : ', ' + BUYIN[x.b]}</b><span>${plural(x.n, 'lineup')}</span></button></li>`).join('')}</ul>` : ''}<button class="btn" data-clear>Clear the search</button>`; }
   const few = st.q || st.type !== 'all' || st.spawn ? 6 : 3;
   return gs.map(g => groupHTML(g, few)).join('');
 }
@@ -194,7 +200,7 @@ function groupHTML(g, max) {
 function placeHTML(g) {
   const all = lineups().filter(l => l.side === st.side && slug(l.place) === g.key), has = k => all.some(l => l.type === k), cut = words(st.q).length || st.spawn;
   return `<nav class="step"><button class="back" data-place="">All of ${MAPS[st.map].name}</button></nav>
-  <header class="sh"><h1 tabindex="-1">${esc(g.name)}</h1><p>${plural(g.ls.length, 'lineup')} from the ${SIDES[st.side]} side${g.ls.length > 1 ? ', most thrown first' : ''}.</p></header>
+  <header class="sh"><h1 tabindex="-1">${esc(g.name)}</h1>${buyTabs(b => inBuy(b, () => lineups().some(l => l.side === st.side && slug(l.place) === g.key)), 'No lineup here is thrown often enough on this buy')}<p>${plural(g.ls.length, 'lineup')} from the ${SIDES[st.side]} side in ${BUYIN[st.buy]}${g.ls.length > 1 ? ', most thrown first' : ''}.</p></header>
   ${Object.keys(TYPES).filter(has).length > 1 ? typeBar(has) : ''}${cut && g.ls.length < all.length ? `<button class="more" data-all>Your search is still on. Show all ${all.length}</button>` : ''}
   <ul class="rows">${g.ls.map(l => row(l, 'From ' + low1(l.from), used(l))).join('')}</ul>`;
 }
@@ -213,7 +219,7 @@ function positionsHTML() {
   const s = S(), by = order(), kills = by === 'kills', setup = by === 'setup', no = ranking(), name = i => `${no.indexOf(i) + 1} ${low1(s.pos[i].name.split(',')[0])}`, cell = (v, before, after) => `<span class="v"><span class="vh">${before} </span>${v}<span class="vh"> ${after}</span></span>`;
   if (!s.pos.length) return `<header class="sh"><h1 tabindex="-1">${MAPS[st.map].name}</h1>${buyTabs()}<p>Too few ${BUYIN[st.buy]} on ${MAPS[st.map].name} have full recordings to say where pros stand on the ${SIDES[st.side]} side. ${lineups().some(l => l.side === st.side) ? 'The lineups come from more games, so those are there.' : ''}</p></header>`;
   return `<header class="sh"><h1 tabindex="-1">${MAPS[st.map].name}</h1>${buyTabs()}<p>${FULL ? 'Where pros stand when the first enemy comes into view' : 'Where pros stand 20 seconds into a round'} on the ${SIDES[st.side]} side in ${BUYIN[st.buy]}. ${setup ? 'Each row is an area to cover.' : kills ? 'Most kills per round first, counted from that moment on.' : 'Best first, by rounds won, kills and use.'}</p></header>
-  <div class="types by" role="group" aria-label="Order positions by">${Object.entries({best:'Best overall', kills:'Kills', ...(st.side === 'ct' && {setup:'Setup'})}).map(([k, n]) => `<button data-by="${k}" aria-pressed="${by === k}">${n}</button>`).join('')}</div>
+  <div class="types by" role="group" aria-label="Order positions by">${Object.entries({best:'Best overall', kills:'Kills', ...(planned() && {setup:'Setup'})}).map(([k, n]) => `<button data-by="${k}" aria-pressed="${by === k}">${n}</button>`).join('')}</div>
   ${key()}
   ${setup ? setupHTML() : `<p class="heads" aria-hidden="true">${kills ? '<span>Per round</span><span>Total</span>' : '<span>Score</span><span>Won</span>'}</p>
   <ol class="ranks">${ranking().map((i, k) => { const p = s.pos[i]; return `<li><button class="rank" data-p="${i}"><span class="n">${k + 1}</span><b>${esc(p.name)}${badge(p) ? ` <i class="with ${p.solo ? 'solo' : ''}">${badge(p)}</i>` : ''}</b>${kills ? cell(perRound(p).toFixed(2), '', 'kills per round') + cell(num(p.kills), '', 'kills in total') : cell(Math.round(p.score), 'Score', '') + cell(pct(p.win), '', 'of rounds won')}<span class="role">${esc(p.role)}${either(p).length ? ` <em>Usually here or ${either(p).map(name).join(' or ')}, rarely both.</em>` : ''}</span></button></li>`; }).join('')}</ol>`}
@@ -390,8 +396,10 @@ function flatTouch() {
 }
 
 /* ---- state and address ---- */
+// the order of each list when links still said "position 3"
+const WAS = {ancient:{ct:[6,11,4,2,0,8,7,1,5,3],t:[4,10,3,0,2,8,1,6,5,7]},anubis:{ct:[0,3,12,1,2,7,6,4,8,5],t:[6,2,10,1,0,8,5,4,3,9]},cache:{ct:[0,2,5,6,3,1,10,7,8,4],t:[1,2,0,7,6,8,5,4,12,3]},dust2:{ct:[2,5,0,7,4,1,3,9,8,6],t:[5,0,6,1,3,10,4,2,9,7]},inferno:{ct:[1,4,5,0,9,3,7,2,10,6],t:[3,5,9,8,0,7,1,6,2,4]},mirage:{ct:[2,3,6,0,1,5,4,7,10,9],t:[1,3,0,2,4,11,8,9,6,5]},nuke:{ct:[0,7,10,3,4,5,6,1,2,8],t:[4,10,9,2,0,6,3,5,1,7]},overpass:{ct:[4,0,6,3,5,1,7,8,9,2],t:[5,7,8,3,1,6,0,2,4,9]},train:{ct:[2,5,3,0,4,8,1,6,7,9],t:[4,13,1,2,0,6,7,5,3,8]},vertigo:{ct:[3,1,4,2,0],t:[2,4,1,0,3]}};
 const filter = () => ({type:st.type, q:st.q, spawn:st.spawn}); // kept with the history entry, so Back returns to the same search
-function address() { return `#${st.map}/${st.side}/${st.buy === 'full' ? '' : st.buy + '/'}${st.view === 'positions' ? 'positions/' + (st.pos == null ? 'all' : st.pos + 1) : 'lineups/' + (st.place || 'all')}${st.id ? '/' + st.id : ''}`; }
+function address() { return `#${st.map}/${st.side}/${st.buy === 'full' ? '' : st.buy + '/'}${st.view === 'positions' ? 'positions/' + (st.pos == null ? 'all' : 'c' + P().c) : 'lineups/' + (st.place || 'all')}${st.id ? '/' + st.id : ''}`; }
 // inside another page: say where you are and when you touch the map, and take dark or light from that page
 const tell = (touched = false) => { if (self !== top) parent.postMessage({book:1, at:address(), open:!!st.id || st.pos != null, touched}, '*'); };
 if (self !== top) {
@@ -420,8 +428,11 @@ function read(ev) {
   const a = h.split('/'), buy = a[2] !== 'full' && BUYS[a[2]] ? a.splice(2, 1)[0] : 'full', n = {buy, map:'mirage', side:'t', view:'lineups', pos:null, place:null, id:null, type:'all', q:'', spawn:false, ...(ev?.state || history.state || {})};
   if (MAPS[a[0]]) n.map = a[0]; if (SIDES[a[1]]) n.side = a[1];
   const last = a[a.length - 1], own = a.length > 3 && last.match(/-(t|ct)-/); if (own) n.side = own[1]; // a lineup belongs to one side
-  const sd = D.maps['de_' + n.map].sides[n.side].on[n.buy];
-  if (a[2] === 'positions' || /^\d+$/.test(a[2])) { const k = a[2] === 'positions' ? a[3] : a[2]; n.view = 'positions'; if (sd.pos[k - 1]) n.pos = k - 1; } // the old links had just the number
+  const ps = D.maps['de_' + n.map].sides[n.side].on[n.buy].pos;
+  if (a[2] === 'positions' || /^\d+$/.test(a[2])) { // a spot by its own number, c6. Older links have its place in the list as it was then
+    const k = a[2] === 'positions' ? a[3] : a[2], c = /^c\d+$/.test(k) ? +k.slice(1) : WAS[n.map]?.[n.side]?.[k - 1], i = ps.findIndex(p => p.c === c);
+    n.view = 'positions'; if (c != null && i >= 0) n.pos = i; else if (own) n.view = 'lineups';
+  }
   else if (a[3] && a[3] !== 'all' && !/^\d+$/.test(a[3])) n.place = a[3];
   if (own) n.id = last;
   go(n, {push:false, focus:!!ev});
@@ -445,7 +456,7 @@ function openAbout() {
   ${sec('The games', `<p>From the CS2 S-Tier Demos data set. ${FULL ? `Exact aims and first contacts need full recordings, which cover ${num(t.demos)} of them. ` : ''}Current maps use 2026 games up to November (Cache since its July return). Overpass, Train and Vertigo use the last seasons they were played, so they may have changed since. The aim shown for a lineup can come from an older match, such as the 2024 and 2025 Majors.</p><p>On ${MAPS[st.map].name}: ${num(M().games)} games from ${M().events} events, ${esc(M().first)} to ${esc(M().last)}.</p>`)}
   ${sec('What they can\'t tell you', `<p>Most win rate gaps are smaller than their margin of error, so treat them as a hint. Good teams also pick good spots, so a high win rate doesn't prove the spot caused it. Names and aim tips were written by AI from pictures and coordinates${FULL ? '' : ', and the lineups haven\'t been tested in the game'}. A map update can break a lineup.</p>`)}
   ${sec('Positions', FULL ? '<p>For every player in a round, the first moment an enemy is on their screen with nothing in between. Those moments are grouped by where the player stands and looks.</p>' + order : '<p>Player locations 20 seconds into full-buy rounds, grouped by spot.</p>' + order)}
-  ${FULL ? sec('Full buys, half buys, ecos and pistols', '<p>Everything opens on full buys: rounds where both teams have at least about $3,700 to $4,000 of kit per player. An SMG or shotgun in such a round counts, because someone chose it for that spot, but a player with no main gun or no armour does not.</p><p>A half buy or an eco goes by the team\'s average, because that decides the plan, even when one player has more. It counts only against a team that has guns. Full buys against an eco are left out everywhere, since almost any spot wins those.</p>') : ''}
+  ${FULL ? sec('Full buys, half buys, ecos and pistols', '<p>Everything opens on full buys: rounds where both teams have at least about $3,700 to $4,000 of kit per player. An SMG or shotgun in such a round counts, because someone chose it for that spot, but a player with no main gun or no armour does not.</p><p>A half buy or an eco goes by the team\'s average, because that decides the plan, even when one player has more. It counts only against a team that has guns. When one side can afford more, the round counts only for the side with less, since almost any spot wins the other way round. The counts of how often a lineup is thrown leave those rounds out too.</p>') : ''}
   ${sec('Lineups', FULL ? '<p>Every throw that at least five different pros repeat from the same spot with the same aim (three on Cache, Overpass, Train and Vertigo, and for instant smokes). Only near copies are merged. The order is how many rounds of the buy in view it was thrown in.</p>' : '<p>Throws that pros repeat from the best positions. Each aim is a real throw from a match, and the order is how many throws share that spot and aim. The share next to a position is wider: it counts rounds where a player from that position landed that grenade there within 75 seconds, from any aim.</p>')}
   ${sec('Practising', window.SPOTS ? `<p>Start a private match on the map and open the console. Type <code>exec practice</code> once, then paste a lineup's command. <code>nades</code> gives you grenades, <code>again</code> rethrows the last one, <code>clearnades</code> removes smoke and fire, and <code>noclip</code> lets you fly. On another PC, copy <a href="practice.cfg" download>practice.cfg</a> into CS2's <code>game/csgo/cfg</code> folder first.</p><p>On your own PC, open the site with <code>Start Opening Book.cmd</code> for a one-click button. That copy of CS2 is for local play only, so restart the game before you queue online.</p>` : '<p>Start a private match on the map, open the console and paste this once, then paste a lineup\'s command.</p><p><code>sv_cheats 1; mp_warmup_end; mp_freezetime 0; mp_roundtime_defuse 60; sv_infinite_ammo 1; sv_grenade_trajectory_prac_pipreview 1</code></p>')}
   ${sec('The models and pictures', `<p>Built from the map files in a CS2 install, with the roofs cut off. ${t.ingame ? 'Pictures and clips were recorded in CS2.' : 'The pictures are rendered from the same files, so lighting and sky differ from the game.'} Smoke and fire are drawn at their real size, and each flight path comes from a match.</p><p>Match data: weyoung-open-lab/cs2-s-tier-demos. Not affiliated with Valve, HLTV or any team. Non-commercial, research use only.</p>`)}</div>`;
@@ -490,7 +501,7 @@ document.addEventListener('click', ev => {
   else if ((e = c('[data-type]'))) { go({type:e.dataset.type}, {push:false, focus:false}); $(`[data-type=${st.type}]`)?.focus({preventScroll:true}); }
   else if (c('[data-spawn]')) { go({spawn:!st.spawn, place:null}); $('[data-spawn]').focus(); }
   else if (c('[data-all]')) go({q:'', spawn:false, type:'all'}, {focus:false}), $('.sh h1')?.focus();
-  else if ((e = c('[data-jump]'))) { const [map, side] = e.dataset.jump.split('/'); go({map, side, place:null, id:null}, {focus:false}); $('#q').focus(); }
+  else if ((e = c('[data-jump]'))) { const [map, side, buy] = e.dataset.jump.split('/'); go({map, side, buy, place:null, id:null}, {focus:false}); $('#q').focus(); }
   else if (c('[data-wipe]')) { $('#q').value = st.q = ''; refind(); $('#q').focus(); }
   else if (c('[data-clear]')) { go({q:'', type:'all', spawn:false}); $('#q').focus(); }
   else if (c('[data-close]')) closeLineup();

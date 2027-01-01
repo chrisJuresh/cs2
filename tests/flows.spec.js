@@ -42,17 +42,31 @@ test('the buy changes the numbers, and links keep it', async ({ page }) => {
   await press(page, '[data-buy=pistol]'); await expect(page).toHaveURL(/mirage\/ct\/pistol\/positions\/all$/); await expect(page.locator('[data-buy=pistol]')).toHaveAttribute('aria-pressed', 'true'); expect(await list()).not.toEqual(full);
   await page.reload(); await expect(page.locator('[data-buy=pistol]')).toHaveAttribute('aria-pressed', 'true'); // a spot stays open on the next buy that has it, and a buy that lacks it can't be picked
   const shared = await page.evaluate(() => S().pos.findIndex(p => p.c < 100 && M().sides.ct.on.half.pos.some(q => q.c === p.c))); await press(page, `.rank[data-p="${shared}"]`); const name = await page.locator('h1').textContent(), won = await page.locator('.lead').textContent();
-  await press(page, '[data-buy=half]'); await expect(page.locator('h1')).toHaveText(name); await expect(page).toHaveURL(/ct\/half\/positions\/\d+$/); expect(await page.locator('.lead').textContent()).not.toBe(won);
-  const own = await page.evaluate(() => { const o = M().sides.ct.on, i = o.pistol.pos.findIndex(p => p.c >= 100 && !o.full.pos.some(q => q.c === p.c)); return i + 1; }); await to(page, `mirage/ct/pistol/positions/${own}`); await expect(page.locator('[data-buy=full]')).toBeDisabled(); await expect(page.locator('.shot.big img[src*="undefined"]')).toHaveCount(0);
+  await press(page, '[data-buy=half]'); await expect(page.locator('h1')).toHaveText(name); await expect(page).toHaveURL(/ct\/half\/positions\/c\d+$/); expect(await page.locator('.lead').textContent()).not.toBe(won);
+  const own = await page.evaluate(() => { const o = M().sides.ct.on, i = o.pistol.pos.findIndex(p => p.c >= 100 && !o.full.pos.some(q => q.c === p.c)); return o.pistol.pos[i].c; }); await to(page, `mirage/ct/pistol/positions/c${own}`); await expect(page.locator('[data-buy=full]')).toBeDisabled(); await expect(page.locator('.lead')).toBeVisible();
+  const pics = await page.evaluate(() => P().pics); await expect(page.locator('.shot.big')).toHaveCount(pics ? 2 : 0); await expect(page.getByText('no picture of this spot yet')).toHaveCount(pics ? 0 : 1);
+  await page.goBack(); await expect(page).toHaveURL(/ct\/half\/positions\/c\d+$/); await expect(page.locator('h1')).toHaveText(name); await page.goBack(); await expect(page).toHaveURL(/ct\/pistol\/positions\/c\d+$/); await expect(page.locator('[data-buy=pistol]')).toHaveAttribute('aria-pressed', 'true');
   await to(page, 'mirage/ct/positions/all'); expect(await list()).toEqual(full);
 });
 test('lineups are counted for the buy in view', async ({ page }) => {
   await open(page, 'mirage/t/lineups/all'); const top = () => page.evaluate(() => places()[0].ls[0].id), many = () => page.evaluate(() => matches().length), [a, n] = [await top(), await many()];
-  await press(page, '[data-buy=pistol]'); await expect(page.locator('.sh p')).toContainText('pistol rounds'); expect(await top()).not.toBe(a); expect(await many()).toBeLessThan(n); expect(await page.evaluate(() => matches().every(l => count(l) > 0))).toBe(true);
+  await press(page, '[data-buy=pistol]'); await expect(page.locator('.sh p')).toContainText('pistol rounds'); expect(await top()).not.toBe(a); expect(await many()).toBeLessThan(n); expect(await page.evaluate(() => matches().every(l => l.buy.pistol[0] === count(l)) && matches().some(l => count(l) !== l.buy.full?.[0]))).toBe(true);
   await press(page, '[data-side=ct]'); await expect(page).toHaveURL(/mirage\/ct\/pistol\/lineups\/all$/); await to(page, 'mirage/t/eco/lineups/all/' + a); expect(await page.evaluate(() => [st.id, st.buy])).toEqual([a, 'eco']); await expect(page.locator('.facts')).toContainText('full buys');
 });
+test('old position links still open the spot they were made for', async ({ page }) => {
+  for (const [link, c] of [['mirage/ct/positions/3', 6], ['dust2/t/positions/1', 5], ['mirage/ct/2', 3], ['nuke/ct/positions/c10', 10]]) { await open(page, link); expect(await page.evaluate(() => P()?.c), link).toBe(c); await expect(page).toHaveURL(new RegExp(`positions/c${c}$`)); }
+  const id = await page.evaluate(() => lineups('mirage').find(l => l.side === 'ct').id); await to(page, 'mirage/ct/eco/positions/99/' + id); expect(await page.evaluate(() => [st.view, st.id])).toEqual(['lineups', id]); // a lineup under a spot that is gone
+});
+test('a place or a search can move to another buy', async ({ page }) => {
+  const key = (await open(page, 'mirage/t/lineups/all'), await page.evaluate(() => places().find(g => inBuy('pistol', () => places().some(x => x.key === g.key))).key)); await to(page, 'mirage/t/lineups/' + key);
+  await expect(page.locator('.sh p')).toContainText('full buys'); await press(page, '[data-buy=pistol]'); await expect(page).toHaveURL(new RegExp('mirage/t/pistol/lineups/' + key + '$')); await expect(page.locator('.sh p')).toContainText('pistol rounds');
+  const gone = await page.evaluate(() => { const here = new Set(lineups().filter(l => l.side === 'ct').map(l => l.place)); return inBuy('full', () => lineups().find(l => l.side === 'ct' && ![...here].some(p => words(p).some(w => words(l.place).includes(w))))?.place); });
+  if (gone) { await to(page, 'mirage/ct/pistol/lineups/all'); await page.locator('#q').fill(gone); await press(page, '.else button'); await expect(page).toHaveURL(/mirage\/ct\/(half\/|eco\/)?lineups\/all$/); await expect(page.locator('.row').first()).toBeVisible(); }
+  await to(page, 'mirage/t/lineups/all'); const type = await page.evaluate(() => Object.keys(TYPES).find(k => lineups().some(l => l.side === 't' && l.type === k) && !inBuy('pistol', () => lineups().some(l => l.side === 't' && l.type === k))));
+  if (type) { await press(page, `[data-type=${type}]`); await press(page, '[data-buy=pistol]'); await expect(page.locator('.row').first()).toBeVisible(); await expect(page.locator('[data-type=all]')).toHaveAttribute('aria-pressed', 'true'); }
+});
 test('Back from a position goes to the same rank', async ({ page }) => {
-  await open(page, 'inferno/ct/positions/all'); await press(page, '.ranks li:nth-child(5) .rank'); await expect(page).toHaveURL(/positions\/5$/); await page.goBack(); await back(page, '4');
+  await open(page, 'inferno/ct/positions/all'); await press(page, '.ranks li:nth-child(5) .rank'); await expect(page).toHaveURL(/positions\/c\d+$/); await page.goBack(); await back(page, '4');
 });
 test('search forgives typing and points to other maps', async ({ page }) => {
   await open(page); const q = page.locator('#q');
@@ -61,7 +75,7 @@ test('search forgives typing and points to other maps', async ({ page }) => {
   await press(page, '.else button'); await expect(page).toHaveURL(/inferno/); expect((await state(page)).q).toBe('banana'); await press(page, '.wipe'); await expect(q).toHaveValue('');
 });
 test('the skip link stays on the page you are on', async ({ page }) => {
-  await open(page, 'inferno/ct/positions/3'); await page.locator('.skip').focus(); await page.keyboard.press('Enter'); await expect.poll(async () => (await state(page)).focus).toBe('H1'); await expect(page).toHaveURL(/inferno\/ct\/positions\/3/);
+  await open(page, 'inferno/ct/positions/3'); await page.locator('.skip').focus(); await page.keyboard.press('Enter'); await expect.poll(async () => (await state(page)).focus).toBe('H1'); await expect(page).toHaveURL(/inferno\/ct\/positions\/c\d+$/);
 });
 test('bad and odd links still open something', async ({ page }) => {
   await open(page, 'foo/bar/baz'); await expect(page.locator('h1')).toHaveText('Mirage'); await to(page, '%E0%A4%A'); await expect(page.locator('h1')).toBeVisible();
