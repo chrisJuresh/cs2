@@ -563,7 +563,8 @@ document.addEventListener('keydown', ev => {
   else if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.closest?.('.pin')) { ev.preventDefault(); ev.target.closest('.pin').dispatchEvent(new MouseEvent('click', {bubbles:true})); }
 });
 addEventListener('popstate', read);
-addEventListener('resize', () => { if (flat) return drawFlat(); scene?.resize(); scene?.setPads(pads()); });
+const refit = () => { if (flat) return drawFlat(); scene?.resize(); scene?.setPads(pads()); };
+addEventListener('resize', refit); narrow.addEventListener('change', refit); // Safari says the page became narrow or wide only after the resize
 
 /* ---- start ---- */
 try {
