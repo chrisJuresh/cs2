@@ -95,6 +95,13 @@ test('a drag or pinch that starts on a name moves the map, a tap on it opens it'
   await f.go([c], [[c[0] + 50, c[1] + 40]], {hold:120}); const now = await pose(page); expect(Math.hypot(now.x - was.x, now.z - was.z)).toBeGreaterThan(1); expect(page.url()).toBe(url);
   f.rest(350); const k = page.locator(`.mk[data-key="${key}"]`), n = await still(k); await f.tap([n.x - top.x + n.width / 2, n.y - top.y + n.height / 2]); await expect(page).toHaveURL(new RegExp(key));
 });
+test('a tap just beside a small point opens it', async ({ page }) => {
+  const f = await ready(page), t = await page.evaluate(() => { // a small point with bare map 14 px from it, closer to it than to anything else
+    const c = document.querySelector('#scene'), o = c.getBoundingClientRect(), all = [...document.querySelectorAll('.mk')].filter(e => e.style.visibility === 'visible').map(e => [e, e.getBoundingClientRect()]), gap = (r, x, y) => Math.hypot(Math.max(r.left - x, 0, x - r.right), Math.max(r.top - y, 0, y - r.bottom));
+    for (const [e, r] of all.filter(([e]) => e.matches('.mk-place.mini'))) for (let a = 0; a < 6.3; a += .4) { const x = r.left + r.width / 2 + Math.cos(a) * (r.width / 2 + 12), y = r.top + r.height / 2 + Math.sin(a) * (r.height / 2 + 12); if (y > o.top + 10 && document.elementFromPoint(x, y) === c && all.every(([q, b]) => q === e || gap(b, x, y) > 24) && !document.querySelector('.tools')?.contains(document.elementFromPoint(x, y)) && scene._.beside([x - o.left, y - o.top]) > 20) return {key:e.dataset.key, p:[x - o.left, y - o.top]}; }
+  });
+  expect(t, 'a small point with room beside it').toBeTruthy(); await f.tap(t.p); await expect(page).toHaveURL(new RegExp(t.key));
+});
 test('the map glides on after a flick, and a touch stops it', async ({ page }) => {
   await page.emulateMedia({reducedMotion:'no-preference'}); const f = await ready(page, 'mirage/ct/positions/1'), y = f.h * .5;
   await f.go([[f.w * .7, y]], [[f.w * .7 - 110, y]]); const p = await pose(page); await expect.poll(async () => Math.abs((await pose(page)).x - p.x)).toBeGreaterThan(.1);

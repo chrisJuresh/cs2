@@ -188,8 +188,20 @@ dialog .seg { display:flex; gap:2px; } dialog .seg button { min-height:44px; pad
 .join { stroke:var(--strong); stroke-width:3; fill:none; } .pin.ring circle { stroke:var(--strong); stroke-width:3; } .pin .pin-with { font-size:13px; text-anchor:start; paint-order:stroke; stroke:var(--bg); stroke-width:4px; fill:var(--strong); }
 .mk.mini:hover, .mk.mini:focus-visible { background:var(--strong); z-index:6; }
 .mk.mini:is(:hover, :focus-visible) > .mk-label { display:block; position:absolute; left:50%; bottom:calc(100% + 9px); transform:translateX(-50%); padding:7px 9px; border-radius:7px; background:var(--strong); color:var(--on); }
-/* a place with one type of grenade shows its icon, not a dot */
-.mk.mini.typed { width:20px; height:20px; background:var(--chip); box-shadow:none; } .mk-type { position:absolute; inset:0; margin:auto; width:13px; height:14px; } .mk.mini.typed:is(:hover, :focus-visible) { background:var(--strong); } .mk.mini.typed:is(:hover, :focus-visible) > .mk-type { color:var(--on); }
+/* a small place is a point: a disc with the icon of its one type of grenade, or split into the colours of several. Every colour comes from the look. */
+.mk.mini.kinds { width:auto; height:auto; border-radius:11px; background:none; box-shadow:none; }
+.mk-point { align-items:center; justify-content:center; width:16px; height:16px; border-radius:50%; box-shadow:0 0 0 1px var(--chip), 0 1px 3px rgb(0 0 0 / .35); } .mk-point .ic { height:11px; width:auto; }
+.mk .ic.smoke { aspect-ratio:15/32; } .mk .ic.molotov { aspect-ratio:22/32; } .mk .ic.flash { aspect-ratio:30/32; } .mk .ic.he { aspect-ratio:25/33; }
+/* with room around it, it opens into an icon per type, each as wide as its drawing so the gaps are even, and a number when there are several lineups */
+/* a pill is pale on the dark looks and dark on the light ones, so its icons take the opposite shades */
+.mk-kinds { --molotov-2:#a8391a; --flash-2:#6e5500; --he-2:#25613b; } :root[data-theme=light] .mk-kinds { --molotov-2:#f08d70; --flash-2:#ecd27c; --he-2:#9acb9f; }
+.mk-kinds { align-items:center; gap:6px; height:22px; padding:0 8px; border-radius:11px; background:var(--text); box-shadow:0 0 0 1.5px var(--chip), 0 2px 5px rgb(0 0 0 / .3); } .mk-kind { display:flex; align-items:center; height:14px; }
+.mk-kind .ic { height:14px; width:auto; } .mk-kind .ic.smoke { color:var(--on); } .mk-kind .ic.molotov { color:var(--molotov-2); } .mk-kind .ic.flash { color:var(--flash-2); } .mk-kind .ic.he { color:var(--he-2); }
+.mk-kind b { align-self:flex-start; margin:-1px 0 0 2px; font:600 10px/9px var(--font); color:var(--on); }
+.mk-kinds.one { position:relative; justify-content:center; width:22px; padding:0; } .mk .one.smoke { background:var(--smoke); } .mk .one.molotov { background:var(--molotov); } .mk .one.flash { background:var(--flash); } .mk .one.he { background:var(--he); } .mk .mk-point .ic, .mk .one .mk-kind .ic { color:var(--bg); }
+.mk-kinds.one b { position:absolute; left:18px; bottom:16px; margin:0; color:var(--text); -webkit-text-stroke:3px var(--bg); paint-order:stroke fill; }
+.mk.mini.kinds:is(:hover, :focus-visible) { background:none; outline:none; } .mk.mini.kinds:is(:hover, :focus-visible) > :is(.mk-point, .mk-kinds) { box-shadow:0 0 0 1.5px var(--chip), 0 0 0 3.5px var(--strong); }
+@media (max-width:899px) { .mk-point { width:14px; height:14px; } .mk-point .ic { height:10px; } }
 .mk-position.mini { min-width:0; min-height:0; background:var(--text); }
 @media (hover:none) { .find kbd { display:none; } }
 @media (pointer:coarse) { .tools .seg button { min-height:44px; min-width:44px; } } /* a fingertip, not a pointer */
@@ -209,3 +221,4 @@ dialog .seg { display:flex; gap:2px; } dialog .seg button { min-height:44px; pad
 @media (max-width:899px) { .top { justify-content:space-between; gap:0 8px; } #sides { gap:0; padding:3px; } #sides button { min-width:34px; min-height:38px; padding:0 6px; } .foot { position:static; margin-bottom:0; background:none; } }
 @media (max-width:380px) { .types button { padding:0 4px; font-size:13px; } .types button[data-type=all] { padding:0 8px; } }
 @media (max-width:345px) { .top { flex-wrap:wrap; } .mark { flex:1 1 100%; } .types { justify-content:start; } }
+[data-framed] .mark, [data-framed] .about { display:none; } [data-framed] #views { margin-right:auto; }

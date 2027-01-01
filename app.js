@@ -238,7 +238,7 @@ function lineupHTML(l) {
   <p class="fine">${QTXT[ql]}${FULL ? '' : ' It hasn\'t been tested in the game yet.'}${l.ex?.teams ? ` The aim shown is a real throw${l.ex.player ? ' by ' + esc(l.ex.player) : ''}, ${esc(team(l.ex.teams[0]))} against ${esc(team(l.ex.teams[1]))}, ${esc(l.ex.event)}.` : ''}</p>`;
 }
 const other = () => mode() === 'light' ? 'Dark mode' : 'Light mode';
-const foot = () => `<footer class="foot"><button data-about>Where the numbers come from</button><button data-theme-to>${other()}</button>${self === top ? '<a href="/live">Tablet</a>' : ''}</footer>`;
+const foot = () => `<footer class="foot"><button data-about>Where the numbers come from</button>${self === top ? `<button data-theme-to>${other()}</button><a href="/live">Tablet</a>` : ''}</footer>`;
 function drawSlab() {
   const l = st.id && LU(st.id);
   slab.dataset.page = l ? 'lineup' : st.view === 'positions' && st.pos != null ? 'position' : st.view;
@@ -290,8 +290,8 @@ function markers() {
   const lines = st.view === 'positions' ? joins() : []; if (st.view === 'positions') return st.id ? [] : ranking().map((i, k) => [S().pos[i], i, k + 1]).map(([p, i, n]) => ({key:String(i), kind:'position', x:p.x, y:p.y, z:p.z, label:p.name, n, yaw:p.yaw ?? undefined, active:i === st.pos, dim:st.pos != null && i !== st.pos && !either(P()).includes(i), badge:badge(p) || undefined, ring:p.held >= COVERED, joins:lines.filter(j => j[0] === i).map(j => String(j[1]))})).filter(m => onFloor(m.x, m.y, m.z));
   if (st.id) { const l = LU(st.id); return [{key:slug(l.place), kind:'place', x:l.land[0], y:l.land[1], z:l.land[2], label:l.place, active:true}]; }
   const gs = places(); if (st.place) gs.sort((a, b) => (b.key === st.place) - (a.key === st.place));
-  const named = narrow.matches ? 5 : 9; // the busiest places carry their name, the rest are dots until you point at them, or the grenade's icon where there is only one type
-  return gs.map((g, i) => ({key:g.key, kind:'place', x:g.x, y:g.y, z:g.z, label:g.name, n:g.ls.length, type:g.ls.every(l => l.type === g.ls[0].type) ? g.ls[0].type : undefined, active:g.key === st.place, dim:!!st.place && g.key !== st.place, minor:i >= named || (!!st.place && g.key !== st.place)})).filter(m => onFloor(m.x, m.y, m.z));
+  const named = narrow.matches ? 5 : 9; // the busiest places carry their name, the rest show an icon for each type of grenade, and how many lineups it has, until you point at them
+  return gs.map((g, i) => ({key:g.key, kind:'place', x:g.x, y:g.y, z:g.z, label:g.name, n:g.ls.length, kinds:Object.keys(TYPES).map(t => [t, g.ls.filter(l => l.type === t).length]).filter(k => k[1]), active:g.key === st.place, dim:!!st.place && g.key !== st.place, minor:i >= named || (!!st.place && g.key !== st.place)})).filter(m => onFloor(m.x, m.y, m.z));
 }
 // at rest the model carries the eight most thrown lineups, so it explains itself; more would be a tangle
 function throws() {
@@ -361,6 +361,12 @@ function flatTouch() {
 /* ---- state and address ---- */
 const filter = () => ({type:st.type, q:st.q, spawn:st.spawn}); // kept with the history entry, so Back returns to the same search
 function address() { return `#${st.map}/${st.side}/${st.view === 'positions' ? 'positions/' + (st.pos == null ? 'all' : st.pos + 1) : 'lineups/' + (st.place || 'all')}${st.id ? '/' + st.id : ''}`; }
+// inside another page: say where you are and when you touch the map, and take dark or light from that page
+const tell = (touched = false) => { if (self !== top) parent.postMessage({book:1, at:address(), open:!!st.id || st.pos != null, touched}, '*'); };
+if (self !== top) {
+  addEventListener('message', e => { if (e.source === parent && ['dark', 'light'].includes(e.data?.theme)) setLook(st.side, e.data.theme); });
+  for (const t of ['pointerdown', 'keydown']) addEventListener(t, () => tell(true), {capture:true, passive:true});
+}
 function go(change, {push = true, focus = true} = {}) {
   const before = {...st}; Object.assign(st, change, {hot:null});
   if (st.id && !LU(st.id)) st.id = null;
@@ -370,7 +376,7 @@ function go(change, {push = true, focus = true} = {}) {
   const l = st.id && LU(st.id);
   document.title = `${l ? l.name : `${MAPS[st.map].name} ${SIDES[st.side]} ${st.view}`}: Opening Book`;
   const samePage = before.map === st.map && before.side === st.side && before.view === st.view && before.id === st.id && before.pos === st.pos;
-  setLook(st.side); drawChrome(); drawSlab(); drawMap();
+  setLook(st.side); drawChrome(); drawSlab(); drawMap(); tell();
   const samePlace = samePage && before.place === st.place;
   if (!samePlace) { slab.scrollTop = 0; if (push && narrow.matches && (st.id || st.place || st.pos != null)) slab.scrollIntoView({behavior:still.matches ? 'auto' : 'smooth', block:'start'}); }
   if (!focus || samePlace) return;
