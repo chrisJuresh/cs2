@@ -8,6 +8,7 @@ from common import *
 from config import cfg
 from plan import Grid
 from cut import scene, normals, hemi, components
+from apart import settle
 NODE = "node"; T2 = 2048
 
 def srgb(a): a = np.clip(a, 0, 1); return np.where(a <= .0031308, a * 12.92, 1.055 * a ** (1 / 2.4) - .055)
@@ -103,10 +104,19 @@ def true_normals(P, N, Q, r=16.):
     fn = np.repeat(normals(P)[0], 3, 0); ns = n[t][i]; w = hit * (a / k)[t][i] * np.exp(-(np.where(hit, d, 0) / (r / 2)) ** 2) * ((ns * fn[:, None]).sum(2) > .6); s = (ns * w[..., None]).sum(1); l = np.linalg.norm(s, axis=1)
     return np.where((l > 1e-6)[:, None], s / np.maximum(l, 1e-9)[:, None], N.reshape(-1, 3)).reshape(N.shape)
 
+def backing(f, shade, cell=64):
+    """The painted backing as a grid fine enough to carry shade."""
+    P, U = [], []
+    for (ax, ay, bx, by, lo, hi), (u0, v0, u1, v1) in zip(f["quad"], f["uv"]):
+        nx, ny = int(np.ceil(np.hypot(bx - ax, by - ay) / cell)), int(np.ceil((hi - lo) / cell)); i, j = [a.ravel() for a in np.meshgrid(np.arange(nx), np.arange(ny))]; at = lambda x, y: (np.stack([ax + (bx - ax) * x, ay + (by - ay) * x, lo + (hi - lo) * y], 1), np.stack([u0 + (u1 - u0) * x, v1 + (v0 - v1) * y], 1)); (a, ua), (b, ub), (c, uc), (d, ud) = [at((i + x) / nx, (j + y) / ny) for x, y in ((0, 0), (1, 0), (1, 1), (0, 1))]
+        P += [np.stack([a, b, c], 1), np.stack([a, c, d], 1)]; U += [np.stack([ua, ub, uc], 1), np.stack([ua, uc, ud], 1)]
+    P, U = np.concatenate(P), np.concatenate(U); N = np.repeat(normals(P)[0][:, None], 3, 1); A = shade(P, N); first, F = weld(P, np.round(N * 12), np.round(U * 8192)); k = F.ravel(); a = np.bincount(k, A.ravel()) / np.bincount(k)
+    return dict(P=P.reshape(-1, 3)[first], N=N.reshape(-1, 3)[first], C=np.c_[np.ones((len(first), 3)), a], I=F, UV=U.reshape(-1, 2)[first], tex=True)
+
 def main(m, lvs):
     c = cfg(m); parts = []; t0 = time.time(); rng = np.random.default_rng(0); budget = int(os.environ.get("TRIS") or c.get("tris", 80000)); Z = {lv: np.load(f"{WORK}/cut_{m}_{lv}.npz") for lv in lvs}; tot = sum(len(z["Q"]) for z in Z.values()); lo = np.array([1e9] * 3); hi = -lo
     for lv in lvs:
-        z = Z[lv]; Q, C, wet = z["Q"], z["C"], z["wet"]; WQ = Q[wet & (np.abs(normals(Q)[0][:, 2]) > .5)]; light_ = np.isin(z["M"], [i for i, n in enumerate(json.load(open(f"{WORK}/mats_{m}.json"))) if re.search(c["sway"], n["name"])]) & ~wet if c.get("sway") else np.zeros(len(Q), bool); SQ, SC = Q[light_], C[light_]; wet = wet | light_; Q, C = Q[~wet], C[~wet]; X0, Y0, side = z["frame"]; ZB = z["Z4"]; have = z["have"]; caps, walls, decks, inside, ic = z["caps"], z["walls"], z["decks"], z["inside"], z["ic"]; n4 = ZB.shape[0]
+        z = Z[lv]; Q, C, wet = z["Q"], z["C"], z["wet"]; WQ = Q[wet & (np.abs(normals(Q)[0][:, 2]) > .5)]; light_ = np.isin(z["M"], [i for i, n in enumerate(json.load(open(f"{WORK}/mats_{m}.json"))) if re.search(c["sway"], n["name"])]) & ~wet if c.get("sway") else np.zeros(len(Q), bool); SQ, SC = Q[light_], C[light_]; wet = wet | light_; Q, C = Q[~wet], C[~wet]; X0, Y0, side = z["frame"]; ZB = z["Z4"]; have = z["have"]; caps, walls, decks, inside = z["caps"], z["walls"], z["decks"], z["inside"]; face = np.load(f"{WORK}/facing_{m}_{lv}.npz"); n4 = ZB.shape[0]
         rgb = z["rgb"].astype(np.float64); lum = (rgb[have] * [.2126, .7152, .0722]).sum(1); med = np.median(lum)
         # dark maps are lifted to a readable lightness, but stay darker than the bright ones
         gain = c.get("gain") or float(np.clip(min(c.get("mid", .37) * (med / .25) ** .35 / med, .74 / np.percentile(lum, 92)), .7, 4)); sat = c.get("sat", 1.25)
@@ -135,7 +145,8 @@ def main(m, lvs):
             return dict(P=V, N=N.reshape(-1, 3)[first], C=np.c_[np.broadcast_to(C, P.shape).reshape(-1, 3)[first], a], I=F, UV=np.c_[(V[:, 0] - X0) / side, (Y0 + side - V[:, 1]) / side] if uv else None)
         t, rest = cls == 1, cls == 0; PS, CS = refine(P[rest], C[rest], c.get("edge", 110)); NS = true_normals(PS, crease(PS), Q); out = {"detail_1": merge(P[t], N[t], C[t], np.ones((t.sum(), 3)), True), "detail_2": merge(PS, NS, CS, shade(PS, NS))}
         wn = np.repeat(normals(walls)[0][:, None], 3, 1); cn = np.zeros_like(caps); cn[..., 2] = 1
-        ins = np.repeat(normals(inside)[0][:, None], 3, 1); wc = np.concatenate([np.broadcast_to(np.array(c.get("side", (.70, .655, .58))), walls.shape), np.repeat(grade(ic.astype(np.float64), gain, sat)[:, None], 3, 1)]); wn = np.concatenate([wn, ins]); wp = np.concatenate([walls, inside])
+        bare = face["plain"]; wc = np.array(c.get("side", (.70, .655, .58))); wn = np.concatenate([wn, np.repeat(normals(bare)[0][:, None], 3, 1)]); wp = np.concatenate([walls, bare])
+        out["detail_3"] = backing(face, shade); cv2.imwrite(f"{WORK}/face_{m}_{lv}.png", (srgb(grade(face["img"].astype(np.float64), gain, sat))[..., ::-1] * 255 + .5).astype(np.uint8))
         out["walls"] = merge(wp, wn, wc, shade(wp, wn)); t = cls == 2
         if t.any(): up = np.zeros_like(P[t]); up[..., 2] = 1; out["water"] = merge(P[t], up, np.ones(3) * (0 if c.get("lit") else 1), np.ones((t.sum(), 3)), True)
         if len(SQ): SN = crease(SQ); out["sway"] = merge(SQ, SN, np.repeat(SC[:, None], 3, 1), shade(SQ, SN))      # hangs free, so the wind moves it
@@ -145,12 +156,13 @@ def main(m, lvs):
         out["caps"] = merge(caps, cn, np.array(c.get("cap", (.83, .80, .735))), np.ones(caps.shape[:2])); parts.append((lv, out))
         for a in (P, caps, walls): lo = np.minimum(lo, a.min((0, 1))); hi = np.maximum(hi, a.max((0, 1)))
         print("   shaded", f"{time.time()-t0:.0f}s", flush=True)
+    settle(parts)
     # hand over to the packer
     d = f"{WORK}/pack_{m}"; os.makedirs(d, exist_ok=True); man = dict(map=m, bounds=dict(min=lo.round(1).tolist(), max=hi.round(1).tolist()), floor=float(min(z["base"] for z in Z.values())), levels=[])
     for lv, out in parts:
         L = dict(name=lv, tex=f"{WORK}/tex_{m}_{lv}.png", meshes=[])
         for nm, g in out.items():
-            f = f"{d}/{lv}_{nm}"; np.c_[g["P"], g["N"], g["C"], g["UV"] if g["UV"] is not None else np.zeros((len(g["P"]), 2))].astype(np.float32).tofile(f + ".v"); I = g["I"]; I = I[(I[:, 0] != I[:, 1]) & (I[:, 1] != I[:, 2]) & (I[:, 0] != I[:, 2])]; I.astype(np.uint32).tofile(f + ".i"); L["meshes"].append(dict(name=nm, file=f, uv=g["UV"] is not None, nv=len(g["P"]), ni=I.size))
+            f = f"{d}/{lv}_{nm}"; np.c_[g["P"], g["N"], g["C"], g["UV"] if g["UV"] is not None else np.zeros((len(g["P"]), 2))].astype(np.float32).tofile(f + ".v"); I = g["I"]; I = I[(I[:, 0] != I[:, 1]) & (I[:, 1] != I[:, 2]) & (I[:, 0] != I[:, 2])]; I.astype(np.uint32).tofile(f + ".i"); L["meshes"].append(dict(name=nm, file=f, uv=g["UV"] is not None, **({"tex": f"{WORK}/face_{m}_{lv}.png"} if g.get("tex") else {}), nv=len(g["P"]), ni=I.size))
         man["levels"].append(L)
     json.dump(man, open(f"{d}/man.json", "w")); subprocess.run([NODE, f"{HERE}/pack.mjs", f"{d}/man.json", f"{SITE}/models/{m}.js"], check=True); print(m, "done", f"{time.time()-t0:.0f}s", flush=True)
 

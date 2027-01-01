@@ -13,6 +13,11 @@ test('every map has its model, real light, loading pictures and radar', () => {
   assert.equal(maps.length, 10);
   assert.deepEqual(missing(maps.flatMap(m => [`models/${m}.js`, `models/${m}-light.js`, ...['ct-dark', 'ct-light', 't-dark', 't-light'].map(k => `assets/still/${m}-${k}.webp`), `assets/${m}-radar.png`, ...(D.maps['de_' + m].ov.low != null ? [`assets/${m}-lower.png`] : [])])), []);
 });
+test('walls that stand back from the open area show the real wall, not plain backing', () => {
+  for (const m of maps) { const t = read(`models/${m}.js`), b = Buffer.from(t.slice(t.indexOf('="') + 2, t.lastIndexOf('"')), 'base64'), g = JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)));
+    for (const i of g.scenes[0].nodes) { const level = g.nodes[i], n = level.children.map(c => g.nodes[c]).find(c => c.name === 'detail_3'); assert.ok(n, `${m} ${level.name} has no painted walls: run facing.py, then finish.py`);
+      const pic = c => g.materials[g.meshes[c.mesh].primitives[0].material].pbrMetallicRoughness.baseColorTexture?.index, floor = level.children.map(c => g.nodes[c]).find(c => c.name === 'detail_1'); assert.ok(pic(n) != null && pic(n) !== pic(floor), `${m} ${level.name}`); } }
+});
 test('every map has its light worked out: sky, bounced light on each level, lamps', () => {
   for (const m of maps) { const b = {window:{}}; vm.runInNewContext(read(`models/${m}-light.js`), b); const l = b.window.MAQUETTE_LIGHT[m], levels = Object.keys(l.sky);
     assert.ok(l.parts.length && l.frame.every(Number.isFinite) && levels.length === (D.maps['de_' + m].ov.low != null ? 2 : 1), m);
