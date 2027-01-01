@@ -42,3 +42,18 @@ test('the floor returns after a lineup on the lower one', async ({ page }) => {
   const id = await page.evaluate(() => lineups().find(l => l.side === 't' && isLow(l.land[2]) && isLow(l.stand[2]) && under(...l.land))?.id); test.skip(!id, 'no such lineup in this data');
   await page.evaluate(id => go({id}), id); await expect.poll(() => page.evaluate(() => st.level)).toBe('lower'); await press(page, '[data-close]'); await expect.poll(() => page.evaluate(() => st.level)).toBe('upper');
 });
+test('the lineup reticle can be switched on, and stays on', async ({ page }) => {
+  await open(page); await press(page, '.group:nth-child(2) .row'); await expect(page).toHaveURL(/-t-/);
+  const mark = () => page.evaluate(() => getComputedStyle(document.querySelector('.big.aim'), '::after').backgroundImage), button = name => page.getByRole('button', {name, exact:true});
+  await expect(button('Crosshair')).toHaveAttribute('aria-pressed', 'true'); expect(await mark()).not.toContain('reticle.svg');
+  await button('Lineup reticle').click(); await expect(button('Lineup reticle')).toHaveAttribute('aria-pressed', 'true'); await expect(button('Crosshair')).toHaveAttribute('aria-pressed', 'false'); expect(await mark()).toContain('reticle.svg');
+  expect(await page.evaluate(async () => { const i = new Image(); i.src = 'assets/reticle.svg'; await i.decode(); return i.naturalWidth / i.naturalHeight; })).toBeCloseTo(16 / 9, 2);
+  await page.reload(); await settled(page); await expect(button('Lineup reticle')).toHaveAttribute('aria-pressed', 'true'); expect(await mark()).toContain('reticle.svg');
+  await button('Crosshair').click(); expect(await mark()).not.toContain('reticle.svg');
+});
+test('a lineup shows where to stand and the ground to line up on', async ({ page }) => {
+  await open(page); const id = await page.evaluate(() => lineups().find(l => l.standpic && l.groundpic)?.id); test.skip(!id, 'no such lineup in this data');
+  await to(page, `mirage/${id.split('-')[1]}/lineups/all/${id}`);
+  for (const w of ['stand', 'ground']) { const i = page.locator(`#slab img[src*="${id}-${w}."]`); await i.scrollIntoViewIfNeeded(); await expect.poll(() => i.evaluate(i => i.complete && i.naturalWidth), {timeout:30_000}).toBeGreaterThan(0); expect(await i.getAttribute('alt')).toBeTruthy(); }
+  await page.locator('#slab button', {has:page.locator(`img[src*="${id}-stand."]`)}).click(); await expect(page.locator('#pic')).toBeVisible(); await expect(page.locator('#pic img')).toHaveAttribute('src', new RegExp(id + '-stand'));
+});
