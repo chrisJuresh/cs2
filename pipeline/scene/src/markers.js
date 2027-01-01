@@ -31,7 +31,7 @@ export class Markers {
     const seen = new Set(); this.order = list.map(m => {
       const id = m.kind + ' ' + m.key; seen.add(id); let it = this.items.get(id);
       if (!it) {
-        const el = document.createElement('button'); el.type = 'button'; el.dataset.key = m.key; el.style.position = 'absolute'; el.style.left = el.style.top = '0'; el.style.pointerEvents = 'auto'; el.style.visibility = 'hidden';
+        const el = document.createElement('button'); el.type = 'button'; el.dataset.key = m.key; el.style.position = 'absolute'; el.style.left = el.style.top = '0'; el.style.pointerEvents = 'auto'; el.style.touchAction = 'none'; el.style.visibility = 'hidden';
         it = { el, kind: m.kind, key: m.key, mini: false, w: 0, h: 0, world: new Vector3(), scr: new Vector3(), vis: null, since: -1e9 };
         el.addEventListener('click', e => { e.stopPropagation(); this.emit('pick', { kind: it.kind, key: it.key }); });
         const on = () => this.emit('hover', { kind: it.kind, key: it.key }), off = () => this.emit('hover', null);
@@ -88,7 +88,7 @@ export class Markers {
         const g = (it.r || 6) + (it.gone ? 4 : 0), gone = hits({ x0: d.x - g, x1: d.x + g, y0: d.y - g, y1: d.y + g });
         if (gone !== !!it.gone) { it.gone = gone; it.el.style.visibility = gone ? 'hidden' : 'visible'; } if (gone) return;
       } else if (it.gone) { it.gone = false; it.el.style.visibility = 'visible'; }
-      const r = (it.r || 6) + 1, box = it.mini ? { x0: d.x - r, x1: d.x + r, y0: d.y - r, y1: d.y + r } : full(1); done.push(box); if (it.mini && it.kinds) points.push([it, d.x, d.y, box]);
+      const r = (it.r || 6) + 1, box = it.mini ? { x0: d.x - r, x1: d.x + r, y0: d.y - r, y1: d.y + r } : full(1); done.push(it.box = box); if (it.mini && it.kinds) points.push([it, d.x, d.y, box]);
       const t = `translate(${(it.mini ? d.x : x).toFixed(1)}px,${(it.mini ? d.y : y).toFixed(1)}px) translate(-50%,${it.mini || up === .5 ? '-50%' : '-100%'})`;
       if (it.t !== t) it.el.style.transform = it.t = t; it.px = it.mini ? d.x : x; it.py = it.mini ? d.y : y; // where it is drawn, for the lines
       if (it.yaw != null) { const y = screenYaw(it).toFixed(1) + 'deg'; if (it.yy !== y) it.el.style.setProperty('--yaw', it.yy = y); }
@@ -106,6 +106,15 @@ export class Markers {
       if (j.css !== css) j.el.style.cssText = j.css = css;
     }
     return again;
+  }
+  // The marker closest to a fingertip that missed them all: dots are smaller than a finger.
+  closest(p, r) {
+    let best = null; if (this.show < .5) return best;
+    for (const it of this.order) {
+      if (!it.vis || it.gone || !it.box) continue; const b = it.box, d = Math.hypot(Math.max(b.x0 - p.x, 0, p.x - b.x1), Math.max(b.y0 - p.y, 0, p.y - b.y1));
+      if (d <= r && (!best || d < best.d)) best = { kind: it.kind, key: it.key, d };
+    }
+    return best;
   }
   tmp(w, lift) { return (this._v || (this._v = new Vector3())).set(w.x, w.y + lift, w.z); }
   dispose() { this.dead = true; for (const it of this.items.values()) it.el.remove(); this.items.clear(); this.order = []; this.joins = []; this.lines.remove(); this.style.remove(); }

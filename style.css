@@ -154,7 +154,7 @@ dialog .seg { display:flex; gap:2px; } dialog .seg button { min-height:44px; pad
 .toast { position:fixed; z-index:30; left:50%; bottom:32px; padding:12px 18px; border-radius:10px; background:var(--strong); color:var(--on); opacity:0; transform:translate(-50%,12px); transition:.25s var(--ease); pointer-events:none; } .toast.on { opacity:1; transform:translate(-50%,0); }
 
 /* flat radar, when there is no WebGL */
-#flat { position:absolute; } #flat svg { width:100%; height:100%; } #flat image { filter:sepia(.42) saturate(1.15) brightness(1.06); } :root[data-sun=ct] #flat image { filter:none; } .arc { fill:none; stroke:var(--text); stroke-width:1.8; opacity:.7; } .hit { fill:none; stroke:transparent; stroke-width:16; } .nade, .pin { cursor:pointer; } .nade circle { fill:var(--smoke); fill-opacity:.85; } .nade.molotov circle { fill:var(--molotov); } .nade.flash circle { fill:var(--flash); } .nade.he circle { fill:var(--he); } .nade.hot .arc { stroke-width:4; opacity:1; }
+#flat { position:absolute; touch-action:none; } #flat svg { width:100%; height:100%; } #flat image { filter:sepia(.42) saturate(1.15) brightness(1.06); } :root[data-sun=ct] #flat image { filter:none; } .arc { fill:none; stroke:var(--text); stroke-width:1.8; opacity:.7; } .hit { fill:none; stroke:transparent; stroke-width:16; } .nade, .pin { cursor:pointer; } .nade circle { fill:var(--smoke); fill-opacity:.85; } .nade.molotov circle { fill:var(--molotov); } .nade.flash circle { fill:var(--flash); } .nade.he circle { fill:var(--he); } .nade.hot .arc { stroke-width:4; opacity:1; }
 .pin circle { fill:var(--bg); } .pin text { fill:var(--text); font:500 16px var(--font); text-anchor:middle; dominant-baseline:central; } .pin.on circle { fill:var(--strong); } .pin.on text { fill:var(--on); } .pin.away { opacity:.4; } .pin:focus { outline:none; } .pin:focus-visible circle { stroke:var(--strong); stroke-width:3; }
 
 @keyframes turn { from { opacity:0; transform:translateY(6px); } } .page { animation:turn .4s var(--ease); }
@@ -204,6 +204,8 @@ dialog .seg { display:flex; gap:2px; } dialog .seg button { min-height:44px; pad
 @media (max-width:899px) { .mk-point { width:14px; height:14px; } .mk-point .ic { height:10px; } }
 .mk-position.mini { min-width:0; min-height:0; background:var(--text); }
 @media (hover:none) { .find kbd { display:none; } }
+@media (pointer:coarse) { .tools .seg button { min-height:44px; min-width:44px; } } /* a fingertip, not a pointer */
+#scene { -webkit-tap-highlight-color:transparent; }
 .wipe { position:absolute; right:0; top:0; width:44px; height:44px; color:var(--mute); } .wipe:hover { color:var(--text); } .wipe::before, .wipe::after { content:""; position:absolute; left:15px; top:21px; width:14px; height:1.5px; background:currentColor; transform:rotate(45deg); } .wipe::after { transform:rotate(-45deg); }
 .find input:placeholder-shown ~ .wipe, .find input:not(:placeholder-shown) ~ kbd { display:none; }
 .else { margin:0 -10px 18px; } .else button { display:flex; justify-content:space-between; width:100%; min-height:44px; align-items:center; padding:0 10px; border-radius:10px; transition:background .2s; } .else button:hover { background:var(--lift); } .else b { font-weight:500; } .else span { font-size:14px; color:var(--mute); }
