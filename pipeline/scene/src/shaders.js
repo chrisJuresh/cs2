@@ -141,7 +141,11 @@ void main(){
   // tSky: how much sky this spot sees in the real map, 1 where the model ends. Cut tops and the outside are the model itself.
   float sky = uCapped > .5 ? 1. : texture2D(tSky, (vW.xz + n.xz * .22 - uSkyAt.xy) / uSkyAt.z).r; if (uPlaster > .5) sky = max(sky, texture2D(tSky, (vW.xz + n.xz * .42 - uSkyAt.xy) / uSkyAt.z).r * step(.9, texture2D(tSky, (vW.xz + n.xz * .42 - uSkyAt.xy) / uSkyAt.z).r)); float real = step(sky, .9);
   float open = mix(1., smoothstep(.02, .42, sky * 1.275), real);
-  float nl = max(dot(n, uSun), 0.), sh = nl > 0. ? sunlight(real, vW, n, 1.3, 1.) : 0.;
+  float nl = max(dot(n, uSun), 0.);
+#ifdef LEAVES
+  nl = mix(nl, .55, .45); // the sun shines through leaves
+#endif
+  float sh = nl > 0. ? sunlight(real, vW, n, 1.3, 1.) : 0.;
   // open shade: walls facing the camera still get a little shape from the light direction
   vec3 fill = ambient(n) * (1. + .22 * dot(n, normalize(vec3(uSun.x, 0., -uSun.z))));
   fill = mix(uRoom * (.72 + .28 * n.y), fill, open); // under a roof there is no sky, only what the rooms give back

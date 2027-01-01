@@ -137,7 +137,9 @@ def main(m, lvs):
         wn = np.repeat(normals(walls)[0][:, None], 3, 1); cn = np.zeros_like(caps); cn[..., 2] = 1
         ins = np.repeat(normals(inside)[0][:, None], 3, 1); wc = np.concatenate([np.broadcast_to(np.array(c.get("side", (.70, .655, .58))), walls.shape), np.repeat(grade(ic.astype(np.float64), gain, sat)[:, None], 3, 1)]); wn = np.concatenate([wn, ins]); wp = np.concatenate([walls, inside])
         out["walls"] = merge(wp, wn, wc, shade(wp, wn)); t = cls == 2
-        if t.any(): up = np.zeros_like(P[t]); up[..., 2] = 1; out["water"] = merge(P[t], up, np.ones(3), np.ones((t.sum(), 3)), True)
+        if t.any(): up = np.zeros_like(P[t]); up[..., 2] = 1; out["water"] = merge(P[t], up, np.ones(3) * (0 if c.get("lit") else 1), np.ones((t.sum(), 3)), True)
+        if len(z["leafP"]): out["leaves"] = merge(z["leafP"], z["leafN"], np.repeat(grade(z["leafC"].astype(np.float64), gain, sat)[:, None], 3, 1), shade(z["leafP"], z["leafN"]))
+        if len(z["fallP"]): q = z["fallP"]; n = np.repeat(normals(q)[0][:, None], 3, 1); K = z["fallK"]; out["falls"] = merge(q, n, np.concatenate([K, np.zeros(K.shape[:2] + (1,))], 2), np.ones(q.shape[:2]))
         if len(decks): dp = refine(decks, np.zeros((len(decks), 3)), 170)[0]; dn = np.zeros_like(dp); dn[..., 2] = 1; out["decks"] = merge(dp, dn, np.array(c.get("deckc", (.25, .225, .19))), shade(dp, dn))
         out["caps"] = merge(caps, cn, np.array(c.get("cap", (.83, .80, .735))), np.ones(caps.shape[:2])); parts.append((lv, out))
         for a in (P, caps, walls): lo = np.minimum(lo, a.min((0, 1))); hi = np.maximum(hi, a.max((0, 1)))

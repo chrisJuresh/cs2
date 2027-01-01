@@ -1,7 +1,7 @@
 // One map: GPU meshes, height maps for floor lookups, and the soft contact shade under the slab.
 import { CustomBlending, FloatType, FrontSide, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Matrix3, Matrix4, Mesh, NearestFilter, NoColorSpace, OrthographicCamera, Points, RGBAFormat, RedFormat, BufferAttribute, BufferGeometry, SRGBColorSpace, Scene, ShaderMaterial, Texture, Vector2, Vector3, Vector4, WebGLRenderTarget } from 'three';
 import * as X from './shaders.js';
-import { WATER_FS } from './water.js';
+import { FALLS_FS, WATER_FS } from './water.js';
 import { S } from './util.js';
 import { PM } from './throws.js';
 import { parseGLB, unbase64, unpack } from './glb.js';
@@ -27,18 +27,19 @@ export async function buildModel(id, b64, env, light) {
   for (const k in B ? B.levels : {}) { const l = B.levels[k], [up, side] = await Promise.all([plan(l.up), plan(l.side)]); bounce[k] = { tUp: U(up), tSide: U(side), uRange: U(new Vector4(...B.range)), uFloorAt: U(new Vector2(l.floor[0] * S + off.y, (l.floor[1] - l.floor[0]) * S)) }; }
   const skyAt = light ? new Vector4(light.frame[0] * S + off.x, -(light.frame[1] + light.frame[2]) * S + off.z, light.frame[2] * S, 0) : new Vector4(0, 0, 1, 0);
   for (const m of meshes) {
-    const name = m.path.includes('lower') ? 'lower' : 'upper', part = m.path.find(p => /^(detail|walls|caps|decks|water)/.test(p)) || 'detail';
+    const name = m.path.includes('lower') ? 'lower' : 'upper', part = m.path.find(p => /^(detail|walls|caps|decks|water|leaves|falls)/.test(p)) || 'detail';
     const kind = part.replace(/_.*/, ''), L = M.levels[name] || (M.levels[name] = { name, meshes: [], pre: [], casts: [], uLift: U(0), uSkirt: U(new Vector2(-1, 1)), foot: 1e9, uAlpha: U(1), tHigh: U(null), tSky: U(sky[name] || env.white), skyAt: U(skyAt), bounce: bounce[name] }), t = tex(m.texture), uv = new Matrix3();
     if (m.texture && m.texture.transform) { const { offset: o = [0, 0], scale: s = [1, 1], rotation: r = 0 } = m.texture.transform; uv.setUvTransform(o[0], o[1], s[0], s[1], -r, 0, 0); }
     const g = m.geometry; own(g); if (!g.attributes.uv) g.setAttribute('uv', g.attributes.position);
     const shared = { uLift: L.uLift, uSkirt: kind === 'walls' ? L.uSkirt : NOSKIRT, uAlpha: L.uAlpha }, side = FrontSide, plain = { ...PM, blending: CustomBlending, side };
-    const mat = own(new ShaderMaterial({ vertexShader: X.MODEL_VS, fragmentShader: kind === 'water' ? WATER_FS : X.MODEL_FS, defines: { ...env.defines, ...(L.bounce && { BOUNCE: 1 }) }, ...plain, uniforms: { ...env.u.light, ...shared, ...L.bounce, tMap: U(t || none()), uHasMap: U(t ? 1 : 0), uUvM: U(uv), uTint: env.u[kind] || env.u.caps, uPlaster: U(kind === 'detail' ? 0 : 1), uRim: kind === 'caps' ? env.u.rim : U(0), uSat: U(1), uLiftC: env.u.liftC, tHigh: L.tHigh, uSize: M.uSize, uLow: env.u.low, uTall: M.uTall, uRoom: env.u.room, tSky: L.tSky, uSkyAt: L.skyAt, uCapped: U(kind === 'caps' || kind === 'decks' ? 1 : 0) } }));
+    const mat = own(new ShaderMaterial({ vertexShader: X.MODEL_VS, fragmentShader: kind === 'water' ? WATER_FS : kind === 'falls' ? FALLS_FS : X.MODEL_FS, defines: { ...env.defines, ...(kind === 'leaves' && { LEAVES: 1 }), ...(L.bounce && { BOUNCE: 1 }) }, ...plain, uniforms: { ...env.u.light, ...shared, ...L.bounce, tMap: U(t || none()), uHasMap: U(t ? 1 : 0), uUvM: U(uv), uTint: env.u[kind] || env.u.caps, uPlaster: U(kind === 'detail' || kind === 'leaves' ? 0 : 1), uRim: kind === 'caps' ? env.u.rim : U(0), uSat: U(1), uLiftC: env.u.liftC, tHigh: L.tHigh, uSize: M.uSize, uLow: env.u.low, uTall: M.uTall, uRoom: env.u.room, tSky: L.tSky, uSkyAt: L.skyAt, uCapped: U(kind === 'caps' || kind === 'decks' ? 1 : 0) } }));
     const dep = own(new ShaderMaterial({ vertexShader: X.DEPTH_VS, fragmentShader: X.DEPTH_FS, side: 2, uniforms: shared })), pre = own(new ShaderMaterial({ vertexShader: X.DEPTH_VS, fragmentShader: X.HEIGHT_FS, side, colorWrite: false, uniforms: shared }));
     if (kind === 'walls') { g.computeBoundingBox(); L.foot = Math.min(L.foot, g.boundingBox.clone().applyMatrix4(m.matrix).min.y + off.y); }
     // where both storeys share an outline, the upper one wins cleanly
     if (name === 'lower') for (const x of [mat, pre]) { x.polygonOffset = true; x.polygonOffsetFactor = 1; x.polygonOffsetUnits = 2; }
     const mk = (mt, list, order) => { const o = new Mesh(g, mt); o.matrixAutoUpdate = false; o.matrix.copy(m.matrix).premultiply(move); o.matrixWorldNeedsUpdate = true; o.frustumCulled = false; o.renderOrder = order; list.push(o); return o; };
-    mk(mat, L.meshes, name === 'lower' ? 2 : 4); mk(pre, L.pre, name === 'lower' ? 1 : 3).visible = false; mk(dep, L.casts, 0);
+    if (kind === 'falls') { mat.side = 2; mk(mat, L.meshes, name === 'lower' ? 2 : 4); continue; } // water one sees through casts no shade
+    mk(mat, L.meshes, name === 'lower' ? 2 : 4); mk(pre, L.pre, name === 'lower' ? 1 : 3).visible = false; mk(dep, L.casts, 0).airy = kind === 'leaves';
   }
   for (const k in (light && light.glow) || {}) {
     const p = light.glow[k], L = M.levels[k]; if (!L) continue;
@@ -66,7 +67,7 @@ export function survey(M, env) {
   const cam = new OrthographicCamera(-size / 2, size / 2, size / 2, -size / 2, .1, 200); cam.position.set(0, 100, 0); cam.up.set(0, 0, -1); cam.lookAt(0, 0, 0); cam.updateMatrixWorld();
   const rt = new WebGLRenderTarget(HN, HN, { type: FloatType, format: RGBAFormat, RedFormat, minFilter: NearestFilter, magFilter: NearestFilter, generateMipmaps: false, colorSpace: NoColorSpace }), sc = new Scene();
   M.uSize.value = size; const mats = {}, keep = {};
-  for (const l of Object.values(M.levels)) { keep[l.name] = l.uLift.value; l.uLift.value = 0; for (const c of l.casts) { sc.add(c); mats[l.name] = 1; } }
+  for (const l of Object.values(M.levels)) { keep[l.name] = l.uLift.value; l.uLift.value = 0; for (const c of l.casts) if (!c.airy) { sc.add(c); mats[l.name] = 1; } } // leaves are not a floor to stand on
   const h = new ShaderMaterial({ vertexShader: X.DEPTH_VS, fragmentShader: X.HEIGHT_FS, side: 2, uniforms: { uLift: U(0), uSkirt: NOSKIRT } });
   const draw = (rt_ = rt) => { const old = R.getRenderTarget(); R.setRenderTarget(rt_); R.setClearColor(0, 0); R.clear(); sc.overrideMaterial = h; R.render(sc, cam); R.setRenderTarget(old); };
   for (const l of Object.values(M.levels)) {
