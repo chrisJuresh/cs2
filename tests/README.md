@@ -8,6 +8,7 @@ GitHub runs these on every pull request and every push to `main` (`.github/workf
 | `sweep.spec.js` | Opens every place, position and lineup on every map at 1440 and 360 px: no errors, missing pictures or overflow |
 | `maps.spec.js` | All ten models load and are really drawn |
 | `flows.spec.js` | Back, search, floors, focus and bad links, in Chrome, Firefox, Safari's engine and two phone sizes |
+| `flows-touch.spec.js` | Fingers on the map: move, pinch, twist, tilt, glide, taps, and drags that start on a name |
 | `look.spec.js` | Contrast in both looks, control names, widths from 320 to 1920 px, opening from disk |
 | `live.spec.js` | A short check that also runs against the live site |
 

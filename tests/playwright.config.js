@@ -13,7 +13,7 @@ export default defineConfig({
   webServer: live ? undefined : {command:`node serve.mjs ${port}`, port, reuseExistingServer:false},
   projects: [
     {name:'chromium', use:{browserName:'chromium', ...desktop, ...gl}},
-    {name:'phone', use:{...devices['Pixel 7'], ...gl}, testMatch:live ? 'live.spec.js' : ['flows.spec.js', 'live.spec.js']},
+    {name:'phone', use:{...devices['Pixel 7'], ...gl}, testMatch:live ? 'live.spec.js' : ['flows.spec.js', 'flows-touch.spec.js', 'live.spec.js']},
     ...(live ? [] : [
       {name:'firefox', use:{browserName:'firefox', ...desktop}, testMatch:['flows.spec.js', 'live.spec.js']},
       {name:'webkit', use:{browserName:'webkit', ...desktop}, testMatch:['flows.spec.js', 'live.spec.js']},

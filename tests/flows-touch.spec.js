@@ -1,0 +1,96 @@
+// Fingers on the map, sent to the browser as real touches: what you touch has to stay under your finger
+import { test, expect, open } from './page.js';
+test.skip(({ hasTouch, browserName }) => !hasTouch || browserName !== 'chromium', 'needs a touchscreen');
+
+async function hand(page) {
+  const cdp = await page.context().newCDPSession(page), box = await page.locator('#scene').boundingBox();
+  const send = (type, pts) => cdp.send('Input.dispatchTouchEvent', {type, touchPoints:pts.map(([x, y], id) => ({x:box.x + x, y:box.y + y, id}))});
+  const mix = (a, b, k) => a.map((p, i) => p.map((v, j) => v + (b[i][j] - v) * k));
+  return {
+    w:box.width, h:box.height, send,
+    async go(from, to, {steps = 8, hold = 0, lift = true} = {}) { await send('touchStart', from); for (let i = 1; i <= steps; i++) await send('touchMove', mix(from, to, i / steps)); if (hold) await page.waitForTimeout(hold); if (lift) await send('touchEnd', []); },
+    async tap(...p) { await send('touchStart', p); await send('touchEnd', []); },
+  };
+}
+const ready = async (page, hash = 'mirage/t', cam) => {
+  await open(page, hash); test.skip(await page.evaluate(() => flat), 'no 3D in this browser here');
+  if (cam) await page.locator(`[data-cam="${cam}"]`).tap();
+  await rest(page); return hand(page);
+};
+const rest = page => expect.poll(() => page.evaluate(() => !scene._.tw.has('cam') && !scene._.tw.has('pads') && scene._.M != null), {intervals:[100]}).toBe(true);
+const pose = page => page.evaluate(() => { const c = scene._.rig.cur; return {az:c.az * 180 / Math.PI, el:c.el * 180 / Math.PI, h:c.h, x:c.t.x, z:c.t.z}; });
+const spot = (page, x, y) => page.evaluate(([x, y]) => scene._.surface(x, y).toArray(), [x, y]);
+const seen = (page, p) => page.evaluate(p => { const r = scene._.rig, v = r.cam.position.clone().fromArray(p); r.update(); const s = r.project(v); return [s.x, s.y]; }, p);
+const near = (a, b, px) => expect(Math.hypot(a[0] - b[0], a[1] - b[1]), `${a.map(Math.round)} should be at ${b.map(Math.round)}`).toBeLessThan(px);
+const turned = (a, b) => ((b - a + 540) % 360) - 180;
+// a pixel with neither a name nor a throw next to it
+const empty = page => page.evaluate(() => { const c = document.querySelector('#scene'), r = c.getBoundingClientRect(), m = [...document.querySelectorAll('.mk')].filter(e => e.style.visibility === 'visible').map(e => e.getBoundingClientRect()); for (let y = 30; y < r.height - 90; y += 6) for (let x = 20; x < r.width - 20; x += 6) { const X = x + r.left, Y = y + r.top; if (document.elementFromPoint(X, Y) === c && m.every(b => Math.hypot(Math.max(b.left - X, 0, X - b.right), Math.max(b.top - Y, 0, Y - b.bottom)) > 30)) return [x, y]; } });
+
+for (const cam of ['3d', 'top']) {
+  test(`one finger moves the map and the spot stays under it (${cam})`, async ({ page }) => {
+    const f = await ready(page, 'mirage/ct/positions/1', cam), y0 = await page.evaluate(() => scrollY), a = [f.w * .5, f.h * .35], was = await pose(page);
+    // the map takes hold once the finger has clearly moved, so measure from the second stretch
+    await f.go([a], [[a[0] + 14, a[1]]], {steps:2, lift:false}); await page.waitForTimeout(80); const p = await spot(page, a[0] + 14, a[1]);
+    for (let i = 1; i <= 6; i++) await f.send('touchMove', [[a[0] + 14 + i * 8, a[1] + i * 12]]); await page.waitForTimeout(150);
+    near(await seen(page, p), [a[0] + 62, a[1] + 72], 1.5); await f.send('touchEnd', []);
+    const now = await pose(page); expect(now.az).toBeCloseTo(was.az, 3); expect(now.h / was.h).toBeGreaterThan(.5); expect(await page.evaluate(() => scrollY)).toBe(y0);
+  });
+}
+test('a pinch zooms around the fingers and does not turn the map', async ({ page }) => {
+  const f = await ready(page), c = [f.w * .5, f.h * .4], was = await pose(page), p = await spot(page, ...c);
+  await f.go([[c[0] - 40, c[1] + 8], [c[0] + 40, c[1] - 8]], [[c[0] - 130, c[1] + 20], [c[0] + 130, c[1] - 20]], {hold:120});
+  const now = await pose(page); expect(was.h / now.h).toBeGreaterThan(2.2); expect(now.az).toBeCloseTo(was.az, 3); near(await seen(page, p), c, 4);
+});
+test('a twist turns the map with the fingers', async ({ page }) => {
+  const f = await ready(page), c = [f.w * .5, f.h * .45], r = 70, at = d => { const t = d * Math.PI / 180; return [[c[0] - r * Math.cos(t), c[1] - r * Math.sin(t)], [c[0] + r * Math.cos(t), c[1] + r * Math.sin(t)]]; }, was = await pose(page);
+  await f.send('touchStart', at(0)); for (let d = 5; d <= 70; d += 5) await f.send('touchMove', at(d)); await page.waitForTimeout(120); await f.send('touchEnd', []);
+  const now = await pose(page), t = turned(was.az, now.az); expect(t).toBeGreaterThan(50); expect(t).toBeLessThan(71); expect(now.h / was.h).toBeCloseTo(1, 1);
+});
+test('the top view stays north up when the fingers twist', async ({ page }) => {
+  const f = await ready(page, 'mirage/t', 'top'), c = [f.w * .5, f.h * .4], was = await pose(page);
+  await f.go([[c[0] - 60, c[1]], [c[0] + 60, c[1]]], [[c[0] - 40, c[1] - 45], [c[0] + 40, c[1] + 45]], {hold:120}); expect((await pose(page)).az).toBeCloseTo(was.az, 5);
+});
+test('two fingers up and down tilt the map, without moving or zooming it', async ({ page }) => {
+  const f = await ready(page), y = f.h * .6, a = [[f.w * .35, y], [f.w * .6, y]], was = await pose(page);
+  await f.go(a, a.map(([x, y]) => [x, y - 90]), {hold:120}); const low = await pose(page); expect(was.el - low.el).toBeGreaterThan(12); expect(low.az).toBeCloseTo(was.az, 3);
+  await f.go(a.map(([x, y]) => [x, y - 90]), a, {hold:120}); expect((await pose(page)).el).toBeGreaterThan(low.el + 12);
+});
+test('lifting one of two fingers does not make the map jump', async ({ page }) => {
+  const f = await ready(page), c = [f.w * .5, f.h * .4]; await f.go([[c[0] - 40, c[1]], [c[0] + 40, c[1]]], [[c[0] - 90, c[1]], [c[0] + 90, c[1]]], {hold:150, lift:false}); const a = await pose(page);
+  await f.send('touchEnd', [[c[0] - 90, c[1]]]); await f.send('touchMove', [[c[0] - 87, c[1] + 3]]); await f.send('touchEnd', []); await page.waitForTimeout(150); expect(await pose(page)).toEqual(a);
+});
+test('the end of a pinch never opens the place under the last finger', async ({ page }) => {
+  const f = await ready(page), url = page.url();
+  for (let i = 0; i < 3; i++) { // one finger beside a name, the other on it; the one on the name lifts last
+    const c = await page.evaluate(() => { const s = document.querySelector('#scene').getBoundingClientRect(); for (const e of document.querySelectorAll('.mk-place:not(.mini)')) { const r = e.getBoundingClientRect(), x = r.x - s.x + r.width / 2, y = r.y - s.y + r.height / 2; if (e.style.visibility === 'visible' && x > 110 && x < s.width - 20 && y > 20 && y < s.height - 80) return [x, y]; } });
+    if (!c) break; await f.go([c, [c[0] - 70, c[1]]], [c, [c[0] - 90, c[1]]], {steps:3, hold:80, lift:false}); await f.send('touchEnd', [c]); await f.send('touchEnd', []); await page.waitForTimeout(100); expect(page.url()).toBe(url);
+  }
+});
+test('a double tap zooms in on the spot, a two-finger tap zooms out', async ({ page }) => {
+  const f = await ready(page, 'mirage/ct/positions/1'), was = await pose(page), e = await empty(page), p = await spot(page, ...e), hash = page.url();
+  await f.tap(e); await f.tap(e); await expect.poll(async () => +(was.h / (await pose(page)).h).toFixed(1)).toBeGreaterThan(1.7); await rest(page); near(await seen(page, p), e, 2);
+  const mid = await pose(page); await page.waitForTimeout(400); await f.tap([f.w * .4, f.h * .4], [f.w * .6, f.h * .4]); await expect.poll(async () => (await pose(page)).h / mid.h).toBeGreaterThan(1.5); expect(page.url()).toBe(hash);
+});
+test('double tap, hold and slide zooms with one hand', async ({ page }) => {
+  const f = await ready(page, 'mirage/ct/positions/1'), was = await pose(page), e = await empty(page);
+  await f.tap(e); await f.go([e], [[e[0], e[1] + 120]], {hold:80}); expect(was.h / (await pose(page)).h).toBeGreaterThan(1.8);
+});
+test('a drag or pinch that starts on a name moves the map, a tap on it opens it', async ({ page }) => {
+  const f = await ready(page), top = await page.locator('#scene').boundingBox(), l = page.locator('.mk-place:not(.mini)').first(), b = await l.boundingBox(), c = [b.x - top.x + b.width / 2, b.y - top.y + b.height / 2], url = page.url(), was = await pose(page), key = await l.getAttribute('data-key');
+  await f.go([c], [[c[0] + 50, c[1] + 40]], {hold:120}); const now = await pose(page); expect(Math.hypot(now.x - was.x, now.z - was.z)).toBeGreaterThan(1); expect(page.url()).toBe(url);
+  await page.waitForTimeout(350); const k = page.locator(`.mk[data-key="${key}"]`), n = await k.boundingBox(); await f.tap([n.x - top.x + n.width / 2, n.y - top.y + n.height / 2]); await expect(page).toHaveURL(new RegExp(key));
+});
+test('the map glides on after a flick, and a touch stops it', async ({ page }) => {
+  test.skip(!!(process.env.CI || process.env.SOFT), 'too few frames without a graphics card'); await page.emulateMedia({reducedMotion:'no-preference'});
+  const f = await ready(page, 'mirage/ct/positions/1'), a = [f.w * .7, f.h * .5]; let way = 1; // a busy computer can send the flick too slowly to count as one
+  await expect(async () => { way = -way; const x = f.w * .5 - way * 55; await f.go([[x, a[1]]], [[x + way * 110, a[1]]], {steps:7}); const p = await pose(page); await page.waitForTimeout(120); expect(Math.abs((await pose(page)).x - p.x)).toBeGreaterThan(.1); }).toPass({timeout:20_000});
+  const e = [f.w * .5, f.h * .5]; await f.tap(e); const s = await pose(page); await page.waitForTimeout(200); expect(await pose(page)).toEqual(s); expect(page.url()).toMatch(/positions\/1/);
+});
+test.describe('on a tablet', () => {
+  test.use({viewport:{width:1180, height:820}});
+  test('dragging straight up or down moves the map', async ({ page }) => {
+    const f = await ready(page, 'mirage/ct/positions/1'), was = await pose(page), a = [380, 300]; await f.go([a], [[a[0], a[1] + 160]], {hold:120});
+    const now = await pose(page); expect(Math.hypot(now.x - was.x, now.z - was.z)).toBeGreaterThan(1); expect(now.el).toBeCloseTo(was.el, 3);
+    for (const b of await page.locator('.tools .seg button').all()) { const r = await b.boundingBox(); expect(Math.min(r.width, r.height)).toBeGreaterThanOrEqual(44); }
+  });
+});

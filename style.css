@@ -152,6 +152,8 @@ dialog .seg { display:flex; gap:2px; } dialog .seg button { min-height:44px; pad
 .mk.mini.typed { width:20px; height:20px; background:var(--chip); box-shadow:none; } .mk-type { position:absolute; inset:0; margin:auto; width:13px; height:14px; } .mk.mini.typed:is(:hover, :focus-visible) { background:var(--strong); } .mk.mini.typed:is(:hover, :focus-visible) > .mk-type { color:var(--on); }
 .mk-position.mini { min-width:0; min-height:0; background:var(--text); }
 @media (hover:none) { .find kbd { display:none; } }
+@media (pointer:coarse) { .tools .seg button { min-height:44px; min-width:44px; } } /* a fingertip, not a pointer */
+#scene { -webkit-tap-highlight-color:transparent; }
 .wipe { position:absolute; right:0; top:0; width:44px; height:44px; color:var(--mute); } .wipe:hover { color:var(--text); } .wipe::before, .wipe::after { content:""; position:absolute; left:15px; top:21px; width:14px; height:1.5px; background:currentColor; transform:rotate(45deg); } .wipe::after { transform:rotate(-45deg); }
 .find input:placeholder-shown ~ .wipe, .find input:not(:placeholder-shown) ~ kbd { display:none; }
 .else { margin:0 -10px 18px; } .else button { display:flex; justify-content:space-between; width:100%; min-height:44px; align-items:center; padding:0 10px; border-radius:10px; transition:background .2s; } .else button:hover { background:var(--lift); } .else b { font-weight:500; } .else span { font-size:14px; color:var(--mute); }
