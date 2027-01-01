@@ -223,7 +223,7 @@ function positionsHTML() {
   ${key()}
   ${setup ? setupHTML() : `<p class="heads" aria-hidden="true">${kills ? '<span>Per round</span><span>Total</span>' : '<span>Score</span><span>Won</span>'}</p>
   <ol class="ranks">${ranking().map((i, k) => { const p = s.pos[i]; return `<li><button class="rank" data-p="${i}"><span class="n">${k + 1}</span><b>${esc(p.name)}${badge(p) ? ` <i class="with ${p.solo ? 'solo' : ''}">${badge(p)}</i>` : ''}</b>${kills ? cell(perRound(p).toFixed(2), '', 'kills per round') + cell(num(p.kills), '', 'kills in total') : cell(Math.round(p.score), 'Score', '') + cell(pct(p.win), '', 'of rounds won')}<span class="role">${esc(p.role)}${either(p).length ? ` <em>Usually here or ${either(p).map(name).join(' or ')}, rarely both.</em>` : ''}</span></button></li>`; }).join('')}</ol>`}
-  <p class="fine">${SIDES[st.side]} sides win ${pct(s.base)} of these ${FULL && s.rounds ? num(s.rounds) + ' ' : ''}rounds.</p>${ABOUT[st.buy] ? `<p class="fine">${ABOUT[st.buy]}</p>` : ''}`;
+  <p class="fine">${SIDES[st.side]} sides win ${pct(s.base)} of these ${FULL && s.rounds ? num(s.rounds) + ' ' : ''}rounds.</p>${ABOUT[st.buy] ? `<p class="fine">${ABOUT[st.buy]}${s.pos.some(p => p.n < 40) ? ' Spots here rest on as few as ' + Math.min(...s.pos.map(p => p.n)) + ' rounds, so take the win rates as a hint.' : ''}</p>` : ''}`;
 }
 // what the marks on the map mean
 const key = () => st.side === 'ct' ? `<ul class="key">${S().pos.some(p => p.either.length) ? '<li><i class="k-join"></i>Usually one or the other</li>' : ''}${S().pos.some(p => p.held >= COVERED) ? `<li><i class="k-ring"></i>Covered at least ${pct(COVERED)} of the time</li>` : ''}</ul>`

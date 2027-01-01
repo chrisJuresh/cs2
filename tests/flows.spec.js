@@ -115,7 +115,7 @@ test('inside another page it says what is open, and follows that page\'s light o
   await flatOnly(page); await page.route('**/holder.html', r => r.fulfill({contentType:'text/html', body:'<!doctype html><script>window.heard = []; onmessage = e => heard.push(e.data);</script><iframe src="/#mirage/t" style="width:1000px;height:600px"></iframe>'}));
   await page.goto('/holder.html'); const said = () => page.evaluate(() => heard.at(-1)), site = page.frameLocator('iframe'), go = h => page.evaluate(h => { document.querySelector('iframe').src = '/#' + h; }, h);
   await expect.poll(said).toEqual({book:1, at:'#mirage/t/lineups/all', open:false, touched:false}); await expect(site.locator('.mark')).toBeHidden(); await expect(site.locator('[data-theme-to]')).toHaveCount(0);
-  await go('nuke/ct/positions/1'); await expect.poll(said).toEqual({book:1, at:'#nuke/ct/positions/1', open:true, touched:false});
+  await go('nuke/ct/positions/1'); await expect.poll(said).toEqual({book:1, at:'#nuke/ct/positions/c0', open:true, touched:false});
   await page.evaluate(() => frames[0].postMessage({theme:'light', sky:[0, 90, 1000, 700]}, '*')); await expect(site.locator('html')).toHaveAttribute('data-theme', 'light'); await expect(site.locator('html')).toHaveAttribute('data-sun', 'ct');
   expect(await site.locator('html').evaluate(e => e.style.getPropertyValue('--sky-y')), 'the sky lines up').toBe('90px');
   await site.locator('h1').first().dispatchEvent('pointerdown'); await expect.poll(said).toMatchObject({touched:true});

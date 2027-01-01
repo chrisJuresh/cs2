@@ -219,6 +219,61 @@
   "t-7": {
    "name": "Behind T red",
    "role": "Moves up behind T red; the first enemy is usually at the far end of red or by secret."
+  },
+  "ct-100": {
+   "name": "Decon, watching B",
+   "role": "Looks out of decon onto B; the first enemy is usually on site, sometimes in tunnels or ramp.",
+   "seed": [
+    239.3,
+    -1405.9,
+    -1241.6,
+    169.1,
+    155.9
+   ]
+  },
+  "ct-101": {
+   "name": "Ramp, close to control",
+   "role": "Holds close to control from the ramp room; the first enemy is usually in the control doorway.",
+   "seed": [
+    544.3,
+    -107.4,
+    -665.6,
+    -201.5,
+    111.0
+   ]
+  },
+  "t-101": {
+   "name": "Silo boxes",
+   "role": "Looks across the yard from the silo boxes; the first enemy is usually in garage or outside.",
+   "seed": [
+    30.3,
+    -2063.4,
+    -665.6,
+    230.0,
+    4.1
+   ]
+  },
+  "t-102": {
+   "name": "Control door, facing admin",
+   "role": "Looks across ramp from the control door; the first enemy is usually on ramp or in admin.",
+   "seed": [
+    263.1,
+    114.4,
+    -664.5,
+    161.2,
+    -164.1
+   ]
+  },
+  "t-105": {
+   "name": "CT yard corner",
+   "role": "Looks up CT yard from the corner by mini; the first enemy is usually in the yard or on catwalk.",
+   "seed": [
+    1085.5,
+    -1469.3,
+    -652.8,
+    39.3,
+    226.6
+   ]
   }
  }
 }

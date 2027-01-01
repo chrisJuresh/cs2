@@ -8,7 +8,7 @@ def join(maps,out=None):
     B=json.load(open('data/buys.json')); T=json.load(open('data/together_buys.json')); bare=[]
     for mk,M in maps.items():
         m=mk[3:]; N=json.load(open(f'data/names2/{m}.json',encoding='utf8'))['positions']; ids={l['id'] for l in M['lineups']}; has=lambda p:bool(out) and os.path.exists(out+p)
-        for l in M['lineups']: l['buy']={b:v for b,v in B[mk]['lineups'].get(l['id'],{}).items()}
+        for l in M['lineups']: v=B[mk]['lineups'].get(l['id'],{}); l['buy']={b:v[b] for b in('full','half','eco','pistol') if b in v}
         for sd,side in M['sides'].items():
             G=B[mk][sd]; before={p['c']:p for p in side.get('extra',[])}
             for b in('half','eco','pistol'): assert T.get(f'{mk}|{b}',{}).get(sd)==[[p['c'],p['n']] for p in G['buys'][b]['pos']],f'{mk} {b}: run together.py --buys {mk} again'

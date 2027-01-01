@@ -249,6 +249,138 @@
   "t-11": {
    "name": "Top mid, beside boxes",
    "role": "Looks across mid from the connector side; the first enemy is usually on catwalk."
+  },
+  "ct-102": {
+   "name": "A site, palace side",
+   "role": "Looks across A from the palace side; the first enemy is on the site or out in mid.",
+   "seed": [
+    -412.2,
+    -2215.6,
+    -279.2,
+    -54.6,
+    223.4
+   ]
+  },
+  "ct-103": {
+   "name": "B site, bench side",
+   "role": "Looks across B from the bench side; the first enemy is usually on B short or in apartments.",
+   "seed": [
+    -2371.4,
+    211.9,
+    -265.6,
+    229.6,
+    13.7
+   ]
+  },
+  "ct-104": {
+   "name": "Under balcony",
+   "role": "Holds A from under the balcony; the first enemy is usually on A ramp or in palace.",
+   "seed": [
+    -38.5,
+    -1876.4,
+    -268.8,
+    126.0,
+    192.4
+   ]
+  },
+  "ct-105": {
+   "name": "Market door, watching B",
+   "role": "Looks onto B through the market door; the first enemy is usually on the site.",
+   "seed": [
+    -2282.4,
+    -482.1,
+    -268.8,
+    -3.4,
+    230.0
+   ]
+  },
+  "ct-106": {
+   "name": "B short, watching B",
+   "role": "Looks onto B from short; the first enemy is usually on the site or in apartments.",
+   "seed": [
+    -818.6,
+    109.6,
+    -272.9,
+    -228.1,
+    29.5
+   ]
+  },
+  "ct-107": {
+   "name": "A site, by jungle",
+   "role": "Holds A from just outside jungle; the first enemy is usually in palace, on A ramp or on site.",
+   "seed": [
+    -741.6,
+    -1748.6,
+    -288.0,
+    226.6,
+    -39.7
+   ]
+  },
+  "ct-108": {
+   "name": "B short exit",
+   "role": "Holds B from the mouth of short; the first enemy is usually in apartments.",
+   "seed": [
+    -1282.9,
+    207.7,
+    -268.8,
+    -145.3,
+    178.3
+   ]
+  },
+  "ct-109": {
+   "name": "B site, market side",
+   "role": "Holds B from the market side; the first enemy is usually in apartments, sometimes on the site.",
+   "seed": [
+    -1969.0,
+    -46.7,
+    -265.2,
+    -6.0,
+    229.9
+   ]
+  },
+  "t-100": {
+   "name": "B apartments exit",
+   "role": "Enters B from the apartments exit; the first enemy is usually on the site or on B short.",
+   "seed": [
+    -1865.7,
+    708.4,
+    -76.8,
+    191.1,
+    -128.0
+   ]
+  },
+  "t-101": {
+   "name": "B short, entering B",
+   "role": "Enters B from short; the first enemy is usually on the site, sometimes in apartments.",
+   "seed": [
+    -847.1,
+    105.5,
+    -272.8,
+    -227.8,
+    31.7
+   ]
+  },
+  "t-102": {
+   "name": "Underpass exit",
+   "role": "Comes out of underpass into mid; the first enemy is usually in connector or mid.",
+   "seed": [
+    -976.4,
+    -491.3,
+    -464.5,
+    150.2,
+    -174.2
+   ]
+  },
+  "t-104": {
+   "name": "B apartments, van side",
+   "role": "Enters B from the van end of apartments; the first enemy is usually on the site.",
+   "seed": [
+    -2117.9,
+    792.4,
+    -70.5,
+    -88.7,
+    -212.2
+   ]
   }
  }
 }

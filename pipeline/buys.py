@@ -8,7 +8,8 @@ from contacts_places import places
 from scipy.spatial import cKDTree
 import json, glob, math, os
 BUYS=('full','half','eco','pistol'); ECO=2000             # dollars of kit per player: under this nobody but a saver has a main gun
-TOP,NEAR,LEAST,SHARE=10,190,12,.05                        # spots per list, reach of a spot (as in contacts.py), and the rounds a spot needs in a list
+TOP,NEAR,SHARE=10,190,.05                                 # spots per list, reach of a spot (as in contacts.py), and the share of rounds a spot needs to be in a list
+KNOWN,FRESH,FEW=6,12,3                                    # with at least this many rounds: a spot full buys already have, and a new one. A list shorter than FEW says too little to show
 WIDE,NEW=250,320                                          # on the smaller samples a known spot reaches further, and a new one has to be clearly somewhere else, or face somewhere else
 RAD={'smoke':130,'molotov':140,'flash':230,'he':190}
 COL=['map_uid','real_round','steamid','side','t','x','y','z','pitch','yaw','enemy','ex','ey','ez','epitch','eyaw','off']
@@ -50,8 +51,8 @@ def greedy(X,mn,most=16):
             for e in nb[a]: cnt[e]-=1
     return out
 def numbers(q,base,kd0,nr,side):
-    n=q.unique(['map_uid','real_round']).height; w=q.unique(['map_uid','real_round']).select((pl.col('winner_side')==side).mean()).item(); dead=int((q['d']>0).sum()); vc=q['ep'].value_counts(sort=True)
-    kinds=q.filter(pl.col('armor').is_not_null()).select(pl.col('kind').fill_null('pistol')).to_series().value_counts(sort=True); kn=max(1,kinds['count'].sum())
+    n=q.unique(['map_uid','real_round']).height; w=q.unique(['map_uid','real_round']).select((pl.col('winner_side')==side).mean()).item(); dead=int((q['d']>0).sum()); vc=q['ep'].value_counts().sort('count','ep',descending=[True,False])
+    kinds=q.filter(pl.col('armor').is_not_null()).select(pl.col('kind').fill_null('pistol')).to_series().value_counts().sort('count','kind',descending=[True,False]); kn=max(1,kinds['count'].sum())
     se=math.sqrt(base*(1-base)/n)
     return dict(n=n,n_player=q.height,pick=n/nr,win=w,lift=w-base,lift_adj=(w-base)*.02**2/(.02**2+se**2),ci=1.96*se,t=q['t'].median(),dist=float(np.median(np.linalg.norm(q.select('ex','ey').to_numpy()-q.select('x','y').to_numpy(),axis=1))),kd=(q['k'].sum()+20*kd0)/(q['d'].sum()+20),kills=int(q['k'].sum()),surv=1-dead/q.height,fk=int(q['kq'].sum()),fd=int((q['dq']>0).sum()),
         t25=q['t'].quantile(.25),t75=q['t'].quantile(.75),sees=[[a,round(c/q.height,3)] for a,c in vc.head(3).iter_rows()],guns=[[a,round(c/kn,3)] for a,c in kinds.iter_rows()])
@@ -84,11 +85,11 @@ def positions(mk,C2,log):
         for i,(k,b) in enumerate(zip(gk,buy)):
             if b=='full': lab[i]=own.get(k,-1)
         # first find the spots that only matter on other buys, over all of those buys, then count every buy with the whole set
-        cnt={b:rounds_.filter((pl.col('side')==side)&(pl.col('buy')==b)).height for b in BUYS}; least={b:max(LEAST,SHARE*n) for b,n in cnt.items()}; new=[]; off=lambda x:np.array([np.linalg.norm(x-v,axis=-1) for v in [*seeds.values(),*new]]).min(0)
+        cnt={b:rounds_.filter((pl.col('side')==side)&(pl.col('buy')==b)).height for b in BUYS}; least={b:(max(KNOWN,SHARE*n),max(FRESH,SHARE*n)) for b,n in cnt.items()}; new=[]; off=lambda x:np.array([np.linalg.norm(x-v,axis=-1) for v in [*seeds.values(),*new]]).min(0)
         for b in BUYS[1:]:
             if cnt[b]<20: continue
             at=np.nonzero(buy==b)[0]; left=at[off(X[at])>WIDE]
-            for cen,_ in greedy(X[left],least[b]):
+            for cen,_ in greedy(X[left],least[b][1]):
                 if off(cen)>=NEW: new.append(cen)
         had={int(k.split('-')[1]):np.array(v['seed']) for k,v in json.load(open(f'data/names2/{mk[3:]}.json',encoding='utf8'))['positions'].items() if k.startswith(side+'-') and 'seed' in v}; nxt=max([99,*had])+1
         for cen in new:
@@ -99,13 +100,12 @@ def positions(mk,C2,log):
         for b in BUYS:
             at=np.nonzero(buy==b)[0]; nr=cnt[b]; r=rounds_.filter((pl.col('side')==side)&(pl.col('buy')==b))
             if nr<20: res[b]=dict(rounds=nr,pos=[]); continue
-            mn=least[b]
             if b!='full': D=np.linalg.norm(X[at][:,None]-cens[None],axis=2); j=D.argmin(1); lab[at]=np.where(D[np.arange(len(at)),j]<=WIDE,np.array(ids)[j],-1)
             q=g[at.tolist()].with_columns(c=pl.Series(lab[at])); base=(r['winner_side']==side).mean(); kd0=q['k'].sum()/max(1,q['d'].sum()); rows=[]
             for c in sorted(set(lab[at].tolist())-{-1}):
                 z=q.filter(pl.col('c')==c); p=dict(c=int(c),**numbers(z,base,kd0,nr,side))
-                if b=='full' or p['n']>=mn: rows.append(p)
-            rows=sorted(rows,key=lambda p:(-p['pick'],p['c']))[:TOP]; most=max([p['pick'] for p in rows],default=1); kd=sum(p['kd']*p['n'] for p in rows)/max(1,sum(p['n'] for p in rows))
+                if b=='full' or p['n']>=least[b][c>=100]: rows.append(p)
+            rows=sorted(rows,key=lambda p:(-p['pick'],p['c']))[:TOP] if len(rows)>=FEW else []; most=max([p['pick'] for p in rows],default=1); kd=sum(p['kd']*p['n'] for p in rows)/max(1,sum(p['n'] for p in rows))
             for p in rows: p['best']=score(p,base,kd,most); p['score']=voice(p,kd0,most)
             rows.sort(key=lambda p:(-p['best'],p['c'])); res[b]=dict(rounds=nr,base=base,pos=rows)
             for p in rows:
