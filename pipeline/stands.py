@@ -10,7 +10,9 @@ from PIL import Image
 m=sys.argv[1]; ids=os.environ.get('IDS'); G=bool(os.environ.get('GROUND')); KIND='ground' if G else 'stand'; TAG=os.environ.get('TAG') or KIND+'_'+m; N=int(os.environ.get('CAM',0))
 def film():
     from capture import load,team,place,spot,SLOT
-    import props; PROPS=props.wanted(m); D=json.load(open(f'data/capture/{m}_stand.json')); c=cs2.attach(); log=[]; p=None
+    import props; PROPS=props.wanted(m,'aim'); D=json.load(open(f'data/capture/{m}_stand.json')); CH={k:int(v) for f in('stand_choice','stand_choice2') for k,v in json.load(open(f'data/capture/{f}.json')).items()} if PROPS else {}          # the viewpoint picked by eye before
+    if PROPS and m=='ancient': A=json.load(open('data/capture/ancient_standalt.json')); D.update({i:A[i] for i in json.load(open('data/capture/stand_alt.json')) if i in A})
+    c=cs2.attach(); log=[]; p=None
     if G: near=json.load(open(f'data/capture/{m}_touch.json')); want={l['id'] for l in json.load(open('data/site3.json'))['de_'+m]['lineups'] if l['move']!='stand' or not l['spawn']}; D={i:l for i,l in D.items() if i in want and near[i]!='corner'}
     L=[(i,l) for i,l in D.items() if l['cams'] and (not ids or i in ids.split(',')) and (not PROPS or i in PROPS)]; L.sort(key=lambda x:(x[1]['side'],x[1]['type'],x[1]['at']))
     side=None
@@ -23,7 +25,7 @@ def film():
             c('firstperson; r_drawviewmodel 0' if G else 'thirdperson; cam_collision 0; cam_snapto 1'); c('fps_max 60'); side=l['side']; duck=False; time.sleep(4)          # let the match titles go
         full=props.drop(c,PROPS.get(i)) if not G and i in PROPS else 0
         if i in PROPS: c('thirdperson')
-        y,el,d,_=l['cams'][min(N,len(l['cams'])-1)]; at=l['at']; turn=(y-l['yaw']+180)%360-180
+        y,el,d,_=l['cams'][min(CH.get(i,N),len(l['cams'])-1)]; at=l['at']; turn=(y-l['yaw']+180)%360-180
         if l['duck']!=duck: c('+duck' if l['duck'] else '-duck'); duck=l['duck']
         if G: l={**l,'pitch':89}
         else: c(f"thirdperson; {SLOT[l['type']]}; cam_idealdist {d}; cam_idealpitch {el-l['pitch']:.2f}; cam_idealyaw {turn:.2f}")
@@ -31,7 +33,9 @@ def film():
         if PROPS and not bad: c(f"{SLOT[l['type']]}")
         if bad: at=spot(c,l['at']) or l['at']; place(c,at,l['pitch'],l['yaw']); cut=time.time()
         if not at: print('no room to stand',i,flush=True); continue
-        time.sleep(.5 if G else .75); props.wait(full); log.append(dict(id=i,cuts=[cut],t=time.time()-.08))
+        time.sleep(.5 if G else .75); props.wait(full)
+        if full: c(SLOT[l['type']]); time.sleep(1.3)          # the game went back to the gun after the drop
+        log.append(dict(id=i,cuts=[cut],t=time.time()-.08))
         if not c.alive: print('connection lost at',i,flush=True); break
         if len(log)%50==0: print(len(log),'of',len(L),flush=True)
     time.sleep(.6)          # keep filming a moment, so the last spot isn't lost at the very end
@@ -41,7 +45,7 @@ def cut(out):
     import anchor
     log=json.load(open(f'data/capture/{TAG}_log.json')); T0=f'data/capture/{TAG}_t0.json'
     if not os.path.exists(T0):
-        t,sure=anchor.byclock(TAG) if len(log)<15 else anchor.anchor(TAG); assert sure>.3,'the film does not clearly match its log'; json.dump(t,open(T0,'w'))
+        t,sure=anchor.ends(TAG) if TAG.endswith('_props') else anchor.byclock(TAG) if len(log)<15 else anchor.anchor(TAG); assert sure>(.6 if TAG.endswith('_props') else .3),'the film does not clearly match its log'; json.dump(t,open(T0,'w'))
     t0=json.load(open(T0)); src=f'data/capture/{TAG}.mkv'; os.makedirs(f'{out}/img/{m}',exist_ok=True)
     made=max(os.path.getmtime(f'data/capture/{TAG}_log.json'),os.path.getmtime(T0))
     def one(e):

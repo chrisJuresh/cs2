@@ -35,7 +35,7 @@ def one(h,B,V,SM,H,off,far=None,no=()):
         if len(np.unique(r[z]))>=12: break
     r,f,p,X,q=r[z],f[z],p[z],X[z],q[z]; A=V[r,f,p+off]; z=~np.isnan(A[:,0]); r,f,p,X,A,q=r[z],f[z],p[z],X[z],A[z],q[z]
     if far is None: return np.concatenate([X,A],1).astype(np.float32)
-    waiting=0; z=far>=OPEN
+    waiting=0; z=(far>=OPEN)&(A[:,0]>-20)&(A[:,0]<25)          # up at the sky is lining up a grenade, down at the floor is waiting
     for w,lim in no: z&=(abs((A[:,1]-w+180)%360-180)>lim)          # seen in the picture: a crate or barrels the map model lacks          # tucked in and facing a wall is waiting, not holding an angle
     if len(np.unique(r[z]))>=max(5,.15*len(np.unique(r))): waiting=float(1-(z/np.bincount(r)[r]).sum()/len(np.unique(r))); r,f,p,X,A,q=r[z],f[z],p[z],X[z],A[z],q[z]
     else: waiting=1.

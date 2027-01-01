@@ -52,7 +52,7 @@ def swing(c,l,state):
     c('ent_fire prop_door_rotating OpenAwayFrom !player'); time.sleep(1.1)
 def team(c,side):
     c(*SETUP); c(f'jointeam {2 if side=="t" else 3} 1'); time.sleep(3.2); c(*SETUP); c('mp_restartgame 1'); time.sleep(9); c(*SETUP); time.sleep(.3)   # long enough for the match start titles to go
-    arm(c,side)   # sv_infinite_ammo keeps them until you die
+    arm(c,side); props.SIDE=side; c('god 1')   # sv_infinite_ammo keeps them until you die, and a fire dropped for the scene must not kill
     if OPEN: openup(c); time.sleep(1.5)
 TURN=os.environ.get('TURN')           # old way: run in the pro's exact direction and turn onto the mark at the throw. Default: hold the crosshair on the mark for the whole run, as the site says to
 DOORS=os.environ.get('DOORS')         # shut, open, away, toward or gone: later passes, over the ids in BAD

@@ -27,6 +27,12 @@ def byclock(tag):
     t=os.stat(v).st_mtime-d-.08; C=[x for x,_ in cuts(tag,0,d)]; L=[e['cuts'][0] for e in log]; off=[c-(a-t) for a in L for c in C if abs(c-(a-t))<.4]
     best=max(off,key=lambda o:(sum(any(abs(c-(a-t)-o)<.05 for c in C) for a in L),-abs(o)),default=0); hit=float(np.mean([any(abs(c-(a-t)-best)<.05 for c in C) for a in L]))
     print(tag,'by the clock, settled by %+.2f s, cuts seen at %.0f%% of %d spots'%(best,hit*100,len(L)),flush=True); return t-best,hit
+def ends(tag):
+    """For films whose smokes drift across the picture: the file's clock, checked against the hard cuts in the first and last 70 seconds. Returns the offset and how many spots have a cut right there, at the worse end."""
+    v=f'data/capture/{tag}.mkv'; log=json.load(open(f'data/capture/{tag}_log.json')); d=float(subprocess.run(['ffprobe','-v','error','-show_entries','format=duration','-of','csv=p=0',v],capture_output=True,text=True).stdout); t=os.stat(v).st_mtime-d-.08; W=[]
+    for a,b in((0,min(70,d)),(max(0,d-70),d)): W.append(([x for x,_ in cuts(tag,a,b-a)],[e['cuts'][0]-t for e in log if a+.5<e['cuts'][0]-t<b-.3]))
+    hit=lambda o:min(float(np.mean([any(abs(c-x-o)<.05 for c in C) for x in L])) if L else 1. for C,L in W)
+    o=max(np.arange(-.45,.46,.03),key=lambda o:(round(hit(o),3),-abs(o))); print(tag,'by the clock, settled by %+.2f s, cuts seen at %.0f%% of spots at the worse end'%(o,hit(o)*100),flush=True); return t-float(o),hit(o)
 if __name__=='__main__':
     for t in sys.argv[1:]:
         t0,m=anchor(t)
