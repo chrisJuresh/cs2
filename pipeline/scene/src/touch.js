@@ -21,6 +21,7 @@ export function attachTouch(canvas, labels, cam, calm) {
   for (const r of roots) { r.style.touchAction = 'none'; r.style.userSelect = r.style.webkitUserSelect = 'none'; r.style.webkitTouchCallout = 'none'; }
   const at = e => { const r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
   const two = () => { const [a, b] = [...pts.values()]; return { a, b, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.max(12, Math.hypot(a.x - b.x, a.y - b.y)), t: Math.atan2(b.y - a.y, b.x - a.x) }; };
+  const bare = e => canvas.contains(e.target) && !e.target.closest('[role=button], [data-l]'); // the map itself, not something on it that answers its own tap
   const claim = () => { swallow = true; lastTap = null; for (const id of pts.keys()) try { canvas.setPointerCapture(id); } catch {} }; // from here on it is no longer a tap on a label
 
   // Starts reading again from where the fingers are now, so adding or lifting one never makes the map jump.
@@ -83,8 +84,8 @@ export function attachTouch(canvas, labels, cam, calm) {
     if (left) { if (now - left.t < 120) letGo(left.v, left.x, left.y); left = null; return; }
     if (was.rest) return; // the last finger of a pinch is not a tap
     if (was.slide) { cam.zoomTo(p.x, p.y, 2); return; }
-    if (e.target === canvas && !was.stopped && cam.tap(p)) return; // a label answers its own tap
-    if (e.target === canvas) lastTap = { t: now, x: p.x, y: p.y };
+    if (!bare(e)) return; if (!was.stopped && cam.tap(p)) return;
+    lastTap = { t: now, x: p.x, y: p.y };
   }
   for (const r of roots) {
     r.addEventListener('pointerdown', down, o); r.addEventListener('pointermove', move, o); r.addEventListener('pointerup', up, o); r.addEventListener('pointercancel', up, o);
@@ -92,7 +93,7 @@ export function attachTouch(canvas, labels, cam, calm) {
     for (const t of ['touchstart', 'touchmove']) r.addEventListener(t, e => { if (e.touches.length > 1 && e.cancelable) e.preventDefault(); }, { ...o, passive: false }); // never zoom the page itself
   }
   // a drag that began on a label must not open it; a key press or the next tap still does
-  labels && labels.addEventListener('click', e => { if (swallow && e.detail) { e.preventDefault(); e.stopImmediatePropagation(); } swallow = false; }, { ...o, capture: true });
+  for (const r of roots) r.addEventListener('click', e => { if (swallow && e.detail) { e.preventDefault(); e.stopImmediatePropagation(); } swallow = false; }, { ...o, capture: true });
   document.addEventListener('visibilitychange', () => { if (document.hidden) { pts.clear(); restart(); glide = lastTap = duo = left = null; } }, o);
   return {
     // Once per drawn frame, so both fingers are read together.

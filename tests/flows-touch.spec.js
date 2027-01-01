@@ -3,14 +3,14 @@ import { test, expect, open } from './page.js';
 test.skip(({ hasTouch, browserName }) => !hasTouch || browserName !== 'chromium', 'needs a touchscreen');
 test.use({deviceScaleFactor:1}); // fewer pixels to draw; fingers don't care
 
-async function hand(page) {
-  const cdp = await page.context().newCDPSession(page), box = await page.locator('#scene').boundingBox();
+async function hand(page, map = '#scene') {
+  const cdp = await page.context().newCDPSession(page), where = () => page.locator(map).boundingBox(); let box = await where(); // the page can scroll, so look() again before a gesture
   // A touchscreen stamps every touch with its own time, however slowly the page draws. So does this: 16 ms apart, plus the rests asked for.
   let t = Date.now() / 1000; const rest = ms => { t += ms / 1000; };
   const send = (type, pts) => cdp.send('Input.dispatchTouchEvent', {type, timestamp:t += .016, touchPoints:pts.map(([x, y], id) => ({x:box.x + x, y:box.y + y, id}))});
   const mix = (a, b, k) => a.map((p, i) => p.map((v, j) => v + (b[i][j] - v) * k));
   return {
-    w:box.width, h:box.height, send, rest,
+    w:box.width, h:box.height, send, rest, async look() { return box = await where(); },
     async go(from, to, {steps = 6, hold = 0, lift = true} = {}) { await send('touchStart', from); for (let i = 1; i <= steps; i++) await send('touchMove', mix(from, to, i / steps)); if (hold) { rest(hold); await drawn(page); } if (lift) await send('touchEnd', []); },
     async tap(...p) { await send('touchStart', p); await send('touchEnd', []); },
   };
@@ -92,8 +92,30 @@ test('the map glides on after a flick, and a touch stops it', async ({ page }) =
   await f.go([[f.w * .7, y]], [[f.w * .7 - 110, y]]); const p = await pose(page); await expect.poll(async () => Math.abs((await pose(page)).x - p.x)).toBeGreaterThan(.1);
   await f.go([[f.w * .3, y]], [[f.w * .3 + 110, y]]); await f.tap([f.w * .5, y]); const s = await pose(page); await page.waitForTimeout(200); await drawn(page); expect(await pose(page)).toEqual(s); expect(page.url()).toMatch(/positions\/1/);
 });
+// a finger on the map never scrolls; a finger anywhere else always does
+const scrolled = page => page.evaluate(() => scrollY + document.querySelector('.slab').scrollTop);
+async function pull(page, f, sel, dy) { // up or down from the middle of an element
+  const box = await f.look(), b = await page.locator(sel).first().boundingBox(), p = [b.x - box.x + b.width / 2, b.y - box.y + b.height / 2], was = await scrolled(page);
+  await f.go([p], [[p[0], p[1] + dy]], {steps:10, hold:200}); await drawn(page); await page.waitForTimeout(150); return (await scrolled(page)) - was;
+}
+test('pulling on the map never scrolls, pulling on anything else does', async ({ page }) => {
+  const f = await ready(page); expect(await pull(page, f, '#scene', -110)).toBe(0); expect(await pull(page, f, '.mk-place:not(.mini)', -60)).toBe(0);
+  for (const sel of ['#tray', '.slab h1', '.row', '[data-reset]']) { expect(await pull(page, f, sel, -80), sel).toBeGreaterThan(30); await expect(page).toHaveURL(/lineups\/all/); await page.evaluate(() => scrollTo(0, 0)); await drawn(page); }
+  await page.evaluate(() => scrollTo(0, 60)); await drawn(page); expect(await pull(page, f, '#scene', 90)).toBe(0); // further down the list slides over the map, and then the finger is on the list
+  await page.evaluate(() => scrollTo(0, 500)); await drawn(page); expect(await pull(page, f, '.group:nth-child(2) .row', 90)).toBeLessThan(-30);
+});
+test('the flat map, without 3D, moves and zooms under the fingers too', async ({ page }) => {
+  await page.addInitScript(() => { const g = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (t, ...a) { return t === 'webgl2' ? null : g.call(this, t, ...a); }; });
+  await open(page); expect(await page.evaluate(() => flat)).toBe(true); const f = await hand(page, '#flat'), view = () => page.evaluate(() => ({...fv})), at = (x, y) => page.evaluate(([x, y]) => { const s = document.querySelector('#flat svg'), b = document.querySelector('#flat').getBoundingClientRect(), p = new DOMPoint(x + b.left, y + b.top).matrixTransform(s.getScreenCTM().inverse()); return [p.x, p.y]; }, [x, y]);
+  const c = [f.w * .5, f.h * .5], p = await at(...c); await f.go([[c[0] - 30, c[1]], [c[0] + 30, c[1]]], [[c[0] - 110, c[1]], [c[0] + 110, c[1]]], {hold:200}); const z = await view(); expect(z.k).toBeGreaterThan(2); near(await at(...c), p, 6);
+  const was = await scrolled(page), url = page.url(); await f.go([c], [[c[0], c[1] + 14]], {steps:1, lift:false}); await drawn(page); const q = await at(c[0], c[1] + 14); await f.send('touchMove', [[c[0], c[1] - 50]]); f.rest(200); await drawn(page); await f.send('touchEnd', []); near(await at(c[0], c[1] - 50), q, 1); expect(await scrolled(page)).toBe(was); expect(page.url()).toBe(url);
+  await page.locator('[data-reset]').tap(); expect((await view()).k).toBe(1);
+});
 test.describe('on a tablet', () => {
   test.use({viewport:{width:1180, height:820}});
+  test('pulling on the list scrolls it, pulling on the map does not', async ({ page }) => {
+    const f = await ready(page); expect(await pull(page, f, '.row', -120)).toBeGreaterThan(50); await page.evaluate(() => { document.querySelector('.slab').scrollTop = 0; }); await drawn(page); expect(await pull(page, f, '.slab h1', -60)).toBeGreaterThan(20); expect(await pull(page, f, '#scene', -120)).toBe(0);
+  });
   test('dragging straight up or down moves the map', async ({ page }) => {
     const f = await ready(page, 'mirage/ct/positions/1'), was = await pose(page), a = [380, 300]; await f.go([a], [[a[0], a[1] + 160]], {hold:120});
     const now = await pose(page); expect(Math.hypot(now.x - was.x, now.z - was.z)).toBeGreaterThan(1); expect(now.el).toBeCloseTo(was.el, 3);

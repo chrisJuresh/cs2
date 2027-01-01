@@ -275,4 +275,4 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
   };
 }
 const WHITE = new Color('#f4f2ee'), BLACK = new Color('#000000');
-window.Maquette = { create };
+window.Maquette = { create, attachTouch };
