@@ -136,11 +136,18 @@ def main(m, rays, part=0):
             for b in range(4): O.append(o); N.append(np.broadcast_to(WALLS[b], o.shape))
         R = S.gather(np.concatenate(O), np.concatenate(N), max(rays * 2 // 3, 1), f"{lv} walls").reshape(4, 8, -1, 3)[:, :, ~bad]; ok[ok] = ~bad; raw |= dict(f2=f, ok2=ok, R2=R); np.savez(f"{WORK}/bounce_{m}_{lv}_{part}.npz", side=side, **raw); print("  ", lv, "done", f"{time.time()-t0:.0f}s", flush=True)
 
+def mistaken(m, lv, f, ok, side):
+    """Spots whose light was worked out for the ground below a walkway, because the floor heights have a small gap there: the model shows a floor well above, level with the floor around."""
+    n = len(f); px = side / n; z = np.load(f"{WORK}/cut_{m}_{lv}.npz"); top, (X0, Y0, w) = z["Z4"], z["frame"]; H = Grid(pickle.load(open(f"{WORK}/plan_{m}_{lv}.pkl", "rb"))["ov"]); x, y = np.meshgrid(H.x0 + (np.arange(n) + .5) * px, H.y0 + (np.arange(n) + .5) * px)
+    t = top[((y - Y0) / w * len(top)).astype(int).clip(0, len(top) - 1), ((x - X0) / w * len(top)).astype(int).clip(0, len(top) - 1)]; near = ni.maximum_filter(np.where(ok, f, -1e9), 2 * int(np.ceil(50 / px)) + 1)
+    return ok & (t > f + 50) & (np.abs(t - near) < 24)
+
 def pack(m, parts=1):
     """Averages the parts, smooths them and stores the pictures."""
     enc = lambda v, r: (np.sqrt(np.clip(v / r, 0, 1)) * 255).round().astype(np.uint8); out = {}
     for lv in cfg(m)["z"]:
         Z = [np.load(f"{WORK}/bounce_{m}_{lv}_{i}.npz") for i in range(parts)]; z = {k: Z[0][k] for k in ("side", "f", "ok", "f2", "ok2")}; z |= {k: np.mean([q[k] for q in Z], 0) for k in ("R", "R2")}; side = float(z["side"]); n = f"{WORK}/bounce_{m}_{lv}"
+        for a, b, c in (("f", "ok", "R"), ("f2", "ok2", "R2")): q = mistaken(m, lv, z[a], z[b], side); z[c] = z[c][..., ~q[z[b]], :]; z[b] = z[b] & ~q; print("   left to their neighbours", int(q.sum()), "of", int(z[b].sum()))
         f, ok, R = z["f"], z["ok"], z["R"]; v = np.zeros((4, UP, UP, 3), np.float32); v[:, ok] = R; v[0] = smooth(v[0], ok, f, side / UP); v[0] = daylight(v[0]); g = adapt(v, ok, side / UP); big = np.zeros((UP * 2, UP * 2, 3), np.uint8)
         for i, t in enumerate(TERMS): big[(i // 2) * UP:, (i % 2) * UP:][:UP, :UP] = enc(smooth(v[i] * g[..., None], ok, f, side / UP), RANGE[t])[::-1]
         print("  ", m, lv, "lifted by", np.percentile(g[ok], [5, 50, 95]).round(2).tolist()); g = cv2.resize(g, (SIDE, SIDE), interpolation=cv2.INTER_AREA); f, ok, R = z["f2"], z["ok2"], z["R2"]; wall = np.zeros((SIDE * 5, SIDE * 8, 3), np.uint8)

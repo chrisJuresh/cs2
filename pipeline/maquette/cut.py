@@ -105,9 +105,20 @@ def upright(cells, base, FLz, step=96, only=None, depth=None, top=0.):
                 q0, q1, q2, q3 = [*p0, z0], [*p1, z0], [*p1, z1], [*p0, z1]; T += [[q0, q1, q2], [q0, q2, q3]]
     return np.array(T, np.float64).reshape(-1, 3, 3)
 
+def close_gaps(pl, G, P, T):
+    """The walkable heights have small gaps on some walkways, where they give the ground far below, and the floor there would be cut away as if it hung overhead.
+    Closes a gap up to 60 wide wherever the map has a floor level with the walkway around it. T: how much light each triangle lets by (0 is solid)."""
+    F, R = pl["F"], pl["R"]; up = ni.grey_closing(np.where(R & (F < 1e5), F, -1e9), (15, 15)); g = R & (F < up - 60) & (up > -1e8); J, I = np.nonzero(g)
+    if not len(J): return 0
+    n = G.n; A = np.pad(g.cumsum(0).cumsum(1), ((1, 0), (1, 0))); lo, hi = P.min(1), P.max(1); i0, j0 = G.ij(lo[:, 0], lo[:, 1]); i1, j1 = G.ij(hi[:, 0], hi[:, 1]); k = (T == 0) & (A[j1 + 1, i1 + 1] - A[j0, i1 + 1] - A[j1 + 1, i0] + A[j0, i0] > 0) & (hi[:, 2] > up[g].min() - 30) & (lo[:, 2] < up[g].max() + 30); Q = np.asarray(P[k]); Q = Q[normals(Q)[0][:, 2] > .5]
+    if not len(Q): return 0
+    o = np.c_[G.x0 + (I + .5) * CELL, G.y0 + (J + .5) * CELL, up[g] + 24].astype(np.float32); r = scene(Q.astype(np.float32)).run(o, np.tile(np.float32([0, 0, -1]), (len(o), 1)), output=True); ok = (r["primID"] >= 0) & (r["tfar"] < 54); F = F.copy(); F[J[ok], I[ok]] = up[g][ok]; pl["F"] = F; return int(ok.sum())
+
 def main(m, lv):
     t0 = time.time(); c = cfg(m); pl = pickle.load(open(f"{WORK}/plan_{m}_{lv}.pkl", "rb")); info = json.load(open(f"{WORK}/mats_{m}.json")); z = mapped(f"{WORK}/soup_{m}.npz")
-    P, U, C, M = z["P"], z["U"], z["C"], np.asarray(z["M"]); G = Grid(pl["ov"]); op, solid = pl["open"], pl["solid"]; FL = pl["F"]; lev = np.array(pl["levels"])
+    P, U, C, M = z["P"], z["U"], z["C"], np.asarray(z["M"]); G = Grid(pl["ov"]); op, solid = pl["open"], pl["solid"]; shut = close_gaps(pl, G, P, np.array([0 if i["kind"] in ("solid", "blend") else 1 for i in info])[M])
+    if shut: pickle.dump(pl, open(f"{WORK}/plan_{m}_{lv}.pkl", "wb"))
+    print("  gaps closed in the floor heights:", shut, flush=True); FL = pl["F"]; lev = np.array(pl["levels"])
     kind = np.array([i["kind"] for i in info]); alpha = np.array([i["alpha"] for i in info]); names = [i["name"] for i in info]
     wires = r"wire|cable|rope|antenna|clothes_?line|birds?_|pigeon|" + c.get("drop", r"$^"); plants = r"leaves|leaf|branch|foliage|ivy|vine|grass|weed|frond"
     drop = np.array([bool(re.search(wires, n, re.I) and not re.search("blend|spool|drum", n, re.I) or k != "solid" and re.search(plants, n, re.I)) for n, k in zip(names, kind)])

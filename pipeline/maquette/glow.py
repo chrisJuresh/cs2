@@ -77,6 +77,7 @@ def main(m):
                 o.append((p, c))
             p = np.concatenate([a for a, _ in o]) if o else np.zeros((0, 3, 3), np.float32); c = np.concatenate([a for _, a in o]) if o else p; q = c.max((1, 2)) > FAINT; p, c = p[q], c[q]
             if len(p) <= MOST / len(cfg(m)["z"]): break
+            if scale > 4: most = int(MOST / len(cfg(m)["z"])); q = np.sort(np.argsort(-normals(p)[1] * c.max((1, 2)))[:most]); p, c = p[q], c[q]; break       # too many to start with: the ones that shine most
             scale *= 1.3
         if len(p): n = normals(p)[0][:, None]; p = p + n * .25
         halo = []
