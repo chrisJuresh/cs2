@@ -36,6 +36,7 @@ usual place.
 | `plan.py` | Open area from the radar mask, floor height from the tracks (`cut.py` tidies it: gaps, islands and ragged edges where one floor lies over another), cut height in steps, wall rims and sunken decks |
 | `cut.py`, `clip.py` | Clips the real map along the plan, drops ceilings, wires, leaves and hidden faces, builds the walls, bakes the top-down colour |
 | `paint.py` | The top-down picture from the full materials, with decals in their own blend modes, low plants on the floor and the bed seen through water |
+| `leaves.py` | Ivy, hanging plants and bushes as small folded leaves with the colour of the game's pictures, and falling water. Walls are cut low, so what grows on one comes down with its top |
 | `finish.py`, `simplify.mjs`, `pack.mjs` | Grades colour, simplifies (the loose stones that make up a floor always stay), repairs holes in floors, bakes shade, compresses, writes the model |
 | `light.py`, `light.mjs` | Packs what was cut off as invisible shadow casters, and a picture of how much sky each spot sees in the whole map. Run it again after a cut, or if the sun in `THEMES` (`app.js`) moves outside the angles in `suns()` |
 | `windows.py` | Finds real windows in the walls, and stretches where the map has only a railing, a ledge or a drop, so that `cut.py` leaves them open or low. `PY windows.py <map>` lists them |
@@ -60,5 +61,7 @@ Top nodes `upper` and, for nuke, train and vertigo, `lower`. Under each:
 - `detail_1`: floors and prop tops with the baked picture. Shade is in the picture, vertex alpha is 1.
 - `detail_2`: everything else, vertex colour, shade in alpha.
 - `water`: flat sheets over the baked picture, which already holds the bed seen through the water. The viewer adds ripples, sky and sun (`pipeline/scene/src/water.js`). Only where a map has water.
+- `leaves`: plants on and along the walls. They cast shade but never count as a floor.
+- `falls`: falling water; the vertex colour says how high in the fall and how much water. The viewer draws the streaks. On maps with `lit` in `config.py` (Nuke's pool) the vertex colour of `water` is 0 and it shines by itself.
 - `walls`: plaster sides, plus coloured backing behind the real wall faces.
 - `caps`: pale wall rims. `decks`: the sunken tops between rooms.
