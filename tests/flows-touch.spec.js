@@ -147,3 +147,10 @@ test('numbers are small on a phone, and a tap just beside one still opens it', a
   let t; await expect.poll(async () => { const was = JSON.stringify(t); t = await find(); return !!t && JSON.stringify(t) === was; }, 'the numbers have settled').toBe(true); expect(t.w).toBeLessThanOrEqual(22);
   await f.look(); await f.tap(t.p); await expect.poll(() => page.evaluate(() => st.pos), 'the position next to the finger is open').toBe(+t.key);
 });
+
+test('a large picture goes with a swipe down, and a swipe sideways shows the next one', async ({ page }) => {
+  await open(page); const id = await page.evaluate(() => lineups().find(l => l.standpic && l.groundpic && l.clip).id); await page.evaluate(id => go({view:'lineups', side:id.split('-')[1], id}), id); const big = page.locator('#pic'), on = big.locator('[data-show][aria-pressed=true]');
+  await page.locator('.s-stand .big').tap(); await expect(on).toHaveText('Stand'); const f = await hand(page, '#pic .shot'), x = f.w / 2, y = f.h / 2;
+  await f.go([[x + 70, y]], [[x - 70, y + 6]]); await expect(on).toHaveText('Straight down'); await f.go([[x - 70, y]], [[x + 70, y]]); await expect(on).toHaveText('Stand');
+  await f.go([[x, y]], [[x, y + 30]]); await expect(big, 'a short pull is not enough').toBeVisible(); await f.go([[x, y - 40]], [[x + 8, y + 90]]); await expect(big).toBeHidden(); expect(await page.evaluate(() => st.id), 'the lineup stays open').toBe(id);
+});
