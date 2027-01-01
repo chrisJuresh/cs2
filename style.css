@@ -123,7 +123,7 @@ h1:focus, h2:focus, main:focus { outline:none; }
 .buys button::after { content:""; position:absolute; left:0; right:0; bottom:6px; height:1.5px; background:currentColor; transform:scaleX(0); transform-origin:left; transition:transform .35s var(--ease); } .buys button:hover:not(:disabled)::after { transform:scaleX(.36); opacity:.7; } .buys button[aria-pressed=true]::after { transform:none !important; opacity:1 !important; } .sh .buys + p { margin-top:10px; }
 .by { justify-content:start; margin-top:14px; } .by button { padding:0 13px; }
 .key { display:flex; flex-wrap:wrap; gap:6px 18px; margin:12px 0 10px; font-size:13px; color:var(--mute); } .key li { display:flex; align-items:center; gap:8px; }
-.k-join { width:20px; height:2px; background:var(--strong); } .k-ring { width:13px; height:13px; border:2px solid var(--strong); border-radius:50%; }
+.k-join { width:20px; height:2px; background:var(--strong); } .k-join.soft { background:repeating-linear-gradient(90deg, var(--strong) 0 4px, transparent 4px 8px); opacity:.6; } .k-ring { width:13px; height:13px; border:2px solid var(--strong); border-radius:50%; }
 .with { display:inline-block; padding:2px 5px; border-radius:6px; background:var(--strong); color:var(--on); font:600 11px/1.2 var(--font); font-style:normal; vertical-align:1px; } .with.solo { background:none; color:var(--text); box-shadow:inset 0 0 0 1.5px var(--strong); }
 .role em { display:block; font-style:normal; color:var(--text); } .link { text-decoration:underline; text-underline-offset:3px; }
 .jobs li { display:flex; align-items:center; gap:14px; padding:6px 0; border-top:1px solid var(--rule); } .jobs li > div { flex:1; min-width:0; } .jobs .rank { grid-template-columns:28px minmax(0,1fr); gap:10px; align-items:center; padding:7px 10px; min-height:40px; width:100%; }
@@ -184,10 +184,10 @@ dialog .seg { display:flex; gap:2px; } dialog .seg button { min-height:44px; pad
 .mk.mini { width:8px; height:8px; box-shadow:0 0 0 2px var(--chip); }
 @media (max-width:899px) { .stage::before { background:linear-gradient(transparent calc(100% - 90px), var(--bg)); } }
 /* who plays together: a line joins spots one player picks between, a ring marks areas CTs nearly always cover, a badge says how many Ts go */
-.mk-join { height:2px; margin-top:-1px; background:var(--strong); box-shadow:0 0 0 1.5px var(--bg); transform-origin:0 50%; } .mk-join.dim { opacity:.3; }
+.mk-join { height:2px; margin-top:-1px; background:var(--strong); box-shadow:0 0 0 1.5px var(--bg); transform-origin:0 50%; } .mk-join.soft { background:repeating-linear-gradient(90deg, var(--strong) 0 5px, var(--bg) 5px 10px); box-shadow:none; opacity:.7; } .mk-join.dim { opacity:.3; } .mk-join.soft.dim { opacity:.12; }
 .mk-position.ring:not(.mini) { box-shadow:0 0 0 2px var(--bg), 0 0 0 4px var(--strong); }
 .mk .mk-badge { position:absolute; left:19px; top:-8px; padding:2px 4px; border-radius:6px; background:var(--strong); color:var(--on); font:600 11px/1.1 var(--font); box-shadow:0 0 0 1.5px var(--bg); } .mk .mk-badge.solo { background:var(--bg); color:var(--strong); box-shadow:0 0 0 1.5px var(--strong); }
-.join { stroke:var(--strong); stroke-width:3; fill:none; } .pin.ring circle { stroke:var(--strong); stroke-width:3; } .pin .pin-with { font-size:13px; text-anchor:start; paint-order:stroke; stroke:var(--bg); stroke-width:4px; fill:var(--strong); }
+.join { stroke:var(--strong); stroke-width:3; fill:none; } .join.soft { stroke-width:2; stroke-dasharray:5 6; opacity:.7; } .pin.ring circle { stroke:var(--strong); stroke-width:3; } .pin .pin-with { font-size:13px; text-anchor:start; paint-order:stroke; stroke:var(--bg); stroke-width:4px; fill:var(--strong); }
 .mk.mini:hover, .mk.mini:focus-visible { background:var(--strong); z-index:6; }
 @media (hover:none) { .mk.mini:hover:not(:focus-visible) > .mk-label { display:none !important; } } /* a tap leaves :hover behind */
 .mk.mini:is(:hover, :focus-visible) > .mk-label { display:block; position:absolute; left:50%; bottom:calc(100% + 9px); transform:translateX(-50%); padding:7px 9px; border-radius:7px; background:var(--strong); color:var(--on); }
