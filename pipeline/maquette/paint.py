@@ -40,8 +40,3 @@ def plants(S, z, t, out, ZB, X0, Y0, px, tall=56., seed=3):
         if not len(r): continue
         c = points(S, z, t[r], W, .5 * np.log2(np.maximum(density(z, t[r], ar[r]) * px * px, 1e-3))); k = c[:, 3] > .42; c, g, zz = c[k], g[k], zz[k]; o = np.argsort(zz); c, g, zz = c[o], g[o], zz[o]; k = zz > best[g]; best[g[k]] = zz[k]; col[g[k]] = c[k, :3]; got += int(k.sum())
     m = best > -1e8; o = out.reshape(-1, 3); o[m] = o[m] * .12 + col[m] * .88; return float(m.sum() / max((ZB > -1e8).sum(), 1))
-
-def water(vm, bed, depth):
-    """Colour of water over its bed: the bed fades with depth into the water's own colour, with the absorption set in the map's material."""
-    V, F = vm.get("VectorParams", {}), vm.get("FloatParams", {}); fog, dec = lin(V.get("g_vWaterFogColor", [.5, .6, .6])[:3]), lin(V.get("g_vWaterDecayColor", [.4, .8, .9])[:3]); d = np.minimum(np.maximum(depth, 0) * 1.5 / 100, max(float(F.get("g_flWaterMaxDepth", 100)), .6))[..., None]
-    T = np.exp((dec - 1) * float(F.get("g_flWaterDecayStrength", 6)) * d); f = 1 - np.exp(-d * float(F.get("g_flWaterFogStrength", .6))); return bed * np.sqrt(T) * (1 - f) + fog * T * f

@@ -17,6 +17,7 @@ from common import *
 from config import cfg
 from plan import Grid, polys, pxbox, vector, mass, tidy_open
 from load import Glb, surfaces
+from material import water
 
 FINE = 2
 PLASTER = (.80, .765, .70)
@@ -204,7 +205,7 @@ def main(m, lv):
     gl = Glb(glb_path(m)).g["materials"]; S = surfaces(m, info, {"materials": gl}); QC = even(Q, QC, QM); wet = (kind == "water")[QM]; own = np.where(I >= 0, QS[I], -1).astype(np.int32); wi = (I >= 0) & wet[I]
     if wi.any():        # the bed beneath, seen through the water
         k = (BQ[:, :, 0].max(1) > Q[wet][:, :, 0].min()) & (BQ[:, :, 0].min(1) < Q[wet][:, :, 0].max()); BZ = np.full((N, N), -1e9, np.float32); BI = np.full((N, N), -1, np.int32); clip.top(BQ[k].astype(np.float64), BZ, BI, X0, Y0, px, np.zeros(k.sum()), np.ones(k.sum(), bool)); own = np.where(wi, np.where((BI >= 0) & (BZ < ZB + 1), BS[k][BI], -1), own).astype(np.int32)
-        deep = np.where(own >= 0, ZB - 3 - BZ, 1e3)
+        deep = np.where(own >= 0, ZB - 3 - BZ, 90)
     out = paint.picture(S, z, own, X0, Y0, px)[..., :3]; print("  picture", f"{time.time()-t0:.0f}s", flush=True)
     # hidden backing behind the real wall faces borrows their colour, so hairline gaps never flash white
     nn, ar = normals(Q); v = (np.abs(nn[:, 2]) < .3) & (ar > 20); tr = cKDTree(Q[v].mean(1)); d, i = tr.query(inside.mean(1), k=24, distance_upper_bound=260); g = np.isfinite(d); i = np.where(g, i, 0); w = g * np.minimum(ar[v][i], 3000) / (20 + np.where(g, d, 1)) ** 2
@@ -216,7 +217,7 @@ def main(m, lv):
             OZ = np.full((N, N), -1e9, np.float32); OI = np.full((N, N), -1, np.int32); clip.top(OP.astype(np.float64), OZ, OI, X0, Y0, px, np.zeros(len(OP)), lie & (np.isin(OM, (3, 4, 5)) == tone)); hit = (OI >= 0) & (np.abs(OZ - ZF) < 12)
             if hit.any(): paint.over(out, paint.picture(S, z, np.where(hit, IO[OI], -1), X0, Y0, px), np.where(hit, OM[OI], 1), hit)
     if len(IG0): print("  plants cover", round(paint.plants(S, z, IG0, out, np.where(ZF > -1e8, ZF, 1e9), X0, Y0, px), 3), "of the floor", flush=True)
-    for mi in np.unique(QM[I[wi]]) if wi.any() else []: k = wi & (QM[I] == mi); out[k] = paint.water(gl[mi]["extras"].get("vmat", {}), np.where((own[k] >= 0)[:, None], out[k], .05), deep[k])
+    for mi in np.unique(QM[I[wi]]) if wi.any() else []: k = wi & (QM[I] == mi); out[k] = water(S.p[mi], np.where((own[k] >= 0)[:, None], out[k], .35), deep[k])
     rgb = out.reshape(N // 2, 2, N // 2, 2, 3); w = (ZB > -1e8).reshape(N // 2, 2, N // 2, 2, 1); rgb = (rgb * w).sum((1, 3)) / np.maximum(w.sum((1, 3)), 1); hv = w.any((1, 3))[..., 0]
     np.savez(f"{WORK}/cut_{m}_{lv}.npz", Q=Q, C=QC, wet=wet, W=QW, M=QM, caps=caps.astype(np.float32), decks=decks.astype(np.float32), inside=inside.astype(np.float32), ic=ic.astype(np.float32), walls=walls.astype(np.float32), rgb=rgb.astype(np.float32), have=hv, Z=ZB[::2, ::2].astype(np.float32), Z4=ZB.astype(np.float32), frame=np.array([X0, Y0, side]), base=base)
     pickle.dump(dict(open=op, solid=solid, holes=holes), open(f"{WORK}/final_{m}_{lv}.pkl", "wb")); print("  baked", f"{time.time()-t0:.0f}s", flush=True)

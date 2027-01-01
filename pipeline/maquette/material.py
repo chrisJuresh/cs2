@@ -24,6 +24,11 @@ def colorize(c, t):
     """The game's tint: keeps the brightness of c and takes the hue of t."""
     T = np.maximum(t, .001); T = T / np.linalg.norm(T); L = (c @ LUM)[:, None]; return sat(T * np.minimum(L / float(T @ LUM), 3 * L * float(t.max())))
 
+def water(p, bed, depth):
+    """Colour of water over its bed: the bed fades with depth into the water's own colour, with the absorption set in the map's material."""
+    fog, dec = lin(p.get("g_vWaterFogColor", [.5, .6, .6])[:3]), lin(p.get("g_vWaterDecayColor", [.4, .8, .9])[:3]); d = np.minimum(np.maximum(depth, 0) * 1.5 / 100, max(float(p.get("g_flWaterMaxDepth", 100)), .6))[..., None]
+    T = np.exp((dec - 1) * float(p.get("g_flWaterDecayStrength", 6)) * d); f = 1 - np.exp(-d * float(p.get("g_flWaterFogStrength", .6))); return bed * np.sqrt(T) * (1 - f) + fog * T * f
+
 def small(f):
     """A texture file as a small averaged RGBA copy."""
     a = cv2.imread(f, cv2.IMREAD_UNCHANGED)
@@ -123,6 +128,8 @@ class Surfaces:
     def shade(s, mi, uv, uv2, flat, B, V, N, lod):
         """Linear colour and alpha of material mi at points: two uv sets, a flat projection of the world, blend paint B, vertex paint V, normals N, mip level."""
         p = s.p[mi]; sh = s.sh[mi]; I = s.info[mi]; img = I["img"]; ct = lin(p.get("g_vColorTint", [1, 1, 1])[:3]); fc = np.array(I["f"], np.float32); inst = fc / np.maximum(ct, 1e-3); one = np.ones(len(uv), np.float32); vec = lambda k: lin(p.get(k, [1, 1, 1])[:3])
+        if "black" in sh: return np.c_[np.full((len(uv), 3), .005, np.float32), one]
+        if I["kind"] == "water": return np.c_[water(p, np.full((len(uv), 3), .3), np.full(len(uv), 50.)), one].astype(np.float32)
         if img not in s.src: return np.c_[np.broadcast_to(.5 * fc, (len(uv), 3)), one]
         if sh in ("csgo_environment.vfx", "csgo_environment_blend.vfx"):
             uvs = (uv, uv2, flat); wt = lambda n, h: one * 0 if int(p.get(f"g_nVertexColorMode{n}", 0)) == 2 else one if int(p.get(f"g_nVertexColorMode{n}", 0)) == 1 else h[:, 1]; c, h = s.layer(mi, 1, uvs, lod, inst); vw = wt(1, h)
