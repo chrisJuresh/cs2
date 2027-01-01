@@ -120,6 +120,12 @@ h1:focus, h2:focus, main:focus { outline:none; }
 .none { margin:18px 0 14px; color:var(--mute); }
 
 .by { justify-content:start; margin-top:14px; } .by button { padding:0 13px; }
+.key { display:flex; flex-wrap:wrap; gap:6px 18px; margin:12px 0 10px; font-size:13px; color:var(--mute); } .key li { display:flex; align-items:center; gap:8px; }
+.k-join { width:20px; height:2px; background:var(--strong); } .k-ring { width:13px; height:13px; border:2px solid var(--strong); border-radius:50%; }
+.with { display:inline-block; padding:2px 5px; border-radius:6px; background:var(--strong); color:var(--on); font:600 11px/1.2 var(--font); font-style:normal; vertical-align:1px; } .with.solo { background:none; color:var(--text); box-shadow:inset 0 0 0 1.5px var(--strong); }
+.role em { display:block; font-style:normal; color:var(--text); } .link { text-decoration:underline; text-underline-offset:3px; }
+.jobs li { display:flex; align-items:center; gap:14px; padding:6px 0; border-top:1px solid var(--rule); } .jobs li > div { flex:1; min-width:0; } .jobs .rank { grid-template-columns:28px minmax(0,1fr); gap:10px; align-items:center; padding:7px 10px; min-height:40px; width:100%; }
+.jobs .rank .n { width:26px; height:26px; display:grid; place-items:center; border-radius:50%; font-size:13px; color:var(--text); background:var(--lift-2); } .jobs .rank .n.ring { box-shadow:0 0 0 2px var(--strong); } .jobs .or { display:block; margin:-5px 0 -5px 28px; font-size:13px; line-height:1.3; color:var(--mute); } .jobs .or.two { margin:0 0 6px 48px; } .heads.one span { width:auto !important; } .jobs .spare { color:var(--mute); } .jobs .spare .rank .n { color:var(--mute); }
 .heads { display:flex; justify-content:end; gap:14px; font-size:13px; color:var(--mute); margin-bottom:4px; } .heads span:last-child { width:40px; text-align:right; }
 .rank { width:calc(100% + 20px); margin:0 -10px; display:grid; grid-template-columns:24px minmax(0,1fr) 44px 40px; gap:2px 14px; align-items:baseline; padding:12px 10px; border-radius:11px; transition:background .2s; } .rank:hover, .rank:focus-visible { background:var(--lift); }
 .rank .n { font-size:15px; color:var(--mute); } .rank b { font-weight:500; } .rank .v { text-align:right; } .role { grid-column:2/-1; font-size:14px; line-height:1.4; color:var(--mute); text-wrap:pretty; }
@@ -159,7 +165,7 @@ dialog .seg { display:flex; gap:2px; } dialog .seg button { min-height:44px; pad
   body { height:auto; overflow:visible; display:flex; flex-direction:column; }
   .wait { left:12px; top:12px; } .top { position:static; min-height:50px; padding:6px var(--gut) 0; gap:0 clamp(16px, 6vw, 28px); } .top .seg { gap:clamp(8px, 3vw, 16px); } .top .seg button { min-height:44px; min-width:26px; text-align:center; } .top .seg button::after { bottom:8px; } #sides span { display:none; } .mark { font-size:16px; white-space:nowrap; }
   .tray { position:static; order:1; margin:0 0 0 var(--gut); padding-right:40px; height:46px; -webkit-mask-image:linear-gradient(90deg, #000 calc(100% - 40px), transparent); mask-image:linear-gradient(90deg, #000 calc(100% - 40px), transparent); } .tray button::before { bottom:8px; } .tray::-webkit-scrollbar { display:none; }
-  .stage { position:sticky; order:2; inset:0 0 auto; height:40svh; background:var(--bg); } .still i { inset:8px 8px 54px; } .tools { left:10px; right:10px; bottom:10px; gap:6px; } .tools .seg button { min-height:40px; } .zoom [data-zoom] { display:none; }
+  .stage { position:sticky; order:2; inset:0 0 auto; height:40svh; background:var(--bg); } .still i { inset:30px 8px 54px; } .tools { left:10px; right:10px; bottom:10px; gap:6px; } .tools .seg button { min-height:40px; } .zoom [data-zoom] { display:none; }
   .sh h1 { font-size:clamp(58px, 18vw, 84px); } .step + .sh h1 { font-size:clamp(36px, 11vw, 48px); }
   .slab { position:relative; order:3; width:auto; overflow:visible; scroll-margin-top:40svh; background:var(--bg); } .page { min-height:60svh; padding-top:18px; } .types { flex-wrap:wrap; } .types button { min-height:44px; }
   #pic, #about { width:100vw; border-radius:0; } #about header, .cols, .fact { padding-left:18px; padding-right:18px; }
@@ -175,6 +181,11 @@ dialog .seg { display:flex; gap:2px; } dialog .seg button { min-height:44px; pad
 #labels, #flat { z-index:2; } .tools, .wait { z-index:3; }
 .mk.mini { width:8px; height:8px; box-shadow:0 0 0 2px var(--chip); }
 @media (max-width:899px) { .stage::before { background:linear-gradient(transparent calc(100% - 90px), var(--bg)); } }
+/* who plays together: a line joins spots one player picks between, a ring marks areas CTs nearly always cover, a badge says how many Ts go */
+.mk-join { height:2px; margin-top:-1px; background:var(--strong); box-shadow:0 0 0 1.5px var(--bg); transform-origin:0 50%; } .mk-join.dim { opacity:.3; }
+.mk-position.ring:not(.mini) { box-shadow:0 0 0 2px var(--bg), 0 0 0 4px var(--strong); }
+.mk .mk-badge { position:absolute; left:19px; top:-8px; padding:2px 4px; border-radius:6px; background:var(--strong); color:var(--on); font:600 11px/1.1 var(--font); box-shadow:0 0 0 1.5px var(--bg); } .mk .mk-badge.solo { background:var(--bg); color:var(--strong); box-shadow:0 0 0 1.5px var(--strong); }
+.join { stroke:var(--strong); stroke-width:3; fill:none; } .pin.ring circle { stroke:var(--strong); stroke-width:3; } .pin .pin-with { font-size:13px; text-anchor:start; paint-order:stroke; stroke:var(--bg); stroke-width:4px; fill:var(--strong); }
 .mk.mini:hover, .mk.mini:focus-visible { background:var(--strong); z-index:6; }
 .mk.mini:is(:hover, :focus-visible) > .mk-label { display:block; position:absolute; left:50%; bottom:calc(100% + 9px); transform:translateX(-50%); padding:7px 9px; border-radius:7px; background:var(--strong); color:var(--on); }
 /* a place with one type of grenade shows its icon, not a dot */
