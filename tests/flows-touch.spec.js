@@ -15,7 +15,7 @@ async function hand(page, map = '#scene') {
     async tap(...p) { await send('touchStart', p); await send('touchEnd', []); },
   };
 }
-const ready = async (page, hash = 'mirage/t', cam) => {
+const ready = async (page, hash = 'mirage/t/lineups/all', cam) => {
   await open(page, hash); test.skip(await page.evaluate(() => flat), 'no 3D in this browser here');
   if (cam) await page.locator(`[data-cam="${cam}"]`).tap();
   await rest(page); return hand(page);
@@ -122,7 +122,7 @@ test('pulling on the map never scrolls, pulling on anything else does', async ({
 });
 test('the flat map, without 3D, moves and zooms under the fingers too', async ({ page }) => {
   await page.addInitScript(() => { const g = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (t, ...a) { return t === 'webgl2' ? null : g.call(this, t, ...a); }; });
-  await open(page); expect(await page.evaluate(() => flat)).toBe(true); const f = await hand(page, '#flat'), view = () => page.evaluate(() => ({...fv})), at = (x, y) => page.evaluate(([x, y]) => { const s = document.querySelector('#flat svg'), b = document.querySelector('#flat').getBoundingClientRect(), p = new DOMPoint(x + b.left, y + b.top).matrixTransform(s.getScreenCTM().inverse()); return [p.x, p.y]; }, [x, y]);
+  await open(page, 'mirage/t/lineups/all'); expect(await page.evaluate(() => flat)).toBe(true); const f = await hand(page, '#flat'), view = () => page.evaluate(() => ({...fv})), at = (x, y) => page.evaluate(([x, y]) => { const s = document.querySelector('#flat svg'), b = document.querySelector('#flat').getBoundingClientRect(), p = new DOMPoint(x + b.left, y + b.top).matrixTransform(s.getScreenCTM().inverse()); return [p.x, p.y]; }, [x, y]);
   const c = [f.w * .5, f.h * .5], p = await at(...c); await f.go([[c[0] - 30, c[1]], [c[0] + 30, c[1]]], [[c[0] - 110, c[1]], [c[0] + 110, c[1]]], {hold:200}); const z = await view(); expect(z.k).toBeGreaterThan(2); near(await at(...c), p, 6);
   const was = await scrolled(page), url = page.url(); await f.go([c], [[c[0], c[1] + 14]], {steps:1, lift:false}); await drawn(page); const q = await at(c[0], c[1] + 14); await f.send('touchMove', [[c[0], c[1] - 50]]); f.rest(200); await drawn(page); await f.send('touchEnd', []); near(await at(c[0], c[1] - 50), q, 1); expect(await scrolled(page)).toBe(was); expect(page.url()).toBe(url);
   await page.locator('[data-reset]').tap(); expect((await view()).k).toBe(1);
