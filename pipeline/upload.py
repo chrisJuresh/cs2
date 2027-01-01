@@ -17,7 +17,7 @@ for mk, M in data['maps'].items():
         if l.get('groundpic'): want.append(f"img/{m}/{l['id']}-ground.webp")
         if l['clip']: want.append(f"clips/{m}/{l['id']}.mp4")
     for sd, side in M['sides'].items():
-        for p in side['pos']:
+        for p in side['pos'] + side.get('extra', []):          # the extra spots are numbered too, and come up with the other buys
             want += [f"img/{m}/pos-{sd}-{p['c']}-{v}.webp" for v in ('view', 'stand') if (site / f"img/{m}/pos-{sd}-{p['c']}-{v}.webp").exists()]
             if p['clip']: want.append(f"clips/{m}/pos-{sd}-{p['c']}-view.mp4")
         for h in side.get('holds', []):          # the faded dots: one picture for each usual view
