@@ -31,7 +31,7 @@ export class Markers {
     this.dead = false; document.fonts && document.fonts.ready.then(() => { if (!this.dead) { this.measure(); this.onfonts && this.onfonts(); } });
   }
   set(list, toWorld) {
-    const sig = JSON.stringify(list.map(m => [m.key, m.kind, m.x, m.y, m.z, m.label, m.n, !!m.active, !!m.look, !!m.dim, !!m.minor, m.yaw ?? null, m.kinds ?? null, m.badge ?? null, !!m.ring, m.paint ?? null, m.joins ?? null, m.ties ?? null]));
+    const sig = JSON.stringify(list.map(m => [m.key, m.kind, m.x, m.y, m.z, m.label, m.n, !!m.active, !!m.look, !!m.dim, !!m.minor, m.yaw ?? null, m.kinds ?? null, m.badge ?? null, !!m.ring, !!m.soft, m.paint ?? null, m.joins ?? null, m.ties ?? null]));
     if (sig === this.sig) return false; this.sig = sig;
     const seen = new Set(); this.order = list.map(m => {
       const id = m.kind + ' ' + m.key; seen.add(id); let it = this.items.get(id);
@@ -52,7 +52,7 @@ export class Markers {
         if (m.kind === 'position') { if (m.paint) { add('mk-paint', ''); it.arcs = null; if (m.paint.length < 2) it.el.lastChild.style.background = `var(--p${m.paint[0][0]})`; } add('mk-n', m.n ?? ''); if (m.badge) add(`mk-badge ${m.badge === 'solo' ? 'solo' : ''}`, m.badge); } else { add('mk-label', m.label ?? ''); if (m.n != null) add('mk-n', m.n); if (m.kinds) it.el.append(badge(m.kinds)); }
         it.el.title = m.kind === 'position' ? m.label ?? '' : ''; it.el.setAttribute('aria-label', m.kind === 'position' ? `${m.n}. ${m.label ?? ''}${m.badge ? `, ${m.badge}` : ''}` : m.n != null ? `${m.label}, ${m.n}` : m.label ?? ''); it.w = 0;
       }
-      it.active = !!m.active; it.look = it.active || !!m.look; it.kinds = m.kinds; it.yaw = m.yaw; it.dim = !!m.dim; it.minor = !!m.minor; it.ring = !!m.ring; it.paint = m.paint; toWorld(m.x, m.y, m.z, it.world);
+      it.active = !!m.active; it.look = it.active || !!m.look; it.kinds = m.kinds; it.yaw = m.yaw; it.dim = !!m.dim; it.minor = !!m.minor; it.ring = !!m.ring; it.soft = !!m.soft; it.paint = m.paint; toWorld(m.x, m.y, m.z, it.world);
       it.el.setAttribute('aria-pressed', it.active); this.cls(it); return it;
     });
     this.lines.textContent = ''; this.joins = ['ties', 'joins'].flatMap(how => list.flatMap((m, i) => (m[how] || []).map(k => ({ soft: how === 'ties', a: this.order[i], b: this.order.find(o => o.kind === m.kind && o.key === k) })))).filter(j => j.b); // the faint ones first, so they lie under the others
@@ -65,7 +65,7 @@ export class Markers {
     if (held && document.activeElement !== held && held.isConnected) held.focus({ preventScroll: true });
     this.measure(); return true;
   }
-  cls(it) { const c = `mk mk-${it.kind}${it.mini ? ' mini' : ''}${it.kinds ? ' kinds' : ''}${it.dim ? ' dim' : ''}${it.active ? ' active' : ''}${it.yaw != null ? ' has-yaw' : ''}${it.ring ? ' ring' : ''}${it.paint ? ' painted' : ''}`; if (it.c !== c) it.el.className = it.c = c; }
+  cls(it) { const c = `mk mk-${it.kind}${it.mini ? ' mini' : ''}${it.kinds ? ' kinds' : ''}${it.dim ? ' dim' : ''}${it.active ? ' active' : ''}${it.yaw != null ? ' has-yaw' : ''}${it.ring ? ' ring' : ''}${it.soft ? ' soft' : ''}${it.paint ? ' painted' : ''}`; if (it.c !== c) it.el.className = it.c = c; }
   measure() {
     this.root.classList.add('mk-measure');
     for (const it of this.order) it.el.classList.remove('mini');
@@ -84,26 +84,27 @@ export class Markers {
     const W = rig.W, H = rig.H, P = rig.pads, done = [], edge = p => Math.max(p - 20, 4), held = (v, lo, hi) => Math.max(lo, Math.min(v, hi)); let again = false;
     const op = this.show < .999 ? this.show.toFixed(2) : ''; if (this.op !== op) this.root.style.opacity = this.op = op; // on the layer, so a faded marker keeps its own
     // a label whose place is near an edge is held inside it, so that none of its words are cut off
-    const base = (it, s) => [held(s.x, edge(P.left) + it.w / 2, W - edge(P.right) - it.w / 2), Math.max(s.y, edge(P.top) + it.h * (it.kind === 'place' ? 1 : .5))];
-    const seen = s => this.show > .02 && s.z > 0 && s.x > P.left - 4 && s.x < W - P.right + 4 && s.y > P.top - 6 && s.y < H - P.bottom + 6;
-    if (this.spread(it => { const s = rig.project(it.world, it.scr); return seen(s) && base(it, s); }, now, instant)) again = true;
+    const base = (it, s) => it.kind === 'position' ? [s.x, s.y] : [held(s.x, edge(P.left) + it.w / 2, W - edge(P.right) - it.w / 2), Math.max(s.y, edge(P.top) + it.h)];
+    // positions and small points slide under the buttons and off the edge of the map, where the page fades them out; names stay clear of both
+    const seen = (it, s) => this.show > .02 && s.z > 0 && (it.kind === 'position' || it.kind === 'hold' && !it.look ? s.x > -40 && s.x < W + 40 && s.y > -40 && s.y < H + 40 : s.x > P.left - 4 && s.x < W - P.right + 4 && s.y > P.top - 6 && s.y < H - P.bottom + 6);
+    if (this.spread(it => { const s = rig.project(it.world, it.scr); return seen(it, s) && base(it, s); }, now, instant)) again = true;
     const run = it => {
-      const s = rig.project(it.kind === 'place' ? this.tmp(it.world, lift) : it.world, it.scr), d = it.mini && it.kind === 'place' ? rig.project(it.world, this._d || (this._d = new Vector3())) : s; // a dot sits on the floor, a label above it
-      const vis = seen(s);
+      const tag = it.kind !== 'position', s = rig.project(tag ? this.tmp(it.world, lift) : it.world, it.scr), d = it.mini && tag ? rig.project(it.world, this._d || (this._d = new Vector3())) : s; // a dot sits on the floor, a label above it
+      const vis = seen(it, s);
       if (vis !== it.vis) { it.vis = vis; it.gone = false; this.changed = true; it.el.style.visibility = vis ? 'visible' : 'hidden'; }
-      if (!vis) return;
-      const up = it.kind === 'place' ? 1 : .5, b0 = base(it, s), x = b0[0] + (it.ox || 0), y = b0[1] + (it.oy || 0), round = it.kind === 'position';
+      if (!vis) { it.px = s.x; it.py = s.y; return; } // its lines still lead there
+      const up = tag ? 1 : .5, b0 = base(it, s), x = b0[0] + (it.ox || 0), y = b0[1] + (it.oy || 0), round = it.kind === 'position';
       const full = m => ({ x0: x - it.w / 2 - m, x1: x + it.w / 2 + m, y0: y - it.h * up - m, y1: y + it.h * (1 - up) + m });
       const m = round ? (it.mini ? 6 : 1) : it.mini ? 11 : 5, b = full(m); let hit = !!it.minor; // a minor place is a dot from the start
       if (it.look) hit = false; else if (!hit) for (const o of done) if (round && o.r ? Math.hypot(x - o.x, y - o.y) < o.r + it.w / 2 + m : b.x0 < o.x1 && b.x1 > o.x0 && b.y0 < o.y1 && b.y1 > o.y0) { hit = true; break; }
       if (hit !== it.mini) { if (instant || now - it.since > 260 || it.fresh !== false) { it.mini = hit; this.changed = again = true; it.since = now; this.cls(it); } else again = true; }
       it.fresh = false;
-      // dots that would sit on a label or on another dot wait until you zoom in; every place is in the list as well
+      // place dots that would sit on a label or on another dot wait until you zoom in; every place is in the list as well. Held spots stay, partly under a position if they have to
       if (it.mini && it.kind === 'place' && !it.look && it.el !== document.activeElement) {
         const gone = at(it, d.x, d.y, it.gone ? 2.5 : 1).some(hits);
         if (gone !== !!it.gone) { it.gone = gone; it.el.style.visibility = gone ? 'hidden' : 'visible'; } if (gone) return;
       } else if (it.gone) { it.gone = false; it.el.style.visibility = 'visible'; }
-      it.boxes = it.mini ? at(it, d.x, d.y, 1) : [full(1)]; if (round) Object.assign(it.boxes[0], it.mini ? { x: d.x, y: d.y, r: 0 } : { x, y, r: it.w / 2 }); if (!round || !it.mini) done.push(...it.boxes); // a small position is see-through, so nothing makes room for it
+      it.boxes = it.mini ? at(it, d.x, d.y, 1) : [full(1)]; if (round) Object.assign(it.boxes[0], it.mini ? { x: d.x, y: d.y, r: 0 } : { x, y, r: it.w / 2 }); if (it.kind === 'place' || !it.mini) done.push(...it.boxes); // a small position is see-through, so nothing makes room for it
       const t = `translate(${(it.mini ? d.x : x).toFixed(1)}px,${(it.mini ? d.y : y).toFixed(1)}px) translate(-50%,${it.mini || up === .5 ? '-50%' : '-100%'})`;
       if (it.t !== t) it.el.style.transform = it.t = t; it.px = it.mini ? d.x : x; it.py = it.mini ? d.y : y; // where it is drawn, for the lines
       if (it.yaw != null) { const y = screenYaw(it).toFixed(1) + 'deg'; if (it.yy !== y) it.el.style.setProperty('--yaw', it.yy = y); }
@@ -111,7 +112,7 @@ export class Markers {
     for (const it of this.order) if (it.look) run(it);
     for (const it of this.order) if (!it.look) run(it);
     for (const j of this.joins) {
-      const a = j.a, b = j.b, x = b.px - a.px, y = b.py - a.py, css = j.a.vis && j.b.vis ? `visibility:visible;width:${Math.hypot(x, y).toFixed(1)}px;transform:translate(${a.px.toFixed(1)}px,${a.py.toFixed(1)}px) rotate(${Math.atan2(y, x).toFixed(4)}rad)` : '';
+      const a = j.a, b = j.b, x = b.px - a.px, y = b.py - a.py, css = a.scr.z > 0 && b.scr.z > 0 ? `visibility:visible;width:${Math.hypot(x, y).toFixed(1)}px;transform:translate(${a.px.toFixed(1)}px,${a.py.toFixed(1)}px) rotate(${Math.atan2(y, x).toFixed(4)}rad)` : '';
       if (j.css !== css) j.el.style.cssText = j.css = css;
     }
     for (const it of this.order) if (it.leash) {

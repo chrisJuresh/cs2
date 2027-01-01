@@ -42,6 +42,21 @@ test('player colours mark the five CTs, and can be turned off', async ({ page })
   await press(page, '[data-paint=off]'); await expect(page.locator('.five')).toHaveCount(0); await expect(page.locator('.mk-position.painted')).toHaveCount(0); await press(page, '[data-paint=on]'); await expect(page.locator('.five li')).toHaveCount(5);
   await press(page, '[data-side=t]'); await expect(page.locator('[data-paint]')).toHaveCount(0);
 });
+test('held spots are quiet dots, and the list names them on the map', async ({ page }) => {
+  await open(page, 'mirage/ct/positions/all'); const n = await page.evaluate(() => S().holds.length), rows = page.locator('#slab [data-hold]'), has3D = !await page.evaluate(() => flat); await expect(rows).toHaveCount(n); await expect(page.locator(has3D ? '.mk-hold' : '.pin.dot')).toHaveCount(n);
+  const name = await rows.first().locator('b').textContent(); await rows.first().click(); await expect(rows.first()).toHaveAttribute('aria-pressed', 'true'); await expect(page.locator(has3D ? '#scene' : '#flat')).toBeInViewport(); await expect(page.locator(has3D ? '.mk-hold.active .mk-label' : '.pin.dot.on text')).toHaveText(name); await rows.first().click(); await expect(rows.first()).toHaveAttribute('aria-pressed', 'false'); await expect(page.locator('.mk-hold.active, .pin.dot.on')).toHaveCount(0);
+  await press(page, '[data-side=t]'); await expect(page.locator('.held h2').first()).toContainText('After planting A'); await press(page, '[data-buy=pistol]'); await expect(page.locator('.held')).toHaveCount(0);
+});
+test('the flat map has the held spots too, and a key press names one', async ({ page }) => {
+  await flatOnly(page); await open(page, 'mirage/ct/positions/all'); const dots = page.locator('.pin.dot'); await expect(dots).toHaveCount(await page.evaluate(() => S().holds.length));
+  const name = await dots.first().getAttribute('aria-label'); await dots.first().focus(); await page.keyboard.press('Enter'); await expect(page.locator('.pin.dot.on text')).toHaveText(name); await expect(dots.first()).toBeFocused(); await expect(page.locator('#slab [data-hold][aria-pressed=true] b')).toHaveText(name); await expect(page.locator('#flat')).toBeInViewport(); await expect(page.locator('#still')).not.toHaveClass(/on/);
+});
+test('positions go under the buttons and off the edge, and never just vanish', async ({ page }) => {
+  await open(page, 'mirage/ct/positions/all'); test.skip(await page.evaluate(() => flat), 'no 3D in this browser here');
+  await page.evaluate(() => scene.zoom(1.9)); // some are now outside the part of the map that the page keeps free of buttons and panels: still drawn there, as long as they are on the map
+  const under = () => page.evaluate(() => { const {W, H, pads:P} = scene._.rig, b = document.querySelector('#scene').getBoundingClientRect(); return [...document.querySelectorAll('.mk-position')].filter(e => e.style.visibility === 'visible').map(e => { const q = e.getBoundingClientRect(); return [q.x + q.width / 2 - b.x, q.y + q.height / 2 - b.y]; }).filter(([x, y]) => x < P.left - 4 || x > W - P.right + 4 || y < P.top - 6 || y > H - P.bottom + 6).length; });
+  await expect.poll(under).toBeGreaterThan(0); await expect.poll(() => page.evaluate(() => [...document.querySelectorAll('.mk-join')].every(e => e.style.visibility === 'visible'))).toBe(true);
+});
 test('positions never hide each other', async ({ page }) => {
   await open(page, 'nuke/ct/positions/all'); test.skip(await page.evaluate(() => flat), 'no 3D in this browser here');
   for (const [w, h, room] of [[1440, 900, true], [820, 1180, true], [390, 844, false]]) { await page.setViewportSize({width:w, height:h});
