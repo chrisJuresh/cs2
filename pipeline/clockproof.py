@@ -26,4 +26,4 @@ if __name__=='__main__':
     for t in [x for x in sys.argv[1:] if x!='save']:
         f=f'data/capture/{t}_t0.json'; old=json.load(open(f)) if os.path.exists(f) else None; t0,o,lead,seen,n=match(t)
         print(t,'%+.2f s from the clock, %.2f times the next best, %.0f%% of %d cuts seen |'%(o,lead,seen*100,n),'no match saved' if old is None else 'saved match differs by %+.3f s'%(old-t0),flush=True)
-        if 'save' in sys.argv and lead>1.3: json.dump(t0,open(f,'w')); print('  saved')
+        if 'save' in sys.argv and lead>1.3 and -.1<o<.4: json.dump(t0,open(f,'w')); print('  saved')
