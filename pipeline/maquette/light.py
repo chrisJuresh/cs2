@@ -9,7 +9,7 @@ import clip
 from common import *
 from config import cfg
 from plan import CELL, Grid, polys
-from cut import FINE, components, hemi, normals, scene
+from cut import FINE, components, hemi, lifted, normals, scene
 from passes import through
 
 SKY = 512                                    # pixels of the sky map along its longer side
@@ -54,7 +54,7 @@ def main(m):
         pl = L[lv]; lab = np.zeros((H.n, H.n), int)
         for i, s in enumerate(pl["steps"]):
             if s is not None: lab[ras(s)] = i
-        cut[lv] = np.array(pl["levels"], np.float64)[lab]; floor[lv] = up2(pl["F"]).astype(np.float64); opened[lv] = ras(E[lv]["open"]); solid[lv] = ras(E[lv]["solid"]) | opened[lv]   # a ramp between two storeys is open floor outside the outline of the walls
+        cut[lv] = np.maximum(np.array(pl["levels"], np.float64)[lab], up2(lifted(pl, G))); floor[lv] = up2(pl["F"]).astype(np.float64); opened[lv] = ras(E[lv]["open"]); solid[lv] = ras(E[lv]["solid"]) | opened[lv]   # a ramp between two storeys is open floor outside the outline of the walls
         if pl.get("over") is not None: cut[lv] = np.minimum(cut[lv], up2(pl["over"]) - 14)
     S = scene(P); n, _ = normals(P); flat = np.abs(n[:, 2]) > .5
     def missing(lv, where, top=None):

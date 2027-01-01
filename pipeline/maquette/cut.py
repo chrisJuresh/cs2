@@ -142,6 +142,18 @@ def tidy_floor(pl, G, P, T):
             for r in [p.exterior, *p.interiors]: c = np.asarray(r.coords); w = np.c_[c[:-1], c[1:]]; i, j = G.ij((w[:, 0] + w[:, 2]) / 2, (w[:, 1] + w[:, 3]) / 2); out.append(w[e[j, i]])
     pl["F"] = np.where(R, F, pl["F"]).astype(pl["F"].dtype); return done, out
 
+def lifted(pl, G):
+    """The cut height where tidy_floor() raised the floor: as far above it as the cut stands over the floor beside it. Minus infinity everywhere else."""
+    from shapely import contains_xy
+    R = pl["R"] & (pl["F"] < 1e5); out = np.full(R.shape, -1e9); up = R & (pl["F"] > pl["F0"] + 20)
+    if not up.any(): return out
+    near = ni.binary_dilation(up, iterations=60) & R; J, I = np.nonzero(near); x, y = G.x0 + (I + .5) * CELL, G.y0 + (J + .5) * CELL; c = np.full(len(x), float(pl["levels"][0]))
+    for s, h in zip(pl["steps"][1:], pl["levels"][1:]):
+        if s is not None: c[contains_xy(s, x, y)] = h
+    over = np.full(R.shape, np.nan); over[J, I] = c - pl["F"][J, I]; good = near & ~up & (over > 40) & (over < 170)
+    if not good.any(): return out
+    a = ni.distance_transform_edt(~good, return_distances=False, return_indices=True); out[up] = pl["F"][up] + over[a[0][up], a[1][up]]; return out
+
 def main(m, lv):
     t0 = time.time(); c = cfg(m); pl = pickle.load(open(f"{WORK}/plan_{m}_{lv}.pkl", "rb")); info = json.load(open(f"{WORK}/mats_{m}.json")); z = mapped(f"{WORK}/soup_{m}.npz")
     P, U, C, M = z["P"], z["U"], z["C"], np.asarray(z["M"]); G = Grid(pl["ov"]); op, solid = pl["open"], pl["solid"]; pl.setdefault("F0", pl["F"].copy())
@@ -161,12 +173,12 @@ def main(m, lv):
     for i, s in enumerate(pl["steps"]):
         if s is not None: lab[ras(s)] = i
     WN, WE, _ = windows.places(m, lv); panes = unary_union([q["poly"] for q in WN]).intersection(solid.union(op).buffer(1)) if WN else Polygon(); print("  windows", len(WN), "low stretches", len(WE))
-    keep = op.buffer(c.get("margin", 10), join_style=2, mitre_limit=2).union(panes); kr = ras(keep); cutr = np.where(kr, lev[lab] - 1.5, -1e9).astype(np.float64)
+    keep = op.buffer(c.get("margin", 10), join_style=2, mitre_limit=2).union(panes); kr = ras(keep); LU = np.repeat(np.repeat(lifted(pl, G), CELL // FINE, 0), CELL // FINE, 1); cutr = np.where(kr, np.maximum(lev[lab], LU) - 1.5, -1e9).astype(np.float64)
     up2 = lambda r: np.repeat(np.repeat(r, CELL // FINE, 0), CELL // FINE, 1); over = pl.get("over")
     if over is not None: cutr = np.minimum(cutr, np.where(kr & ~ras(op), up2(over) - 14, np.where(kr & (up2(over) > up2(FL) + 90), up2(over) - 14, 1e9)))        # stay under the floor above
     fl = np.repeat(np.repeat(FL, CELL // FINE, 0), CELL // FINE, 1); opr = ras(op); inner = ni.binary_erosion(opr, iterations=3)
     at = lambda r, x, y: r[np.clip(((y - H.y0) / FINE).astype(int), 0, H.n - 1), np.clip(((x - H.x0) / FINE).astype(int), 0, H.n - 1)]
-    zlo, zhi = c.get("geo", {}).get(lv, (-1e9, 1e9)); cm = lev.max()
+    zlo, zhi = c.get("geo", {}).get(lv, (-1e9, 1e9)); cm = max(float(lev.max()), float(LU.max()))
     nr = ni.binary_dilation(kr[::8, ::8], iterations=2); cx = P.mean(1); lo3 = P.min(1); hi3 = P.max(1)
     big = (hi3[:, 0] - lo3[:, 0] > 30) | (hi3[:, 1] - lo3[:, 1] > 30)
     bx = (hi3[:, 0] > op.bounds[0] - 12) & (lo3[:, 0] < op.bounds[2] + 12) & (hi3[:, 1] > op.bounds[1] - 12) & (lo3[:, 1] < op.bounds[3] + 12)
@@ -179,7 +191,7 @@ def main(m, lv):
     # whole props: stand on the floor, well inside, and only a little taller than the cut
     nc, co = components(P); o = np.argsort(co, kind="stable"); cs = np.searchsorted(co[o], np.arange(nc)); mn = np.minimum.reduceat(lo3[o], cs); mx = np.maximum.reduceat(hi3[o], cs)
     ins = np.add.reduceat(at(inner, cx[o, 0], cx[o, 1]).astype(float), cs) / np.diff(np.r_[cs, len(o)]); mid = (mn + mx) / 2
-    f = at(fl, mid[:, 0], mid[:, 1]); cu = at(np.where(kr, lev[lab], -1e9), mid[:, 0], mid[:, 1]); sz = mx - mn
+    f = at(fl, mid[:, 0], mid[:, 1]); cu = at(np.where(kr, np.maximum(lev[lab], LU), -1e9), mid[:, 0], mid[:, 1]); sz = mx - mn
     prop = ((ins > c.get("inside", .75)) | (ins > .3) & (sz[:, :2].min(1) > 28) & (sz[:, :2].max(1) < 200) & (mx[:, 2] < f + 200)) & (mn[:, 2] < f + 40) & (mx[:, 2] > cu) & (mx[:, 2] < cu + c.get("tall", 70)) & (mx[:, 2] < f + 72 + 160) & (np.maximum(sz[:, 0], sz[:, 1]) < c.get("propsize", 420)) & (mn[:, 2] > f - 60)
     gap = np.minimum.reduceat((lo3[:, 2] - at(fl, cx[:, 0], cx[:, 1]))[o], cs); junk = (gap > 64) | (sz.max(1) < 5)
     whole = prop[co]

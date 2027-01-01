@@ -37,6 +37,13 @@ def split(P, U, M, edge, most=400000):
         P = np.concatenate([P[~g], np.stack([P[a], pm, P[c]], 1), np.stack([pm, P[b], P[c]], 1)]); U = np.concatenate([U[~g], np.stack([U[a], um, U[c]], 1), np.stack([um, U[b], U[c]], 1)]); M = np.concatenate([M[~g], M[i], M[i]])
     return P, U, M
 
+def seen(p, m, lv, soft):
+    """Which pieces the finished model leaves in sight: lamps under a floor, in a wall or in the ceiling of the storey below stay out. soft: the materials of fittings and anything pierced, which never hide their own lamp."""
+    c = np.load(f"{WORK}/cut_{m}_{lv}.npz"); S = scene(np.concatenate([c["Q"][~soft[c["M"]]], c["walls"], c["inside"], *[c[k] for k in ("caps", "decks") if k in c.files and c[k].ndim == 3]]).astype(np.float32)); o = (p.mean(1) + normals(p)[0] * .6).astype(np.float32); free = np.zeros(len(p), int)
+    for e in (30, 45, 60, 75, 89):
+        for a in range(0, 360, 45): d = np.float32([np.cos(np.radians(a)) * np.cos(np.radians(e)), np.sin(np.radians(a)) * np.cos(np.radians(e)), np.sin(np.radians(e))]); free += S.run(o, np.ascontiguousarray(np.broadcast_to(d, o.shape)), query="OCCLUDED") < 0
+    return free >= 4
+
 def at(t, uv):
     h, w = t.shape[:2]; u, v = uv[..., 0] % 1 * w - .5, uv[..., 1] % 1 * h - .5; i, j = np.floor(u).astype(int), np.floor(v).astype(int); a, b = (u - i)[..., None], (v - j)[..., None]
     g = lambda y, x: t[y % h, x % w].astype(np.float32) / 255; return (g(j, i) * (1 - a) + g(j, i + 1) * a) * (1 - b) + (g(j + 1, i) * (1 - a) + g(j + 1, i + 1) * a) * b
@@ -79,6 +86,7 @@ def main(m):
             if len(p) <= MOST / len(cfg(m)["z"]): break
             if scale > 4: most = int(MOST / len(cfg(m)["z"])); q = np.sort(np.argsort(-normals(p)[1] * c.max((1, 2)))[:most]); p, c = p[q], c[q]; break       # too many to start with: the ones that shine most
             scale *= 1.3
+        if len(p): q = seen(p, m, lv, hang | mask | np.isin(np.arange(len(info)), list(L))); hidden = int((~q).sum()); p, c = p[q], c[q]; print("  ", lv, "hidden pieces left out", hidden, "of", len(q), flush=True)
         if len(p): n = normals(p)[0][:, None]; p = p + n * .25
         halo = []
         if len(p):      # one soft halo for each lamp: pieces that lie close together

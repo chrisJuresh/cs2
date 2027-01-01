@@ -550,8 +550,8 @@ uniform sampler2D tShadow;
 uniform mat4 uShadowM, uShadowV;
 uniform vec4 uShadowP;
 uniform float uFrame;
-float ign(vec2 p){ p += uFrame * 5.588238; return fract(52.9829189 * fract(dot(p, vec2(.06711056, .00583715)))); }
-vec2 vogel(float i, float n, float r){ float a = i * 2.39996323 + r * 6.2831853; return sqrt((i + .5) / n) * vec2(cos(a), sin(a)); }
+float ign(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(.06711056, .00583715))) + uFrame * .61803399); }
+vec2 vogel(float i, float n, float r){ float a = i * 2.39996323 + r * 6.2831853; return sqrt((i + fract(.5 + uFrame * .75487767)) / n) * vec2(cos(a), sin(a)); }
 float depthAt(vec2 u, float real){ return textureLod(tShadow, vec2((clamp(u.x, 0., .9999) + real) * .5, u.y), 0.).r; }
 float sunlight(float real, vec3 wp, vec3 n, float reach, float spread){
 float nz = dot(n, uSun);
