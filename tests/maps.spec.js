@@ -12,7 +12,7 @@ for (const map of MAPS) test(`${map} in 3D`, async ({ page }) => {
   expect(share, 'share of the picture with detail in it').toBeGreaterThan(.02);
 });
 // A label stands above its place, so the ones at the far edge of a map are the first to run out of room
-for (const [hash, width, height] of [['mirage/t', 788, 1050], ['cache/t', 360, 640], ['dust2/ct', 412, 818], ['mirage/t', 1260, 840]]) test(`no label is cut off: ${hash} at ${width} px`, async ({ page }) => {
+for (const [hash, width, height] of [['mirage/t/lineups/all', 788, 1050], ['cache/t/lineups/all', 360, 640], ['dust2/ct/lineups/all', 412, 818], ['mirage/t/lineups/all', 1260, 840]]) test(`no label is cut off: ${hash} at ${width} px`, async ({ page }) => {
   await page.setViewportSize({width, height}); await open(page, hash); await expect(page.locator('.mk').first()).toBeAttached(); await page.waitForTimeout(1200);
   const cut = async () => { await page.evaluate(() => scene.setMarkers(markers().map(m => ({...m, look:true})))); // the map names one place at a time; here it names them all at once
     await expect(page.locator('.mk-place:not(.mini)').filter({visible:true}).first()).toBeVisible(); await expect(page.locator('.mk-place.mini').filter({visible:true})).toHaveCount(0);
