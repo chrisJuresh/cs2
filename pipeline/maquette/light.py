@@ -43,7 +43,7 @@ def suns():
     a, e = np.radians(np.array(d)).T; return np.c_[np.sin(a) * np.cos(e), -np.cos(a) * np.cos(e), np.sin(e)].astype(np.float32)
 
 def main(m):
-    t0 = time.time(); c = cfg(m); lvs = list(c["z"]); info = json.load(open(f"{WORK}/mats_{m}.json")); z = np.load(f"{WORK}/soup_{m}.npz"); P, M = z["P"], z["M"]
+    t0 = time.time(); c = cfg(m); lvs = list(c["z"]); info = json.load(open(f"{WORK}/mats_{m}.json")); z = mapped(f"{WORK}/soup_{m}.npz"); P, M = z["P"], z["M"]
     T = through(info, c.get("drop", "$^")); plant = np.array([i["kind"] != "solid" and bool(re.search(PLANTS, i["name"], re.I)) for i in info])
     ok = (T >= 0) & (T < .45) & ~plant; P = P[ok[M]]; del M, z
     L = {lv: pickle.load(open(f"{WORK}/plan_{m}_{lv}.pkl", "rb")) for lv in lvs}; E = {lv: pickle.load(open(f"{WORK}/final_{m}_{lv}.pkl", "rb")) for lv in lvs}; G = Grid(L[lvs[0]]["ov"]); H, ras = fine(G)

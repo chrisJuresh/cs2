@@ -133,7 +133,7 @@ def cutter(pl):
 
 def places(m, lv, s=None):
     pl = pickle.load(open(f"{WORK}/plan_{m}_{lv}.pkl", "rb"))
-    if s is None: z = np.load(f"{WORK}/soup_{m}.npz"); s = blockers(z["P"], z["M"], json.load(open(f"{WORK}/mats_{m}.json")), cfg(m).get("drop", "$^"))
+    if s is None: z = mapped(f"{WORK}/soup_{m}.npz"); s = blockers(z["P"], z["M"], json.load(open(f"{WORK}/mats_{m}.json")), cfg(m).get("drop", "$^"))
     return find(pl["open"], pl["F"], Grid(pl["ov"]), s, cutter(pl)), edges(pl["open"], pl["F"], Grid(pl["ov"]), s, cutter(pl), pl["solid"]), s
 
 if __name__ == "__main__":

@@ -42,7 +42,7 @@ def at(t, uv):
     g = lambda y, x: t[y % h, x % w].astype(np.float32) / 255; return (g(j, i) * (1 - a) + g(j, i + 1) * a) * (1 - b) + (g(j + 1, i) * (1 - a) + g(j + 1, i + 1) * a) * b
 
 def main(m):
-    info = json.load(open(f"{WORK}/mats_{m}.json")); z = np.load(f"{WORK}/soup_{m}.npz"); P, U, M = z["P"], z["U"], z["M"]; L, G = shining(m, info); man = dict(map=m, levels={}); gdir = os.path.dirname(glb_path(m))
+    info = json.load(open(f"{WORK}/mats_{m}.json")); z = mapped(f"{WORK}/soup_{m}.npz"); P, U, M = z["P"], z["U"], z["M"]; L, G = shining(m, info); man = dict(map=m, levels={}); gdir = os.path.dirname(glb_path(m))
     A = lamps(m); hang = np.array([bool(FITTING.search(i["name"])) and i["kind"] in ("solid", "mask", "blend", "glass") and not re.search(r"_off\b|lightpole|trim|streetlight|skylight", i["name"], re.I) for i in info])
     mask = np.array([i["kind"] in ("mask", "blend") and .15 < i["alpha"] < .97 for i in info]); cen = P.mean(1)
     for lv in cfg(m)["z"]:
