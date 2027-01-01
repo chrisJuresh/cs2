@@ -10,7 +10,10 @@ from cut import scene, normals, hemi, components
 NODE = "node"; T2 = 2048
 
 def srgb(a): a = np.clip(a, 0, 1); return np.where(a <= .0031308, a * 12.92, 1.055 * a ** (1 / 2.4) - .055)
-def grade(c, gain, sat): c = c * gain; l = (c * [.2126, .7152, .0722]).sum(-1, keepdims=True); c = l + (c - l) * sat; return np.clip(c / (1 + np.maximum(c - .55, 0) * .8), .05, .82)
+LUM = np.array([.2126, .7152, .0722])
+def grade(c, gain, sat):
+    """Brighten and hold back the highlights by lightness alone, so every colour keeps its hue and strength."""
+    c = np.maximum(c * gain, 1e-4); l = (c @ LUM)[..., None]; L = np.clip(l / (1 + np.maximum(l - .5, 0) * .8), .045, .8); c = L + (c * L / l - L) * sat; top = c.max(-1, keepdims=True); d = np.minimum(1, .82 / top) ** .7; c = c * d; L = L * d; top = top * d; k = np.clip((.9 - L) / np.maximum(top - L, 1e-6), 0, 1); return np.maximum(L + (c - L) * k, .02)
 
 def weld(P, *keys):
     """Triangle corners to an index buffer. Corners merge where position and keys agree."""
@@ -86,14 +89,18 @@ def mend(P, C, cls, Q, QC, ZB, rgb, frame, F, R, G, g=16):
 def main(m, lvs):
     c = cfg(m); parts = []; t0 = time.time(); rng = np.random.default_rng(0); budget = c.get("tris", 80000); Z = {lv: np.load(f"{WORK}/cut_{m}_{lv}.npz") for lv in lvs}; tot = sum(len(z["Q"]) for z in Z.values()); lo = np.array([1e9] * 3); hi = -lo
     for lv in lvs:
-        z = Z[lv]; Q, C = z["Q"], z["C"]; X0, Y0, side = z["frame"]; ZB = z["Z4"]; have = z["have"]; caps, walls, decks, inside, ic = z["caps"], z["walls"], z["decks"], z["inside"], z["ic"]; n4 = ZB.shape[0]
-        rgb = z["rgb"].astype(np.float64); lum = (rgb[have] * [.2126, .7152, .0722]).sum(1); gain = c.get("gain") or float(np.clip(min(c.get("mid", .46) / np.median(lum), .74 / np.percentile(lum, 92)), .7, 4)); sat = c.get("sat", 1.1)
+        z = Z[lv]; Q, C, wet = z["Q"], z["C"], z["wet"]; WQ = Q[wet & (np.abs(normals(Q)[0][:, 2]) > .5)]; Q, C = Q[~wet], C[~wet]; X0, Y0, side = z["frame"]; ZB = z["Z4"]; have = z["have"]; caps, walls, decks, inside, ic = z["caps"], z["walls"], z["decks"], z["inside"], z["ic"]; n4 = ZB.shape[0]
+        rgb = z["rgb"].astype(np.float64); lum = (rgb[have] * [.2126, .7152, .0722]).sum(1); med = np.median(lum)
+        # dark maps are lifted to a readable lightness, but stay darker than the bright ones
+        gain = c.get("gain") or float(np.clip(min(c.get("mid", .37) * (med / .25) ** .35 / med, .74 / np.percentile(lum, 92)), .7, 4)); sat = c.get("sat", 1.2)
         rgb = grade(rgb, gain, sat); C = grade(C.astype(np.float64), gain, sat)
         # which triangles own the texture beneath them
         nn, _ = normals(Q); own = np.zeros(len(Q)); bs = [(1/3, 1/3, 1/3), (.8, .1, .1), (.1, .8, .1), (.1, .1, .8), (.45, .45, .1), (.1, .45, .45), (.45, .1, .45)]
         for b in bs: p = np.einsum("k,tkc->tc", np.array(b), Q); i = np.clip(((p[:, 0] - X0) / side * n4).astype(int), 0, n4 - 1); j = np.clip(((p[:, 1] - Y0) / side * n4).astype(int), 0, n4 - 1); own += np.abs(ZB[j, i] - p[:, 2]) < 2.5
         cls = ((nn[:, 2] > .55) & (own >= 4)).astype(int)
         C0 = C; P, C, cls = simplify(Q, C, cls, budget * len(Q) / tot, c.get("err", 1.2), f"{m}_{lv}"); print(" ", m, lv, "simplified", len(Q), "->", len(P), f"{time.time()-t0:.0f}s gain {gain:.2f}", flush=True)
+        # water keeps its own flat pieces (class 2), so the viewer can draw it as water
+        P = np.concatenate([P, WQ.astype(P.dtype)]); C = np.concatenate([C, np.full(WQ.shape, .3, C.dtype)]); cls = np.r_[cls, np.full(len(WQ), 2, cls.dtype)]; Q = np.concatenate([Q, WQ]); C0 = np.concatenate([C0, np.full((len(WQ), 3), .3)])
         pl = pickle.load(open(f"{WORK}/plan_{m}_{lv}.pkl", "rb")); P, C, cls = mend(P, C, cls, Q, C0, ZB, rgb, z["frame"], pl["F"], pl["R"], Grid(pl["ov"]))
         S = scene(np.concatenate([P, caps, walls, inside, decks]).astype(np.float32)); S0 = scene(np.concatenate([Q, caps, walls, inside, decks]).astype(np.float32)); N = crease(P)
         # sky share on the floors, kept in the texture
@@ -109,10 +116,11 @@ def main(m, lvs):
         def merge(P, N, C, A, uv=False):
             first, F = weld(P, np.round(N * 12), np.round(srgb(np.broadcast_to(C, P.shape)) * 30)); f = F.ravel(); a = np.bincount(f, A.ravel()) / np.maximum(np.bincount(f), 1); V = P.reshape(-1, 3)[first]
             return dict(P=V, N=N.reshape(-1, 3)[first], C=np.c_[np.broadcast_to(C, P.shape).reshape(-1, 3)[first], a], I=F, UV=np.c_[(V[:, 0] - X0) / side, (Y0 + side - V[:, 1]) / side] if uv else None)
-        t = cls == 1; PS, CS = refine(P[~t], C[~t], c.get("edge", 110)); NS = crease(PS); out = {"detail_1": merge(P[t], N[t], C[t], np.ones((t.sum(), 3)), True), "detail_2": merge(PS, NS, CS, shade(PS, NS))}
+        t, rest = cls == 1, cls == 0; PS, CS = refine(P[rest], C[rest], c.get("edge", 110)); NS = crease(PS); out = {"detail_1": merge(P[t], N[t], C[t], np.ones((t.sum(), 3)), True), "detail_2": merge(PS, NS, CS, shade(PS, NS))}
         wn = np.repeat(normals(walls)[0][:, None], 3, 1); cn = np.zeros_like(caps); cn[..., 2] = 1
         ins = np.repeat(normals(inside)[0][:, None], 3, 1); wc = np.concatenate([np.broadcast_to(np.array(c.get("side", (.70, .655, .58))), walls.shape), np.repeat(grade(ic.astype(np.float64), gain, sat)[:, None], 3, 1)]); wn = np.concatenate([wn, ins]); wp = np.concatenate([walls, inside])
-        out["walls"] = merge(wp, wn, wc, shade(wp, wn))
+        out["walls"] = merge(wp, wn, wc, shade(wp, wn)); t = cls == 2
+        if t.any(): up = np.zeros_like(P[t]); up[..., 2] = 1; out["water"] = merge(P[t], up, np.ones(3), np.ones((t.sum(), 3)), True)
         if len(decks): dp = refine(decks, np.zeros((len(decks), 3)), 170)[0]; dn = np.zeros_like(dp); dn[..., 2] = 1; out["decks"] = merge(dp, dn, np.array(c.get("deckc", (.25, .225, .19))), shade(dp, dn))
         out["caps"] = merge(caps, cn, np.array(c.get("cap", (.83, .80, .735))), np.ones(caps.shape[:2])); parts.append((lv, out))
         for a in (P, caps, walls): lo = np.minimum(lo, a.min((0, 1))); hi = np.maximum(hi, a.max((0, 1)))

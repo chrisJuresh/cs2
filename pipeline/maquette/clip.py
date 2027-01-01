@@ -1,6 +1,6 @@
-"""Compiled helpers: exact clipping of triangles against plan lines and cut planes, and a top-down textured rasteriser."""
+"""Compiled helpers: exact clipping of triangles against plan lines and cut planes, and a height map from above."""
 import numpy as np
-from numba import njit, prange
+from numba import njit
 
 @njit(cache=True)
 def bucket(seg, x0, y0, nb, bs):
@@ -112,38 +112,3 @@ def top(P, Z, I, x0, y0, px, off, only):
                 if u < -1e-5 or v < -1e-5 or u + v > 1.00001: continue
                 z = az + u * (bz - az) + v * (cz - az) + off[t]
                 if z > Z[j, i]: Z[j, i] = z; I[j, i] = t
-
-@njit(cache=True)
-def bilin(T, base, sz, u, v, o):
-    x = (u - np.floor(u)) * sz - .5; y = (v - np.floor(v)) * sz - .5; i = int(np.floor(x)); j = int(np.floor(y)); fx = x - i; fy = y - j
-    for k in range(4): o[k] = 0
-    for dj in range(2):
-        for di in range(2):
-            w = (fx if di else 1 - fx) * (fy if dj else 1 - fy); q = base + ((j + dj) % sz) * sz + (i + di) % sz
-            for k in range(4): o[k] += w * T[q, k]
-
-@njit(cache=True, parallel=True)
-def shade(P, U, M, F, I, Z, tex, lodbase, texid, x0, y0, px, out, blend, zb):
-    """Fill out (h w 3, linear) from the texture of the owning triangle; with blend, lay over by alpha where within reach of zb."""
-    h, w = I.shape
-    for j in prange(h):
-        c = np.empty(4); c2 = np.empty(4)
-        for i in range(w):
-            t = I[j, i]
-            if t < 0: continue
-            if blend and abs(Z[j, i] - zb[j, i]) > 12: continue
-            ax, ay = P[t, 0, 0], P[t, 0, 1]; bx, by = P[t, 1, 0], P[t, 1, 1]; cx, cy = P[t, 2, 0], P[t, 2, 1]; D = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay)
-            x = x0 + (i + .5) * px; y = y0 + (j + .5) * px; u = ((x - ax) * (cy - ay) - (cx - ax) * (y - ay)) / D; v = ((bx - ax) * (y - ay) - (x - ax) * (by - ay)) / D; a = 1 - u - v; m = M[t]
-            if texid[m] < 0: c[0] = c[1] = c[2] = .5; c[3] = 1
-            else:
-                s = a * U[t, 0, 0] + u * U[t, 1, 0] + v * U[t, 2, 0]; r = a * U[t, 0, 1] + u * U[t, 1, 1] + v * U[t, 2, 1]
-                du = abs((U[t, 1, 0] - U[t, 0, 0]) * (U[t, 2, 1] - U[t, 0, 1]) - (U[t, 2, 0] - U[t, 0, 0]) * (U[t, 1, 1] - U[t, 0, 1])) / abs(D); f = np.sqrt(du) * px * 256
-                l = min(6., max(0., np.log2(max(f, 1e-6)))); l0 = int(l); fl = l - l0; b = texid[m]
-                bilin(tex, lodbase[b, l0], 256 >> l0, s, r, c)
-                if fl > .05: 
-                    bilin(tex, lodbase[b, l0 + 1], 256 >> (l0 + 1), s, r, c2)
-                    for k in range(4): c[k] = c[k] * (1 - fl) + c2[k] * fl
-            if blend:
-                for k in range(3): out[j, i, k] = out[j, i, k] * (1 - c[3]) + c[k] * F[m, k] * c[3]
-            else:
-                for k in range(3): out[j, i, k] = c[k] * F[m, k]

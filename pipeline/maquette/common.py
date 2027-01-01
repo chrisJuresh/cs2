@@ -1,11 +1,13 @@
 """Paths and small shared helpers."""
-import json, os, re
+import json, os, re, zipfile
+import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 SITE = os.path.normpath(os.path.join(HERE, "..", ".."))
 ROOT = "F:/cs2-data"
 OUT = f"{ROOT}/maquette"
-WORK = f"{OUT}/work"
-REVIEW = f"{OUT}/review"
+# two jobs at once: give each its own folders
+WORK = os.environ.get("MAQUETTE_WORK", f"{OUT}/work")
+REVIEW = os.environ.get("MAQUETTE_REVIEW", f"{OUT}/review")
 MAPS = ["ancient", "anubis", "cache", "dust2", "inferno", "mirage", "nuke", "overpass", "train", "vertigo"]
 K = 0.0254
 
@@ -15,3 +17,12 @@ def site_data():
 
 def glb_path(m):
     return f"{ROOT}/vrf/glb/{m}/maps/de_{m}/world.glb"
+
+def mapped(path):
+    """The arrays of an uncompressed .npz file, read from disk as they are used, so big maps do not fill the memory."""
+    out = {}
+    with zipfile.ZipFile(path) as z, open(path, "rb") as f:
+        for i in z.infolist():
+            f.seek(i.header_offset + 26); a, b = np.frombuffer(f.read(4), np.uint16); f.seek(i.header_offset + 30 + int(a) + int(b)); v = np.lib.format.read_magic(f); shape, order, t = (np.lib.format.read_array_header_1_0 if v == (1, 0) else np.lib.format.read_array_header_2_0)(f)
+            out[i.filename[:-4]] = np.memmap(path, t, "r", f.tell(), shape, "F" if order else "C")
+    return out
