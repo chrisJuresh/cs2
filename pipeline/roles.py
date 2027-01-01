@@ -1,4 +1,4 @@
-"""Experiment, not on the site: which CT spots are one player's, as five colours per map.
+"""Which CT spots are one player's, as five colours per map.
 Usage (from F:/cs2-data): python code/roles.py [maps]  ->  data/roles/<map>.json, after tracks.py, buys.py and links.py.
 Every full-buy round, until it is decided, gives its five CTs one job each. A job is a set of spots and how much time is spent on each, learned from all rounds at once.
 Spots one player moves between are one job. So are spots far apart that a player picks between from round to round, because only one of them is filled at a time.

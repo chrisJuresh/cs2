@@ -26,6 +26,11 @@ test('who plays together is there and agrees both ways', () => {
     for (const p of ct.pos) { assert.ok(p.held > 0 && p.held <= 1 && p.two >= 0 && Array.isArray(p.either), `${m} ct ${p.name}`); for (const c of p.either) assert.ok(by.get(c)?.either.includes(p.c) && by.get(c).held === p.held, `${m} ct ${p.name} with ${c}`); }
     for (const p of t.pos) if (p.n_player >= 15) assert.ok(p.group >= 1 && p.group <= 5 && p.alone >= 0 && typeof p.solo === 'boolean', `${m} t ${p.name}`); }
 });
+test('every CT spot belongs to one or more of the five players', () => {
+  for (const m of maps) { const { t, ct } = D.maps['de_' + m].sides, all = new Set(); assert.equal(t.roles, undefined);
+    for (const p of ct.pos) { const r = ct.roles[p.c]; assert.ok(r?.length, `${m} ${p.name}`); assert.ok(Math.abs(r.reduce((a, [, s]) => a + s, 0) - 1) < .02, `${m} ${p.name}`); for (const [j, s] of r) { assert.ok(j >= 0 && j < 5 && s >= .2, `${m} ${p.name}`); all.add(j); } }
+    assert.equal(all.size, 5, m); }
+});
 test('the faint lines join spots that are on that list', () => {
   let all = 0; for (const [m, o] of Object.entries(D.maps)) for (const [s, side] of Object.entries(o.sides)) for (const v of [side, ...Object.values(side.buys)]) { assert.ok(new Set(v.links.map(([a, b]) => [a, b].sort().join())).size <= 6, m); assert.equal(new Set(v.links.map(([a, b]) => a + ' ' + b)).size, v.links.length, m); all += v.links.length;
     for (const [a, b, r] of v.links) { const [p, q] = [a, b].map(c => v.pos.find(p => p.c === c)); assert.ok(p && q && p !== q && r >= .01 && r <= 1, `${m} ${s} ${a}-${b}`); assert.ok(!(p.either || []).includes(b), `${m} ${s} ${p.name} and ${q.name} can't be one or the other and a rotation`); } }
