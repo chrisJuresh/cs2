@@ -6,6 +6,7 @@ They use fixed paths from the machine they ran on, so edit those before rerunnin
 Order:
 1. `extract.py`: raw match archives to throws. `frames.py`: the same archives to player tracks (8 a second, first 75 seconds) and smokes.
 2. Positions: `contact_prep.py`, then `contact.mjs <map>` finds the first enemy each player could see, checked against the map's walls and live smokes. `contacts.py` groups those moments into positions. `paths.py` picks a real player's path for each one.
+   `wide.py <maps>`, then `wide.py --join`, adds the places that step misses because players there look more than one way, numbered from 200. Run it after `tracks.py`, and again whenever `contacts.py` has run. Their names in `data/names2/<map>.json` hold the place as `at`.
 3. Lineups: `spawns.py`, then `library.py` keeps every grenade that at least 3 pros repeated, with at least 4 throws. Two are merged only when they land in the same place and are thrown from within 45 units.
 4. `site.py` joins the two and `namesheet.py` makes the numbered sheets used to name places in `data/names2/<map>.json`. Names are tied to the numbering, so later steps start from the frozen copy `data/site2.frozen.json`.
 5. `reps.py` picks the steadiest real example of every lineup and writes `data/site3.json`, the exact release point and speed to copy (`release.json`) and up to three spare examples (`alts.json`). `landcams.mjs` and `standcams.mjs` find camera spots.

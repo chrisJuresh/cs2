@@ -289,6 +289,15 @@
     73.2,
     218.1
    ]
+  },
+  "ct-200": {
+   "name": "B site by fountain",
+   "role": "Holds B from beside the fountain; the first enemy is usually on the site or in banana.",
+   "at": [
+    436.0,
+    2657.0,
+    164.0
+   ]
   }
  }
 }

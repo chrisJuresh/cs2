@@ -25,20 +25,20 @@ test('positions are listed best first', async ({ page }) => {
 test('positions can be ordered by kills', async ({ page }) => {
   await open(page, 'mirage/ct/positions/all'); const names = () => page.locator('.rank b').allTextContents(), best = await names();
   await press(page, '[data-by=kills]'); await expect(page.locator('[data-by=kills]')).toHaveAttribute('aria-pressed', 'true');
-  const n = (await page.locator('.rank .v:nth-of-type(2)').allTextContents()).map(parseFloat), kills = await names(); expect(n.length).toBe(10); expect(n).toEqual([...n].sort((a, b) => b - a)); expect(kills).not.toEqual(best); expect([...kills].sort()).toEqual([...best].sort());
+  const n = (await page.locator('.rank .v:nth-of-type(2)').allTextContents()).map(parseFloat), kills = await names(); expect(n.length).toBe(await page.evaluate(() => D.maps.de_mirage.sides.ct.pos.length)); expect(n).toEqual([...n].sort((a, b) => b - a)); expect(kills).not.toEqual(best); expect([...kills].sort()).toEqual([...best].sort());
   await press(page, '.ranks li:nth-child(2) .rank'); await expect(page.locator('h1')).toHaveText(kills[1]); await press(page, '[aria-label="Next position"]'); await expect(page.locator('h1')).toHaveText(kills[2]);
   await press(page, '[data-pos]'); await press(page, '[data-by=best]'); expect(await names()).toEqual(best);
 });
 test('the setup shows who covers what, for CTs only', async ({ page }) => {
-  await open(page, 'mirage/ct/positions/all'); await press(page, '[data-by=setup]'); await expect(page.locator('.jobs li')).toHaveCount(5); await expect(page.locator('.jobs .rank')).toHaveCount(10);
+  await open(page, 'mirage/ct/positions/all'); await press(page, '[data-by=setup]'); const [spots, areas] = await page.evaluate(() => { const ps = D.maps.de_mirage.sides.ct.pos, g = ps.map(p => [p.c, ...p.either].sort((a, b) => a - b).join()); return [ps.length, new Set(g).size]; }); await expect(page.locator('.jobs li')).toHaveCount(areas); await expect(page.locator('.jobs .rank')).toHaveCount(spots);
   const held = (await page.locator('.jobs li > .v').allTextContents()).map(parseFloat); expect(held).toEqual([...held].sort((a, b) => b - a));
-  if (!await page.evaluate(() => flat)) { await expect(page.locator('.mk-join:not(.soft)')).toHaveCount(5); await expect(page.locator('.mk-position.ring').first()).toBeAttached(); }
+  if (!await page.evaluate(() => flat)) { await expect(page.locator('.mk-join:not(.soft)')).toHaveCount(spots - areas); await expect(page.locator('.mk-position.ring').first()).toBeAttached(); }
   await press(page, '.jobs .rank[data-p="0"]'); await expect(page.locator('.why').first()).toContainText(/rarely (both|two at once)/); const other = page.locator('.why .link').first(), name = await other.textContent(); await press(page, '.why .link'); await expect(page.locator('h1')).toContainText(name);
   if (!await page.evaluate(() => flat)) await expect.poll(() => page.locator('.mk-position.dim').first().evaluate(e => +getComputedStyle(e).opacity)).toBeLessThan(.9);
   await press(page, '[data-side=t]'); await expect(page.locator('.ranks .with').first()).toBeVisible(); await expect(page.locator('[data-by=setup]')).toHaveCount(0); await expect(page.locator('[data-by=best]')).toHaveAttribute('aria-pressed', 'true');
 });
 test('player colours mark the five CTs, and can be turned off', async ({ page }) => {
-  await open(page, 'mirage/ct/positions/all'); const has3D = !await page.evaluate(() => flat); await expect(page.locator('.five li')).toHaveCount(5); if (has3D) await expect(page.locator('.mk-position.painted')).toHaveCount(10);
+  await open(page, 'mirage/ct/positions/all'); const has3D = !await page.evaluate(() => flat); await expect(page.locator('.five li')).toHaveCount(5); if (has3D) await expect(page.locator('.mk-position.painted')).toHaveCount(await page.evaluate(() => S().pos.length));
   await press(page, '[data-paint=off]'); await expect(page.locator('.five')).toHaveCount(0); await expect(page.locator('.mk-position.painted')).toHaveCount(0); await press(page, '[data-paint=on]'); await expect(page.locator('.five li')).toHaveCount(5);
   await press(page, '[data-side=t]'); await expect(page.locator('[data-paint]')).toHaveCount(0);
 });
@@ -61,7 +61,7 @@ test('positions never hide each other', async ({ page }) => {
   await open(page, 'nuke/ct/positions/all'); test.skip(await page.evaluate(() => flat), 'no 3D in this browser here');
   for (const [w, h, room] of [[1440, 900, true], [820, 1180, true], [390, 844, false]]) { await page.setViewportSize({width:w, height:h});
     const look = () => page.evaluate(() => [...document.querySelectorAll('.mk-position')].filter(e => e.style.visibility === 'visible').map(e => { const r = e.getBoundingClientRect(); return {mini:e.matches('.mini'), x:r.x + r.width / 2, y:r.y + r.height / 2, r:r.width / 2, see:+getComputedStyle(e).opacity}; }));
-    await expect.poll(async () => { const all = await look(), big = all.filter(p => !p.mini), gap = Math.min(...big.flatMap((a, i) => big.slice(i + 1).map(b => Math.hypot(a.x - b.x, a.y - b.y) - a.r - b.r))); return all.length === 10 && gap > (room ? 5 : 0) && (room ? big.length === 10 : all.some(p => p.mini) && all.every(p => !p.mini || p.see < 1)); }, `${w} wide`).toBe(true); }
+    const count = await page.evaluate(() => S().pos.length); await expect.poll(async () => { const all = await look(), big = all.filter(p => !p.mini), gap = Math.min(...big.flatMap((a, i) => big.slice(i + 1).map(b => Math.hypot(a.x - b.x, a.y - b.y) - a.r - b.r))); return all.length === count && gap > (room ? 5 : 0) && (room ? big.length === count : all.some(p => p.mini) && all.every(p => !p.mini || p.see < 1)); }, `${w} wide`).toBe(true); }
 });
 test('faint lines join CT spots players move between and T spots played together', async ({ page }) => {
   await open(page); for (const [side, words] of [['ct', /help/], ['t', /same time/]]) { await to(page, `mirage/${side}/positions/all`); const n = await page.evaluate(() => new Set(S().links.map(l => l.slice(0, 2).sort().join())).size); expect(n).toBeGreaterThan(1); await expect(page.locator('.key')).toContainText(words);

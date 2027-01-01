@@ -55,6 +55,11 @@ test('every buy has its own numbers for known spots and lineups', () => {
        `${m} has only ${any} spots on other buys`);
     for (const b of ['full', 'half', 'eco', 'pistol']) assert.ok(o.lineups.filter(l => l.buy[b]?.[0] >= 3).length >= 10, `${m} has hardly any lineups on ${b}`); }
 });
+test('places held most of the time have a number, not only a dot', () => {
+  const has = (m, name) => D.maps['de_' + m].sides.ct.pos.some(p => p.name === name); for (const [m, n] of [['ancient', 'Cave'], ['mirage', 'Jungle'], ['nuke', 'Hut roof'], ['anubis', 'A main corner']]) assert.ok(has(m, n), `${m} lost ${n}`); assert.ok(D.maps.de_ancient.sides.ct.pos.find(p => p.name === 'Cave').hold > .4);
+  for (const [m, o] of Object.entries(D.maps)) for (const s of ['ct', 't']) for (const p of o.sides[s].pos.filter(p => p.c >= 200)) assert.ok(p.n >= 12 && p.name && p.role && typeof p.pics === 'boolean' && typeof p.clip === 'boolean' && [p.x, p.y, p.z, p.yaw].every(Number.isFinite), `${m} ${s} ${p.c}`);
+  for (const [m, o] of Object.entries(D.maps)) if (o.sides.ct.rounds >= 400) for (const h of o.sides.ct.holds) assert.ok(h.early < .4, `${m} ${h.name} is held in ${h.early} of rounds and is only a dot`);
+});
 test('no published file is too heavy', () => {
   const big = [...tracked].filter(f => !f.startsWith('pipeline/') && fs.existsSync(path.join(ROOT, f)) && fs.statSync(path.join(ROOT, f)).size > 5e6); assert.deepEqual(big, []);
 });
