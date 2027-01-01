@@ -4,6 +4,8 @@ import json, math, os, re
 ZN={'SnipersNest':'window','TopofMid':'top mid','CTSpawn':'CT spawn','TSpawn':'T spawn','BombsiteA':'A site','BombsiteB':'B site','PalaceInterior':'palace','PalaceAlley':'palace alley','TRamp':'A ramp','LongDog':'long dog','BackofA':'back of A','BackofB':'back of B','UnderA':'under A','LongA':'A long','ShortStairs':'short stairs','BPlatform':'B platform','APlatform':'A platform','ARamp':'A ramp','BRamp':'B ramp','TMain':'T main','TSideUpper':'upper T side','TSideLower':'lower T side','Hut':'hut'}
 Z=lambda a:ZN.get(a) or re.sub(r'(?<=[a-z])(?=[A-Z])',' ',a).lower()
 WITH=('held','two','either','group','alone','solo')
+def held(W,h):      # the name written for a spot in the same part of the round, close to this one
+    at=[h[q] for q in 'xyz']; w=min((w for w in W if w['when']==h['when']),key=lambda w:math.dist(w['at'],at),default=None); assert w and math.dist(w['at'],at)<150,f'a held spot has no name: {h}'; return w['name']
 def join(maps,out=None):
     K='data/capture/pos_pick.json'; PICK=json.load(open(K)) if os.path.exists(K) else {}          # the real example a picture shows, when the first one hides the enemy
     B=json.load(open('data/buys.json')); T=json.load(open('data/together_buys.json')); TF=json.load(open('data/together.json')); bare=[]
@@ -22,6 +24,8 @@ def join(maps,out=None):
             now={p['c']:p for p in G['buys']['full']['pos']}
             for p in side['pos']: p.update(num(now[p['c']],'full'))
             side['rounds']=G['buys']['full']['rounds']; side['games']=G['buys']['full']['games']; side['links']=links('full'); side['extra']=[]
+            H=json.load(open(f'data/holds/{mk}.json')); W=json.load(open(f'data/holdnames/{mk}.json',encoding='utf8')); side['holds']=[{k:(round(v) if k in 'xyz' else v) for k,v in h.items() if k in('when','x','y','z','early','late','share')}|dict(name=held(W[sd],h)) for h in H[sd]]
+            if sd=='ct': side['roles']=json.load(open(f'data/roles/{mk}.json'))['spots']; assert all(p['c'] in map(int,side['roles']) for p in side['pos']),f'{mk}: run roles.py {mk} again'
             for e in G['extra']:
                 if x:=PICK.get(f"{m}|pos-{sd}-{e['c']}"): x=e['ex'][x]; e={**e,**{k:x[k] for k in('x','y','z','pitch','yaw')},'enemy':[x['ex'],x['ey'],x['ez'],x['eyaw']]}
                 w=N.get(f"{sd}-{e['c']}"); bare+=[] if w else [f"{m} {sd}-{e['c']}"]; assert not w or math.dist(w['seed'],e['seed'])<=190,f"{m} {sd}-{e['c']} is named {w['name']}, but it is another spot now"; e={k:v for k,v in e.items() if k not in('ex','t','dist','seed')}; f=f"pos-{sd}-{e['c']}"
