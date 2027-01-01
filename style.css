@@ -89,7 +89,7 @@ h1:focus, h2:focus, main:focus { outline:none; }
 .shot { position:relative; display:block; overflow:hidden; border-radius:7px; background:var(--lift); } .shot img, .shot video { aspect-ratio:16/9; object-fit:cover; filter:saturate(.82) contrast(1.04); }
 .txt { display:grid; gap:1px; min-width:0; } .txt b { font-weight:500; font-size:15px; line-height:1.35; } .txt b .ic { width:12px; height:14px; margin-right:7px; vertical-align:-1.5px; } .ic.smoke { color:var(--smoke); } .ic.molotov { color:var(--molotov); } .ic.flash { color:var(--flash); } .ic.he { color:var(--he); }
 .txt span { font-size:14px; line-height:1.4; color:var(--mute); }
-.more, .back { min-height:40px; color:var(--mute); font-size:14.5px; transition:color .2s; } .more:hover, .back:hover, .foot button:hover { color:var(--text); }
+.more, .back { min-height:40px; color:var(--mute); font-size:14.5px; transition:color .2s; } .more:hover, .back:hover, .foot :is(button, a):hover { color:var(--text); }
 .none { margin:18px 0 14px; color:var(--mute); }
 
 .heads { display:flex; justify-content:end; gap:14px; font-size:13px; color:var(--mute); margin-bottom:4px; } .heads span:last-child { width:40px; text-align:right; }
@@ -107,7 +107,7 @@ h1:focus, h2:focus, main:focus { outline:none; }
 .game { display:flex; flex-wrap:wrap; gap:8px; margin-top:14px; } .game .btn { flex:1 1 auto; } .game code { flex:1 1 100%; padding:4px 0 0; color:var(--mute); font:12.5px/1.6 Consolas,"Cascadia Mono",monospace; overflow-wrap:anywhere; user-select:all; } .game p, .fine { flex:1 1 100%; font-size:14px; color:var(--mute); text-wrap:pretty; }
 .fine { margin-top:14px; } .why { margin-top:22px; text-wrap:pretty; }
 .facts { margin-top:22px; } .facts div { display:flex; justify-content:space-between; gap:16px; padding:9px 0; border-top:1px solid var(--rule); } .facts dt { color:var(--mute); } .facts dd { text-align:right; } .facts small { font-size:13px; color:var(--mute); }
-.foot { position:sticky; bottom:0; display:flex; justify-content:space-between; gap:16px; margin:auto 0 -24px; padding:34px 0 12px; background:linear-gradient(transparent, var(--bg) 34px); pointer-events:none; } .foot button { pointer-events:auto; } .foot button { min-height:40px; font-size:14px; color:var(--mute); }
+.foot { position:sticky; bottom:0; display:flex; justify-content:space-between; gap:16px; margin:auto 0 -24px; padding:34px 0 12px; background:linear-gradient(transparent, var(--bg) 34px); pointer-events:none; } .foot :is(button, a) { pointer-events:auto; } .foot :is(button, a) { min-height:40px; font-size:14px; color:var(--mute); } .foot a { display:flex; align-items:center; }
 
 /* ---- dialogs ---- */
 dialog { border:0; padding:0; color:var(--text); background:var(--panel); border-radius:16px; max-width:none; max-height:none; } dialog::backdrop { background:rgb(10 14 20 / .74); }

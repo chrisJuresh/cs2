@@ -1,5 +1,5 @@
-# Tests every pull request and every push to main. Vercel publishes main by itself;
-# after a push, "Live site" waits for that and checks the published copy.
+# Tests every pull request. Vercel publishes main by itself. The repository is private, so test minutes are limited:
+# a push to main was already tested as a pull request, so after it only "Live site" runs, which waits for that and checks the published copy.
 name: CI
 on:
   pull_request:
@@ -15,6 +15,7 @@ concurrency:
 jobs:
   files:
     name: Files and builds
+    if: github.event_name != 'push'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -38,6 +39,7 @@ jobs:
 
   browsers:
     name: ${{ matrix.name }}
+    if: github.event_name != 'push'
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     strategy:
@@ -71,7 +73,7 @@ jobs:
   # one name to require before merging, whatever the list above becomes
   passed:
     name: All tests passed
-    if: always()
+    if: ${{ always() && github.event_name != 'push' }}
     needs: [files, browsers]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
@@ -79,14 +81,14 @@ jobs:
       - run: '[ "$FILES" = success ] && [ "$BROWSERS" = success ]'
         env: { FILES: '${{ needs.files.result }}', BROWSERS: '${{ needs.browsers.result }}' }
 
-  # runs even when a test failed: main is published either way, so this says what visitors get
+  # main is published whatever the tests said, so this says what visitors get
   live:
     name: Live site
     if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
     needs: [passed]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
-    env: { LIVE: 'https://cs2-theta-ten.vercel.app' }
+    env: { LIVE: 'https://cs2.chrisj.uk' }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }

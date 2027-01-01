@@ -1,0 +1,4 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "redirects": [{ "source": "/live", "destination": "https://cs2-live.chrisj.uk/", "permanent": false }]
+}
