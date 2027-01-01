@@ -83,7 +83,7 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
   }
   const trim = () => { for (const [k, m] of cache) { if (cache.size <= 3) break; if (m === M) continue; cache.delete(k); m.dispose(); } };
   const pause = ms => new Promise(r => setTimeout(r, ms));
-  function clearOverlay() { setMarkers([]); setThrows([]); drop(); hot = null; }
+  function clearOverlay() { setMarkers([]); setThrows([]); drop(); hot = null; tw.stop('rest'); rest = 1; }
   async function loadMap(id, o = {}) {
     if (id === mapId && (M && M.id === id || loading.has(id))) return loading.get(id);
     const my = ++token, first = !M; mapId = id; clearOverlay(); if (standing) leaveStand(0);
@@ -132,18 +132,22 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
     const from = arcs.map(x => x.heat || 0), to = arcs.map(x => id == null ? 0 : x.id === id ? 1 : -1), list = arcs;
     tw.run('hot', 220, k => list.forEach((x, i) => { x.heat = lerp(from[i], to[i], k); }), { fn: ease.soft }); wake();
   }
+  // While a throw is open the others are only points, at whichever end lies further from its own. rest: 1 when nothing is open
+  let rest = 1;
+  const turnTo = to => { const from = rest; tw.run('rest', 600, k => { rest = lerp(from, to, k); }, { fn: ease.soft }); };
+  const endOf = a => { const p = a.pts, q = selArc.pts, i = p.length - 1; return p[i].distanceTo(q[q.length - 1]) > p[0].distanceTo(q[0]) ? i : 0; };
   function drop() { // forget the selected throw
     flight = null; playing = false; ball.visible = false; tw.stop('bloom'); tw.stop('wait'); if (effect) { fx.remove(effect.group); fxCast.remove(effect.cast); effect.dispose(); effect = null; st.shadowDirty = true; }
     if (selArc) { fx.remove(selArc.group); fxCast.remove(selArc.cast); selArc.dispose(); selArc = null; st.shadowDirty = true; } sel = null;
   }
   function select(L, v) {
-    if (!L) { if (!sel) return; if (standing) leaveStand(500); const e = effect, a = selArc; effect = selArc = null; flight = null; playing = false; ball.visible = false; tw.stop('bloom'); tw.stop('wait'); sel = null;
+    if (!L) { if (!sel) return; setHot(null); turnTo(1); if (standing) leaveStand(500); const e = effect, a = selArc; effect = selArc = null; flight = null; playing = false; ball.visible = false; tw.stop('bloom'); tw.stop('wait'); sel = null;
       if (a) { fx.remove(a.group); fxCast.remove(a.cast); a.dispose(); }
       if (e) tw.run('out', 320, k => { e.set(e.k, 1 - k); st.shadowDirty = true; }, { done: () => { fx.remove(e.group); fxCast.remove(e.cast); e.dispose(); st.shadowDirty = true; } });
       reframe(1000); return; }
     if (!M || !L.path) return;
     if (sel && sel.id === L.id && selArc.map === M) { if (v) aimAt(L, v); return; }
-    if (standing) leaveStand(600); drop(); setHot(null); sel = L; selArc = new Arc(L, env); selArc.map = M; fx.add(selArc.group); fxCast.add(selArc.cast); effect = new Effect(L, env); fx.add(effect.group); fxCast.add(effect.cast); aimAt(L, v || {});
+    if (standing) leaveStand(600); drop(); setHot(null); sel = L; selArc = new Arc(L, env); selArc.map = M; fx.add(selArc.group); fxCast.add(selArc.cast); effect = new Effect(L, env); fx.add(effect.group); fxCast.add(effect.cast); aimAt(L, v || {}); turnTo(0);
     reframe(1200); play(reducedMotion ? 0 : 650);
   }
   function aimAt(L, v) { const e = v.eye || (L.stand ? [L.stand[0], L.stand[1], L.stand[2] + 64] : L.path.slice(0, 3)); rig.setLook(M.toWorld(...e), v.yaw ?? L.yaw ?? 0, v.pitch ?? L.pitch ?? 0); }
@@ -175,15 +179,16 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
 
   /* ---- picking ---- */
   function nearThrow(p, r) {
-    if (sel || rig.fp > 0 || overlay < .5) return { id: null, d: r }; let best = r, id = null;
-    for (const a of arcs) { const s = a.scr; for (let i = 0; i < s.length - 2; i += 2) { const x = s[i], y = s[i + 1], dx = s[i + 2] - x, dy = s[i + 3] - y, t = clamp(((p.x - x) * dx + (p.y - y) * dy) / (dx * dx + dy * dy || 1), 0, 1), d = Math.hypot(p.x - x - dx * t, p.y - y - dy * t) - (i > s.length - 6 ? 5 : 0); if (d < best) { best = d; id = a.id; } } }
+    if (rig.fp > 0 || overlay < .5) return { id: null, d: r }; let best = r, id = null;
+    for (const a of arcs) { const s = a.scr; if (sel) { if (a.id === sel.id) continue; const i = endOf(a) * 2, d = Math.hypot(p.x - s[i], p.y - s[i + 1]); if (d < best) { best = d; id = a.id; } continue; } for (let i = 0; i < s.length - 2; i += 2) { const x = s[i], y = s[i + 1], dx = s[i + 2] - x, dy = s[i + 3] - y, t = clamp(((p.x - x) * dx + (p.y - y) * dy) / (dx * dx + dy * dy || 1), 0, 1), d = Math.hypot(p.x - x - dx * t, p.y - y - dy * t) - (i > s.length - 6 ? 5 : 0); if (d < best) { best = d; id = a.id; } } }
     return { id, d: best };
   }
   const pickThrow = (p, r) => nearThrow(p, r).id;
   const touch = () => { if (!moved) { moved = true; state(); } wake(); };
+  const miss = how => { if (M && !standing) emit('miss', how); }; // a click or tap on the bare map
   const detach = attachInput(canvas, labels, {
     hover(p) { const id = p && pickThrow(p, 8); if ((id || null) !== hovered) { hovered = id || null; canvas.style.cursor = hovered ? 'pointer' : ''; emit('hover', hovered ? { kind: 'throw', key: hovered } : null); } },
-    click(p) { const id = pickThrow(p, 9); if (id) emit('pick', { kind: 'throw', key: id }); },
+    click(p) { const id = pickThrow(p, 9); if (id) emit('pick', { kind: 'throw', key: id }); else miss('mouse'); },
     orbit(dx, dy) {
       if (!M) return;
       if (standing) { const l = rig.lookGoal, k = l.fov * RAD / rig.H; l.yaw += dx * k; l.pitch = clamp(l.pitch - dy * k, -85 * RAD, 85 * RAD); wake(); return; }
@@ -213,7 +218,8 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
       const go = rig.place(x, y + held.dy, z, turn, tilt, limits()); touch(); return go;
     },
     zoomTo(x, y, f) { if (!M) return; if (standing) return zoom(f); this.begin(x, y); if (held) { const dy = held.dy; tw.run('cam', 260, k => rig.place(x, y + dy, f ** k, 0, 0, limits()), { fn: ease.soft }); touch(); } },
-    tap(p) { const t = nearThrow(p, 18), m = markers.closest(p, 22); if (m && (!t.id || m.d < t.d)) { emit('pick', { kind: m.kind, key: m.key }); return true; } if (t.id) emit('pick', { kind: 'throw', key: t.id }); return !!t.id; },
+    tap(p) { const t = nearThrow(p, sel ? 12 : 18), m = markers.closest(p, sel ? 12 : 22); if (m && (!t.id || m.d < t.d)) { emit('pick', { kind: m.kind, key: m.key }); return true; } if (t.id) emit('pick', { kind: 'throw', key: t.id }); return !!t.id; },
+    miss() { miss('touch'); },
   }, reducedMotion);
   function zoom(f, x, y) {
     if (!M || !(f > 0)) return; if (standing) { rig.lookGoal.fov = clamp(rig.lookGoal.fov / f, 18, 90); wake(); return; }
@@ -228,9 +234,10 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
     const mz = rig.W < 600 ? .8 : 1; marks.begin();
     const shown = p => markers.order.some(m => m.kind === 'place' && m.mini && m.vis && !m.gone && Math.hypot(m.world.x - p.x, m.world.z - p.z) < 16 * rig.unitPx); // the small place there already shows what lands
     for (const a of arcs) {
-      const h = a.heat || 0, b = (a.born ?? 1) * show * (sel ? 0 : 1), q = h < 0 ? 1 + h * .72 : 1; a.head = a.born < 1 ? a.born * 1.02 : 2; a.ahead = 0;
-      const rest = st.dark ? .56 : .74; a.style((rest + Math.max(0, h) * (1 - rest)) * q, 1.5 + Math.max(0, h) * 1.1, Math.max(0, h) * .5 + .5); a.sync(b, rig.unitPx); a.group.visible = b > .01;
+      const h = a.heat || 0, b = (a.born ?? 1) * show * (sel && a.id === sel.id ? 0 : 1), q = h < 0 ? 1 + h * .72 : 1; a.head = a.born < 1 ? a.born * 1.02 : 2; a.ahead = 0;
+      const calm = st.dark ? .56 : .74; a.style((calm + Math.max(0, h) * (1 - calm)) * q * lerp(Math.max(0, h) * .6, 1, rest), 1.5 + Math.max(0, h) * 1.1, Math.max(0, h) * .5 + .5); a.sync(b, rig.unitPx); a.group.visible = b > .01;
       if (b > .01) { for (let i = 0; i < a.pts.length; i++) { rig.project(a.pts[i], tmp); a.scr[i * 2] = tmp.x; a.scr[i * 2 + 1] = tmp.y; }
+        if (sel) { const i = endOf(a), t = arcs.some(o => o !== a && o.id !== sel.id && arcs.indexOf(o) < arcs.indexOf(a) && Math.hypot(o.scr[endOf(o) * 2] - a.scr[i * 2], o.scr[endOf(o) * 2 + 1] - a.scr[i * 2 + 1]) < 5); if (!t || h > 0) marks.add(a.pts[i], i ? markKind(a.L.type) : 0, ((i ? 5 : 3.2) + Math.max(0, h) * 1.6) * mz, i && (a.L.type !== 'smoke' || st.dark) ? COL[a.L.type] : line, b * (.34 + Math.max(0, h) * .66)); continue; }
         const twin = arcs.some(o => o !== a && arcs.indexOf(o) < arcs.indexOf(a) && Math.hypot(o.scr[0] - a.scr[0], o.scr[1] - a.scr[1]) < 9); // throws from one spot share one ring
         if (!twin) marks.add(a.pts[0], 0, (3.2 + Math.max(0, h) * 1.4) * mz, line, b * q * .9); if (h > 0 || !shown(a.pts[a.pts.length - 1])) marks.add(a.pts[a.pts.length - 1], markKind(a.L.type), (5 + Math.max(0, h) * 2.4) * mz, a.L.type === 'smoke' && !st.dark ? line : COL[a.L.type], b * q * clamp(a.born * 3 - 2, 0, 1)); }
     }
