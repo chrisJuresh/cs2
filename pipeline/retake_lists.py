@@ -8,7 +8,9 @@ for f in sorted(glob.glob('check/even_*.txt'),key=os.path.getmtime):            
         if len(p)==4 and p[0] in B and p[1].isdigit(): U[p[0]]=int(p[2]),int(p[1]),int(p[3])
 rough=sorted(i for i,(u,n,r) in U.items() if (u>=3 or r>=3) and B[i]['ok']); w=lambda n,x: json.dump(x,open(f'data/capture/{n}.json','w'))
 old=json.load(open('data/capture/rough_takes.json')) if os.path.exists('data/capture/rough_takes.json') else {}
-w('heldrough',dict(all=rough)); w('rough_takes',{**old,**{i:B[i]['tag'] for i in rough}})
+w('heldrough',dict(all=rough)); old={i:t if isinstance(t,dict) else {t:3} for i,t in old.items()}
+for i in rough: old.setdefault(i,{})[B[i]['tag']]=sum(U[i][::2])          # uneven and repeated frames of that take
+w('rough_takes',old)
 shut={i:B[i]['miss'] for i in sorted(H) if i in B and B[i]['ok'] and B[i]['turned']}; gone={i:b['miss'] for i,b in sorted(B.items()) if not b['ok']}; shut.update({i:9999 for i,b in sorted(B.items()) if b['ok'] and b['doors']=='open'}); w('shutmiss',shut)          # landed with everything open: does it land shut too?
 w('nodoor',gone)
 print('rough',len(rough),'| turned',len(shut),'| never landed',len(gone),'| measured',len(U))

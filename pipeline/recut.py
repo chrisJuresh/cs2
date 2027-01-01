@@ -3,7 +3,7 @@ Usage (from F:/cs2-data): python code/recut.py <site folder> [workers] [limit]""
 import sys,json,os,glob,collections,time; sys.path.insert(0,'code')
 from concurrent.futures import ThreadPoolExecutor
 import cut,sync
-out=sys.argv[1]; w=int(sys.argv[2]) if len(sys.argv)>2 else 2; limit=int(sys.argv[3]) if len(sys.argv)>3 else 10**9
+out=sys.argv[1]; w=int(os.environ.get('WORKERS') or (open('data/capture/WORKERS').read() if os.path.exists('data/capture/WORKERS') else sys.argv[2] if len(sys.argv)>2 else 2)); limit=int(sys.argv[3]) if len(sys.argv)>3 else 10**9
 best=json.load(open('data/capture/results.json')); state=f'data/capture/recut_{os.path.basename(out)}.json'; done=json.load(open(state)) if os.path.exists(state) else {}
 wait=set()
 for h in('held1','held2','held3','held4'):
