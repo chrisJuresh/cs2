@@ -189,20 +189,17 @@ dialog .seg { display:flex; gap:2px; } dialog .seg button { min-height:44px; pad
 .mk.mini:hover, .mk.mini:focus-visible { background:var(--strong); z-index:6; }
 @media (hover:none) { .mk.mini:hover:not(:focus-visible) > .mk-label { display:none !important; } } /* a tap leaves :hover behind */
 .mk.mini:is(:hover, :focus-visible) > .mk-label { display:block; position:absolute; left:50%; bottom:calc(100% + 9px); transform:translateX(-50%); padding:7px 9px; border-radius:7px; background:var(--strong); color:var(--on); }
-/* a small place is a point: a disc with the icon of its one type of grenade, or split into the colours of several. Every colour comes from the look. */
+/* a small place: a tiny shape for each type of grenade thrown there, and how many lineups when there is more than one. Every colour comes from the look. */
 .mk.mini.kinds { width:auto; height:auto; border-radius:11px; background:none; box-shadow:none; }
-.mk-point { align-items:center; justify-content:center; width:16px; height:16px; border-radius:50%; box-shadow:0 0 0 1px var(--chip), 0 1px 3px rgb(0 0 0 / .35); } .mk-point .ic { height:11px; width:auto; }
-.mk .ic.smoke { aspect-ratio:15/32; } .mk .ic.molotov { aspect-ratio:22/32; } .mk .ic.flash { aspect-ratio:30/32; } .mk .ic.he { aspect-ratio:25/33; }
+.mk-set { --s:12px; --n:9px; grid-template-columns:repeat(2, var(--s)); gap:1px 0; transition:transform .15s; } .mk-set.mk-1 { grid-template-columns:var(--s); } .mk-set.mk-counted { column-gap:4px; } .mk-set.mk-wide { column-gap:8px; }
+.mk-one { position:relative; width:var(--s); height:var(--s); } .mk-set.mk-3 > :last-child { grid-column:1 / 3; justify-self:center; }
+.mk-one svg { position:absolute; inset:calc(var(--s) * -.14); width:128%; height:128%; overflow:visible; } .mk-one path { stroke:var(--bg); stroke-width:.56; stroke-linejoin:round; paint-order:stroke; }
+.mk-one[data-type=smoke] path { fill:var(--smoke); } .mk-one[data-type=molotov] path { fill:var(--molotov); } .mk-one[data-type=flash] path { fill:var(--flash); } .mk-one[data-type=he] path { fill:var(--he); }
+.mk .mk-one b { position:absolute; z-index:1; left:calc(50% + 4px); top:-4px; font:700 var(--n)/1 var(--font); letter-spacing:-.02em; color:var(--text); -webkit-text-stroke:2.5px var(--bg); paint-order:stroke fill; }
+.mk.mini.kinds:is(:hover, :focus-visible) { background:none; } .mk.mini.kinds:is(:hover, :focus-visible) > .mk-set { transform:scale(1.25); } .mk.mini.kinds:focus-visible { outline:2px solid var(--strong); outline-offset:4px; border-radius:6px; }
+@media (max-width:899px) { .mk-set { --s:10.5px; --n:8px; } .mk-set.mk-counted { column-gap:3.5px; } .mk-set.mk-wide { column-gap:7px; } }
 /* with room around it, it opens into an icon per type, each as wide as its drawing so the gaps are even, and a number when there are several lineups */
 /* a pill is pale on the dark looks and dark on the light ones, so its icons take the opposite shades */
-.mk-kinds { --molotov-2:#a8391a; --flash-2:#6e5500; --he-2:#25613b; } :root[data-theme=light] .mk-kinds { --molotov-2:#f08d70; --flash-2:#ecd27c; --he-2:#9acb9f; }
-.mk-kinds { align-items:center; gap:6px; height:22px; padding:0 8px; border-radius:11px; background:var(--text); box-shadow:0 0 0 1.5px var(--chip), 0 2px 5px rgb(0 0 0 / .3); } .mk-kind { display:flex; align-items:center; height:14px; }
-.mk-kind .ic { height:14px; width:auto; } .mk-kind .ic.smoke { color:var(--on); } .mk-kind .ic.molotov { color:var(--molotov-2); } .mk-kind .ic.flash { color:var(--flash-2); } .mk-kind .ic.he { color:var(--he-2); }
-.mk-kind b { align-self:flex-start; margin:-1px 0 0 2px; font:600 10px/9px var(--font); color:var(--on); }
-.mk-kinds.one { position:relative; justify-content:center; width:22px; padding:0; } .mk .one.smoke { background:var(--smoke); } .mk .one.molotov { background:var(--molotov); } .mk .one.flash { background:var(--flash); } .mk .one.he { background:var(--he); } .mk .mk-point .ic, .mk .one .mk-kind .ic { color:var(--bg); }
-.mk-kinds.one b { position:absolute; left:18px; bottom:16px; margin:0; color:var(--text); -webkit-text-stroke:3px var(--bg); paint-order:stroke fill; }
-.mk.mini.kinds:is(:hover, :focus-visible) { background:none; outline:none; } .mk.mini.kinds:is(:hover, :focus-visible) > :is(.mk-point, .mk-kinds) { box-shadow:0 0 0 1.5px var(--chip), 0 0 0 3.5px var(--strong); }
-@media (max-width:899px) { .mk-point { width:14px; height:14px; } .mk-point .ic { height:10px; } }
 .mk-position.mini { min-width:0; min-height:0; background:var(--text); }
 @media (hover:none) { .find kbd { display:none; } }
 @media (pointer:coarse) { .tools .seg button { min-height:44px; min-width:44px; } } /* a fingertip, not a pointer */

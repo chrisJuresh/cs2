@@ -215,12 +215,13 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
     const show = overlay * (1 - clamp(rig.fp * 1.6, 0, 1)), up = clamp(rig.unitPx * 30 / Math.max(.35, Math.cos(rig.cur.el)), .5, 2.2) * (1 - ease.soft(clamp((rig.cur.el / RAD - 72) / 16, 0, 1))), line = st.u.line.value;
     const sk = clamp(rig.fp * 1.4 - .4, 0, 1); sky.visible = sk > .001; st.inside(sk); if (sky.visible) { const u = sky.material.uniforms; u.uA.value = sk; u.uInv.value.multiplyMatrices(rig.cam.matrixWorld, rig.cam.projectionMatrixInverse); u.uEye.value.copy(rig.cam.position); }
     const mz = rig.W < 600 ? .8 : 1; marks.begin();
+    const shown = p => markers.order.some(m => m.kind === 'place' && m.mini && m.vis && !m.gone && Math.hypot(m.world.x - p.x, m.world.z - p.z) < 16 * rig.unitPx); // the small place there already shows what lands
     for (const a of arcs) {
       const h = a.heat || 0, b = (a.born ?? 1) * show * (sel ? 0 : 1), q = h < 0 ? 1 + h * .72 : 1; a.head = a.born < 1 ? a.born * 1.02 : 2; a.ahead = 0;
       const rest = st.dark ? .56 : .74; a.style((rest + Math.max(0, h) * (1 - rest)) * q, 1.5 + Math.max(0, h) * 1.1, Math.max(0, h) * .5 + .5); a.sync(b, rig.unitPx); a.group.visible = b > .01;
       if (b > .01) { for (let i = 0; i < a.pts.length; i++) { rig.project(a.pts[i], tmp); a.scr[i * 2] = tmp.x; a.scr[i * 2 + 1] = tmp.y; }
         const twin = arcs.some(o => o !== a && arcs.indexOf(o) < arcs.indexOf(a) && Math.hypot(o.scr[0] - a.scr[0], o.scr[1] - a.scr[1]) < 9); // throws from one spot share one ring
-        if (!twin) marks.add(a.pts[0], 0, (3.2 + Math.max(0, h) * 1.4) * mz, line, b * q * .9); marks.add(a.pts[a.pts.length - 1], markKind(a.L.type), (5 + Math.max(0, h) * 2.4) * mz, a.L.type === 'smoke' && !st.dark ? line : COL[a.L.type], b * q * clamp(a.born * 3 - 2, 0, 1)); }
+        if (!twin) marks.add(a.pts[0], 0, (3.2 + Math.max(0, h) * 1.4) * mz, line, b * q * .9); if (h > 0 || !shown(a.pts[a.pts.length - 1])) marks.add(a.pts[a.pts.length - 1], markKind(a.L.type), (5 + Math.max(0, h) * 2.4) * mz, a.L.type === 'smoke' && !st.dark ? line : COL[a.L.type], b * q * clamp(a.born * 3 - 2, 0, 1)); }
     }
     if (selArc) {
       selArc.style(1, 2.5, 1); selArc.sync(overlay, rig.unitPx, true); if (effect) { const c = effect.c; const n = standing ? 0 : level === 'upper' && M.coveredAt(c.x, c.y, c.z) ? 9 : hidden(c, sel.type === 'smoke' ? .7 : .25, rig.cur.az, rig.cur.el); effect.through(n > (effect.seen ? 0 : 1)); } marks.add(selArc.pts[0], 0, 5, line, show);
