@@ -97,26 +97,36 @@ test('the map names only the place you open or look at', async ({ page }) => {
   expect(await page.locator('.mk-place.active').evaluate(e => e.offsetWidth), 'the name is only as wide as its words').toBeLessThan(220);
   if (!phone) for (let i = 0; i < 2; i++) { await page.goBack(); await page.mouse.move(5, 300); await expect.poll(named).toEqual([]); await group.locator('h2').hover(); await expect.poll(named).toEqual([key]); await group.locator('h2 button').click(); await expect(page).toHaveURL(new RegExp(key)); } // and again after coming back
 });
-test('a small place shows what is thrown there: a point, or an icon and a count for each type where there is room', async ({ page }) => {
+test('a small place shows a shape for each type of grenade, and a count when there is more than one lineup', async ({ page }) => {
   await open(page); test.skip(await page.evaluate(() => flat), 'no 3D in this browser here'); await expect(page.locator('.mk-place.mini').first()).toBeAttached();
-  const look = () => page.evaluate(() => { const at = Object.fromEntries(places().map(g => [g.key, g.ls])), out = {got:{}, want:{}}, on = e => getComputedStyle(e).display !== 'none';
-    for (const e of document.querySelectorAll('.mk-place.mini')) { const ls = at[e.dataset.key], k = Object.keys(TYPES).map(t => [t, ls.filter(l => l.type === t).length]).filter(k => k[1]), point = e.querySelector('.mk-point'), all = e.querySelector('.mk-kinds'), big = e.matches('.mk-big');
-      out.want[e.dataset.key] = [big ? 'icons' : 'point', k.length === 1 ? k[0][0] : 'split', k.map(([t, n]) => t + (n > 1 ? n : '')).join(' ')];
-      out.got[e.dataset.key] = [on(all) && !on(point) ? 'icons' : on(point) && !on(all) ? 'point' : 'both or neither', point.querySelector('.ic')?.classList[1] ?? (point.style.background.includes('conic') ? 'split' : 'empty'), [...e.querySelectorAll('.mk-kind')].map(k => k.querySelector('.ic').classList[1] + k.textContent).join(' ')]; }
+  const look = () => page.evaluate(() => { const at = Object.fromEntries(places().map(g => [g.key, g.ls])), out = {got:{}, want:{}};
+    for (const e of document.querySelectorAll('.mk-place.mini')) { const ls = at[e.dataset.key]; if (!ls) continue; out.want[e.dataset.key] = Object.keys(TYPES).map(t => [t, ls.filter(l => l.type === t).length]).filter(k => k[1]).map(([t, n]) => t + (n > 1 ? n : '')).join(' ');
+      out.got[e.dataset.key] = [...e.querySelectorAll('.mk-one')].filter(k => k.querySelector('path').getBoundingClientRect().width > 4).map(k => k.className.replace("mk-one mk-", "") + k.textContent).join(' '); }
     return out; });
   const all = await look(); expect(Object.keys(all.got).length).toBeGreaterThan(5); expect(all.got).toEqual(all.want);
-  await press(page, '[data-type=smoke]'); await expect.poll(async () => { const {got, want} = await look(); return JSON.stringify(got) === JSON.stringify(want) && Object.values(got).every(v => v[1] === 'smoke'); }).toBe(true);
+  const inks = await page.evaluate(() => Object.keys(TYPES).map(t => getComputedStyle(document.querySelector(`.mk-${t} path`)).fill)); expect(new Set(inks).size, 'each type has its own colour').toBe(4);
+  await press(page, '[data-type=smoke]'); await expect.poll(async () => { const {got, want} = await look(); return JSON.stringify(got) === JSON.stringify(want) && Object.values(got).every(v => /^smoke\d*$/.test(v)); }).toBe(true);
 });
-test('a phone shows small points on the whole map and opens them when zoomed in', async ({ page }) => {
+// where the shapes and counts of every small place really are
+const shapes = page => page.evaluate(() => { const o = document.querySelector('#labels').getBoundingClientRect(); return [...document.querySelectorAll('.mk-place')].filter(e => e.style.visibility === 'visible').map(e => { const mini = e.matches('.mini'), m = mini && new DOMMatrix(e.style.transform.replace(/ translate\(-50%.*/, ''));
+  return {key:e.dataset.key, mini, spot:mini ? [m.e + o.left, m.f + o.top] : null, parts:(mini ? [...e.querySelectorAll('path, .mk-one b')] : [e]).map(q => { const r = q.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }), marks:[...e.querySelectorAll('.mk-one')].map(q => { const r = q.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; })}; }); });
+test('a small place is centred on its spot, and small on a phone', async ({ page }) => {
   await page.setViewportSize({ width:390, height:844 }); await open(page); test.skip(await page.evaluate(() => flat), 'no 3D in this browser here');
-  const wide = () => page.evaluate(() => [...document.querySelectorAll('.mk-place.mini')].filter(e => e.style.visibility === 'visible').map(e => e.offsetWidth));
-  await expect.poll(async () => (await wide()).length).toBeGreaterThan(10); expect(Math.max(...await wide())).toBeLessThanOrEqual(16);
-  await page.evaluate(() => scene.zoom(2)); await expect.poll(async () => Math.max(...await wide())).toBeGreaterThan(20);
+  await expect.poll(async () => (await shapes(page)).length).toBeGreaterThan(15);
+  await expect.poll(async () => (await shapes(page)).filter(p => p.mini).map(p => { const x = [Math.min(...p.marks.map(r => r[0])), Math.max(...p.marks.map(r => r[2]))], y = [Math.min(...p.marks.map(r => r[1])), Math.max(...p.marks.map(r => r[3]))];
+    return Math.hypot((x[0] + x[1]) / 2 - p.spot[0], (y[0] + y[1]) / 2 - p.spot[1]) > 1 || x[1] - x[0] > 32 || y[1] - y[0] > 24 ? p.key : ''; }).filter(Boolean)).toEqual([]);
 });
 test('small places never cover each other or a label', async ({ page }) => {
   await open(page); test.skip(await page.evaluate(() => flat), 'no 3D in this browser here'); await expect(page.locator('.mk-place.mini').first()).toBeAttached();
-  for (const m of ['mirage', 'inferno', 'nuke']) { await to(page, m + '/t'); await expect.poll(() => page.evaluate(() => { const R = [...document.querySelectorAll('.mk-place')].filter(e => e.style.visibility === 'visible').map(e => { const r = e.getBoundingClientRect(); return [e.dataset.key, r.left, r.top, r.right, r.bottom]; });
-    return R.flatMap((a, i) => R.slice(i + 1).filter(b => a[1] < b[3] - .5 && a[3] > b[1] + .5 && a[2] < b[4] - .5 && a[4] > b[2] + .5).map(b => a[0] + ' + ' + b[0])); }), m).toEqual([]); }
+  for (const m of ['mirage', 'inferno', 'nuke']) { await to(page, m + '/t'); await expect.poll(async () => { const R = await shapes(page), over = (a, b) => a[0] < b[2] - .5 && a[2] > b[0] + .5 && a[1] < b[3] - .5 && a[3] > b[1] + .5;
+    return R.flatMap((a, i) => R.slice(i + 1).filter(b => a.parts.some(p => b.parts.some(q => over(p, q)))).map(b => a.key + ' + ' + b.key)); }, m).toEqual([]); }
+});
+test('pressing a shape opens its own place, also where places crowd together', async ({ page }) => {
+  await page.setViewportSize({ width:390, height:844 }); await open(page); test.skip(await page.evaluate(() => flat), 'no 3D in this browser here'); await expect.poll(async () => (await shapes(page)).length).toBeGreaterThan(15); await page.waitForTimeout(600);
+  const wrong = await page.evaluate(() => { const out = [], real = go; let got; go = c => { got = c.place; };
+    try { for (const e of [...document.querySelectorAll('.mk-place.mini')].filter(e => e.style.visibility === 'visible')) for (const p of e.querySelectorAll('path')) { const r = p.getBoundingClientRect(), x = (r.left + r.right) / 2, y = (r.top + r.bottom) / 2, hit = document.elementFromPoint(x, y)?.closest('.mk'); if (!hit) continue; got = null; hit.dispatchEvent(new MouseEvent('click', {bubbles:true, cancelable:true, detail:1, clientX:x, clientY:y})); if (got !== e.dataset.key) out.push(`${e.dataset.key} gave ${got}`); } } finally { go = real; }
+    return out; });
+  expect(wrong).toEqual([]);
 });
 test('the floor returns after a lineup on the lower one', async ({ page }) => {
   await open(page, 'vertigo/t'); test.skip(await page.evaluate(() => flat), 'no 3D in this browser here');
