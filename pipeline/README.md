@@ -54,7 +54,7 @@ The lineup pictures and clips (about 600 MB) are too big for Vercel's upload lim
 
 ## The 3D maps
 
-- `maquette/` cuts the roofs off each map and packs it as a small model in `models/<map>.js`. Its README has the steps and the known flaws.
+- `maquette/` cuts the roofs off each map and packs it as a small model in `models/<map>.js`. What was cut off goes into `models/<map>-light.js`: it is never drawn, but it casts shade and says which spots are indoors. Its README has the steps and the known flaws.
 - `scene/` is the 3D engine. `npm install`, then `node build.mjs` writes `scene.js` at the root.
 - `scene/stills.mjs` takes the pictures in `assets/still` that show while a model loads. Run it four times, `ct dark`, `ct light`, `t dark` and `t light`, after a model or the lighting changes. It needs puppeteer-core and Chrome; point `PUPPETEER` at the `package.json` of a folder that has it.
 

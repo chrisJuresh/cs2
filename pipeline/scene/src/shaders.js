@@ -3,14 +3,14 @@ export const COMMON = /* glsl */`
 precision highp float;
 precision highp sampler2D;
 uniform vec3 uSun, uSunCol, uSkyCol, uGround, uGlow, uAir, uAirSun; uniform float uHaze;
-uniform sampler2D tShadow;
+uniform sampler2D tShadow, tReal; // what stands in the model, and in the real map with its full walls, roofs and ceilings
 uniform mat4 uShadowM, uShadowV;
 uniform vec4 uShadowP; // x: world width of the shadow map, y: depth range, z: softness (tangent), w: 1/resolution
 uniform float uFrame;
 float ign(vec2 p){ p += uFrame * 5.588238; return fract(52.9829189 * fract(dot(p, vec2(.06711056, .00583715)))); }
 vec2 vogel(float i, float n, float r){ float a = i * 2.39996323 + r * 6.2831853; return sqrt((i + .5) / n) * vec2(cos(a), sin(a)); }
 // Soft shadow that is sharp at the contact and widens with distance to the caster, like a large studio light.
-float sunlight(vec3 wp, vec3 n, float reach, float spread){
+float sunlight(sampler2D map, vec3 wp, vec3 n, float reach, float spread){
   float nz = dot(n, uSun);
   if (nz <= .02) return 0.;
   vec4 q = uShadowM * vec4(wp + n * .012, 1.);
@@ -22,7 +22,7 @@ float sunlight(vec3 wp, vec3 n, float reach, float spread){
   float R = reach / uShadowP.x, sum = 0., cnt = 0.;
   for (int i = 0; i < BLOCK; i++) {
     vec2 o = vogel(float(i), float(BLOCK), r) * R; o *= length(o) / R * .8 + .2;
-    float d = textureLod(tShadow, s.xy + o, 0.).r, k = z + dot(slope, o);
+    float d = textureLod(map, s.xy + o, 0.).r, k = z + dot(slope, o);
     if (d < k - .0004) { sum += d; cnt += 1.; }
   }
   if (cnt < .5) return 1.;
@@ -31,9 +31,15 @@ float sunlight(vec3 wp, vec3 n, float reach, float spread){
   float lit = 0.;
   for (int i = 0; i < FILTER; i++) {
     vec2 o = vogel(float(i), float(FILTER), r) * w;
-    lit += step(z + dot(slope, o) - .0004, textureLod(tShadow, s.xy + o, 0.).r);
+    lit += step(z + dot(slope, o) - .0004, textureLod(map, s.xy + o, 0.).r);
   }
   return lit / float(FILTER);
+}
+// Is a point inside a smoke cloud (centre c) in the sun of the real map? Asked where the ray leaves the cloud, so the cloud does not shade itself twice.
+float cleared(vec3 p, vec3 c){
+  vec3 o = p - c; float b = dot(o, uSun), t = -b + sqrt(max(b * b - dot(o, o) + 4.2, 0.)); vec3 s = (uShadowM * vec4(p + uSun * max(t, 0.), 1.)).xyz * .5 + .5;
+  if (s.x <= 0. || s.y <= 0. || s.x >= 1. || s.y >= 1.) return 1.; float r = ign(gl_FragCoord.xy), k = 0.;
+  for (int i = 0; i < 6; i++) k += step(s.z, textureLod(tReal, s.xy + vogel(float(i), 6., r) * .4 / uShadowP.x, 0.).r); return k / 6.;
 }
 float hash13(vec3 p){ p = fract(p * .1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
 float vnoise(vec3 p){
@@ -73,7 +79,7 @@ export const MODEL_FS = /* glsl */`
 ${COMMON}
 varying vec3 vW; centroid varying vec3 vN; centroid varying vec4 vC; centroid varying vec2 vUv;
 uniform sampler2D tMap, tHigh; uniform float uHasMap, uAlpha, uPlaster, uSat, uSize, uLift, uLow, uTall, uRim;
-uniform vec3 uTint; uniform vec2 uLiftC;
+uniform vec3 uTint, uRoom; uniform vec2 uLiftC; uniform sampler2D tSky; uniform vec4 uSkyAt; uniform float uCapped;
 void main(){
   vec3 n = vN; if (dot(n, n) < 1e-6) n = cross(dFdx(vW), dFdy(vW)); n = normalize(n);
   vec3 c = clamp(vC.rgb, 0., 1.);
@@ -93,9 +99,13 @@ void main(){
     rim = smoothstep(0., 3., rim);
   }
   float ao = clamp(vC.a, 0., 1.); ao = mix(ao, ao * ao, .5);
-  float nl = max(dot(n, uSun), 0.), sh = nl > 0. ? sunlight(vW, n, 1.3, 1.) : 0.;
+  // tSky: how much sky this spot sees in the real map, 1 where the model ends. Cut tops and the outside are the model itself.
+  float sky = uCapped > .5 ? 1. : texture2D(tSky, (vW.xz + n.xz * .22 - uSkyAt.xy) / uSkyAt.z).r; bool real = sky < .9;
+  float open = real ? smoothstep(.02, .42, sky * 1.275) : 1.;
+  float nl = max(dot(n, uSun), 0.), sh = nl > 0. ? (real ? sunlight(tReal, vW, n, 1.3, 1.) : sunlight(tShadow, vW, n, 1.3, 1.)) : 0.;
   // open shade: walls facing the camera still get a little shape from the light direction
   vec3 fill = ambient(n) * (1. + .22 * dot(n, normalize(vec3(uSun.x, 0., -uSun.z))));
+  fill = mix(uRoom * (.72 + .28 * n.y), fill, open); // under a roof there is no sky, only what the rooms give back
   fill *= mix(1., mix(uLow, 1., smoothstep(-.2, uTall, vW.y - uLift)), 1. - smoothstep(.2, .7, abs(n.y)));
   vec3 L = uSunCol * nl * sh * mix(ao, 1., .6) + fill * ao;
   gl_FragColor = vec4(air(c * L * (1. + uRim * rim), vW, cameraPosition), 1.) * uAlpha;
@@ -126,7 +136,7 @@ void main(){
   vec2 c = (vW.xz - uContact.xy) / uContact.z + .5;
   vec2 ct = (c.x > 0. && c.y > 0. && c.x < 1. && c.y < 1.) ? mix(texture2D(tContact, vec2(c.x, 1. - c.y)).rg, texture2D(tContact2, vec2(c.x, 1. - c.y)).rg, uLower) : vec2(0.);
   float edge = 1. - smoothstep(.75, 1., max(abs(c.x - .5), abs(c.y - .5)) * 2.);
-  float lit = sunlight(vW, vec3(0., 1., 0.), 6., 3.2);
+  float lit = sunlight(tShadow, vW, vec3(0., 1., 0.), 6., 3.2);
   float occ = 1. - (1. - ct.r * .6 * edge) * (1. - ct.g * .6 * edge);
   // a very soft pool of light on the studio floor that fades to nothing; the cast shadow cuts into it
   float r = length(vW.xz * vec2(.86, 1.)) / uFloor.z, f = max(0., 1. - r * r), pool = uFloor.y * f * f * f * mix(.22, 1., lit) * (1. - occ * .8);
@@ -288,7 +298,7 @@ void main(){
 export const SMOKE_VS = /* glsl */`varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`;
 export const SMOKE_FS = /* glsl */`
 ${COMMON}
-varying vec3 vW; uniform vec4 uPuff[PUFFS]; uniform vec3 uC; uniform float uA, uK, uFloor;
+varying vec3 vW; uniform vec4 uPuff[PUFFS]; uniform vec3 uC, uRoom; uniform float uA, uK, uFloor; uniform sampler2D tSky; uniform vec4 uSkyAt;
 uniform mat4 uVP;
 float base(vec3 p){ float d = 1e3; for (int i = 0; i < PUFFS; i++) { vec4 b = uPuff[i]; if (b.w < .01) continue; float e = length(p - b.xyz) - b.w; float h = max(.24 - abs(d - e), 0.) / .24; d = min(d, e) - h * h * .06; } return d; }
 float rough(vec3 p){ vec3 q = p * 3.1 + uC * 7.; return (vnoise(q * .8) - .5) * .30 + (vnoise(q * 1.9 + 4.) - .5) * .11 + (vnoise(q * 4.3) - .5) * .022; }
@@ -307,7 +317,9 @@ void main(){
   float th = 0.; for (int i = 1; i <= 4; i++) { float s = float(i) * .13; th += max(0., s - map(p + uSun * s)); } float soft = exp(-th * 1.7);
   float nl = dot(n, uSun), dif = smoothstep(-.6, 1., nl) * soft;
   float low = smoothstep(-.1, .9, p.y - uFloor);
-  vec3 L = uSunCol * dif * .95 + ambient(n) * mix(.62, 1.12, low) * mix(ao, 1., .3) + uSkyCol * .18;
+  // in the shade of a tall building or under a roof, a cloud is lit by what reaches it there
+  float sun = cleared(p, uC), sky = texture2D(tSky, (p.xz - uSkyAt.xy) / uSkyAt.z).r, open = sky < .9 ? smoothstep(.02, .42, sky * 1.275) : 1.; soft *= sun;
+  vec3 L = uSunCol * dif * sun * .95 + mix(uRoom * (1.15 + .45 * n.y), ambient(n) + uSkyCol * .18, open) * mix(.62, 1.12, low) * mix(ao, 1., .3);
   // thin edges let the sun through, strongest when you look toward it
   float edge = 1. - max(dot(n, -rd), 0.); L += uSunCol * edge * edge * edge * smoothstep(-.35, .7, nl) * soft * (.3 + .7 * max(dot(rd, uSun), 0.));
   vec4 cp = uVP * vec4(p, 1.); float z = cp.z / cp.w * .5 + .5; gl_FragDepth = clamp(z, 0., 1.);
