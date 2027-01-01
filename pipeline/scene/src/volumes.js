@@ -118,14 +118,15 @@ void main(){
   gl_FragColor = vec4(c, 1.) * a;
 }`;
 
-// Fire. First what stands still in it, seen from above. r: the floor, g: how strong it burns there, which ends at the rim of the pool.
+// Fire. First what stands still in it, seen from above. r: the floor, g: how strong it burns there, b: the rim of the pool, where it thins out over a few texels so that its edge is smooth.
 const PLAN_FS = /* glsl */`
 precision highp float; precision highp sampler2D; uniform vec3 uC; uniform float uK, uSize, uRad; uniform sampler2D tHigh; uniform vec3 uBoxS;
 ${COMMON.slice(COMMON.indexOf('float hash13'), COMMON.indexOf('vec3 ambient'))}
 void main(){
   vec2 q = (gl_FragCoord.xy / 128. - .5) * uBoxS.xz, p = q + uC.xz; float r = length(q) / uRad, f = texelFetch(tHigh, ivec2((vec2(p.x, -p.y) / uSize + .5) * 2048.), 0).r - uC.y;
-  float edge = r + (vnoise(vec3(q * 2.6, 3.)) - .5) * .5, body = 1. - smoothstep(uK * .55, uK * .98, edge); if (r > 1.15 || abs(f) > .55) body = 0.;
-  gl_FragColor = vec4(f / 1.1 + .5, body > 0. ? max(body * (1. - .5 * r), .004) : 0., 0., 1.); }`;
+  float edge = r + (vnoise(vec3(q * 2.6, 3.)) - .5) * .5, body = 1. - smoothstep(uK * .55, uK * .98, edge);
+  float rim = clamp(.5 + (uK * .98 - edge) * 7., 0., 1.); if (r > 1.15 || abs(f) > .55) body = rim = 0.;
+  gl_FragColor = vec4(f / 1.1 + .5, body > 0. ? max(body * (1. - .5 * r), .004) : 0., rim, 1.); }`;
 // How high the tongues over a spot reach, for a point y above the floor: they lean, and thin out as they rise.
 const TONGUE = /* glsl */`
 uniform float uTime; ${NOISE}
@@ -136,9 +137,9 @@ const FIRE_SHAPE_FS = /* glsl */`
 precision highp float; precision highp sampler2D; uniform vec3 uC; uniform sampler2D tPlan;
 ${SHEET}
 ${TONGUE}
-void main(){ vec3 p = spot(0.) - uC; vec2 m = texelFetch(tPlan, ivec2(mod(gl_FragCoord.xy, uGrid.x)), 0).rg; float f = (m.x - .5) * 1.1, s = uBoxS.y / uGrid.y, o = p.y - f; vec2 H = vec2(0.);
+void main(){ vec3 p = spot(0.) - uC; vec3 m = texelFetch(tPlan, ivec2(mod(gl_FragCoord.xy, uGrid.x)), 0).rgb; float f = (m.x - .5) * 1.1, s = uBoxS.y / uGrid.y, o = p.y - f; vec2 H = vec2(0.);
   if (m.y > 0.) { H = vec2(.03 + m.y * .1); if (o > -s * 2. && o < .1 + m.y) H = vec2(tongue(p.xz, p.y + uC.y, o, m.y), tongue(p.xz, p.y + uC.y + s, o + s, m.y)); } // nothing burns higher than that, or under the floor
-  gl_FragColor = vec4(sqrt(H), m.x, 1.); }`;
+  else H = vec2(.03); gl_FragColor = vec4(m.z < 1. ? min(sqrt(H), .18 * m.z) : sqrt(H), m.x, 1.); }`;
 // How high the fire reaches in every block of 4 by 4 columns, 0..1 of the box.
 const FIRE_TOPS_FS = /* glsl */`
 precision highp float; precision highp sampler2D; uniform sampler2D tVol; uniform vec3 uBoxS; uniform vec4 uGrid;
@@ -146,31 +147,37 @@ void main(){ vec2 b = gl_FragCoord.xy * 4.; float top = 0.;
   for (float i = uGrid.y - 1.; i >= 0. && top == 0.; i--) { float r = floor(i / uGrid.z), y = (i + .5) / uGrid.y * uBoxS.y - .5; vec2 o = uGrid.x * vec2(i - r * uGrid.z, r) + b;
     for (int k = 0; k < 4; k++) { vec3 v = textureLod(tVol, (o + vec2(k & 1, k >> 1) * 2. - 1.) * uGrid.w, 0.).rgb; if (v.x > .1 && y - (v.z - .5) * 1.1 < v.x * v.x * 1.15) top = i + 1.5; } }
   gl_FragColor = vec4(top / uGrid.y, 0., 0., 1.); }`;
-// How far it is from a point to the nearest fire, up to two blocks: that much can be skipped at once.
+// How far it is from a point to the nearest fire, up to three blocks: that much can be skipped at once. r: in this slice, g: in the next.
 const FIRE_FREE_FS = /* glsl */`
 precision highp float; precision highp sampler2D; uniform sampler2D tTops; uniform vec3 uBoxS;
 void main(){
-  ivec2 p = ivec2(gl_FragCoord.xy), c = p % 32; float y = (float(p.x / 32 + p.y / 32 * 4) + .5) / 16., w = uBoxS.x / 32., best = 1.;
-  for (int j = -2; j <= 2; j++) for (int i = -2; i <= 2; i++) { ivec2 b = c + ivec2(i, j); if (b.x < 0 || b.y < 0 || b.x > 31 || b.y > 31) continue; float top = texelFetch(tTops, b, 0).r; if (top <= 0.) continue;
-    best = min(best, length(vec3(max(abs(vec2(i, j)) - .5, 0.) * w, max(y - top, 0.) * uBoxS.y))); }
-  gl_FragColor = vec4(min(best, w * 2.) / .3, 0., 0., 1.); }`;
+  ivec2 p = ivec2(gl_FragCoord.xy), c = p % 32; float w = uBoxS.x / 32.; vec2 y = (float(p.x / 32 + p.y / 32 * 4) + vec2(.5, 1.5)) / 16., best = vec2(1.);
+  for (int j = -3; j <= 3; j++) for (int i = -3; i <= 3; i++) { ivec2 b = c + ivec2(i, j); if (b.x < 0 || b.y < 0 || b.x > 31 || b.y > 31) continue; float top = texelFetch(tTops, b, 0).r; if (top <= 0.) continue;
+    vec2 o = max(abs(vec2(i, j)) - .5, 0.) * w, h = max(y - top, 0.) * uBoxS.y; best = min(best, sqrt(dot(o, o) + h * h)); }
+  gl_FragColor = vec4(min(best, w * 3.) / .3, 0., 1.); }`;
 const FIRE_DRAW_FS = /* glsl */`
-precision highp float; precision highp sampler2D; varying vec3 vW; uniform vec3 uC, uCol, uCol2; uniform float uA; uniform mat4 uVP;
+precision highp float; precision highp sampler2D; varying vec3 vW; uniform vec3 uC, uCol, uCol2; uniform float uA, uFrame; uniform mat4 uVP;
 uniform sampler2D tFree;
 ${LOOK}
-// depth in the fire, 0 at its skin and 1 at the floor, and the way that is surely free
-float look(vec3 q){ float k; vec4 v = pairAt(q, k); float H = mix(v.x, v.y, k); return clamp(1. - (q.y * uBoxS.y - .5 - (v.z - .5) * 1.1) / max(H * H, .002), -.15, .85); }
-float free(vec3 q){ float y = clamp(q.y * 16. - .5, 0., 15.), i = min(floor(y), 14.), r = floor(i / 4.), s = floor((i + 1.) / 4.); vec2 u = clamp(q.xz * 32., .5, 31.5); return mix(textureLod(tFree, (u + 32. * vec2(i - r * 4., r)) / 128., 0.).r, textureLod(tFree, (u + 32. * vec2(i + 1. - s * 4., s)) / 128., 0.).r, y - i) * .3 - .045; }
+// how far the tongue over this spot still reaches above it, and how high it is from the floor. Their ratio is the depth in the fire, 0 at its skin and 1 at the floor.
+vec2 look(vec3 q){ float k; vec4 v = pairAt(q, k); float H = mix(v.x, v.y, k); return H < .09 ? vec2(-.05, .03) : vec2(H * H - (q.y * uBoxS.y - .5 - (v.z - .5) * 1.1), H * H); }
+// the way that is surely free
+float free(vec3 q){ float y = clamp(q.y * 16. - .5, 0., 15.), i = min(floor(y), 14.), r = floor(i / 4.); vec2 v = textureLod(tFree, (clamp(q.xz * 32., .5, 31.5) + 32. * vec2(i - r * 4., r)) / 128., 0.).rg; return mix(v.x, v.y, y - i) * .3 - .045; }
 // How much fire lies between two looks: the sum of smoothstep(0., .4, d) over d, so that long steps show no layers.
 float thick(float d){ float u = clamp(d * 2.5, 0., 1.); return .4 * u * u * u * (1. - u * .5) + max(d - .4, 0.); }
 void main(){
   vec3 ro = cameraPosition, rd = normalize(vW - ro), k = 1. / (rd + 1e-6), a3 = (uBoxA - ro) * k, b3 = a3 + uBoxS * k, lo = min(a3, b3), hi = max(a3, b3);
-  float t = max(max(lo.x, lo.y), max(lo.z, .02)), T = min(min(hi.x, hi.y), hi.z), A = 0., z = -1.; if (T <= t) discard;
-  vec3 q0 = (ro - uBoxA) / uBoxS, dq = rd / uBoxS, C = vec3(0.); float d0 = look(q0 + dq * t), F0 = thick(d0);
-  for (int i = 0; i < STEPS; i++) { float dt = .028; if (d0 < -.149) dt = max(free(q0 + dq * t), dt); t += dt; float d = look(q0 + dq * t), F = thick(d), m = abs(d - d0) < .01 ? smoothstep(0., .4, d) : (F - F0) / (d - d0); d0 = d; F0 = F;
-    if (m > .001) { float al = 1. - exp(-m * dt * 13.), y = (ro.y + rd.y * (t - dt * .5) - uC.y) * 2.; vec3 col = mix(uCol * vec3(.34, .26, .24), uCol, smoothstep(.02, .30, y)); col = mix(col, uCol2, smoothstep(.34, 1., y) * .85); C += (1. - A) * al * col; A += (1. - A) * al; if (z < 0. && A > .25) z = t - .015; if (A > .97) break; }
+  float t = max(max(lo.x, lo.y), max(lo.z, .02)), T = min(min(hi.x, hi.y), hi.z), A = 0., z = -1., z1 = -1.; if (T <= t) discard;
+  // every pixel starts a little further or nearer: the tip of a tongue is thinner than a step, and would show them as stripes
+  float w = 0., j = .028 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))) + uFrame * .61803399); t += j; vec3 q0 = (ro - uBoxA) / uBoxS, dq = rd / uBoxS, C = vec3(0.); vec2 v0 = look(q0 + dq * t), v;
+  for (int i = 0; i < STEPS; i++) { float dt = .028;
+    if (v0.x < -.04 && w < .5) { float f = free(q0 + dq * t) - j; if (f > .03) { t += f; v0 = vec2(-.05, .03); if (t > T) break; continue; } w = 3.; } // close to the fire there is nothing to gain from asking at every step
+    w--; t += dt; v = look(q0 + dq * t); float d0 = v0.x / v0.y, d = v.x / v.y, a = t - dt, l = dt, m = 0.; // a, l: where the fire in this step begins, and how long it lasts
+    // a step that goes in or comes out counts only from where it crosses the skin, else thin fire would show the steps as rings
+    if (d0 > 0. && d > 0.) m = abs(d - d0) < .01 ? smoothstep(0., .4, d) : (thick(d) - thick(d0)) / (d - d0); else if (d > 0.) { l *= v.x / (v.x - v0.x); a = t - l; m = thick(d) / d; } else if (d0 > 0.) { l *= v0.x / (v0.x - v.x); m = thick(d0) / d0; } v0 = v;
+    if (m > .001) { float al = 1. - exp(-m * l * 13.), y = (ro.y + rd.y * (a + l * .5) - uC.y) * 2., A0 = A; vec3 col = mix(uCol * vec3(.34, .26, .24), uCol, smoothstep(.02, .30, y)); col = mix(col, uCol2, smoothstep(.34, 1., y) * .85); C += (1. - A) * al * col; A += (1. - A) * al; if (z1 < 0.) z1 = a + l * .5; if (z < 0. && A > .25) z = a + l * (.25 - A0) / (A - A0); if (A > .97) break; }
     if (t > T) break; }
-  A *= uA; if (A < .01) discard; if (z < 0.) z = t;
+  A *= uA; if (A < .01) discard; if (z < 0.) z = z1; // thin fire stands where it begins, not behind the wall it licks
   vec4 cp = uVP * vec4(ro + rd * z, 1.); gl_FragDepth = clamp(cp.z / cp.w * .5 + .5, 0., 1.);
   gl_FragColor = vec4(C * uA, A);
 }`;
@@ -231,9 +238,9 @@ export class SmokeVolume extends Volume {
 export class FireVolume extends Volume {
   constructor(env, c, rad, at) {
     super(env, new Vector3(-rad * 1.15, -.5, -rad * 1.15).add(c), new Vector3(rad * 1.15, .85, rad * 1.15).add(c), 128, 24, 6); this.own = { uC: U(c), uK: U(0), uRad: U(rad), uSize: at.size, tHigh: at.tHigh };
-    const sharp = { minFilter: NearestFilter, magFilter: NearestFilter }; this.plan = this.target(128, 128, sharp); this.tops = this.target(32, 32, { ...sharp, format: RedFormat }); this.free = this.target(128, 128, { format: RedFormat }); this.u.tFree = U(this.free.texture);
+    const sharp = { minFilter: NearestFilter, magFilter: NearestFilter }; this.plan = this.target(128, 128, sharp); this.tops = this.target(32, 32, { ...sharp, format: RedFormat }); this.free = this.target(128, 128); this.u.tFree = U(this.free.texture);
   }
-  material(vs, o, uniforms) { return new ShaderMaterial({ vertexShader: vs, fragmentShader: this.env.finish ? this.env.finish(FIRE_DRAW_FS) : FIRE_DRAW_FS, defines: { STEPS: 70 }, ...o, uniforms: { uVP: this.env.u.vp, uC: this.own.uC, ...this.u, ...uniforms } }); }
+  material(vs, o, uniforms) { return new ShaderMaterial({ vertexShader: vs, fragmentShader: this.env.finish ? this.env.finish(FIRE_DRAW_FS) : FIRE_DRAW_FS, defines: { STEPS: 70 }, ...o, uniforms: { uVP: this.env.u.vp, uC: this.own.uC, uFrame: this.env.u.light.uFrame, ...this.u, ...uniforms } }); }
   prepare() {
     const { env, own, u: { tVol, uGrid, uBoxA, uBoxS } } = this, t = this.now; if (this.gone) this.shape = true; if (!this.shape && t === this.at) return; const R = env.renderer, old = R.getRenderTarget();
     if (this.shape) paint(R, brush(env, 'plan', PLAN_FS, { ...own, uBoxS }), this.plan);

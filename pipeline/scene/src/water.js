@@ -141,7 +141,7 @@ void main(){
 precision highp float; precision highp sampler2D; varying vec3 vW; varying vec3 vN, vC; varying vec4 vF;
 uniform vec3 uSun, uSunCol, uAir, uAirSun; uniform float uHaze, uAlpha, uLift, uTime; uniform sampler2D tShadow; uniform mat4 uShadowM; uniform vec4 uShadowP;
 ${NOISE}
-${COMMON.slice(COMMON.indexOf('float depthAt'), COMMON.indexOf('// Soft shadow'))}
+${COMMON.slice(COMMON.indexOf('float depthAt'), COMMON.indexOf('float sunlight('))}
 ${COMMON.slice(COMMON.indexOf('vec3 air('), COMMON.indexOf('}', COMMON.indexOf('vec3 air(')) + 1)}
 void main(){
   vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n; vec2 a = normalize(vec2(-n.z, n.x) + 1e-5); float x = dot(vW.xz, a), y = vW.y - uLift, flat_ = smoothstep(.6, .95, abs(n.y));

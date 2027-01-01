@@ -1,5 +1,5 @@
 """A second, flat texture position for every vertex, so that the viewer can keep the light of a whole map in one picture.
-   PY unfold.py <map>... [--jobs 6]     writes models/<map>-unfold.js, checks it and draws review/unfold_<map>.png
+   PY unfold.py <map>... [--jobs 2]     writes models/<map>-unfold.js, checks it and draws review/unfold_<map>.png
    PY unfold.py <map>... --check        only checks the finished files"""
 import json, subprocess, sys, time
 from concurrent.futures import ProcessPoolExecutor
@@ -140,7 +140,7 @@ def centres(a, b, c, w, h, out, rim=True):
 @njit(cache=True)
 def clashes(I, st, tri, nc, W, H):
     """Triangles that lie over an earlier one of their chart. A texel shared along an edge does not count."""
-    bad = np.zeros(len(I), np.bool_); out = np.empty(SIZE * SIZE * 2, np.int64)
+    bad = np.zeros(len(I), np.bool_); out = np.empty(SIZE * SIZE, np.int32)
     for c in range(nc):
         if st[c + 1] - st[c] < 2: continue
         own = np.zeros(W[c] * H[c], np.bool_)
@@ -155,7 +155,7 @@ def clashes(I, st, tri, nc, W, H):
 @njit(cache=True)
 def dark(I, st, tri, nc, W, H):
     """Thin triangles, in a chart of several, that lie more than two texels from any lit one."""
-    bad = np.zeros(len(I), np.bool_); out = np.empty(SIZE * SIZE * 2, np.int64)
+    bad = np.zeros(len(I), np.bool_); out = np.empty(SIZE * SIZE, np.int32)
     for c in range(nc):
         if st[c + 1] - st[c] < 2: continue
         own = np.zeros((H[c], W[c]), np.bool_)
@@ -172,7 +172,7 @@ def dark(I, st, tri, nc, W, H):
 @njit(cache=True)
 def sized(F, st, tri, nc, d, I, W, H):
     """Charts in 1/16 texels from their own corner. Very thin ones are widened until they hold the middle of a texel."""
-    out = np.empty(SIZE * SIZE * 2, np.int64); none = 0
+    out = np.empty(SIZE * SIZE, np.int32); none = 0
     for c in range(nc):
         T = tri[st[c]:st[c + 1]]; lo = np.array([1e30, 1e30]); hi = -lo
         for t in T:
@@ -346,7 +346,7 @@ def write(m, meta, K, V, lab, UV, d):
 @njit(cache=True)
 def painted(UV, lab, own, near):
     """Draws all charts: whose middle-of-texel each is, which texels are touched at all, and how many middles two triangles share."""
-    out = np.empty(SIZE * SIZE, np.int64); inner = between = 0; has = np.zeros(lab.max() + 1, np.int64)
+    out = np.empty(SIZE * SIZE, np.int32); inner = between = 0; has = np.zeros(lab.max() + 1, np.int64)
     for t in range(len(UV)):
         n = centres(UV[t, 0], UV[t, 1], UV[t, 2], SIZE, SIZE, out); has[lab[t]] += n
         for j in range(n):

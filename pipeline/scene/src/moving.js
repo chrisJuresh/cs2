@@ -60,7 +60,7 @@ void main(){`).replace(/\}$/, /* glsl */`
 const AIR_FAST_FS = /* glsl */`
 precision highp float; precision highp sampler2D; varying vec2 vQ, vO; varying vec3 vW, vL; varying vec4 vI; varying float vA, vOpen; uniform float uAlpha; uniform vec3 uSunCol; uniform sampler2D tShadow; uniform mat4 uShadowM;
 ${NOISE}
-${part('float depthAt', '// Soft shadow')}
+${part('float depthAt', 'float sunlight(')}
 void main(){
   float d = length(vQ), a = vA, k = floor(vI.x + .5); if (k != 1. && d > 1.) discard;
   if (k == 1.) a *= (1. - abs(vQ.x)) * smoothstep(-1., .6, vQ.y) * (1. - smoothstep(.7, 1., vQ.y)) * 1.6;
@@ -69,7 +69,10 @@ void main(){
   else { float n = noise2(vQ * 1.6 + floor(vI.z) * vec2(5., 11.) + 3.).x * .65 + noise2(vQ * 3.7 + floor(vI.z) * vec2(9., 4.)).y * .35; a *= (1. - d * d) * (1. - d * d) * smoothstep(.15, .75, n + .18) * smoothstep(0., .22, vW.y - vI.w); }
   if (a < .003) discard;
   vec3 s = (uShadowM * vec4(vW, 1.)).xyz * .5 + .5; float sun = s.x > 0. && s.y > 0. && s.x < 1. && s.y < 1. ? step(s.z, depthAt(s.xy, vOpen)) : 1.;
-  gl_FragColor = vec4((vL + uSunCol * sun * (k == 3. ? .9 : k == 0. ? .45 : .675)) * vec3(.95, .975, 1.), 1.) * a * uAlpha;
+  vec3 L = (vL + uSunCol * sun * (k == 3. ? .9 : k == 0. ? .45 : .675)) * vec3(.95, .975, 1.); float m = max(L.r, max(L.g, L.b));
+  // finish() holds back each colour that is too bright by itself, which turns steam in a low sun green. Held back together here first, and the bright ones undone, so that it comes out with its own colour
+  if (m > .72) { float t = (.72 + .28 * (1. - exp((.72 - m) / .28))) / m; L *= t; a *= .5 + .5 / t; L = mix(L, .72 - .28 * log(max(1. - (L - .72) / .28, .004)), step(.72, L)); }
+  gl_FragColor = vec4(L, 1.) * a * uAlpha;
 }`;
 
 // list: [kind, how many, x, y, z, reach along, reach across, turn, height, size], in the game's units

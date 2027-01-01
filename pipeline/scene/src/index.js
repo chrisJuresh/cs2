@@ -107,7 +107,7 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
   function lightUp(ms) { tw.run('light', ms, (k, u) => { const a = clamp(u * 3.2, 0, 1); fade(ease.soft(a)); st.setLight(ease.soft(clamp(u * 1.05, 0, 1))); st.setSun(1 - (1 - u) ** 3); }, { done: () => { st.setLight(1); st.setSun(1); fade(1); } }); }
   // Applies lift and opacity of both storeys. A fading storey is drawn depth first, so it fades as one clean surface.
   function levelLook() {
-    if (!M) return; for (const l of Object.values(M.levels)) { const a = (l.show ?? 1) * (l.fade ?? 1), solid = a > .999; l.uAlpha.value = a; const vis = a > .004; for (const m of l.meshes) { m.visible = vis; if (fast && m.isMesh) m.material.blending = solid ? NoBlending : CustomBlending; } for (const m of l.pre) m.visible = vis && !solid; for (const m of l.casts) m.visible = (l.show ?? 1) > .004; }
+    if (!M) return; for (const l of Object.values(M.levels)) { const a = (l.show ?? 1) * (l.fade ?? 1), solid = a > .999; l.uAlpha.value = a; const vis = a > .004; for (const m of l.meshes) { m.visible = vis; if (fast && m.isMesh && m.material.depthWrite) m.material.blending = solid ? NoBlending : CustomBlending; } for (const m of l.pre) m.visible = vis && !solid; for (const m of l.casts) m.visible = (l.show ?? 1) > .004; }
     for (const m of M.real) m.visible = !m.lifted || (M.levels.upper.show ?? 1) < .5; // the storey above still stands over the lower one
     if (fast) st.ground.renderOrder = Object.values(M.levels).every(l => (l.show ?? 1) * (l.fade ?? 1) > .999 || (l.show ?? 1) < .004) ? 5 : 0; // after the map, so that the floor under it is never drawn at all
     st.shadowDirty = true;
