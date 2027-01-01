@@ -9,3 +9,13 @@ for (const map of MAPS) test(`${map} in 3D`, async ({ page }) => {
     for (let k = 4; k < d.length; k += 4) if (Math.abs(d[k] - d[k - 4]) > 12) n++; return n / (d.length / 4); }, shot.toString('base64'));
   expect(share, 'share of the picture with detail in it').toBeGreaterThan(.02);
 });
+// A label stands above its place, so the ones at the far edge of a map are the first to run out of room
+for (const [hash, width, height] of [['mirage/t', 788, 1050], ['cache/t', 360, 640], ['dust2/ct', 412, 818], ['mirage/t', 1260, 840]]) test(`no label is cut off: ${hash} at ${width} px`, async ({ page }) => {
+  await page.setViewportSize({width, height}); await open(page, hash); await expect(page.locator('.mk:not(.mini)').first()).toBeVisible(); await page.waitForTimeout(1200);
+  const cut = () => page.evaluate(() => { const s = document.querySelector('#stage').getBoundingClientRect(), right = innerWidth > 899 ? document.querySelector('#slab').getBoundingClientRect().left : s.right;
+    return [...document.querySelectorAll('.mk:not(.mini)')].filter(e => e.checkVisibility({visibilityProperty:true})).filter(e => { const r = e.getBoundingClientRect(); return r.top < s.top || r.left < s.left || r.right > right; }).map(e => e.textContent); });
+  expect(await cut()).toEqual([]);
+  const b = await page.locator('#scene').boundingBox(), x = Math.min(b.width, 700) / 2, y = b.y + b.height / 2; // and none when it is zoomed into, which puts places at every edge
+  await page.mouse.move(x, y); for (let i = 0; i < 3; i++) { await page.mouse.wheel(0, -240); await page.waitForTimeout(250); } await page.waitForTimeout(900);
+  expect(await cut(), 'zoomed in').toEqual([]);
+});

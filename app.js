@@ -258,7 +258,7 @@ function throws() {
   const s = shown().filter(l => onFloor(...l.land)); return st.view === 'positions' ? s.slice(0, 12) : st.place ? s.slice(0, 40) : s.slice(0, narrow.matches ? 4 : 8);
 }
 function pads() {
-  if (narrow.matches) return {left:8, right:8, top:8, bottom:$('#tools').offsetHeight + (st.id ? 22 : 12)};
+  if (narrow.matches) return {left:8, right:8, top:30, bottom:$('#tools').offsetHeight + (st.id ? 22 : 12)};
   return {left:28, right:slab.getBoundingClientRect().width + 24, top:78, bottom:128};
 }
 // a picture of the model stands in while the model itself is on its way; on a quick switch it never shows
