@@ -194,7 +194,8 @@ precision highp float; uniform highp sampler2D tSrc; uniform vec2 uAt;
 float h(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 void main(){
   ivec2 p = ivec2(gl_FragCoord.xy - uAt); vec4 c = texelFetch(tSrc, p, 0); bool had = c.r > 0.;
-  for (int r = 1; r <= 2 && c.r <= 0.; r++) { vec4 s = vec4(0.); float n = 0.; for (int y = -r; y <= r; y++) for (int x = -r; x <= r; x++) { vec4 q = texelFetch(tSrc, p + ivec2(x, y), 0); if (q.r > 0.) { float w = 1. / float(x * x + y * y); s += q * w; n += w; } } if (n > 0.) c = s / n; }
+  // texels no triangle covers take the light of the nearest that has some, ring by ring.
+  for (int r = 1; r <= 4 && c.r <= 0.; r++) { vec4 s = vec4(0.); float n = 0.; for (int y = -r; y <= r; y++) for (int x = -r; x <= r; x += abs(y) == r ? 1 : 2 * r) { vec4 q = texelFetch(tSrc, p + ivec2(x, y), 0); if (q.r > 0.) { float w = 1. / float(x * x + y * y); s += q * w; n += w; } } if (n > 0.) c = s / n; }
   if (had) { // the grain that is left in soft shadows, smoothed between neighbours that are nearly alike; real edges stay
     vec4 s = vec4(0.), m = vec4(0.); float n = 0., k = 0.; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec4 q = texelFetch(tSrc, p + ivec2(x, y), 0); if (q.r > 0.) { m += q; k += 1.; } } float l = dot(m.rgb, vec3(1. / k));
     for (int y = -3; y <= 3; y++) for (int x = -3; x <= 3; x++) { vec4 q = texelFetch(tSrc, p + ivec2(x, y), 0); if (q.r <= 0.) continue; float d = (dot(q.rgb, vec3(1.)) - l) / (l + .05), w = exp(-float(x * x + y * y) / 5. - d * d * 4.); s += q * w; n += w; } if (n > .01) c = s / n; }
