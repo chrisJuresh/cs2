@@ -32,10 +32,15 @@ test('positions can be ordered by kills', async ({ page }) => {
 test('the setup shows who covers what, for CTs only', async ({ page }) => {
   await open(page, 'mirage/ct/positions/all'); await press(page, '[data-by=setup]'); await expect(page.locator('.jobs li')).toHaveCount(5); await expect(page.locator('.jobs .rank')).toHaveCount(10);
   const held = (await page.locator('.jobs li > .v').allTextContents()).map(parseFloat); expect(held).toEqual([...held].sort((a, b) => b - a));
-  if (!await page.evaluate(() => flat)) { await expect(page.locator('.mk-join')).toHaveCount(5); await expect(page.locator('.mk-position.ring').first()).toBeAttached(); }
+  if (!await page.evaluate(() => flat)) { await expect(page.locator('.mk-join:not(.soft)')).toHaveCount(5); await expect(page.locator('.mk-position.ring').first()).toBeAttached(); }
   await press(page, '.jobs .rank[data-p="0"]'); await expect(page.locator('.why').first()).toContainText(/rarely (both|two at once)/); const other = page.locator('.why .link').first(), name = await other.textContent(); await press(page, '.why .link'); await expect(page.locator('h1')).toContainText(name);
   if (!await page.evaluate(() => flat)) await expect.poll(() => page.locator('.mk-position.dim').first().evaluate(e => +getComputedStyle(e).opacity)).toBeLessThan(.9);
   await press(page, '[data-side=t]'); await expect(page.locator('.ranks .with').first()).toBeVisible(); await expect(page.locator('[data-by=setup]')).toHaveCount(0); await expect(page.locator('[data-by=best]')).toHaveAttribute('aria-pressed', 'true');
+});
+test('faint lines join CT spots players move between and T spots played together', async ({ page }) => {
+  await open(page); for (const [side, words] of [['ct', /often move between/], ['t', /same time/]]) { await to(page, `mirage/${side}/positions/all`); const n = await page.evaluate(() => S().links.length); expect(n).toBeGreaterThan(1); await expect(page.locator('.key')).toContainText(words);
+    if (!await page.evaluate(() => flat)) await expect(page.locator('.mk-join.soft')).toHaveCount(n); else await expect(page.locator('.join.soft').first()).toBeAttached();
+    const i = await page.evaluate(() => S().pos.findIndex(p => p.c === S().links[0][0])); await press(page, `.rank[data-p="${i}"]`); const why = page.locator('.why').last(); await expect(why).toContainText(words); const link = why.locator('.link').first(), name = await link.textContent(); await link.click(); await expect(page.locator('h1')).toHaveText(name); }
 });
 test('the buy changes the numbers, and links keep it', async ({ page }) => {
   await open(page, 'mirage/ct/positions/all'); const list = () => page.locator('.rank b').allTextContents(), full = await list(); await expect(page.locator('[data-buy=full]')).toHaveAttribute('aria-pressed', 'true');

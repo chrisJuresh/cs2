@@ -26,7 +26,7 @@ export class Markers {
     this.dead = false; document.fonts && document.fonts.ready.then(() => { if (!this.dead) { this.measure(); this.onfonts && this.onfonts(); } });
   }
   set(list, toWorld) {
-    const sig = JSON.stringify(list.map(m => [m.key, m.kind, m.x, m.y, m.z, m.label, m.n, !!m.active, !!m.look, !!m.dim, !!m.minor, m.yaw ?? null, m.kinds ?? null, m.badge ?? null, !!m.ring, m.joins ?? null]));
+    const sig = JSON.stringify(list.map(m => [m.key, m.kind, m.x, m.y, m.z, m.label, m.n, !!m.active, !!m.look, !!m.dim, !!m.minor, m.yaw ?? null, m.kinds ?? null, m.badge ?? null, !!m.ring, m.joins ?? null, m.ties ?? null]));
     if (sig === this.sig) return false; this.sig = sig;
     const seen = new Set(); this.order = list.map(m => {
       const id = m.kind + ' ' + m.key; seen.add(id); let it = this.items.get(id);
@@ -48,8 +48,8 @@ export class Markers {
       it.active = !!m.active; it.look = it.active || !!m.look; it.kinds = m.kinds; it.yaw = m.yaw; it.dim = !!m.dim; it.minor = !!m.minor; it.ring = !!m.ring; toWorld(m.x, m.y, m.z, it.world);
       it.el.setAttribute('aria-pressed', it.active); this.cls(it); return it;
     });
-    this.lines.textContent = ''; this.joins = list.flatMap((m, i) => (m.joins || []).map(k => ({ a: this.order[i], b: this.order.find(o => o.kind === m.kind && o.key === k) }))).filter(j => j.b);
-    for (const j of this.joins) { j.el = document.createElement('div'); j.el.className = `mk-join${j.a.dim || j.b.dim ? ' dim' : ''}`; this.lines.append(j.el); }
+    this.lines.textContent = ''; this.joins = ['ties', 'joins'].flatMap(how => list.flatMap((m, i) => (m[how] || []).map(k => ({ soft: how === 'ties', a: this.order[i], b: this.order.find(o => o.kind === m.kind && o.key === k) })))).filter(j => j.b); // the faint ones first, so they lie under the others
+    for (const j of this.joins) { j.el = document.createElement('div'); j.el.className = `mk-join${j.soft ? ' soft' : ''}${j.a.dim || j.b.dim ? ' dim' : ''}`; this.lines.append(j.el); }
     for (const [id, it] of this.items) if (!seen.has(id)) { it.el.remove(); this.items.delete(id); }
     // keep the DOM in list order, so tabbing follows it; only touch it when needed
     const held = this.root.contains(document.activeElement) ? document.activeElement : null; // moving an element drops its focus
