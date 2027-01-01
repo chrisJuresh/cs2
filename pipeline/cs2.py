@@ -64,7 +64,14 @@ def attach(wait=5):
             time.sleep(1)
 def record(path,fps=60,q=19):
     """high-bitrate working recording of the game window; returns the ffmpeg process"""
-    return subprocess.Popen(['ffmpeg','-hide_banner','-loglevel','error','-y','-filter_complex',f'gfxcapture=window_exe=cs2.exe:capture_cursor=0:max_framerate={fps},hwdownload,format=bgra,fps={fps}','-c:v','h264_nvenc','-preset','p4','-cq',str(q),'-bf','0','-g',str(fps),path],stdin=subprocess.PIPE,stderr=open(HOME+'ffmpeg.log','a'))
+    for k in range(5):                                          # now and then the window capture never starts and its process hangs: go on only once film is being written
+        if os.path.exists(path): os.remove(path)
+        p=subprocess.Popen(['ffmpeg','-hide_banner','-loglevel','error','-y','-filter_complex',f'gfxcapture=window_exe=cs2.exe:capture_cursor=0:max_framerate={fps},hwdownload,format=bgra,fps={fps}','-c:v','h264_nvenc','-preset','p4','-cq',str(q),'-bf','0','-g',str(fps),path],stdin=subprocess.PIPE,stderr=open(HOME+'ffmpeg.log','a')); end=time.time()+12
+        while time.time()<end and p.poll() is None:
+            if os.path.exists(path) and os.path.getsize(path)>0: return p
+            time.sleep(.1)
+        p.kill(); p.wait(10); print('recording did not start, try',k+2,flush=True); time.sleep(3)
+    raise SystemExit('recording would not start')
 def stop(p):
     try: p.stdin.write(b'q'); p.stdin.flush()
     except OSError: pass          # the game closed first and took the recorder with it: the takes are still logged
