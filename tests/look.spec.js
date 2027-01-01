@@ -7,11 +7,12 @@ async function contrast(page) {
     const i = new Image(); i.src = 'data:image/png;base64,' + b64; await i.decode(); const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const px = c.getContext('2d', {willReadFrequently:true}); px.drawImage(i, 0, 0); const k = i.width / innerWidth;
     const cv = document.createElement('canvas').getContext('2d', {willReadFrequently:true}), rgb = c => { cv.clearRect(0, 0, 1, 1); cv.fillStyle = c; cv.fillRect(0, 0, 1, 1); return [...cv.getImageData(0, 0, 1, 1).data]; };
     const lum = c => { const f = c.slice(0, 3).map(v => (v /= 255) <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * f[0] + .7152 * f[1] + .0722 * f[2]; };
+    const foot = document.querySelector('.foot'), under = getComputedStyle(foot).position === 'sticky' ? foot.getBoundingClientRect().top : Infinity; // the list scrolls away behind the links at its end
     const low = {}; let n = 0; for (const e of document.querySelectorAll('body *')) {
       if (!e.offsetParent || ![...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())) continue;
       const s = getComputedStyle(e), c = rgb(s.color), a = c[3] / 255; let worst = 99;
       const lines = [...e.childNodes].filter(n => n.nodeType === 3 && n.textContent.trim()).flatMap(n => { const t = document.createRange(); t.selectNodeContents(n); return [...t.getClientRects()]; }).filter(r => r.width > 1); // its own words, not a badge beside them or its own border
-      for (const r of lines) for (const u of [.05, .35, .65, .95]) for (const v of [.2, .8]) { const x = r.left + r.width * u, y = r.top + r.height * v; if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) continue;
+      for (const r of lines) for (const u of [.05, .35, .65, .95]) for (const v of [.2, .8]) { const x = r.left + r.width * u, y = r.top + r.height * v; if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight || y > under && e.closest('.slab') && !foot.contains(e)) continue;
         const g = [...px.getImageData(x * k, y * k, 1, 1).data], p = lum(c.map((v, i) => v * a + g[i] * (1 - a))), q = lum(g); worst = Math.min(worst, (Math.max(p, q) + .05) / (Math.min(p, q) + .05)); }
       if (worst < 99) n++; if (worst < (parseFloat(s.fontSize) >= 24 ? 3 : 4.5)) low[`${e.className || e.tagName} ${e.textContent.trim().slice(0, 20)}`] = +worst.toFixed(2);
     } return n > 20 ? low : {texts:n}; }, shot);
