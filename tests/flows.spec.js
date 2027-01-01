@@ -190,6 +190,26 @@ test('a lineup shows where to stand and the ground to line up on', async ({ page
   for (const w of ['stand', 'ground']) { const i = page.locator(`#slab img[src*="${id}-${w}."]`); await i.scrollIntoViewIfNeeded(); await expect.poll(() => i.evaluate(i => i.complete && i.naturalWidth), {timeout:30_000}).toBeGreaterThan(0); expect(await i.getAttribute('alt')).toBeTruthy(); }
   await page.locator('#slab button', {has:page.locator(`img[src*="${id}-stand."]`)}).click(); await expect(page.locator('#pic')).toBeVisible(); await expect(page.locator('#pic img')).toHaveAttribute('src', new RegExp(id + '-stand'));
 });
+test('a lineup shows where to stand, the aim, the steps and the clip without scrolling, and the clip plays by itself', async ({ page }) => {
+  await open(page, 'mirage/t/lineups/all'); const ids = await page.evaluate(() => { const s = [...document.querySelectorAll('.row')].map(e => LU(e.dataset.l)).filter(l => l.clip).sort((a, b) => ((b.where || '') + (b.aim || '')).length - ((a.where || '') + (a.aim || '')).length); return [s[0].id, s.at(-1).id]; });
+  const inView = () => page.evaluate(() => ['stand', 'aim', 'throw'].flatMap(k => ['.shot', '.say'].map(s => `.s-${k} ${s}`)).filter(s => { const r = document.querySelector(s).getBoundingClientRect(); return r.top < 0 || r.bottom > innerHeight + 1 || r.width < 80; }));
+  for (const id of ids) { await page.locator(`.row[data-l="${id}"]`).first().click(); await expect(page).toHaveURL(new RegExp(id)); await expect.poll(inView).toEqual([]); await page.goBack(); await expect(page).toHaveURL(/lineups\/all$/); await page.goForward(); await expect(page).toHaveURL(new RegExp(id)); await expect.poll(inView, 'after Back and Forward').toEqual([]); await page.goBack(); await expect(page).toHaveURL(/lineups\/all$/); }
+  await page.evaluate(id => go({id}), ids[0]); const v = page.locator('.s-throw video'); expect(await v.evaluate(v => [v.autoplay, v.loop, v.muted])).toEqual([true, true, true]);
+  if (await v.evaluate(v => !!v.canPlayType('video/mp4; codecs="avc1.42E01E"'))) await expect.poll(() => v.evaluate(v => !v.paused && v.currentTime > 0), {timeout:30_000}).toBe(true);
+});
+test('every step opens large on its own tab, and the arrow keys go through them', async ({ page }) => {
+  await open(page); const id = await page.evaluate(() => lineups().find(l => l.standpic && l.groundpic && l.clip).id); await to(page, `mirage/${id.split('-')[1]}/lineups/all/${id}`); const on = page.locator('#pic [data-show][aria-pressed=true]');
+  await page.locator('.s-throw .shot').click(); await expect(on).toHaveText('Throw'); await expect(page.locator('#pic video')).toHaveAttribute('src', new RegExp(id)); await page.keyboard.press('ArrowLeft'); await expect(on).toHaveText('Aim'); await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowRight'); await expect(on).toHaveText('Stand');
+  await page.keyboard.press('Escape'); await expect(page.locator('#pic')).toBeHidden(); expect(await page.evaluate(() => st.id), 'the lineup stays open').toBe(id); await page.locator('.s-stand .inset').click(); await expect(on).toHaveText('Straight down');
+});
+for (const step of ['.s-stand .big', '.s-aim .big']) test(`the large picture of ${step.slice(3, -5)} closes with a tap on it, a tap beside it, the cross and Back, and the lineup stays`, async ({ page, hasTouch }) => {
+  await open(page); const id = await page.evaluate(() => lineups().find(l => l.standpic && l.groundpic && l.clip).id); await to(page, `mirage/${id.split('-')[1]}/lineups/all/${id}`);
+  const big = page.locator('#pic'), depth = await page.evaluate(() => history.length);
+  const ways = {'a tap on it':() => big.locator('.shot img').click(), 'a tap beside it':() => page.mouse.click(4, 4), 'the cross':() => big.getByRole('button', {name:'Close'}).click(), 'Back':() => page.goBack()};
+  for (const [way, leave] of Object.entries(ways)) { await page.locator(step).click(); await expect(big).toBeVisible(); await leave(); await expect(big, `${step}: ${way}`).toBeHidden(); expect(await page.evaluate(() => st.id), way).toBe(id); }
+  if (step === '.s-aim .big') { await page.locator('.s-throw .big').click(); await expect(big.locator('video')).toBeVisible(); if (hasTouch) await big.locator('video').tap(); else await page.keyboard.press('Escape'); await expect(big).toBeHidden(); expect(await page.evaluate(() => st.id)).toBe(id); }
+  expect(await page.evaluate(() => history.length), 'no steps pile up').toBeLessThanOrEqual(depth + 1);
+});
 test('a throw that needs an open door says so', async ({ page }) => {
   await open(page, 'mirage/t/lineups/all'); await press(page, '.group:nth-child(2) .row'); await expect(page).toHaveURL(/-t-/); await expect(page.locator('#slab')).not.toContainText('swung away');
   await page.evaluate(() => { LU(st.id).doors = 'away'; drawSlab(); }); await expect(page.locator('#slab .note', {hasText:'swung away from you'})).toBeVisible();

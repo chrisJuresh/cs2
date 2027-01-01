@@ -75,7 +75,7 @@ h1:focus, h2:focus, main:focus { outline:none; }
 .tools .seg button[aria-pressed=true] { background:var(--lift-2); color:var(--text); }
 .tools .zoom { margin-left:auto; } .tools .act button { color:var(--text); } .tools .act button:hover { background:var(--lift); }
 /* a fine sight: four short strokes around an open centre, so it never hides the pixel you aim at */
-#found .group:first-child li:first-child .aim::after, .big.aim::after, .how .aim::after, #pic .aim::after { content:""; position:absolute; left:50%; top:50%; width:15px; height:15px; margin:-7.5px 0 0 -7.5px; pointer-events:none; --c:#fff;
+#found .group:first-child li:first-child .aim::after, .big.aim::after, #pic .aim::after { content:""; position:absolute; left:50%; top:50%; width:15px; height:15px; margin:-7.5px 0 0 -7.5px; pointer-events:none; --c:#fff;
   background:linear-gradient(var(--c) 0 0) 50% 0/1px 6px, linear-gradient(var(--c) 0 0) 50% 100%/1px 6px, linear-gradient(var(--c) 0 0) 0 50%/6px 1px, linear-gradient(var(--c) 0 0) 100% 50%/6px 1px; background-repeat:no-repeat; filter:drop-shadow(0 0 .5px #000) drop-shadow(0 0 1px rgb(0 0 0 / .9)); }
 
 .mk { position:absolute; left:0; top:0; display:flex; align-items:center; gap:7px; min-height:26px; padding:0 9px; border-radius:7px; background:var(--chip); color:var(--text); font:500 13px/1 var(--font); white-space:nowrap; transition:background var(--quick), color var(--quick); }
@@ -139,9 +139,6 @@ h1:focus, h2:focus, main:focus { outline:none; }
 .back::before { content:""; display:inline-block; width:7px; height:7px; margin:0 9px 1.5px 2px; border:solid currentColor; border-width:0 0 1.5px 1.5px; transform:rotate(45deg); }
 .shot.big { width:100%; border-radius:12px; } button.shot { cursor:zoom-in; } button.shot img { transition:transform .7s var(--ease); } button.shot:hover img { transform:scale(1.02); }
 .cap { margin:10px 0 20px; font-size:14px; color:var(--mute); }
-.sight { display:flex; justify-content:space-between; align-items:center; gap:4px 12px; flex-wrap:wrap; } .sight .seg { display:flex; gap:2px; margin-right:-10px; } .sight .seg button { min-height:40px; padding:0 10px; border-radius:7px; font-size:14px; color:var(--mute); } .sight .seg button:hover { color:var(--text); } .sight .seg button[aria-pressed=true] { background:var(--lift-2); color:var(--text); }
-.how { counter-reset:s; } .how li { counter-increment:s; display:grid; grid-template-columns:28px minmax(0,1fr); padding:14px 0; border-top:1px solid var(--rule); } .how li:has(.shot) { grid-template-columns:28px minmax(0,1fr) 104px; } .how li::before { content:counter(s); color:var(--mute); } .how .shot { grid-column:3; grid-row:1; align-self:start; } .how .shot + div { grid-column:2; grid-row:1; padding-right:16px; } .how .shot img { aspect-ratio:4/3; } .how .aim::after { scale:.7; }
-.how b { display:block; font-weight:500; line-height:1.4; text-wrap:pretty; } .how span { display:block; margin-top:2px; font-size:14px; color:var(--mute); }
 .btn { min-height:44px; padding:0 18px; border-radius:10px; background:var(--lift); font-weight:500; text-align:center; transition:background var(--quick); } .btn:hover { background:var(--lift-2); } .btn.main { background:var(--strong); color:var(--on); } .btn.main:hover { opacity:.9; }
 .game { display:flex; flex-wrap:wrap; gap:8px; margin-top:14px; } .game .btn { flex:1 1 auto; } .game code { flex:1 1 100%; padding:4px 0 0; color:var(--mute); font:12.5px/1.6 Consolas,"Cascadia Mono",monospace; overflow-wrap:anywhere; user-select:all; } .game p, .fine { flex:1 1 100%; font-size:14px; color:var(--mute); text-wrap:pretty; }
 .fine { margin-top:14px; } .five + .fine { margin:0 0 18px; } .note { margin-top:14px; font-weight:600; } .why { margin-top:22px; text-wrap:pretty; }
@@ -261,3 +258,56 @@ dialog .seg { display:flex; gap:2px; } dialog .seg button { min-height:44px; pad
 @media (max-width:899px) and (min-height:600px) { [data-framed] .stage { height:54svh; } [data-framed] .slab { scroll-margin-top:54svh; } }
 /* you, when the page around this one knows where you are */
 .mk-me.mini { z-index:3; width:24px; height:24px; background:none; box-shadow:none; pointer-events:none !important; filter:drop-shadow(0 0 1px var(--bg)) drop-shadow(0 0 1px var(--bg)) drop-shadow(0 0 3px var(--bg)); } .mk-me.mini::before { content:""; position:absolute; inset:5px; border-radius:50%; background:var(--you); } .mk-me.mini.has-yaw::before { inset:0; border-radius:0; clip-path:polygon(100% 50%, 4% 94%, 26% 50%, 4% 6%); transform:rotate(var(--yaw)); } .you { fill:var(--you); stroke:var(--bg); stroke-width:3; stroke-linejoin:round; pointer-events:none; } [data-framed] { --you:#ffe14d; } [data-framed][data-theme=light] { --you:#d6006c; }
+/* ---- one lineup ----
+   Three steps, stand, aim, throw: a picture each with its own words right under it, always on screen together, in the column the list was in, so the map keeps its room.
+   fit() in app.js sets --w, which sizes the pictures to the height of the window. */
+@property --fold { syntax:"<length>"; inherits:true; initial-value:0px; }
+:root { --fold:100svh; }
+.steps { --w:100%; counter-reset:s; container-type:inline-size; } .steps li { counter-increment:s; min-width:0; } .pic { position:relative; width:100%; } .pic .shot { width:100%; }
+.say { position:relative; padding-left:34px; font-size:15.5px; line-height:1.4; color:var(--mute); text-wrap:pretty; } .say b { font-weight:500; color:var(--text); } .say .note { margin:0; font-weight:500; color:var(--strong); }
+.say::before { content:counter(s); position:absolute; left:0; top:-1px; width:24px; height:24px; border-radius:50%; background:var(--strong); color:var(--on); font:600 13.5px/24px var(--font); text-align:center; }
+.steps.tight :is(.s-aim, .s-throw) .say span { display:none; }
+.noclip { aspect-ratio:16/9; display:grid; place-items:center; padding:0 24px; text-align:center; text-wrap:balance; font-size:14px; color:var(--mute); }
+/* the ground at your feet, in the corner of the picture of the spot: small, and a click makes it large */
+.pic .inset { position:absolute; right:8px; bottom:8px; width:27%; border-radius:7px; box-shadow:0 0 0 2px var(--bg), 0 4px 14px rgb(0 0 0 / .35); }
+/* which mark to aim with */
+.pic .seg { position:absolute; right:8px; bottom:8px; display:flex; gap:2px; padding:3px; border-radius:9px; background:rgb(14 16 22 / .66); } .pic .seg button { width:32px; height:30px; display:grid; place-items:center; border-radius:6px; color:#fff; opacity:.72; } .pic .seg button:hover { opacity:1; } .pic .seg button[aria-pressed=true] { background:rgb(255 255 255 / .24); opacity:1; }
+:is(.pic, #pic) .seg i { position:relative; display:block; width:16px; height:16px; background:linear-gradient(currentColor 0 0) 50% 0/1.5px 6px, linear-gradient(currentColor 0 0) 50% 100%/1.5px 6px, linear-gradient(currentColor 0 0) 0 50%/6px 1.5px, linear-gradient(currentColor 0 0) 100% 50%/6px 1.5px; background-repeat:no-repeat; }
+:is(.pic, #pic) .seg i.reticle { background:linear-gradient(currentColor 0 0) 50% 50%/1.5px 100%, linear-gradient(currentColor 0 0) 50% 50%/100% 1.5px, linear-gradient(currentColor 0 0) 50% 2px/8px 1.5px, linear-gradient(currentColor 0 0) 50% calc(100% - 2px)/8px 1.5px; background-repeat:no-repeat; }
+#pic .seg [data-sight] { display:grid; place-items:center; } #pic .shot video { aspect-ratio:16/9; width:100%; max-height:calc(100dvh - 128px); object-fit:contain; }
+.what p { color:var(--mute); } .info .fine, .info .why { margin-top:14px; } .info #cmd { display:block; margin-top:14px; color:var(--mute); font:12.5px/1.6 Consolas,"Cascadia Mono",monospace; overflow-wrap:anywhere; user-select:all; } .strip .game { margin:0; } .info .foot { position:static; margin:10px 0 0; padding:0; background:none; }
+/* every picture as wide as the column. When the height is short they lose a little at the top and bottom, never the middle, where the mark is; the aim keeps the most */
+.steps { --stand:.8; --throw:1; } .s-stand { --k:var(--stand); } .s-aim { --k:1.22; } .s-throw { --k:var(--throw); } .steps .big :is(img, video), .steps .noclip { aspect-ratio:auto; height:min(100cqw * 9 / 16, var(--w) * 9 / 16 * var(--k)); } .s-stand .big img { object-position:50% 60%; } [data-sight=reticle] .steps .aim::after { background-size:100% auto; }
+@media (min-width:900px) {
+  [data-lineup] .page { padding-top:14px; } [data-lineup] .step { margin:0; } .what { display:flex; flex-wrap:wrap; align-items:baseline; gap:0 12px; margin:0 0 12px; } .lh h1 { font-size:30px; line-height:1.12; letter-spacing:-.03em; margin-left:-1px; } .what p { font-size:15px; }
+  .steps { display:grid; gap:14px; padding-bottom:14px; } .steps .say { margin-top:8px; padding-left:30px; font-size:14.5px; line-height:1.35; } .say::before { width:21px; height:21px; font-size:12.5px; line-height:21px; }
+  .info { padding-top:10px; }
+  /* the numbers and the command: one thin strip under the map, where the map names are when no lineup is open */
+  [data-lineup] .tray { display:none; } [data-lineup] .page { animation:none; } .steps li { animation:turn .4s var(--ease) backwards; } .steps li:nth-child(2) { animation-delay:40ms; } .steps li:nth-child(3) { animation-delay:80ms; }
+  .strip { position:fixed; left:var(--gut); right:calc(var(--slab) + var(--gut)); bottom:0; height:64px; display:flex; align-items:center; gap:24px; animation:turn .4s var(--ease); }
+  .strip .facts { flex:1; min-width:0; height:44px; margin:0; display:flex; flex-wrap:wrap; gap:0 clamp(18px, 2.2vw, 36px); overflow:hidden; } .strip .facts div { display:block; height:44px; padding:0; border:0; white-space:nowrap; } .strip dt { font-size:12.5px; line-height:20px; } .strip .facts dd { text-align:left; font-size:15px; line-height:22px; } .strip .rest { display:none; }
+  .strip .game { flex:none; flex-wrap:nowrap; align-items:center; gap:8px; } .strip .btn { min-height:40px; padding:0 16px; font-size:14.5px; white-space:nowrap; } .strip #play { order:-1; flex:0 1 200px; margin-right:6px; font-size:12.5px; line-height:1.3; text-align:right; }
+}
+@media (min-width:900px) and (max-width:1500px) { .strip #play:not(.live) { display:none; } }
+@media (min-width:900px) {
+}
+@media (min-width:1900px) and (min-height:1100px) { :root[data-lineup] { --slab:clamp(520px, 27vw, 680px); } }
+/* a short window: the picture of the spot goes beside its words, so that the aim and the clip stay large */
+@media (min-width:900px) and (max-height:799px) { .steps { gap:10px; padding-bottom:10px; } .s-stand { display:grid; grid-template-columns:46% minmax(0,1fr); gap:14px; align-items:start; } .s-stand .big img { aspect-ratio:16/9 !important; height:auto !important; } .s-stand .say { margin-top:0 !important; } .s-stand .inset { width:36%; right:5px; bottom:5px; } .steps .say { margin-top:6px; } .lh h1 { font-size:25px; } .what { margin-bottom:8px; } [data-lineup] .page { padding-top:8px; } }
+/* a phone: the steps take the whole screen, the map and the numbers follow below */
+@media (max-width:899px) {
+  [data-lineup] :is(.top, .tray) { display:none; } [data-lineup] :is(.slab, .page) { display:contents; } .lh { order:1; } .steps { order:2; } [data-lineup] .stage { order:3; position:relative; } .strip { order:4; display:flex; flex-direction:column-reverse; gap:18px; padding:20px var(--gut) 0; } .strip .facts { margin:0; } .strip .facts div { padding:7px 0; } .info { order:5; padding:0 var(--gut) 24px; }
+  .lh { display:flex; align-items:center; min-height:52px; padding:6px var(--gut); } .lh .step { display:contents; } .lh .what { order:1; flex:1; min-width:0; } .lh .turn { order:2; display:flex; gap:16px; padding-left:12px; } .turn button { min-height:44px; font-size:14.5px; color:var(--mute); }
+  .lh .back { width:36px; min-height:44px; flex:none; } .lh .back span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); } .lh .back::before { width:10px; height:10px; } .lh h1 { font-size:19px; font-weight:500; line-height:1.15; letter-spacing:-.02em; } .what p { font-size:13.5px; line-height:1.3; }
+  .steps { display:grid; gap:12px; padding:2px var(--gut) 10px; } .steps .say { margin-top:7px; padding-left:28px; font-size:14px; line-height:1.3; } .say::before { width:20px; height:20px; font-size:12px; line-height:20px; } .steps .shot.big { border-radius:10px; } .pic .inset { right:6px; bottom:6px; width:25%; } .pic .seg { right:6px; bottom:6px; }
+}
+/* a tablet held upright: the words beside each picture */
+@media (min-width:600px) and (max-width:899px) and (orientation:portrait) { .steps { gap:16px; } .steps li { display:grid; grid-template-columns:62% minmax(0,1fr); gap:20px; } .steps .big :is(img, video), .steps .noclip { height:min(62cqw * 9 / 16, var(--w) * 9 / 16); } .steps .say { margin-top:2px; font-size:16px; line-height:1.4; } .say span { display:block; margin-top:4px; } }
+/* a phone on its side: three in a row, as on a computer */
+@media (max-width:899px) and (orientation:landscape) { .steps { grid-template-columns:repeat(3, minmax(0,1fr)); } .steps .big :is(img, video), .steps .noclip { height:min((100cqw - 24px) / 3 * 9 / 16, var(--w) * 9 / 16); } .lh { min-height:44px; padding-top:0; padding-bottom:0; } .lh .what { display:flex; align-items:baseline; gap:10px; } }
+@media (max-width:599px) { #pic .bar { padding:10px; gap:8px; } #pic .bar p { flex:1 1 180px; font-size:14px; } #pic .seg button { padding:0 12px; white-space:nowrap; } }
+@media (pointer:coarse) { .pic .seg button { width:36px; height:34px; } }
+/* the large picture: a cross in the corner, always in the same place, and room around it to tap */
+#pic { touch-action:pinch-zoom; } #pic.zoomed { touch-action:auto; } #pic .shot { cursor:zoom-out; } #pic .shot img { -webkit-user-drag:none; user-select:none; }
+#pic .x { position:absolute; top:12px; right:12px; width:48px; height:48px; border-radius:50%; background:rgb(10 14 20 / .72); } #pic .x:hover { background:rgb(10 14 20 / .9); } #pic .x:focus-visible { outline-color:#fff; }
+#pic .x::before { content:""; position:absolute; inset:16px; background:linear-gradient(45deg, transparent calc(50% - 1.1px), #fff calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1.1px)), linear-gradient(-45deg, transparent calc(50% - 1.1px), #fff calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1.1px)); }
