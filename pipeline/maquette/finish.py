@@ -116,7 +116,7 @@ def backing(f, shade, cell=64):
 def main(m, lvs):
     c = cfg(m); parts = []; t0 = time.time(); rng = np.random.default_rng(0); budget = int(os.environ.get("TRIS") or c.get("tris", 80000)); Z = {lv: np.load(f"{WORK}/cut_{m}_{lv}.npz") for lv in lvs}; tot = sum(len(z["Q"]) for z in Z.values()); lo = np.array([1e9] * 3); hi = -lo
     for lv in lvs:
-        z = Z[lv]; Q, C, wet = z["Q"], z["C"], z["wet"]; WQ = Q[wet & (np.abs(normals(Q)[0][:, 2]) > .5)]; light_ = np.isin(z["M"], [i for i, n in enumerate(json.load(open(f"{WORK}/mats_{m}.json"))) if re.search(c["sway"], n["name"])]) & ~wet if c.get("sway") else np.zeros(len(Q), bool); SQ, SC = Q[light_], C[light_]; wet = wet | light_; Q, C = Q[~wet], C[~wet]; X0, Y0, side = z["frame"]; ZB = z["Z4"]; have = z["have"]; caps, walls, decks, inside = z["caps"], z["walls"], z["decks"], z["inside"]; face = np.load(f"{WORK}/facing_{m}_{lv}.npz"); n4 = ZB.shape[0]
+        z = Z[lv]; Q, C, wet = z["Q"], z["C"], z["wet"]; WQ = Q[wet & (np.abs(normals(Q)[0][:, 2]) > .5)]; light_ = np.isin(z["M"], [i for i, n in enumerate(json.load(open(f"{WORK}/mats_{m}.json"))) if re.search(c["sway"], n["name"])]) & ~wet if c.get("sway") else np.zeros(len(Q), bool); SQ, SC = Q[light_], C[light_]; wet = wet | light_; Q, C = Q[~wet], C[~wet]; X0, Y0, side = z["frame"]; ZB = z["Z4"]; have = z["have"]; caps, walls, decks, inside = z["caps"], None, z["decks"], z["inside"]; face = np.load(f"{WORK}/facing_{m}_{lv}.npz"); walls = face["walls"]; n4 = ZB.shape[0]
         rgb = z["rgb"].astype(np.float64); lum = (rgb[have] * [.2126, .7152, .0722]).sum(1); med = np.median(lum)
         # dark maps are lifted to a readable lightness, but stay darker than the bright ones
         gain = c.get("gain") or float(np.clip(min(c.get("mid", .37) * (med / .25) ** .35 / med, .74 / np.percentile(lum, 92)), .7, 4)); sat = c.get("sat", 1.25)
@@ -129,7 +129,7 @@ def main(m, lvs):
         # water keeps its own flat pieces (class 2), so the viewer can draw it as water
         P = np.concatenate([P, WQ.astype(P.dtype)]); C = np.concatenate([C, np.full(WQ.shape, .3, C.dtype)]); cls = np.r_[cls, np.full(len(WQ), 2, cls.dtype)]; Q = np.concatenate([Q, WQ]); C0 = np.concatenate([C0, np.full((len(WQ), 3), .3)])
         pl = pickle.load(open(f"{WORK}/plan_{m}_{lv}.pkl", "rb")); P, C, cls = mend(P, C, cls, Q, C0, ZB, rgb, z["frame"], pl["F"], pl["R"], Grid(pl["ov"]), pickle.load(open(f"{WORK}/final_{m}_{lv}.pkl", "rb"))["open"])
-        S = scene(np.concatenate([P, caps, walls, inside, decks]).astype(np.float32)); S0 = scene(np.concatenate([Q, caps, walls, inside, decks]).astype(np.float32)); N = crease(P)
+        solid_ = z["walls"]; S = scene(np.concatenate([P, caps, solid_, inside, decks]).astype(np.float32)); S0 = scene(np.concatenate([Q, caps, solid_, inside, decks]).astype(np.float32)); N = crease(P)
         # sky share on the floors, kept in the texture
         A2 = 1024; k = n4 // A2; zz = ZB.reshape(A2, k, A2, k).max((1, 3)); jj, ii = np.nonzero(zz > -1e8); px = side / A2
         gx = np.zeros_like(zz); fill = np.where(zz > -1e8, zz, np.nan); dx = (np.roll(fill, -1, 1) - np.roll(fill, 1, 1)) / (2 * px); dy = (np.roll(fill, -1, 0) - np.roll(fill, 1, 0)) / (2 * px); bad = ~(np.abs(dx) < .8) | ~(np.abs(dy) < .8); dx = np.where(bad, 0, dx); dy = np.where(bad, 0, dy)
@@ -154,7 +154,7 @@ def main(m, lvs):
         if len(z["fallP"]): q = z["fallP"]; n = np.repeat(normals(q)[0][:, None], 3, 1); K = z["fallK"]; out["falls"] = merge(q, n, np.concatenate([K, np.zeros(K.shape[:2] + (1,))], 2), np.ones(q.shape[:2]))
         if len(decks): dp = refine(decks, np.zeros((len(decks), 3)), 170)[0]; dn = np.zeros_like(dp); dn[..., 2] = 1; out["decks"] = merge(dp, dn, np.array(c.get("deckc", (.25, .225, .19))), shade(dp, dn))
         out["caps"] = merge(caps, cn, np.array(c.get("cap", (.83, .80, .735))), np.ones(caps.shape[:2])); parts.append((lv, out))
-        for a in (P, caps, walls): lo = np.minimum(lo, a.min((0, 1))); hi = np.maximum(hi, a.max((0, 1)))
+        for a in (P, caps, solid_): lo = np.minimum(lo, a.min((0, 1))); hi = np.maximum(hi, a.max((0, 1)))
         print("   shaded", f"{time.time()-t0:.0f}s", flush=True)
     settle(parts)
     # hand over to the packer

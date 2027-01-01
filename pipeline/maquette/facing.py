@@ -6,11 +6,12 @@ import numpy as np
 from scipy.spatial import cKDTree
 from common import *
 from config import cfg
+from shapely import contains_xy
 from cut import scene, normals
 from plan import Grid
 from load import Glb, surfaces
 import paint
-WIDE, GUT, FRONT, DEEP = 2048, 4, 6., 200.
+WIDE, GUT, FRONT, OUTER, DEEP = 2048, 4, 6., 48., 200.
 
 def quads(T):
     """Upright quads of upright() in cut.py, as (ax, ay, bx, by, low, high), and the triangles that are none."""
@@ -40,20 +41,35 @@ def shade(S, z, q, w, px):
 
 def main(m, lv):
     t0 = time.time(); Z = np.load(f"{WORK}/cut_{m}_{lv}.npz"); pl = pickle.load(open(f"{WORK}/plan_{m}_{lv}.pkl", "rb")); G = Grid(pl["ov"]); F = np.where(pl["R"], pl["F"], 1e5); info = json.load(open(f"{WORK}/mats_{m}.json")); z = mapped(f"{WORK}/soup_{m}.npz")
-    q, rest = quads(Z["inside"].astype(np.float64)); _, first, seg = np.unique(np.round(q[:, :4], 2), axis=0, return_index=True, return_inverse=True); seg = seg.ravel(); s = q[first].copy(); s[:, 4] = np.minimum.reduceat(q[np.argsort(seg, kind="stable"), 4], np.searchsorted(np.sort(seg), np.arange(len(first)))); s[:, 5] = np.maximum.reduceat(q[np.argsort(seg, kind="stable"), 5], np.searchsorted(np.sort(seg), np.arange(len(first))))
-    d = s[:, 2:4] - s[:, :2]; L = np.linalg.norm(d, axis=1); k = L > .3; s, d, L = s[k], d[k], L[k]; d /= L[:, None]; n = np.c_[d[:, 1], -d[:, 0]]
-    # the floor beside each stretch: what lies well below it is never seen
+    Q = Z["Q"][~Z["wet"]].astype(np.float32); SQ, NQ = scene(Q), normals(Q)[0]
+    def stretches(T):
+        """One quad for each stretch of wall, from the lowest to the highest of its pieces."""
+        q, rest = quads(T.astype(np.float64)); _, first, seg = np.unique(np.round(q[:, :4], 2), axis=0, return_index=True, return_inverse=True); seg = seg.ravel(); o = np.argsort(seg, kind="stable"); at = np.searchsorted(seg[o], np.arange(len(first))); s = q[first].copy(); s[:, 4] = np.minimum.reduceat(q[o, 4], at); s[:, 5] = np.maximum.reduceat(q[o, 5], at); return s[np.hypot(s[:, 2] - s[:, 0], s[:, 3] - s[:, 1]) > .3], rest
+    def side(s): d = s[:, 2:4] - s[:, :2]; L = np.linalg.norm(d, axis=1); d = d / L[:, None]; return d, L, np.c_[d[:, 1], -d[:, 0]]
+    s, rest = stretches(Z["inside"]); d, L, n = side(s)
+    # the floor beside each stretch, also in a pool or pit below it: what lies well below that is never seen
     fl = np.full(len(s), 1e5)
     for a in np.linspace(0, 1, 9):
-        for r in (8, 24, 48): x = s[:, :2] + (s[:, 2:4] - s[:, :2]) * a + n * r; i, j = G.ij(x[:, 0], x[:, 1]); fl = np.minimum(fl, F[j, i])
+        for r in (8, 24, 48, 96):
+            x = s[:, :2] + (s[:, 2:4] - s[:, :2]) * a + n * r; i, j = G.ij(x[:, 0], x[:, 1]); f = F[j, i]
+            if r < 96: fl = np.minimum(fl, f)
+            k = np.nonzero(f < 1e5)[0]; o = np.c_[x[k], f[k] + 20].astype(np.float32); go = np.arange(len(k)); down = np.float32([0, 0, -1])
+            for _ in range(8):
+                if not len(go): break
+                h_ = SQ.run(o[go], np.tile(down, (len(go), 1)), output=True); ok = (h_["primID"] >= 0) & (o[go, 2] - h_["tfar"] > f[k[go]] - 420); go = go[ok]; z_ = o[go, 2] - h_["tfar"][ok]; up = NQ[h_["primID"][ok], 2] > .5; np.minimum.at(fl, k[go[up]], z_[up]); o[go, 2] = z_ - .1
     low = np.clip(np.where(fl < 1e5, fl - 24, s[:, 4]), s[:, 4], s[:, 5] - 1); under = s[low > s[:, 4] + 1].copy(); under[:, 5] = low[low > s[:, 4] + 1]; s[:, 4] = low
+    # the outside of this storey, where it looks over the open area of the other one
+    wall, outer = Z["walls"], np.zeros(len(s), bool); others = [pickle.load(open(f"{WORK}/final_{m}_{o}.pkl", "rb"))["open"] for o in cfg(m)["z"] if o != lv]
+    if others:
+        w, wr = stretches(wall); _, l_, n_ = side(w); c_ = (w[:, :2] + w[:, 2:4]) / 2; k = (w[:, 5] - w[:, 4] > 12) & np.any([contains_xy(g, *(c_ + n_ * r).T) for g in others for r in (24, 60, 120)], axis=0)
+        if k.any(): s = np.concatenate([s, w[k]]); outer = np.r_[outer, np.ones(k.sum(), bool)]; wall = np.concatenate([plain(w[~k]), wr]); print("  ", int(k.sum()), "stretches look over the other storey", flush=True)
+    d, L, n = side(s)
     # long stretches in parts that fit the picture; those fully behind real faces stay plain
-    parts = [];
+    parts, out = [], []
     for i in range(len(s)):
         k = int(np.ceil(L[i] / 1000)); e = np.linspace(0, 1, k + 1)
-        for a, b in zip(e[:-1], e[1:]): parts.append([*(s[i, :2] + (s[i, 2:4] - s[i, :2]) * a), *(s[i, :2] + (s[i, 2:4] - s[i, :2]) * b), s[i, 4], s[i, 5]])
-    s = np.array(parts); d = s[:, 2:4] - s[:, :2]; L = np.linalg.norm(d, axis=1); d /= L[:, None]; n = np.c_[d[:, 1], -d[:, 0]]; h = s[:, 5] - s[:, 4]
-    Q = Z["Q"][~Z["wet"]].astype(np.float32); SQ, NQ = scene(Q), normals(Q)[0]
+        for a, b in zip(e[:-1], e[1:]): parts.append([*(s[i, :2] + (s[i, 2:4] - s[i, :2]) * a), *(s[i, :2] + (s[i, 2:4] - s[i, :2]) * b), s[i, 4], s[i, 5]]); out.append(outer[i])
+    s, outer = np.array(parts), np.array(out); d, L, n = side(s); h = s[:, 5] - s[:, 4]
     def texels(px, which):
         """Centres of the picture points of some quads: quad, column, row, place."""
         nu, nv = np.maximum(1, np.ceil(L[which] / px)).astype(int), np.maximum(1, np.ceil(h[which] / px)).astype(int); c = nu * nv; o = np.repeat(np.arange(len(which)), c); r = np.arange(c.sum()) - np.repeat(np.cumsum(c) - c, c); return which[o], r % nu[o], r // nu[o], nu[o], nv[o]
@@ -74,7 +90,7 @@ def main(m, lv):
     ids = np.concatenate(ids); I1, I2 = ids[near[ids]], ids[lay[ids]]; P1 = np.asarray(z["P"][I1], np.float32); S1, N1 = scene(P1), normals(P1)[0]; del P1; gl = Glb(glb_path(m)).g["materials"]; S = surfaces(m, info, {"materials": gl})
     if len(I2): P2 = np.asarray(z["P"][I2], np.float32); S2, N2 = scene(P2), normals(P2)[0]; mode = np.array([int(a.get("extras", {}).get("vmat", {}).get("IntParams", {}).get("F_BLEND_MODE", 1)) if "overlay" in b["shader"] else 1 for a, b in zip(gl, info)])
     i, x, y, nu, nv = texels(px, keep); n_ = len(i); K = 4 if n_ < 1.4e6 else 2; c = np.zeros((n_ * K, 3), np.float32); left = np.ones(n_ * K, np.float32); dist = np.full(n_ * K, 1e9)
-    O = np.concatenate([place(i, (x + a) / nu, (y + b) / nv) + N3[i] * FRONT for a, b in ((.25, .25), (.75, .75), (.25, .75), (.75, .25))[:K]]); D = np.tile(-N3[i], (K, 1)); clear = np.isin(kind, ("mask", "blend"))       # a few looks for each picture point
+    O = np.concatenate([place(i, (x + a) / nu, (y + b) / nv) + N3[i] * np.where(outer[i], OUTER, FRONT)[:, None] for a, b in ((.25, .25), (.75, .75), (.25, .75), (.75, .25))[:K]]); D = np.tile(-N3[i], (K, 1)); clear = np.isin(kind, ("mask", "blend"))       # a few looks for each picture point
     g, q, w, t = trace(I1, M, clear, S1, N1, O, D, DEEP); print("   traced", len(g), f"{time.time()-t0:.0f}s", flush=True); k4 = shade(S, z, q, w, px / 2); o = np.lexsort((t, g)); g, t, k4 = g[o], t[o], k4[o]; nth = np.arange(len(g)) - np.maximum.accumulate(np.where(np.r_[True, g[1:] != g[:-1]], np.arange(len(g)), 0))
     for r in range(int(nth.max()) + 1 if len(nth) else 0): f = nth == r; j = g[f]; a = np.where(k4[f, 3] > .85, 1, k4[f, 3]) * left[j]; c[j] += k4[f, :3] * a[:, None]; left[j] -= a; h_ = (dist[j] > 1e8) & (k4[f, 3] > .3); dist[j[h_]] = t[f][h_]
     al = 1 - left; ok = al > .6; c[ok] /= al[ok][:, None]
@@ -88,7 +104,7 @@ def main(m, lv):
     from scipy import ndimage as ni
     j = ni.distance_transform_edt(~have, return_distances=False, return_indices=True); img = img[j[0], j[1]]
     uv = np.c_[X / WIDE, Y / H, (X + w_(L[keep], px)) / WIDE, (Y + w_(h[keep], px)) / H]; print("   painted", int(n_), "points,", round(float(ok.mean()), 3), "of them with a real wall", f"{time.time()-t0:.0f}s", flush=True)
-    np.savez(f"{WORK}/facing_{m}_{lv}.npz", img=img.astype(np.float16), quad=s[keep], uv=uv, plain=np.concatenate([plain(under), plain(back), rest]).astype(np.float32))
+    np.savez(f"{WORK}/facing_{m}_{lv}.npz", img=img.astype(np.float16), quad=s[keep], uv=uv, walls=wall.astype(np.float32), plain=np.concatenate([plain(under), plain(back), rest]).astype(np.float32))
 
 def w_(a, px): return np.maximum(1, np.ceil(a / px)).astype(int)
 
