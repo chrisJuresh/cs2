@@ -100,7 +100,7 @@ test('a tap just beside a small point opens it', async ({ page }) => {
     const c = document.querySelector('#scene'), o = c.getBoundingClientRect(), all = [...document.querySelectorAll('.mk')].filter(e => e.style.visibility === 'visible').map(e => [e, e.getBoundingClientRect()]), gap = (r, x, y) => Math.hypot(Math.max(r.left - x, 0, x - r.right), Math.max(r.top - y, 0, y - r.bottom));
     for (const [e, r] of all.filter(([e]) => e.matches('.mk-place.mini'))) for (let a = -1.57; a < 4.7; a += .4) { const x = r.left + r.width / 2 + Math.cos(a) * (r.width / 2 + 12), y = r.top + r.height / 2 + Math.sin(a) * (r.height / 2 + 12); if (y > o.top + 10 && document.elementFromPoint(x, y) === c && all.every(([q, b]) => q === e || gap(b, x, y) > 18) && !document.querySelector('.tools')?.contains(document.elementFromPoint(x, y)) && scene._.beside([x - o.left, y - o.top]) > 20) return {key:e.dataset.key, p:[x - o.left, y - o.top]}; }
   });
-  let t; await expect.poll(async () => { const was = t?.key; t = await find(); return !!t && t.key === was; }, 'a small point with room beside it, once they have settled').toBe(true); await f.tap(t.p); await expect(page).toHaveURL(new RegExp(t.key));
+  let t; await expect.poll(async () => { const was = t; t = await find(); return !!t && !!was && t.key === was.key && Math.hypot(t.p[0] - was.p[0], t.p[1] - was.p[1]) < .5; }, {message:'a small point with room beside it, once they have settled', intervals:[600]}).toBe(true); await f.tap(t.p); await expect(page).toHaveURL(new RegExp(t.key));
 });
 test('the map glides on after a flick, and a touch stops it', async ({ page }) => {
   await page.emulateMedia({reducedMotion:'no-preference'}); const f = await ready(page, 'mirage/ct/positions/1'), y = f.h * .5;
