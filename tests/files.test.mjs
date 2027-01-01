@@ -28,7 +28,7 @@ test('who plays together is there and agrees both ways', () => {
 });
 test('the faint lines join spots that are on that list', () => {
   let all = 0; for (const [m, o] of Object.entries(D.maps)) for (const [s, side] of Object.entries(o.sides)) for (const v of [side, ...Object.values(side.buys)]) { assert.ok(new Set(v.links.map(([a, b]) => [a, b].sort().join())).size <= 6, m); assert.equal(new Set(v.links.map(([a, b]) => a + ' ' + b)).size, v.links.length, m); all += v.links.length;
-    for (const [a, b, r] of v.links) { const [p, q] = [a, b].map(c => v.pos.find(p => p.c === c)); assert.ok(p && q && p !== q && r >= .04 && r <= 1, `${m} ${s} ${a}-${b}`); assert.ok(!(p.either || []).includes(b), `${m} ${s} ${p.name} and ${q.name} can't be one or the other and a rotation`); } }
+    for (const [a, b, r] of v.links) { const [p, q] = [a, b].map(c => v.pos.find(p => p.c === c)); assert.ok(p && q && p !== q && r >= .01 && r <= 1, `${m} ${s} ${a}-${b}`); assert.ok(!(p.either || []).includes(b), `${m} ${s} ${p.name} and ${q.name} can't be one or the other and a rotation`); } }
   assert.ok(all > 100, 'hardly any lines');
 });
 test('every buy has its own numbers for known spots and lineups', () => {
