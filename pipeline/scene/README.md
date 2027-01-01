@@ -16,6 +16,7 @@ The 3D map behind the page. `src/` is bundled with three.js into one classic scr
 | `model.js`, `glb.js` | Reads a map model, learns floor heights and outline, sets up its materials |
 | `camera.js` | Camera poses, framing inside the free area, mouse, wheel and key input |
 | `touch.js` | Fingers and pens: move, pinch, twist, tilt, glide, double tap |
+| `players.js` | The CT and T on every spawn point, lit like the floor they stand on; hidden in first person |
 | `throws.js` | Arcs, marks, footprint, smoke, fire and bursts |
 | `markers.js` | The DOM buttons and how they avoid each other |
 | `shaders.js` | All GLSL, except the water |
