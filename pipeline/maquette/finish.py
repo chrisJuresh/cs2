@@ -80,12 +80,13 @@ def mend(P, C, cls, Q, QC, ZB, rgb, frame, F, R, G, op, g=16):
         q = lambda x: ((x + .5) * g / side * len(rgb)).astype(int); col = np.where(hid[:, None], QC[cell(tt)[J, I].max(1)], rgb[q(J), q(I)]); new = np.concatenate([np.stack([a_, b_, c_], 1), np.stack([a_, c_, d_], 1)]).astype(P.dtype)
         T.append(new); CT.append(np.repeat(np.tile(col, (2, 1))[:, None], 3, 1)); cT.append(np.tile(~hid, 2).astype(cls.dtype)); print("   mended", len(J), "open floor cells,", int(hid.sum()), "of them under props", flush=True); S1 = scene(np.concatenate([P, *T]).astype(np.float32)); np_ = np.r_[np_, np.ones(len(new))]
     # nothing at all below, mostly under trains: one plain sheet at the lowest floor nearby
+    # and something dark below the gaps between planks, so the studio never shows through a floor
     flat = R & ((F < near + 12) | (F > near + 60)); q = (np.arange(n) + .5) * g; xx, yy = np.meshgrid(X0 + q, Y0 + q); gi, gj = G.ij(xx, yy); J, I = np.nonzero(flat[gj, gi])
     if len(J):
-        v = near[gj[J, I], gi[J, I]] - 2.; r = S1.run(np.c_[xx[J, I], yy[J, I], v + 32].astype(np.float32), np.tile(np.array([0, 0, -1], np.float32), (len(J), 1)), output=True); e = (r["primID"] < 0) | (r["tfar"] > 80); J, I, v = J[e], I[e], v[e]
+        v = near[gj[J, I], gi[J, I]] - 2.; w = (np.arange(k) + .5) * h - g / 2; wy, wx = [a.ravel() for a in np.meshgrid(w, w, indexing="ij")]; o = np.c_[(xx[J, I][:, None] + wx).ravel(), (yy[J, I][:, None] + wy).ravel(), np.repeat(v + 32, k * k)].astype(np.float32); r = S1.run(o, np.tile(np.array([0, 0, -1], np.float32), (len(o), 1)), output=True); u = ((r["primID"] < 0) | (r["tfar"] > 80)).reshape(-1, k * k).mean(1); e = u > 0; J, I, v, u = J[e], I[e], v[e], u[e]
         if len(J):
             p = lambda dj, di: np.c_[X0 + (I + di) * g, Y0 + (J + dj) * g, v]; a_, b_, c_, d_ = p(0, 0), p(0, 1), p(1, 1), p(1, 0); new = np.concatenate([np.stack([a_, b_, c_], 1), np.stack([a_, c_, d_], 1)]).astype(P.dtype); fl = (cls == 1); col = np.median(C[fl].reshape(-1, 3), 0) * .8
-            T.append(new); CT.append(np.broadcast_to(col, new.shape)); cT.append(np.zeros(len(new), cls.dtype)); print("   sheet under", len(J), "cells", flush=True)
+            T.append(new); CT.append(np.broadcast_to(col * np.tile(np.where(u > .9, 1., .4), 2)[:, None, None], new.shape)); cT.append(np.zeros(len(new), cls.dtype)); print("   sheet under", len(J), "cells", flush=True)
     if not T: return P, C, cls
     T, CT, cT = np.concatenate(T), np.concatenate([np.broadcast_to(c, t.shape) for c, t in zip(CT, T)]), np.concatenate(cT); k = contains_xy(op.buffer(3), T[..., 0].ravel(), T[..., 1].ravel()).reshape(-1, 3).all(1)      # never out through a thin wall
     return np.concatenate([P, T[k]]), np.concatenate([C, CT[k]]).astype(C.dtype), np.concatenate([cls, cT[k]])

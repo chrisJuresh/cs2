@@ -13,15 +13,17 @@ float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); re
 vec4 waves(vec2 p, float px){
   vec4 r = vec4(0.); p += .5 * vec2(n2(p * .55), n2(p * .55 + 19.)) + .16 * vec2(n2(p * 1.9 + 5.), n2(p * 1.9 + 31.));
   for (int i = 0; i < 7; i++) {
-    float k = float(i), f = 4.2 * exp2(k * .42), a = .5 + k * 2.4 + .6 * sin(k * 5.); vec2 d = vec2(cos(a), sin(a));
+    float k = float(i), f = 8.5 * exp2(k * .4), a = .5 + k * 2.4 + .6 * sin(k * 5.); vec2 d = vec2(cos(a), sin(a));
     float keep = 1. - smoothstep(.9, 2.4, px * f), w = (.55 + .9 * n2(p * .4 + k * 3.7)) * exp2(-k * .1), t = dot(d, p) * f + k * 1.7;
     r.xy += d * cos(t) * w * keep; r.z += sin(t) * w * keep * exp2(-k * .2); r.w += (1. - keep) / 7.;
   }
   return r;
 }
+// The bright web that light gathered by the ripples draws on the bed.
+float web(vec2 p){ p += .12 * vec2(n2(p * 3.1), n2(p * 3.1 + 9.)); float a = 1. - abs(2. * n2(p * 4.3) - 1.), b = 1. - abs(2. * n2(p * 5.9 + 23.) - 1.); return pow(a, 7.) + .7 * pow(b, 7.); }
 void main(){
   vec3 V = normalize(cameraPosition - vW); vec2 p = vW.xz; float px = max(length(dFdx(p)), length(dFdy(p)));
-  vec4 wv = waves(p, px); vec3 n = normalize(vec3(-wv.x * .085, 1., -wv.y * .085)); float nv = clamp(dot(n, V), 0., 1.);
+  vec4 wv = waves(p, px); vec3 n = normalize(vec3(-wv.x * .05, 1., -wv.y * .05)); float nv = clamp(dot(n, V), 0., 1.);
   // the bed shifts a little under the ripples
   vec3 c = texture2D(tMap, vUv + n.xz * .0035).rgb; c = pow(max(c, 0.), vec3(uLiftC.x)) * uLiftC.y;
   float sky = texture2D(tSky, (vW.xz - uSkyAt.xy) / uSkyAt.z).r, real = step(sky, .9), open = mix(1., smoothstep(.02, .42, sky * 1.275), real);
@@ -31,11 +33,11 @@ void main(){
   if (real > .5) { room = indirect(vec3(vW.x, vW.y - uLift, vW.z), vec3(0., 1., 0.)); fill = room; }
 #endif
   // light gathered by the crests plays over the bed
-  float net = smoothstep(.3, 2.6, wv.z); vec3 body = c * (uSunCol * nl * sh * (.86 + .5 * net) + fill);
+  float net = web(p + n.xz * .4) * (1. - smoothstep(.06, .2, px)); vec3 body = c * (uSunCol * nl * sh * (.85 + .9 * net) + fill * (1.12 + .38 * net * open));
   vec3 R = reflect(-V, n); R.y = abs(R.y);
-  float s = max(dot(R, uSun), 0.), F = .07 + .8 * pow(1. - nv, 2.6);
+  float s = max(dot(R, uSun), 0.), F = .035 + .62 * pow(1. - nv, 3.);
   // what it mirrors: pale sky low down, deeper overhead, warm near the sun; under a roof only the room
-  vec3 low = ambient(normalize(vec3(R.x, .3, R.z))) * 2.1, high = uSkyCol * .7;
+  vec3 low = ambient(normalize(vec3(R.x, .3, R.z))) * 1.5, high = uSkyCol * .7;
   vec3 mirror = mix(room * .8, mix(low, high, smoothstep(.45, 1., R.y)) + uSunCol * .25 * s * s * s, open);
   float glint = pow(s, mix(420., 90., wv.w)) * mix(1.7, .35, wv.w) + pow(s, 40.) * .12;
   vec3 o = mix(body, mirror, F) + uSunCol * glint * sh;
