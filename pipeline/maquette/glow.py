@@ -46,7 +46,7 @@ def main(m):
     A = lamps(m); hang = np.array([bool(FITTING.search(i["name"])) and i["kind"] in ("solid", "mask", "blend", "glass") and not re.search(r"_off\b|lightpole|trim|streetlight|skylight", i["name"], re.I) for i in info])
     mask = np.array([i["kind"] in ("mask", "blend") and .15 < i["alpha"] < .97 for i in info]); cen = P.mean(1)
     for lv in cfg(m)["z"]:
-        pl = pickle.load(open(f"{WORK}/plan_{m}_{lv}.pkl", "rb")); g = Grid(pl["ov"]); near = pl["open"].buffer(24); b = near.bounds
+        pl = pickle.load(open(f"{WORK}/plan_{m}_{lv}.pkl", "rb")); g = Grid(pl["ov"]); near = pl["open"].buffer(10); b = near.bounds        # fittings on and in the walls, not the lit rooms behind sealed windows
         k = np.nonzero((cen[:, 0] > b[0]) & (cen[:, 0] < b[2]) & (cen[:, 1] > b[1]) & (cen[:, 1] < b[3]))[0]; k = k[contains_xy(near, cen[k, 0], cen[k, 1])]
         f = np.nan_to_num(pl["F"][g.ij(cen[k, 0], cen[k, 1])[::-1]].astype(float), nan=-1e9); cut = np.full(len(k), float(pl["levels"][0]))
         for s, h in zip(pl["steps"][1:], pl["levels"][1:]):
