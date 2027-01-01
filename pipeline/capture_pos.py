@@ -10,6 +10,8 @@ if os.environ.get('REDO'):                                                      
     A=json.load(open('data/capture/paths.json')); P={f'{i}@{k}':A[f'{m}|{i}'+(f'@{k}' if k else '')] for i,why in json.load(open(f'data/capture/pos_{m}_redo.json')) for k in((0,1) if why=='pop-up' else (1,2,3)) if f'{m}|{i}'+(f'@{k}' if k else '') in A}; tag+='_retake'
 if K.OPEN:                                                                       # still hidden behind a door that starts shut: every real example again, with the doors open
     A=json.load(open('data/capture/paths.json')); P={f'{i}@{k}':A[f'{m}|{i}'+(f'@{k}' if k else '')] for i in os.environ['OPEN'].split(',') for k in range(6) if f'{m}|{i}'+(f'@{k}' if k else '') in A}; tag=f'pos_{m}_open_retake'
+if os.environ.get('EXTRA'):                                                      # the spots that only matter on another buy, numbered from 100: two real examples each, the first that shows the enemy wins
+    A=json.load(open('data/capture/paths.json')); P={f'{i}@{k}':A[f'{m}|{i}'+(f'@{k}' if k else '')] for i in {q.split('|')[1].split('@')[0] for q in A if q.startswith(m+'|')} if int(i.split('-')[2])>=100 for k in range(2) if f'{m}|{i}'+(f'@{k}' if k else '') in A}; tag=f'pos_{m}_extra_retake'
 CAM=json.load(open(f'data/capture/{m}_standcams.json')); CAM.update({k+'@0':v for k,v in CAM.items() if '@' not in k}); c=cs2.attach(); log=[]; side=None; rec=None
 def track(a):
     a=np.array(a,float); a[:,4]=np.degrees(np.unwrap(np.radians(a[:,4]))); t=np.arange(len(a))/8
