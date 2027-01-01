@@ -2,6 +2,8 @@
 import { test, expect, MAPS, open } from './page.js';
 for (const map of MAPS) test(`${map} in 3D`, async ({ page }) => {
   await open(page, map + '/t'); await expect(page.locator('#flat')).toBeHidden(); await expect(page.locator('#scene')).toBeVisible(); await expect(page.locator('.mk').first()).toBeAttached(); await page.waitForTimeout(500);
+  // the walls, roofs and ceilings that were cut off still cast shade, and every storey knows where the sky is
+  expect(await page.evaluate('(() => { const m = scene._.M; return m.real.length > 0 && Object.values(m.levels).every(l => l.tSky.value.image.width > 1); })()'), 'light of the real map').toBe(true);
   await page.addStyleTag({content:'#labels,#tools,#still,.top,.tray{visibility:hidden!important}'}); // the model alone
   const shot = await page.screenshot({clip:{x:60, y:80, width:page.viewportSize().width * .55, height:page.viewportSize().height * .7}});
   const share = await page.evaluate(async b => { // pixels that differ sharply from their neighbour: a soft empty backdrop has none

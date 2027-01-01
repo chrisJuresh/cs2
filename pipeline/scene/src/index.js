@@ -17,7 +17,7 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
   const test = document.createElement('canvas').getContext('webgl2'); if (!test) throw new Error('WebGL2 is unavailable');
   test.getExtension('WEBGL_lose_context')?.loseContext();
   const st = new Studio(canvas), tw = new Tweens(wake), rig = new Rig(tw), R = st.R; tw.instant = reducedMotion; rig.freeCentre = standCentre === 'free'; if (theme) st.retheme(theme)(1);
-  const env = { renderer: R, u: st.u, defines: st.defines, aniso: st.aniso, pass: st.pass.bind(st), instDepth: st.instDepth, meshDepth: st.meshDepth, toWorld: (...a) => M.toWorld(...a), floorAt: (...a) => M.floorAt(...a), levelAt: (...a) => M.levelAt(...a) };
+  const env = { renderer: R, u: st.u, defines: st.defines, aniso: st.aniso, white: st.white, pass: st.pass.bind(st), instDepth: st.instDepth, meshDepth: st.meshDepth, toWorld: (...a) => M.toWorld(...a), floorAt: (...a) => M.floorAt(...a), levelAt: (...a) => M.levelAt(...a) };
   const world = new Group(), fx = new Group(), fxCast = new Group(); st.scene.add(world, fx); st.casters.add(fxCast);
   const on = {}, cache = new Map(), loading = new Map();
   let M = null, token = 0, mapId = null, view = '3d', level = 'upper', arcs = [], throwSig = '', hot = null, sel = null, selArc = null, effect = null, foot = null, playing = false, standing = false, moved = false, userPose = null;
@@ -61,13 +61,13 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
   function measureHome() { if (!M) return; const s = sel; sel = null; home = framing(); sel = s; }
 
   /* ---- maps ---- */
-  function script(id) {
-    const W = window.MAQUETTE_MODELS = window.MAQUETTE_MODELS || {}; if (W[id]) return Promise.resolve(W[id]);
-    return new Promise((ok, no) => { const s = document.createElement('script'); s.src = (models || base + 'models/') + id + '.js'; s.async = true; s.onload = () => { s.remove(); W[id] ? ok(W[id]) : no(new Error('Maquette: empty model ' + id)); }; s.onerror = () => { s.remove(); no(new Error('Maquette: could not load ' + s.src)); }; document.head.append(s); });
+  function script(id, bag = 'MAQUETTE_MODELS', end = '') {
+    const W = window[bag] = window[bag] || {}; if (W[id]) return Promise.resolve(W[id]);
+    return new Promise((ok, no) => { const s = document.createElement('script'); s.src = (models || base + 'models/') + id + end + '.js'; s.async = true; s.onload = () => { s.remove(); W[id] ? ok(W[id]) : no(new Error('Maquette: empty model ' + id)); }; s.onerror = () => { s.remove(); no(new Error('Maquette: could not load ' + s.src)); }; document.head.append(s); });
   }
   function fetchModel(id) {
     if (cache.has(id)) { const m = cache.get(id); cache.delete(id); cache.set(id, m); return Promise.resolve(m); }
-    if (!loading.has(id)) loading.set(id, script(id).then(b => { delete window.MAQUETTE_MODELS[id]; return buildModel(id, b, env); }).then(m => { if (!alive) { m.dispose(); return m; } cache.set(id, m); return m; }).finally(() => loading.delete(id)));
+    if (!loading.has(id)) loading.set(id, Promise.all([script(id), script(id, 'MAQUETTE_LIGHT', '-light').catch(() => null)]).then(([b, light]) => { delete window.MAQUETTE_MODELS[id]; if (light) delete window.MAQUETTE_LIGHT[id]; return buildModel(id, b, env, light); }).then(m => { if (!alive) { m.dispose(); return m; } cache.set(id, m); return m; }).finally(() => loading.delete(id)));
     return loading.get(id);
   }
   const trim = () => { for (const [k, m] of cache) { if (cache.size <= 3) break; if (m === M) continue; cache.delete(k); m.dispose(); } };
@@ -81,8 +81,8 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
     const down = first || reducedMotion ? null : new Promise(r => { const a = st.lit; tw.run('light', 380, k => { st.setLight(a * (1 - k)); fade(1 - k); }, { fn: ease.soft, done: r }); });
     let m; try { m = await fetchModel(id); } catch (e) { if (my === token) { mapId = null; if (M) { mapId = M.id; lightUp(500); } throw e; } return; }
     if (down) await Promise.race([down, pause(420)]); if (my !== token || !alive) return;
-    if (M) { world.remove(...M.all); st.casters.remove(...M.casts); }
-    M = m; world.add(...M.all); st.casters.add(...M.casts); level = 'upper'; for (const l of Object.values(M.levels)) { l.uLift.value = 0; l.uAlpha.value = 1; l.show = 1; if (l.uSkirt.value.x > 0) l.uSkirt.value.y = 0; } levelLook();
+    if (M) { world.remove(...M.all); st.casters.remove(...M.casts); st.reals.clear(); }
+    M = m; world.add(...M.all); st.casters.add(...M.casts); if (M.real.length) st.reals.add(...M.real); level = 'upper'; for (const l of Object.values(M.levels)) { l.uLift.value = 0; l.uAlpha.value = 1; l.show = 1; if (l.uSkirt.value.x > 0) l.uSkirt.value.y = 0; } levelLook();
     M.top = Math.max(...Object.values(M.levels).map(l => l.top)); rig.radius = M.rad + 6; st.aim(M);
     const g = st.groundMat.uniforms; contacts(); g.uLower.value = 0; g.uContact.value.set(0, 0, M.size, 0); g.uFloor.value.z = M.rad * 2.5;
     tw.stop('level'); moved = false; measureHome(); const p = home; tw.stop('cam');
@@ -96,6 +96,7 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
   // Applies lift and opacity of both storeys. A fading storey is drawn depth first, so it fades as one clean surface.
   function levelLook() {
     if (!M) return; for (const l of Object.values(M.levels)) { const a = (l.show ?? 1) * (l.fade ?? 1), solid = a > .999; l.uAlpha.value = a; const vis = a > .004; for (const m of l.meshes) m.visible = vis; for (const m of l.pre) m.visible = vis && !solid; for (const m of l.casts) m.visible = (l.show ?? 1) > .004; }
+    for (const m of M.real) m.visible = !m.lifted || (M.levels.upper.show ?? 1) < .5; // the storey above still stands over the lower one
     st.shadowDirty = true;
   }
   function setLevel(v) {

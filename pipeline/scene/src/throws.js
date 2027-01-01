@@ -117,7 +117,7 @@ export class Effect {
     if (this.type === 'smoke') {
       const g = own(disc(base, 2.1, env.floorAt, 12, 48)); this.shade = decal(g, 1, new Color(.02, .02, .03), null, 10); own(this.shade.material);
       this.puffs = puffs(base, env.floorAt, 7); this.uP = this.puffs.map(() => new Vector4(0, 0, 0, 0));
-      const mat = own(new ShaderMaterial({ vertexShader: X.SMOKE_VS, fragmentShader: X.SMOKE_FS, defines: { ...env.defines, PUFFS }, ...PM, side: BackSide, depthTest: true, depthWrite: true, uniforms: { ...env.u.light, uPuff: U(this.uP), uC: U(base.clone().add(new Vector3(0, .7, 0))), uA: U(1), uK: U(1), uFloor: U(this.floor), uVP: env.u.vp } }));
+      const at = env.levelAt(base.x, base.z, base.y), mat = own(new ShaderMaterial({ vertexShader: X.SMOKE_VS, fragmentShader: X.SMOKE_FS, defines: { ...env.defines, PUFFS }, ...PM, side: BackSide, depthTest: true, depthWrite: true, uniforms: { ...env.u.light, uPuff: U(this.uP), uC: U(base.clone().add(new Vector3(0, .7, 0))), uA: U(1), uK: U(1), uFloor: U(this.floor), uVP: env.u.vp, uRoom: env.u.room, tSky: at.tSky, uSkyAt: at.skyAt } }));
       this.body = new Mesh(own(new IcosahedronGeometry(2.4, 2)), mat); this.body.position.copy(base).y += .7; this.body.frustumCulled = false; this.body.renderOrder = 15;
       this.inst = new InstancedMesh(own(new IcosahedronGeometry(1, 2)), env.instDepth, PUFFS); own(this.inst); this.inst.frustumCulled = false; this.cast.add(this.inst); this.group.add(this.shade, this.body);
     } else if (this.type === 'molotov') {

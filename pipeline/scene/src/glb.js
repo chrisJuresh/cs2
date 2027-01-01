@@ -12,6 +12,9 @@ export function unbase64(s) {
   return a;
 }
 
+// One meshopt stream on its own, as text.
+export function unpack(b64, n, stride, mode) { const a = new Uint8Array(n * stride); MeshoptDecoder.decodeGltfBuffer(a, n, stride, unbase64(b64), mode); return a; }
+
 export async function parseGLB(bytes) {
   await MeshoptDecoder.ready;
   const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
