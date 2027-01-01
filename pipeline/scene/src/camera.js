@@ -79,11 +79,26 @@ export class Rig {
     this.unitPx = p.h / this.H; // scene units per CSS pixel at the target
   }
   project(v, out = V()) { out.copy(v).applyMatrix4(this.cam.matrixWorldInverse); const z = -out.z; out.applyMatrix4(this.cam.projectionMatrix); out.x = (out.x * .5 + .5) * this.W; out.y = (.5 - out.y * .5) * this.H; out.z = z; return out; }
-  // Point under a pixel on the horizontal plane y, for the goal pose.
-  under(x, y, level) {
+  // The line of sight through a pixel, for the goal pose. d is as long as the way to the target, straight ahead.
+  ray(x, y) {
     const p = this.goal, { f, r, u } = basis(p.az, p.el), D = p.h / 2 / Math.tan(p.fov * RAD / 2), R = this.free(), k = p.h / this.H;
     const d = f.clone().multiplyScalar(D).addScaledVector(r, (x - R.cx) * k).addScaledVector(u, (R.cy - y) * k), o = p.t.clone().addScaledVector(f, -D);
-    const s = (level - o.y) / d.y; return s > 0 && s < 6 ? o.addScaledVector(d, s) : null;
+    return { o, d };
+  }
+  // Point under a pixel on the horizontal plane y. None near the horizon, where a pixel is worth too much ground.
+  under(x, y, level, far = 6) { const { o, d } = this.ray(x, y), s = (level - o.y) / d.y; return s > 0 && s < far ? o.addScaledVector(d, s) : null; }
+  // Takes hold of a point of the map: the target moves along the line of sight to the height of that point, which changes nothing on
+  // screen, and from then on zooming, turning and tilting around it are exact.
+  take(a) {
+    const p = this.goal, { f } = basis(p.az, p.el), D = p.h / 2 / Math.tan(p.fov * RAD / 2), s = (a.y - p.t.y) / f.y;
+    if (D + s > D * .02) { p.t.addScaledVector(f, s); p.h *= (D + s) / D; } this.cur = clone(p); this.from = clone(p); this.held = a.clone();
+  }
+  // Puts the held point under a pixel, with the zoom, turn and tilt since take(). No easing: the map is stuck to the fingers.
+  place(x, y, zoom, turn, tilt, lim) {
+    const p = this.goal, a = this.from, b = this.cur;
+    p.h = clamp(a.h / zoom, Math.min(lim.minH, a.h), Math.max(lim.maxH, a.h)); p.az = a.az + turn; if (tilt) p.el = clamp(a.el + tilt, 14 * RAD, 89.5 * RAD);
+    const q = this.under(x, y, this.held.y, 3.5); if (q) { const X = Math.max(lim.x, Math.abs(a.t.x)), Z = Math.max(lim.z, Math.abs(a.t.z)); p.t.x = clamp(p.t.x + this.held.x - q.x, -X, X); p.t.z = clamp(p.t.z + this.held.z - q.z, -Z, Z); }
+    const go = Math.abs(p.t.x - b.t.x) + Math.abs(p.t.z - b.t.z) > p.h * 1e-6 || p.h !== b.h || p.az !== b.az || p.el !== b.el; this.cur = clone(p); return go;
   }
   panBy(dx, dy) {
     const p = this.goal, { r, u } = basis(p.az, p.el), k = p.h / this.H, up = new Vector3(u.x, 0, u.z).normalize();
@@ -92,39 +107,29 @@ export class Rig {
   bound(lim) { const p = this.goal; p.h = clamp(p.h, lim.minH, lim.maxH); p.el = clamp(p.el, 14 * RAD, 89.5 * RAD); p.t.x = clamp(p.t.x, -lim.x, lim.x); p.t.z = clamp(p.t.z, -lim.z, lim.z); }
 }
 
-// Pointer, touch and wheel input. Calls back into the scene so it can react (pick, hover, moved).
+// Mouse, wheel and keys; fingers and pens are in touch.js. Calls back into the scene so it can react (pick, hover, moved).
 export function attachInput(canvas, labels, h) {
-  const pts = new Map(); let down = null, pinch = null; const ac = new AbortController(), o = { signal: ac.signal };
+  let down = null; const ac = new AbortController(), o = { signal: ac.signal };
   const at = e => { const r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
-  const two = () => { const [a, b] = [...pts.values()]; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) }; };
-  canvas.style.touchAction = 'pan-y';
   canvas.addEventListener('pointerdown', e => {
-    if (e.button > 2) return; const p = at(e); pts.set(e.pointerId, p); if (e.pointerType !== 'touch') { try { canvas.setPointerCapture(e.pointerId); } catch {} }
-    if (pts.size === 1) down = { ...p, x0: p.x, y0: p.y, moved: false, pan: e.button === 2 || e.button === 1 || e.shiftKey, touch: e.pointerType === 'touch', id: e.pointerId };
-    else if (pts.size === 2) { pinch = two(); if (down) down.moved = true; }
+    if (e.pointerType !== 'mouse' || e.button > 2) return; const p = at(e); try { canvas.setPointerCapture(e.pointerId); } catch {}
+    down = { ...p, x0: p.x, y0: p.y, moved: false, pan: e.button === 2 || e.button === 1 || e.shiftKey };
     if (e.button === 1) e.preventDefault();
   }, o);
   canvas.addEventListener('pointermove', e => {
-    const p = at(e), q = pts.get(e.pointerId);
-    if (!q) { if (e.pointerType !== 'touch') h.hover(p); return; }
-    const dx = p.x - q.x, dy = p.y - q.y; pts.set(e.pointerId, p);
-    if (pts.size === 2) { const n = two(); h.pan(n.x - pinch.x, n.y - pinch.y); if (pinch.d > 8) h.zoomAt(n.x, n.y, n.d / pinch.d); pinch = n; return; }
-    if (!down) return;
-    if (!down.moved && Math.hypot(p.x - down.x0, p.y - down.y0) < (down.touch ? 9 : 4)) return;
-    if (!down.moved) { down.moved = true; h.hover(null); if (down.touch) try { canvas.setPointerCapture(e.pointerId); } catch {} }
+    if (e.pointerType === 'touch' || e.pointerType === 'pen' && e.buttons) return; const p = at(e); if (!down || e.pointerType !== 'mouse') { h.hover(p); return; }
+    const dx = p.x - down.x, dy = p.y - down.y; down.x = p.x; down.y = p.y;
+    if (!down.moved && Math.hypot(p.x - down.x0, p.y - down.y0) < 4) return;
+    if (!down.moved) { down.moved = true; h.hover(null); }
     down.pan ? h.pan(dx, dy) : h.orbit(dx, dy);
   }, o);
   const up = e => {
-    const had = pts.delete(e.pointerId);
-    if (pts.size === 1) { const [[id, p]] = pts; down = { ...p, x0: p.x, y0: p.y, moved: true, pan: false, touch: true, id }; pinch = null; return; }
-    if (had && down && !down.moved && e.type === 'pointerup' && !down.pan) h.click(at(e), down.touch);
-    down = null; pinch = null;
+    if (e.pointerType !== 'mouse') return; if (down && !down.moved && e.type === 'pointerup' && !down.pan) h.click(at(e));
+    down = null;
   };
   canvas.addEventListener('pointerup', up, o); canvas.addEventListener('pointercancel', up, o);
-  canvas.addEventListener('pointerleave', e => { if (!pts.size) h.hover(null); }, o);
+  canvas.addEventListener('pointerleave', () => { if (!down) h.hover(null); }, o);
   canvas.addEventListener('contextmenu', e => e.preventDefault(), o);
-  // two fingers belong to the model, one vertical finger belongs to the page
-  for (const t of ['touchstart', 'touchmove']) canvas.addEventListener(t, e => { if (e.touches.length > 1 && e.cancelable) e.preventDefault(); }, { ...o, passive: false });
   const wheel = e => { if (e.target !== canvas && !e.target.closest?.('.mk')) return; e.preventDefault(); const p = at(e), dy = e.deltaY * (e.deltaMode === 1 ? 30 : e.deltaMode === 2 ? 400 : 1); h.zoomAt(p.x, p.y, Math.exp(-clamp(dy, -240, 240) * (e.ctrlKey ? .008 : .0016))); };
   canvas.addEventListener('wheel', wheel, { ...o, passive: false }); labels && labels.addEventListener('wheel', wheel, { ...o, passive: false });
   canvas.addEventListener('keydown', e => {

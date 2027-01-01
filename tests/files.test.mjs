@@ -21,6 +21,11 @@ test('lineups have what the page needs', () => {
 test('positions have the numbers their order is made from', () => {
   for (const m of maps) for (const s of ['t', 'ct']) { const o = D.maps['de_' + m].sides[s]; assert.ok(o.base > 0 && o.pos.length, m + ' ' + s); for (const p of o.pos) assert.ok([p.win, p.kd].every(Number.isFinite) && [p.ci, p.pick, p.n].every(v => v > 0) && Number.isInteger(p.kills) && p.kills >= p.fk, `${m} ${s} ${p.name}`); }
 });
+test('who plays together is there and agrees both ways', () => {
+  for (const m of maps) { const { t, ct } = D.maps['de_' + m].sides, by = new Map(ct.pos.map(p => [p.c, p]));
+    for (const p of ct.pos) { assert.ok(p.held > 0 && p.held <= 1 && p.two >= 0 && Array.isArray(p.either), `${m} ct ${p.name}`); for (const c of p.either) assert.ok(by.get(c)?.either.includes(p.c) && by.get(c).held === p.held, `${m} ct ${p.name} with ${c}`); }
+    for (const p of t.pos) if (p.n_player >= 15) assert.ok(p.group >= 1 && p.group <= 5 && p.alone >= 0 && typeof p.solo === 'boolean', `${m} t ${p.name}`); }
+});
 test('no published file is too heavy', () => {
   const big = [...tracked].filter(f => !f.startsWith('pipeline/') && fs.existsSync(path.join(ROOT, f)) && fs.statSync(path.join(ROOT, f)).size > 5e6); assert.deepEqual(big, []);
 });

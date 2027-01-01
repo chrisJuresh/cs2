@@ -14,6 +14,7 @@ Order:
    - `cut_all.sh <site folder> <maps>` can run beside it. It ties each video to its log (`sync.py`), finds Steam pop-ups (`toasts.py`), scores the landings (`results.py`) and cuts pictures and clips (`cut.py`, `cut_pos.py`).
    - Then `results.py`, copy `misses.json` to `misses1.json`, and `retry_all.sh <maps>` retakes what missed or was spoiled, using the spare examples. `cut_retry.sh <site folder>` cuts those and rebuilds the data.
    - A round starts with doors shut and glass whole, but pros have usually been through. Copy `misses.json` to `misses2.json` and `open_all.sh` tries what is left with everything open; `cut_retry.sh` cuts those too.
+   - `together.py` writes `data/together.json`: which CT spots are usually one or the other, how often each area is covered, and how many Ts play a spot together. Run it after `contacts.py`.
 7. `publish.py <site folder>` writes `data.js`. It leaves out any lineup without a picture, and marks those that never landed in the game with `unsure`. `results.py <site folder>/spots.js` writes the teleport spots.
 
 A landing counts when it is within 60 units of the pros' for smokes and fire, and 100 for flashes and HE grenades. Throws made late in a jump or while dropping off a ledge are the ones that usually miss.

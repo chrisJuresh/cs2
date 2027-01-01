@@ -120,6 +120,12 @@ h1:focus, h2:focus, main:focus { outline:none; }
 .none { margin:18px 0 14px; color:var(--mute); }
 
 .by { justify-content:start; margin-top:14px; } .by button { padding:0 13px; }
+.key { display:flex; flex-wrap:wrap; gap:6px 18px; margin:12px 0 10px; font-size:13px; color:var(--mute); } .key li { display:flex; align-items:center; gap:8px; }
+.k-join { width:20px; height:2px; background:var(--strong); } .k-ring { width:13px; height:13px; border:2px solid var(--strong); border-radius:50%; }
+.with { display:inline-block; padding:2px 5px; border-radius:6px; background:var(--strong); color:var(--on); font:600 11px/1.2 var(--font); font-style:normal; vertical-align:1px; } .with.solo { background:none; color:var(--text); box-shadow:inset 0 0 0 1.5px var(--strong); }
+.role em { display:block; font-style:normal; color:var(--text); } .link { text-decoration:underline; text-underline-offset:3px; }
+.jobs li { display:flex; align-items:center; gap:14px; padding:6px 0; border-top:1px solid var(--rule); } .jobs li > div { flex:1; min-width:0; } .jobs .rank { grid-template-columns:28px minmax(0,1fr); gap:10px; align-items:center; padding:7px 10px; min-height:40px; width:100%; }
+.jobs .rank .n { width:26px; height:26px; display:grid; place-items:center; border-radius:50%; font-size:13px; color:var(--text); background:var(--lift-2); } .jobs .rank .n.ring { box-shadow:0 0 0 2px var(--strong); } .jobs .or { display:block; margin:-5px 0 -5px 28px; font-size:13px; line-height:1.3; color:var(--mute); } .jobs .or.two { margin:0 0 6px 48px; } .heads.one span { width:auto !important; } .jobs .spare { color:var(--mute); } .jobs .spare .rank .n { color:var(--mute); }
 .heads { display:flex; justify-content:end; gap:14px; font-size:13px; color:var(--mute); margin-bottom:4px; } .heads span:last-child { width:40px; text-align:right; }
 .rank { width:calc(100% + 20px); margin:0 -10px; display:grid; grid-template-columns:24px minmax(0,1fr) 44px 40px; gap:2px 14px; align-items:baseline; padding:12px 10px; border-radius:11px; transition:background .2s; } .rank:hover, .rank:focus-visible { background:var(--lift); }
 .rank .n { font-size:15px; color:var(--mute); } .rank b { font-weight:500; } .rank .v { text-align:right; } .role { grid-column:2/-1; font-size:14px; line-height:1.4; color:var(--mute); text-wrap:pretty; }
@@ -148,7 +154,7 @@ dialog .seg { display:flex; gap:2px; } dialog .seg button { min-height:44px; pad
 .toast { position:fixed; z-index:30; left:50%; bottom:32px; padding:12px 18px; border-radius:10px; background:var(--strong); color:var(--on); opacity:0; transform:translate(-50%,12px); transition:.25s var(--ease); pointer-events:none; } .toast.on { opacity:1; transform:translate(-50%,0); }
 
 /* flat radar, when there is no WebGL */
-#flat { position:absolute; } #flat svg { width:100%; height:100%; } #flat image { filter:sepia(.42) saturate(1.15) brightness(1.06); } :root[data-sun=ct] #flat image { filter:none; } .arc { fill:none; stroke:var(--text); stroke-width:1.8; opacity:.7; } .hit { fill:none; stroke:transparent; stroke-width:16; } .nade, .pin { cursor:pointer; } .nade circle { fill:var(--smoke); fill-opacity:.85; } .nade.molotov circle { fill:var(--molotov); } .nade.flash circle { fill:var(--flash); } .nade.he circle { fill:var(--he); } .nade.hot .arc { stroke-width:4; opacity:1; }
+#flat { position:absolute; touch-action:none; } #flat svg { width:100%; height:100%; } #flat image { filter:sepia(.42) saturate(1.15) brightness(1.06); } :root[data-sun=ct] #flat image { filter:none; } .arc { fill:none; stroke:var(--text); stroke-width:1.8; opacity:.7; } .hit { fill:none; stroke:transparent; stroke-width:16; } .nade, .pin { cursor:pointer; } .nade circle { fill:var(--smoke); fill-opacity:.85; } .nade.molotov circle { fill:var(--molotov); } .nade.flash circle { fill:var(--flash); } .nade.he circle { fill:var(--he); } .nade.hot .arc { stroke-width:4; opacity:1; }
 .pin circle { fill:var(--bg); } .pin text { fill:var(--text); font:500 16px var(--font); text-anchor:middle; dominant-baseline:central; } .pin.on circle { fill:var(--strong); } .pin.on text { fill:var(--on); } .pin.away { opacity:.4; } .pin:focus { outline:none; } .pin:focus-visible circle { stroke:var(--strong); stroke-width:3; }
 
 @keyframes turn { from { opacity:0; transform:translateY(6px); } } .page { animation:turn .4s var(--ease); }
@@ -175,12 +181,31 @@ dialog .seg { display:flex; gap:2px; } dialog .seg button { min-height:44px; pad
 #labels, #flat { z-index:2; } .tools, .wait { z-index:3; }
 .mk.mini { width:8px; height:8px; box-shadow:0 0 0 2px var(--chip); }
 @media (max-width:899px) { .stage::before { background:linear-gradient(transparent calc(100% - 90px), var(--bg)); } }
+/* who plays together: a line joins spots one player picks between, a ring marks areas CTs nearly always cover, a badge says how many Ts go */
+.mk-join { height:2px; margin-top:-1px; background:var(--strong); box-shadow:0 0 0 1.5px var(--bg); transform-origin:0 50%; } .mk-join.dim { opacity:.3; }
+.mk-position.ring:not(.mini) { box-shadow:0 0 0 2px var(--bg), 0 0 0 4px var(--strong); }
+.mk .mk-badge { position:absolute; left:19px; top:-8px; padding:2px 4px; border-radius:6px; background:var(--strong); color:var(--on); font:600 11px/1.1 var(--font); box-shadow:0 0 0 1.5px var(--bg); } .mk .mk-badge.solo { background:var(--bg); color:var(--strong); box-shadow:0 0 0 1.5px var(--strong); }
+.join { stroke:var(--strong); stroke-width:3; fill:none; } .pin.ring circle { stroke:var(--strong); stroke-width:3; } .pin .pin-with { font-size:13px; text-anchor:start; paint-order:stroke; stroke:var(--bg); stroke-width:4px; fill:var(--strong); }
 .mk.mini:hover, .mk.mini:focus-visible { background:var(--strong); z-index:6; }
 .mk.mini:is(:hover, :focus-visible) > .mk-label { display:block; position:absolute; left:50%; bottom:calc(100% + 9px); transform:translateX(-50%); padding:7px 9px; border-radius:7px; background:var(--strong); color:var(--on); }
-/* a place with one type of grenade shows its icon, not a dot */
-.mk.mini.typed { width:20px; height:20px; background:var(--chip); box-shadow:none; } .mk-type { position:absolute; inset:0; margin:auto; width:13px; height:14px; } .mk.mini.typed:is(:hover, :focus-visible) { background:var(--strong); } .mk.mini.typed:is(:hover, :focus-visible) > .mk-type { color:var(--on); }
+/* a small place is a point: a disc with the icon of its one type of grenade, or split into the colours of several. Every colour comes from the look. */
+.mk.mini.kinds { width:auto; height:auto; border-radius:11px; background:none; box-shadow:none; }
+.mk-point { align-items:center; justify-content:center; width:16px; height:16px; border-radius:50%; box-shadow:0 0 0 1px var(--chip), 0 1px 3px rgb(0 0 0 / .35); } .mk-point .ic { height:11px; width:auto; }
+.mk .ic.smoke { aspect-ratio:15/32; } .mk .ic.molotov { aspect-ratio:22/32; } .mk .ic.flash { aspect-ratio:30/32; } .mk .ic.he { aspect-ratio:25/33; }
+/* with room around it, it opens into an icon per type, each as wide as its drawing so the gaps are even, and a number when there are several lineups */
+/* a pill is pale on the dark looks and dark on the light ones, so its icons take the opposite shades */
+.mk-kinds { --molotov-2:#a8391a; --flash-2:#6e5500; --he-2:#25613b; } :root[data-theme=light] .mk-kinds { --molotov-2:#f08d70; --flash-2:#ecd27c; --he-2:#9acb9f; }
+.mk-kinds { align-items:center; gap:6px; height:22px; padding:0 8px; border-radius:11px; background:var(--text); box-shadow:0 0 0 1.5px var(--chip), 0 2px 5px rgb(0 0 0 / .3); } .mk-kind { display:flex; align-items:center; height:14px; }
+.mk-kind .ic { height:14px; width:auto; } .mk-kind .ic.smoke { color:var(--on); } .mk-kind .ic.molotov { color:var(--molotov-2); } .mk-kind .ic.flash { color:var(--flash-2); } .mk-kind .ic.he { color:var(--he-2); }
+.mk-kind b { align-self:flex-start; margin:-1px 0 0 2px; font:600 10px/9px var(--font); color:var(--on); }
+.mk-kinds.one { position:relative; justify-content:center; width:22px; padding:0; } .mk .one.smoke { background:var(--smoke); } .mk .one.molotov { background:var(--molotov); } .mk .one.flash { background:var(--flash); } .mk .one.he { background:var(--he); } .mk .mk-point .ic, .mk .one .mk-kind .ic { color:var(--bg); }
+.mk-kinds.one b { position:absolute; left:18px; bottom:16px; margin:0; color:var(--text); -webkit-text-stroke:3px var(--bg); paint-order:stroke fill; }
+.mk.mini.kinds:is(:hover, :focus-visible) { background:none; outline:none; } .mk.mini.kinds:is(:hover, :focus-visible) > :is(.mk-point, .mk-kinds) { box-shadow:0 0 0 1.5px var(--chip), 0 0 0 3.5px var(--strong); }
+@media (max-width:899px) { .mk-point { width:14px; height:14px; } .mk-point .ic { height:10px; } }
 .mk-position.mini { min-width:0; min-height:0; background:var(--text); }
 @media (hover:none) { .find kbd { display:none; } }
+@media (pointer:coarse) { .tools .seg button { min-height:44px; min-width:44px; } } /* a fingertip, not a pointer */
+#scene { -webkit-tap-highlight-color:transparent; }
 .wipe { position:absolute; right:0; top:0; width:44px; height:44px; color:var(--mute); } .wipe:hover { color:var(--text); } .wipe::before, .wipe::after { content:""; position:absolute; left:15px; top:21px; width:14px; height:1.5px; background:currentColor; transform:rotate(45deg); } .wipe::after { transform:rotate(-45deg); }
 .find input:placeholder-shown ~ .wipe, .find input:not(:placeholder-shown) ~ kbd { display:none; }
 .else { margin:0 -10px 18px; } .else button { display:flex; justify-content:space-between; width:100%; min-height:44px; align-items:center; padding:0 10px; border-radius:10px; transition:background .2s; } .else button:hover { background:var(--lift); } .else b { font-weight:500; } .else span { font-size:14px; color:var(--mute); }
@@ -196,3 +221,4 @@ dialog .seg { display:flex; gap:2px; } dialog .seg button { min-height:44px; pad
 @media (max-width:899px) { .top { justify-content:space-between; gap:0 8px; } #sides { gap:0; padding:3px; } #sides button { min-width:34px; min-height:38px; padding:0 6px; } .foot { position:static; margin-bottom:0; background:none; } }
 @media (max-width:380px) { .types button { padding:0 4px; font-size:13px; } .types button[data-type=all] { padding:0 8px; } }
 @media (max-width:345px) { .top { flex-wrap:wrap; } .mark { flex:1 1 100%; } .types { justify-content:start; } }
+[data-framed] .mark, [data-framed] .about { display:none; } [data-framed] #views { margin-right:auto; }

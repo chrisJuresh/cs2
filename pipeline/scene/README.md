@@ -14,7 +14,8 @@ The 3D map behind the page. `src/` is bundled with three.js into one classic scr
 | `index.js` | The public API, map changes, selection, the frame loop |
 | `studio.js` | Theme, key light and shadow map, ground, the frame pipeline |
 | `model.js`, `glb.js` | Reads a map model, learns floor heights and outline, sets up its materials |
-| `camera.js` | Camera poses, framing inside the free area, pointer, touch and wheel input |
+| `camera.js` | Camera poses, framing inside the free area, mouse, wheel and key input |
+| `touch.js` | Fingers and pens: move, pinch, twist, tilt, glide, double tap |
 | `throws.js` | Arcs, marks, footprint, smoke, fire and bursts |
 | `markers.js` | The DOM buttons and how they avoid each other |
 | `shaders.js` | All GLSL |
@@ -37,6 +38,8 @@ As in the contract, plus:
 - `setLevel('upper')` shows the whole building, the lower storey in its true place under the upper one. `setLevel('lower')` lifts the upper storey off. The skirt of the upper storey is stretched down to the ground so it never floats; both views share the same ground.
 - `covered(x, y, z)` (game units) is true when a point of the lower storey is hidden under the upper one. It reads a height grid made at load. False on maps with one storey and until the model has loaded.
 - A selected landing that walls or the upper storey would hide is drawn through them, and the hidden part of its arc is dashed.
+- With a mouse, dragging turns the map. With fingers it works like a map app: one finger moves it, two pinch, twist and tilt (side by side, up or down), a double tap zooms in, a double tap held and slid zooms with one hand, a two-finger tap zooms out. The spot under the finger stays there. Labels let drags through. The top view never turns, so north stays up.
+- `Maquette.attachTouch(element, labels, cam, calm)` is the same gestures for something else; the page uses it for the flat radar.
 - In the top view, dragging pans. In first person, zoom narrows the view and `reset()` looks back at the aim point.
 - A label that has no room gets the class `mini` (a dot). `dim`, `active` and `has-yaw` are set too. `--yaw` is the facing on screen in degrees, clockwise, 0 pointing right. `--wedge` colours the wedge.
 - Labels contain `.mk-label` and `.mk-n`; positions show only the number and carry the name in `title` and `aria-label`.
