@@ -21,7 +21,7 @@ test('every map has its light worked out: sky, bounced light on each level, lamp
     assert.ok(l.glow && (m === 'dust2' || levels.some(k => l.glow[k]?.halo?.length)), m + ' has no shining lamps: run glow.py after light.py'); }        // Dust2's few lamps all hang above the cut or under the floor
 });
 test('a CT and a T stand on every spawn point of every map', () => {
-  const b = {window:{}}; vm.runInNewContext(read('models/players.js'), b); const { who, at } = b.window.MAQUETTE_PLAYERS.players; assert.deepEqual(Object.keys(who).sort(), ['ct', 't']); assert.deepEqual(Object.keys(at).sort(), [...maps].sort());
+  const b = {window:{}}; vm.runInNewContext(read('models/players.js'), b); const { who, at } = b.window.MAQUETTE_PLAYERS.players; assert.deepEqual(Object.keys(who).sort(), ['ct', 't']); for (const w of Object.values(who)) assert.ok([w.tex, w.ground].every(s => s.startsWith('data:image/webp')), 'no shade on the ground: run players.py and players.mjs'); assert.deepEqual(Object.keys(at).sort(), [...maps].sort());
   for (const m of maps) for (const s of ['ct', 't']) { const all = at[m][s]; assert.ok(all.length >= 5 && all.every(p => p.length === 4 && p.every(Number.isFinite)), `${m} ${s}`); all.forEach((p, i) => all.slice(0, i).forEach(q => assert.ok(Math.hypot(p[0] - q[0], p[1] - q[1]) > 30, `${m} ${s} has two players in one place`))); }
 });
 test('lineups have what the page needs', () => {

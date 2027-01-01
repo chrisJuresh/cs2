@@ -7,6 +7,15 @@
 
 The second step uses the packages in `../maquette`, so run `npm ci` there first. Run both again when Valve moves a spawn, then `../scene/stills.mjs` four times.
 
+## Light
+
+They use the floor's own paint and light, so sun, shade, lamps and the theme reach them like any crate, and they cast shadows in the sun. Two things are worked out from the posed body by `shade()` in `players.py`:
+
+- how open each bit of the body is, which darkens folds, the inside of the legs and under the arms;
+- how much light the body keeps off the ground around it, a small picture laid on the floor under each player. Without it they seem to float wherever the sun does not reach.
+
+Their colours are lifted a little more than the map's (`LIFT` in `../scene/src/players.js`), the dark CT kit most. Lift them much further and they look pasted on.
+
 ## Which spawns
 
 The order asked for was FACEIT, then Valve's Premier, then Valve's Competitive.

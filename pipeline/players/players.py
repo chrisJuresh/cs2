@@ -7,7 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 from PIL import Image
 GAME=os.environ.get('CS2_GAME','C:/Program Files (x86)/Steam/steamapps/common/Counter-Strike Global Offensive/game/csgo'); VRF='F:/cs2-data/vrf/bin/Source2Viewer-CLI.exe'
-W=os.environ.get('PLAYERS_WORK','F:/cs2-data/players'); RAW=W+'/raw'; UNIT=1/.0254; N=1024
+W=os.environ.get('PLAYERS_WORK','F:/cs2-data/players'); RAW=W+'/raw'; UNIT=1/.0254; N=1024; REACH=64 # half the width of the shade on the ground, in game units
 MAPS='ancient anubis cache dust2 inferno mirage nuke overpass train vertigo'.split()
 POSE='animation/anims/world/rifle/_default_rifle/idle_rifle'
 WHO={'ct':('agents/models/ctm_sas/ctm_sas','weapons/models/m4a4/weapon_rif_m4a4'),'t':('agents/models/tm_phoenix/tm_phoenix','weapons/models/ak47/weapon_rif_ak47')}
@@ -67,6 +67,19 @@ def pose(g,C):
                 if i is None: continue
                 l=g.local(i); k=np.clip(l[:3,3]@ax/L,0,1) if b!='arm_upper' and b!='leg_upper' else 0; P[i]=P[B]@about(ax,a*k)@l
     return rest,P
+def shade(who,P,N,I):  # how much of the sky each corner of the body sees, and how much the body leaves over for the ground around it
+    from embreex import rtcore_scene as rtc; from scipy.ndimage import gaussian_filter; from embreex.mesh_construction import TriangleMesh
+    S=rtc.EmbreeScene(); TriangleMesh(S,np.ascontiguousarray(P[I.reshape(-1,3)].reshape(-1,3).astype(np.float32)),np.arange(len(I),dtype=np.int32).reshape(-1,3)); foot=P[:,2].min(); rng=np.random.default_rng(1)
+    def seen(p,n,rays,far,floor): # far: what is further away than this does not count, and nearer counts more
+        o=np.zeros(len(p))
+        for _ in range(rays//32):
+            v=rng.normal(size=(len(p),32,3)); v/=np.linalg.norm(v,axis=2,keepdims=True); v=v+n[:,None]*1.0001; v/=np.linalg.norm(v,axis=2,keepdims=True); d=v.reshape(-1,3).astype(np.float32); q=np.repeat(p+n*.35,32,0).astype(np.float32)
+            r=S.run(q,d,output=True); t=np.where(r['primID']>=0,r['tfar'],1e9); k=np.clip(1-t/far,0,1) if far else (t<1e8)*1.
+            if floor: g=np.where(d[:,2]<-1e-4,(q[:,2]-foot)/np.maximum(-d[:,2],1e-4),1e9); k=np.where(g<t,.6*np.clip(1-np.maximum(g,0)/far,0,1),k)
+            o+=k.reshape(-1,32).sum(1)
+        return 1-o/(rays//32*32)
+    a=seen(P,N,256,48,True); G=64; x=(np.arange(G)+.5)/G*2*REACH-REACH; X,Y=np.meshgrid(x,-x); g=seen(np.c_[X.ravel(),Y.ravel(),np.full(G*G,foot)],np.tile([0,0,1.],(G*G,1)),2048,None,False).reshape(G,G)
+    e=np.clip((REACH-np.maximum(abs(X),abs(Y)))/(REACH*.35),0,1); g=1-(1-g)*e*e*(3-2*e); g=gaussian_filter(g,.7,mode='nearest'); Image.fromarray(np.round(g*255).astype('u1')).save(f'{W}/{who}-ground.png'); print('  shade: body',np.percentile(a,[5,25,50,75,95]).round(2),'ground darkest',g.min().round(2)); return a
 def bake(who):
     C=clip(); model,gun=WHO[who]; tex=Image.new('RGB',(N,N),(40,40,40)); V,I,base=[],[],0
     def add(pos,nor,uv,idx,name,img,ao):
@@ -92,7 +105,7 @@ def bake(who):
             A=p['attributes']; name,img,ao=k.image(p)
             if 'sticker' in name: continue
             add(k.get(A['POSITION'])@M[:3,:3].T+M[:3,3],k.get(A['NORMAL'])@M[:3,:3].T,k.get(A['TEXCOORD_0']).astype(float),k.get(p['indices']),name,img,ao)
-    V=np.concatenate(V).astype('<f4'); I=np.concatenate(I).astype('<u4'); V.tofile(f'{W}/{who}.v'); I.tofile(f'{W}/{who}.i'); tex.save(f'{W}/{who}.png')
+    V=np.concatenate(V); I=np.concatenate(I).astype('<u4'); V=np.c_[V,shade(who,V[:,:3],V[:,3:6],I)].astype('<f4'); V.tofile(f'{W}/{who}.v'); I.tofile(f'{W}/{who}.i'); tex.save(f'{W}/{who}.png')
     print(who,'triangles',len(I)//3,'of them gun',len(I)//3-body,'size',V[:,:3].min(0).round(1),V[:,:3].max(0).round(1)); return dict(nv=len(V),ni=len(I),body=body*3)
 def spawns(m):  # [x, y, z, yaw] of every spawn a 5v5 can use
     t=subprocess.run([VRF,'-i',f'{GAME}/maps/de_{m}.vpk','--vpk_filepath',f'maps/de_{m}/entities/default_ents.vents_c','-b','DATA'],capture_output=True,text=True,errors='replace').stdout; o={'ct':[],'t':[]}
