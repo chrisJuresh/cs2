@@ -108,7 +108,7 @@ void main(){ vec3 c = vC * vC; float l = max(c.r, max(c.g, c.b)); gl_FragColor =
 export const HALO_VS = /* glsl */`
 attribute vec4 color; varying vec3 vC; uniform vec2 uView;
 ${GROW}
-void main(){ vec4 w = modelMatrix * vec4(position, 1.); w.xyz = grown(w.xyz); w.xyz += normalize(cameraPosition - w.xyz) * .16; vC = color.rgb; gl_Position = projectionMatrix * viewMatrix * w; gl_PointSize = min(color.a * uView.y * projectionMatrix[1][1] / gl_Position.w, 400.); }`;
+void main(){ vec4 w = modelMatrix * vec4(position, 1.); w.xyz = grown(w.xyz); w.xyz += normalize(cameraPosition - w.xyz) * .07; vC = color.rgb; gl_Position = projectionMatrix * viewMatrix * w; gl_PointSize = min(color.a * uView.y * projectionMatrix[1][1] / gl_Position.w, 400.); }`;
 export const HALO_FS = /* glsl */`
 varying vec3 vC; uniform float uAlpha; uniform vec3 uLamp;
 void main(){ float r = length(gl_PointCoord - .5) * 2., a = max(0., 1. - r); gl_FragColor = vec4(vC * vC * a * a * a * .5 * min(1., uLamp.g * 1.6) * uAlpha, 0.); }`;

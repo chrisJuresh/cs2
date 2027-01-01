@@ -41,7 +41,7 @@ usual place.
 | `windows.py` | Finds real windows in the walls, and stretches where the map has only a railing, a ledge or a drop, so that `cut.py` leaves them open or low. `PY windows.py <map>` lists them |
 | `passes.py` | Which materials let light through: glass, fences, grates, leaves. Used by `light.py`, `bounce.py` and `windows.py` |
 | `bounce.py`, `bounce.mjs` | Follows light through the whole real map: sky, sunlight off its surroundings for the sun of either side, and the map's own lamps. Stored as small pictures per level, for floors and for walls facing four ways |
-| `glow.py`, `glow.mjs` | The shining parts of lamps, and where each needs a halo. Fittings on and in the walls only, not the lit rooms behind sealed windows |
+| `glow.py`, `glow.mjs` | The shining parts of lamps, and where each needs a halo. Fittings on and in the walls only, not the lit rooms behind sealed windows. Lamps the model hides (under a floor, in a ceiling, on the back of a wall) are left out |
 | `view.mjs`, `view.html`, `zoom.sh` | Review pictures in headless Chrome |
 | `check.py`, `unpack.mjs`, `sheet.py` | Decodes finished models and measures them; contact sheets |
 

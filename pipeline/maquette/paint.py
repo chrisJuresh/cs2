@@ -2,7 +2,7 @@
 low plants growing on them, and the bed seen through water."""
 import numpy as np
 from load import flat, normals
-from material import TEX, lin, mix
+from material import TEX, enc, lin, mix
 CHUNK = 1 << 18
 
 def points(S, z, t, W, lod):
@@ -28,8 +28,8 @@ def picture(S, z, ids, X0, Y0, px):
     return out.reshape(h, w, 4)
 
 def over(out, c, mode, mask):
-    """Lay marks over the picture the way the game mixes them: plain, doubled, added or multiplied."""
-    o = out[mask]; c = c[mask]; md = mode[mask]; a = c[:, 3:]; c = c[:, :3]; out[mask] = np.select([(md == 3)[:, None], (md == 4)[:, None], (md == 5)[:, None]], [o * mix(1., 2 * c, a), o + c * a, o * mix(1., c, a)], o * (1 - a) + c * a)
+    """Lay marks over the picture the way the game mixes them: plain, doubled, added or multiplied. A doubled picture is read as it is stored: its middle grey changes nothing."""
+    o = out[mask]; c = c[mask]; md = mode[mask]; a = c[:, 3:]; c = c[:, :3]; out[mask] = np.select([(md == 3)[:, None], (md == 4)[:, None], (md == 5)[:, None]], [o * mix(1., 2 * enc(np.clip(c, 0, 1)), a), o + c * a, o * mix(1., c, a)], o * (1 - a) + c * a)
 
 def plants(S, z, t, out, ZB, X0, Y0, px, tall=56., seed=3):
     """Grass, weeds and fallen leaves as seen from above, drawn as scattered points of their leaves. Only what grows low enough to belong to the ground."""

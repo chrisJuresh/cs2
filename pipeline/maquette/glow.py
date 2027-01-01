@@ -6,10 +6,10 @@ import numpy as np
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
 from scipy.spatial import cKDTree
-from shapely import contains_xy
+from shapely import contains_xy, points, prepare, shortest_line, get_coordinates
 from common import *
 from config import cfg
-from cut import scene, normals
+from cut import lifted, scene, normals
 from material import fetch, lin, enc
 from load import Glb
 from bounce import lamps
@@ -37,12 +37,16 @@ def split(P, U, M, edge, most=400000):
         P = np.concatenate([P[~g], np.stack([P[a], pm, P[c]], 1), np.stack([pm, P[b], P[c]], 1)]); U = np.concatenate([U[~g], np.stack([U[a], um, U[c]], 1), np.stack([um, U[b], U[c]], 1)]); M = np.concatenate([M[~g], M[i], M[i]])
     return P, U, M
 
-def seen(p, m, lv, soft):
-    """Which pieces the finished model leaves in sight: lamps under a floor, in a wall or in the ceiling of the storey below stay out. soft: the materials of fittings and anything pierced, which never hide their own lamp."""
+def seen(p, m, lv, soft, area):
+    """Which pieces the finished model leaves in sight: lamps under a floor, in a wall or in the ceiling of the storey below stay out. soft: the materials of fittings and anything pierced, which never hide their own lamp. area: where players walk; a lamp in a wall must be open to it, not to the back of the wall."""
     c = np.load(f"{WORK}/cut_{m}_{lv}.npz"); S = scene(np.concatenate([c["Q"][~soft[c["M"]]], c["walls"], c["inside"], *[c[k] for k in ("caps", "decks") if k in c.files and c[k].ndim == 3]]).astype(np.float32)); o = (p.mean(1) + normals(p)[0] * .6).astype(np.float32); free = np.zeros(len(p), int)
     for e in (30, 45, 60, 75, 89):
         for a in range(0, 360, 45): d = np.float32([np.cos(np.radians(a)) * np.cos(np.radians(e)), np.sin(np.radians(a)) * np.cos(np.radians(e)), np.sin(np.radians(e))]); free += S.run(o, np.ascontiguousarray(np.broadcast_to(d, o.shape)), query="OCCLUDED") < 0
-    return free >= 4
+    prepare(area); ok = free >= 4; k = np.nonzero(ok & ~contains_xy(area, o[:, 0], o[:, 1]))[0]
+    if len(k):
+        t = get_coordinates(shortest_line(points(o[k, 0], o[k, 1]), area)).reshape(-1, 2, 2)[:, 1]; d = t - o[k, :2]; l = np.linalg.norm(d, axis=1); d = np.c_[d / np.maximum(l, 1e-6)[:, None], np.zeros(len(k))].astype(np.float32)
+        ok[k] &= S.run(o[k], d, query="DISTANCE") > l + .5
+    return ok
 
 def at(t, uv):
     h, w = t.shape[:2]; u, v = uv[..., 0] % 1 * w - .5, uv[..., 1] % 1 * h - .5; i, j = np.floor(u).astype(int), np.floor(v).astype(int); a, b = (u - i)[..., None], (v - j)[..., None]
@@ -58,6 +62,7 @@ def main(m):
         f = np.nan_to_num(pl["F"][g.ij(cen[k, 0], cen[k, 1])[::-1]].astype(float), nan=-1e9); cut = np.full(len(k), float(pl["levels"][0]))
         for s, h in zip(pl["steps"][1:], pl["levels"][1:]):
             if s is not None: cut[contains_xy(s, cen[k, 0], cen[k, 1])] = h
+        cut = np.maximum(cut, lifted(pl, g)[g.ij(cen[k, 0], cen[k, 1])[::-1]])
         k = k[(cen[k, 2] < cut - 1) & (cen[k, 2] > f - 60)]; lit = k[np.isin(M[k], list(L))]
         files = {t for i in set(M[lit]) for t in L[i][:2] if t}; dark = k[~np.isin(M[k], list(L))]; shade = np.zeros(0, int); hue = np.zeros((0, 3))
         src, sc = [cen[lit]] if len(lit) else [], [np.full((len(lit), 3), np.nan)] if len(lit) else []        # the lamps a shade can stand around: a shining bulb, or one of the map's lights
@@ -86,7 +91,7 @@ def main(m):
             if len(p) <= MOST / len(cfg(m)["z"]): break
             if scale > 4: most = int(MOST / len(cfg(m)["z"])); q = np.sort(np.argsort(-normals(p)[1] * c.max((1, 2)))[:most]); p, c = p[q], c[q]; break       # too many to start with: the ones that shine most
             scale *= 1.3
-        if len(p): q = seen(p, m, lv, hang | mask | np.isin(np.arange(len(info)), list(L))); hidden = int((~q).sum()); p, c = p[q], c[q]; print("  ", lv, "hidden pieces left out", hidden, "of", len(q), flush=True)
+        if len(p): q = seen(p, m, lv, hang | mask | np.isin(np.arange(len(info)), list(L)), pl["open"]); hidden = int((~q).sum()); p, c = p[q], c[q]; print("  ", lv, "hidden pieces left out", hidden, "of", len(q), flush=True)
         if len(p): n = normals(p)[0][:, None]; p = p + n * .25
         halo = []
         if len(p):      # one soft halo for each lamp: pieces that lie close together

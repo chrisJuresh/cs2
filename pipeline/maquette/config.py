@@ -13,4 +13,6 @@ BASE["vertigo"].update(only={"upper": [(120, 150, 830, 405), (247, 405, 830, 583
                              "lower": [(148, 386, 376, 612), (150, 583, 497, 870), (376, 370, 665, 565), (376, 565, 480, 700), (535, 565, 632, 705), (562, 700, 690, 785)]}, float=True)
 BASE["cache"].update(patch={"upper": [([(473, 446, 537, 484)], 1)]})
 BASE["train"].update(whole={"lower": [(488, 734, 640, 832)]}, tris=84000, debris=26)
+# over: where a floor lies over a lower one and the upper one is the one to show: corners in map units and its height
+BASE["overpass"].update(over=[([(-2085, -715), (-1976, -955), (-2085, -955)], 394)])       # the park's edge above the connector
 def cfg(m): return BASE[m]

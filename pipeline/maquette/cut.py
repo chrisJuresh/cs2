@@ -105,7 +105,7 @@ def upright(cells, base, FLz, step=96, only=None, depth=None, top=0.):
                 q0, q1, q2, q3 = [*p0, z0], [*p1, z0], [*p1, z1], [*p0, z1]; T += [[q0, q1, q2], [q0, q2, q3]]
     return np.array(T, np.float64).reshape(-1, 3, 3)
 
-def tidy_floor(pl, G, P, T):
+def tidy_floor(pl, G, P, T, over=()):
     """The walkable heights come from where players went, so where one floor lies over another they have gaps, islands and ragged edges, and the upper floor would be cut to shreds along them.
     Closes the gaps, gives small islands the floor around them and smooths the edges, each only where the map has a floor at the new height. Returns the smoothed edges, for a clean cut.
     T: how much light each triangle lets by (0 is solid)."""
@@ -122,6 +122,7 @@ def tidy_floor(pl, G, P, T):
         idx = np.arange(n * n).reshape(n, n); e = []
         for a, b in ((np.s_[:, :-1], np.s_[:, 1:]), (np.s_[:-1], np.s_[1:])): k = np.abs(F[a] - F[b]) < 40; e.append((idx[a][k], idx[b][k]))
         a, b = (np.concatenate(x) for x in zip(*e)); _, l = connected_components(coo_matrix((np.ones(len(a), np.int8), (a, b)), (n * n, n * n)), False); return l.reshape(n, n)
+    for c, h in over: q = R & (F < h - 60) & contains_xy(Polygon(c), G.x0 + (np.arange(n)[None] + .5) * CELL + np.zeros((n, 1)), G.y0 + (np.arange(n)[:, None] + .5) * CELL + np.zeros((1, n))); F[q] = h
     def jumps(F, d): return R & (ni.maximum_filter(np.nan_to_num(F, nan=-1e9), 3) > F + d)
     done = 0; up = ni.grey_closing(np.nan_to_num(F, nan=-1e9), (15, 15)); g = R & (F < up - 60) & (up > -1e8); ok = floor(g, up); F[ok] = up[ok]; done += int(ok.sum())
     L = regions(F); size = np.bincount(L.ravel()); size[L[~R]] = 0
@@ -157,7 +158,7 @@ def lifted(pl, G):
 def main(m, lv):
     t0 = time.time(); c = cfg(m); pl = pickle.load(open(f"{WORK}/plan_{m}_{lv}.pkl", "rb")); info = json.load(open(f"{WORK}/mats_{m}.json")); z = mapped(f"{WORK}/soup_{m}.npz")
     P, U, C, M = z["P"], z["U"], z["C"], np.asarray(z["M"]); G = Grid(pl["ov"]); op, solid = pl["open"], pl["solid"]; pl.setdefault("F0", pl["F"].copy())
-    pl["F"] = pl["F0"].copy(); shut, edges = tidy_floor(pl, G, P, np.array([0 if i["kind"] in ("solid", "blend") else 1 for i in info])[M]); pickle.dump(pl, open(f"{WORK}/plan_{m}_{lv}.pkl", "wb"))
+    pl["F"] = pl["F0"].copy(); shut, edges = tidy_floor(pl, G, P, np.array([0 if i["kind"] in ("solid", "blend") else 1 for i in info])[M], c.get("over", ())); pickle.dump(pl, open(f"{WORK}/plan_{m}_{lv}.pkl", "wb"))
     print("  floor heights tidied:", shut, "edges", sum(map(len, edges)), f"{time.time()-t0:.0f}s", flush=True); FL = pl["F"]; lev = np.array(pl["levels"])
     kind = np.array([i["kind"] for i in info]); alpha = np.array([i["alpha"] for i in info]); names = [i["name"] for i in info]
     wires = r"wire|cable|rope|antenna|clothes_?line|birds?_|pigeon|" + c.get("drop", r"$^"); plants = r"leaves|leaf|branch|foliage|ivy|vine|grass|weed|frond"
