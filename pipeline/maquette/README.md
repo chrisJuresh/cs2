@@ -33,15 +33,15 @@ usual place.
 | `config.py` | Settings per map: level heights, boxes in radar pixels that part the levels, roofs to ignore, places to keep whole |
 | `material.py` | Works out the colour of the game's materials like its shaders do: blended layers by painted weight and height, colour correction, tints, tint masks, painted vertex colour, water over its bed |
 | `load.py` | The exported map as loose triangles: shape `P`, both texture positions `U` and `U2`, blend paint `B`, vertex paint `V`, material `M`, averaged colour `C` |
-| `plan.py` | Open area from the radar mask, floor height from the tracks, cut height in steps, wall rims and sunken decks |
+| `plan.py` | Open area from the radar mask, floor height from the tracks (`cut.py` tidies it: gaps, islands and ragged edges where one floor lies over another), cut height in steps, wall rims and sunken decks |
 | `cut.py`, `clip.py` | Clips the real map along the plan, drops ceilings, wires, leaves and hidden faces, builds the walls, bakes the top-down colour |
 | `paint.py` | The top-down picture from the full materials, with decals in their own blend modes, low plants on the floor and the bed seen through water |
-| `finish.py`, `simplify.mjs`, `pack.mjs` | Grades colour, simplifies, bakes shade, compresses, writes the model |
+| `finish.py`, `simplify.mjs`, `pack.mjs` | Grades colour, simplifies (the loose stones that make up a floor always stay), repairs holes in floors, bakes shade, compresses, writes the model |
 | `light.py`, `light.mjs` | Packs what was cut off as invisible shadow casters, and a picture of how much sky each spot sees in the whole map. Run it again after a cut, or if the sun in `THEMES` (`app.js`) moves outside the angles in `suns()` |
 | `windows.py` | Finds real windows in the walls, and stretches where the map has only a railing, a ledge or a drop, so that `cut.py` leaves them open or low. `PY windows.py <map>` lists them |
 | `passes.py` | Which materials let light through: glass, fences, grates, leaves. Used by `light.py`, `bounce.py` and `windows.py` |
 | `bounce.py`, `bounce.mjs` | Follows light through the whole real map: sky, sunlight off its surroundings for the sun of either side, and the map's own lamps. Stored as small pictures per level, for floors and for walls facing four ways |
-| `glow.py`, `glow.mjs` | The shining parts of lamps, and where each needs a halo |
+| `glow.py`, `glow.mjs` | The shining parts of lamps, and where each needs a halo. Fittings on and in the walls only, not the lit rooms behind sealed windows |
 | `view.mjs`, `view.html`, `zoom.sh` | Review pictures in headless Chrome |
 | `check.py`, `unpack.mjs`, `sheet.py` | Decodes finished models and measures them; contact sheets |
 
