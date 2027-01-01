@@ -57,3 +57,7 @@ test('a lineup shows where to stand and the ground to line up on', async ({ page
   for (const w of ['stand', 'ground']) { const i = page.locator(`#slab img[src*="${id}-${w}."]`); await i.scrollIntoViewIfNeeded(); await expect.poll(() => i.evaluate(i => i.complete && i.naturalWidth), {timeout:30_000}).toBeGreaterThan(0); expect(await i.getAttribute('alt')).toBeTruthy(); }
   await page.locator('#slab button', {has:page.locator(`img[src*="${id}-stand."]`)}).click(); await expect(page.locator('#pic')).toBeVisible(); await expect(page.locator('#pic img')).toHaveAttribute('src', new RegExp(id + '-stand'));
 });
+test('a throw that needs an open door says so', async ({ page }) => {
+  await open(page); await press(page, '.group:nth-child(2) .row'); await expect(page).toHaveURL(/-t-/); await expect(page.locator('#slab .note')).toHaveCount(0);
+  await page.evaluate(() => { LU(st.id).doors = 'away'; drawSlab(); }); await expect(page.locator('#slab .note')).toContainText('swung away from you');
+});

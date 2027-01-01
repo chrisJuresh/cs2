@@ -106,7 +106,7 @@ h1:focus, h2:focus, main:focus { outline:none; }
 .how b { display:block; font-weight:500; line-height:1.4; text-wrap:pretty; } .how span { display:block; margin-top:2px; font-size:14px; color:var(--mute); }
 .btn { min-height:44px; padding:0 18px; border-radius:10px; background:var(--lift); font-weight:500; text-align:center; transition:background .2s; } .btn:hover { background:var(--lift-2); } .btn.main { background:var(--strong); color:var(--on); } .btn.main:hover { opacity:.9; }
 .game { display:flex; flex-wrap:wrap; gap:8px; margin-top:14px; } .game .btn { flex:1 1 auto; } .game code { flex:1 1 100%; padding:4px 0 0; color:var(--mute); font:12.5px/1.6 Consolas,"Cascadia Mono",monospace; overflow-wrap:anywhere; user-select:all; } .game p, .fine { flex:1 1 100%; font-size:14px; color:var(--mute); text-wrap:pretty; }
-.fine { margin-top:14px; } .why { margin-top:22px; text-wrap:pretty; }
+.fine { margin-top:14px; } .note { margin-top:14px; font-weight:600; } .why { margin-top:22px; text-wrap:pretty; }
 .facts { margin-top:22px; } .facts div { display:flex; justify-content:space-between; gap:16px; padding:9px 0; border-top:1px solid var(--rule); } .facts dt { color:var(--mute); } .facts dd { text-align:right; } .facts small { font-size:13px; color:var(--mute); }
 .foot { position:sticky; bottom:0; display:flex; justify-content:space-between; gap:16px; margin:auto 0 -24px; padding:34px 0 12px; background:linear-gradient(transparent, var(--bg) 34px); pointer-events:none; } .foot button { pointer-events:auto; } .foot button { min-height:40px; font-size:14px; color:var(--mute); }
 

@@ -4,8 +4,8 @@ export PYTHONIOENCODING=utf8 PYTHONPATH=code SAY=1; C=data/capture
 has() { python -c "import json,sys; x=json.load(open('$C/$1.json')); x=x['all'] if 'all' in x else x; sys.exit(not any(i.startswith('$2-') for i in x))"; }
 run() { o=$C/$1; [ -f $o.done ] && return; shift; env "$@" > $o.out 2>&1; grep -q " recorded " $o.out && ! grep -q "connection lost" $o.out && touch $o.done || echo "$o failed"; echo "$(date +%X) $o: $(tail -1 $o.out)"; L=1; }
 for m in "$@"; do L=
-  has heldrough $m && run ${m}_retry_heldrough RESHOOT=heldrough python code/capture.py $m
-  has shutmiss $m && run ${m}_retry_shut0 RETRY=1 DOORS=shut BAD=shutmiss NOLOAD=$L python code/capture.py $m 0 999
+  has shutmiss $m && run ${m}_retry_shut0 RETRY=1 DOORS=shut BAD=shutmiss python code/capture.py $m 0 999          # first, while nothing is open or broken
+  has heldrough $m && run ${m}_retry_heldrough RESHOOT=heldrough NOLOAD=$L python code/capture.py $m
   if has nodoor $m; then run ${m}_retry_gone0 RETRY=1 DOORS=gone BAD=nodoor TRIES=2 NOLOAD=$L python code/capture.py $m 0 999
     python - $m <<'P'
 import json,sys

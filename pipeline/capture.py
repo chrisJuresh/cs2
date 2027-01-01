@@ -34,9 +34,14 @@ def arm(c,side): c('; '.join('give '+w for w in ('weapon_smokegrenade','weapon_f
 def openup(c):
     """doors open, glass and vents broken: a round starts with them shut, but pros have usually been through"""
     c('ent_fire prop_door_rotating Open; ent_fire func_breakable Break; ent_fire prop_door_rotating_breakable Open')
+MOVED=False
 def swing(c,l,state):
     """put doors and glass in one state before a throw: shut, open (their own way), away from the thrower, toward the thrower, or gone (broken or taken out)"""
-    if state=='shut': return
+    global MOVED
+    if state=='shut':
+        if MOVED: c('ent_fire prop_door_rotating Close'); time.sleep(1.3); MOVED=False          # left open by the throw before; glass stays broken until the map loads again
+        return
+    MOVED=True
     c('ent_fire func_breakable Break')
     if state=='gone': c('ent_remove_all prop_door_rotating'); time.sleep(.2); return
     if state=='open': return openup(c)
@@ -182,7 +187,7 @@ if __name__=='__main__':
             if os.environ.get('RESHOOT'):
                 k=best[l['id']].get('alt'); x=dict(rec={},run=W[l['id']]['run'],rel=W[l['id']]) if k is None else ALT[l['id']][k]
                 for go2 in range(3):
-                    if best[l['id']].get('doors','shut')!='shut': swing(c,dict(l,**x['rec']),best[l['id']]['doors'])
+                    swing(c,dict(l,**x['rec']),best[l['id']]['doors'])
                     n=len(log); throw(c,dict(l,**x['rec']),cams.get(l['id']),log,x['run'],x['rel'])
                     if len(log)>n: log[-1]['alt']=k; log[-1]['doors']=best[l['id']].get('doors','shut')
                     if len(log)>n and log[-1].get('miss',9999)<=LIM[l['type']]: break

@@ -13,7 +13,7 @@ for f in sorted(glob.glob('data/capture/*_log.json')):
         miss=e.get('miss',9999)
         if pop and any(e['aim']-t0-1.5<p<e['end']-t0+1.5 for p in pop): miss=9998                    # a Steam pop-up is on screen
         o=dict(tag=tag,miss=miss,ok=miss<=LIM[T[e['id']][1]['type']],start=e.get('start'),spot=e['spot'],alt=e.get('alt'),how=e.get('how'),doors=e.get('doors') or 'shut',turned=bool(e.get('start')) and not e.get('held'))
-        rank=lambda o:(not o['ok'],e['id'] in REDO and '_held' not in o['tag'],o['turned'],o['doors']=='gone',ROUGH.get(e['id'])==o['tag'],o['miss'])          # landed first, then the crosshair on the mark for the whole run, then the closest
+        rank=lambda o:(not o['ok'],e['id'] in REDO and '_held' not in o['tag'],o['turned'],{'shut':0,'gone':2}.get(o['doors'],1),ROUGH.get(e['id'])==o['tag'],o['miss'])          # landed first, then the crosshair on the mark for the whole run, then the closest
         if e['id'] not in best or rank(o)<rank(best[e['id']]): best[e['id']]=o
 f=open('data/capture/results.json.new','w'); json.dump(best,f); f.close(); os.replace('data/capture/results.json.new','data/capture/results.json'); n=collections.Counter((T[i][0],b['ok']) for i,b in best.items())
 for m in dict.fromkeys(k for k,_ in n): print(m,'landed',n[m,True],'missed',n[m,False])

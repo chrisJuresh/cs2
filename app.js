@@ -177,6 +177,7 @@ function lineupHTML(l) {
   const caps = {aim:'Your view', stand:'Where to stand', ground:'Straight down', zoom:'Aim point up close'};
   const pic = k => { const order = [k, ...Object.keys(x).filter(o => o !== k)]; return `data-pic="${order.map(o => x[o]).join('|')}" data-cap="${order.map(o => caps[o]).join('|')}"`; };
   const move = l.move === 'stand' ? (l.crouch ? 'Hold crouch the whole time.' : l.air ? `Stand still, then hold ${l.dir} as you jump.` : 'Stand still before you throw.') : l.runup ? `Start here, then ${l.move} ${l.dir || 'forward'} as you throw.` : `The grenade leaves your hand here, so start a few steps back and ${l.move} ${l.dir || 'forward'} through this spot.`;
+  const doors = {open:'Doors on the way have to be open, and any glass broken.', away:'The door has to be open, swung away from you, and any glass on the way broken.', toward:'The door has to be open, swung toward you, and any glass on the way broken.', gone:'The door or glass on the way has to be broken first.'}[l.doors];
   const line = s => esc(String(s).replace(/\.$/, ''));
   const step = (k, title, text) => `<li>${x[k] && !(FULL && k === 'stand') ? `<button class="shot ${k === 'stand' ? '' : 'aim'}" ${pic(k)} aria-label="Enlarge: ${caps[k]}"><img src="${x[k]}" alt="${caps[k]}"></button>` : ''}<div><b>${line(title)}</b><span>${text}</span></div></li>`;
   const q = st.view === 'positions' ? P()?.lineups.find(o => o.id === l.id) : null;
@@ -185,6 +186,7 @@ function lineupHTML(l) {
   ${l.standpic ? `<button class="shot big" ${pic('stand')} aria-label="Enlarge where to stand"><img src="${x.stand}" alt="A player standing where this ${kind} is thrown from"></button><div class="cap"><p>${l.move === 'stand' ? 'Stand here' : l.runup ? 'Start here' : 'Throw from here'}</p></div>` : ''}
   <button class="shot big aim" ${pic('aim')} aria-label="Enlarge the aim picture"><img src="${x.aim}" alt="What you see when you aim this lineup"></button>
   <div class="cap sight"><p>Put your crosshair on the mark</p>${sightHTML()}</div>
+  ${doors ? `<p class="note">${doors}</p>` : ''}
   <ol class="how">${step(x.ground ? 'ground' : 'stand', l.where || (l.spawn ? 'Spawn on this spot' : 'Stand at ' + l.from), x.ground ? 'To find the exact spot, look straight down and match the ground to this picture. ' + move : move)}${step('zoom', l.aim || 'Match the picture above', `Pitch ${l.pitch.toFixed(1)}, yaw ${l.yaw.toFixed(1)}`)}${step('', technique(l), `Lands after ${l.fly.toFixed(1)} seconds`)}</ol>
   ${l.unsure ? '<p class="fine">This one missed when it was thrown in the game to test it, so try it in practice first.</p>' : ''}
   ${l.clip ? `<div class="shot big"><video controls muted loop playsinline poster="${x.aim}" src="${clip(l.id)}" aria-label="The throw, recorded in the game"></video></div>` : ''}
