@@ -8,6 +8,7 @@ BASE["vertigo"] = {"z": {"upper": (11700, 1e5), "lower": (-1e5, 11700)}}
 BASE["nuke"].update(dark=85, roof={"upper": [((416, 448, 536, 612), -300), ((636, 492, 700, 532), -300), ((536, 536, 566, 590), -300), ((556, 628, 622, 675), -300)]})
 BASE["nuke"].update(whole={"upper": [(424, 584, 445, 622)]}, cutout={"upper": [(565, 325, 606, 372)]}, only={"lower": [(565, 325, 606, 402), (470, 398, 760, 780)]})
 # lit: water with lamps under it, its light in the room (linear colour)
+BASE["overpass"].update(sway=r"balloon")
 BASE["overpass"].update(leaves=4500)      # ivy on most walls: fewer, larger leaves keep it quick to draw
 BASE["nuke"].update(lit=(.05, .42, .50))
 BASE["train"].update(only={"upper": [(312, 303, 440, 578), (314, 575, 344, 630), (380, 575, 436, 636)]}, cutout={"upper": [(350, 357, 393, 434)], "lower": [(312, 303, 343, 577), (343, 452, 434, 577)]},
