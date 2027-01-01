@@ -9,10 +9,10 @@ import clip
 from common import *
 from config import cfg
 from plan import CELL, Grid, polys
-from cut import FINE, components, hemi, normals, scene
+from cut import FINE, components, hemi, lifted, normals, scene
+from passes import through
 
 SKY = 512                                    # pixels of the sky map along its longer side
-WIRES = r"wire|cable|rope|antenna|clothes_?line|birds?_|pigeon|"
 PLANTS = r"leaves|leaf|branch|foliage|ivy|vine|grass|weed|frond"
 
 def fine(G):
@@ -43,9 +43,9 @@ def suns():
     a, e = np.radians(np.array(d)).T; return np.c_[np.sin(a) * np.cos(e), -np.cos(a) * np.cos(e), np.sin(e)].astype(np.float32)
 
 def main(m):
-    t0 = time.time(); c = cfg(m); lvs = list(c["z"]); info = json.load(open(f"{WORK}/mats_{m}.json")); z = np.load(f"{WORK}/soup_{m}.npz"); P, M = z["P"], z["M"]
-    kind = np.array([i["kind"] for i in info]); alpha = np.array([i["alpha"] for i in info]); drop = np.array([bool(re.search(WIRES + c.get("drop", "$^"), i["name"], re.I) and not re.search("blend|spool|drum", i["name"], re.I) or i["kind"] != "solid" and re.search(PLANTS, i["name"], re.I)) for i in info])
-    ok = ((kind == "solid") | ((kind == "mask") & (alpha > .55)) | ((kind == "blend") & (alpha > .8))) & ~drop; P = P[ok[M]]; del M, z
+    t0 = time.time(); c = cfg(m); lvs = list(c["z"]); info = json.load(open(f"{WORK}/mats_{m}.json")); z = mapped(f"{WORK}/soup_{m}.npz"); P, M = z["P"], z["M"]
+    T = through(info, c.get("drop", "$^")); plant = np.array([i["kind"] != "solid" and bool(re.search(PLANTS, i["name"], re.I)) for i in info])
+    ok = (T >= 0) & (T < .45) & ~plant; P = P[ok[M]]; del M, z
     L = {lv: pickle.load(open(f"{WORK}/plan_{m}_{lv}.pkl", "rb")) for lv in lvs}; E = {lv: pickle.load(open(f"{WORK}/final_{m}_{lv}.pkl", "rb")) for lv in lvs}; G = Grid(L[lvs[0]]["ov"]); H, ras = fine(G)
     up2 = lambda r: np.repeat(np.repeat(r, CELL // FINE, 0), CELL // FINE, 1); at = lambda r, x, y: r[np.clip(((y - H.y0) / FINE).astype(int), 0, H.n - 1), np.clip(((x - H.x0) / FINE).astype(int), 0, H.n - 1)]
     low = min(float(L[lv]["F"][L[lv]["R"]].min()) for lv in lvs); P = P[P[:, :, 2].max(1) > low]; n, ar = normals(P); P = P[ar > 1.5]; print(m, "triangles", len(P), f"{time.time()-t0:.0f}s", flush=True)
@@ -54,7 +54,7 @@ def main(m):
         pl = L[lv]; lab = np.zeros((H.n, H.n), int)
         for i, s in enumerate(pl["steps"]):
             if s is not None: lab[ras(s)] = i
-        cut[lv] = np.array(pl["levels"], np.float64)[lab]; floor[lv] = up2(pl["F"]).astype(np.float64); solid[lv] = ras(E[lv]["solid"]); opened[lv] = ras(E[lv]["open"])
+        cut[lv] = np.maximum(np.array(pl["levels"], np.float64)[lab], up2(lifted(pl, G))); floor[lv] = up2(pl["F"]).astype(np.float64); opened[lv] = ras(E[lv]["open"]); solid[lv] = ras(E[lv]["solid"]) | opened[lv]   # a ramp between two storeys is open floor outside the outline of the walls
         if pl.get("over") is not None: cut[lv] = np.minimum(cut[lv], up2(pl["over"]) - 14)
     S = scene(P); n, _ = normals(P); flat = np.abs(n[:, 2]) > .5
     def missing(lv, where, top=None):
@@ -88,7 +88,7 @@ def main(m):
             best = np.maximum(best, s / w)
         v = np.zeros((SKY, SKY), np.float32); v[k] = best; w = cv2.GaussianBlur(k.astype(np.float32), (0, 0), 1.1); v = np.where(k, cv2.GaussianBlur(v, (0, 0), 1.1) / np.maximum(w, 1e-3), 0); i = ni.distance_transform_edt(~k, return_distances=False, return_indices=True); v = v[i[0], i[1]]
         inside = at(solid[lv], x, y); g = np.where(inside, 1 + 199 * v, 255).round().astype(np.uint8)
-        for q in E[lv]["holes"]: g[at(ras(q), x, y)] = 255
+        for q in E[lv]["holes"]: g[at(ras(q) & ~opened[lv], x, y)] = 255
         f = f"{WORK}/light_{m}_{lv}.png"; Image.fromarray(g[::-1]).save(f); sky[lv] = f; print("  ", lv, "sky share", np.percentile(best, [5, 25, 50, 75, 95]).round(2).tolist(), f"{time.time()-t0:.0f}s", flush=True)
     json.dump(dict(map=m, parts=out, sky=sky, frame=[H.x0, H.y0, side], target=c.get("shade", 36000)), open(f"{WORK}/light_{m}.json", "w")); subprocess.run(["node", f"{HERE}/light.mjs", f"{WORK}/light_{m}.json", f"{SITE}/models/{m}-light.js"], check=True); print(m, "done", f"{time.time()-t0:.0f}s", flush=True)
 

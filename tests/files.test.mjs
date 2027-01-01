@@ -13,6 +13,13 @@ test('every map has its model, real light, loading pictures and radar', () => {
   assert.equal(maps.length, 10);
   assert.deepEqual(missing(maps.flatMap(m => [`models/${m}.js`, `models/${m}-light.js`, ...['ct-dark', 'ct-light', 't-dark', 't-light'].map(k => `assets/still/${m}-${k}.webp`), `assets/${m}-radar.png`, ...(D.maps['de_' + m].ov.low != null ? [`assets/${m}-lower.png`] : [])])), []);
 });
+test('every map has its light worked out: sky, bounced light on each level, lamps', () => {
+  for (const m of maps) { const b = {window:{}}; vm.runInNewContext(read(`models/${m}-light.js`), b); const l = b.window.MAQUETTE_LIGHT[m], levels = Object.keys(l.sky);
+    assert.ok(l.parts.length && l.frame.every(Number.isFinite) && levels.length === (D.maps['de_' + m].ov.low != null ? 2 : 1), m);
+    assert.ok(l.bounce && l.bounce.range.length === 4 && l.bounce.range.every(v => Number.isFinite(v) && v >= 0), m + ' has no bounced light: run bounce.py after light.py');
+    for (const k of levels) { const v = l.bounce.levels[k]; assert.ok(v && v.up.startsWith('data:image/webp') && v.side.startsWith('data:image/webp') && v.floor[1] >= v.floor[0], `${m} ${k}`); }
+    assert.ok(l.glow && (m === 'dust2' || levels.some(k => l.glow[k]?.halo?.length)), m + ' has no shining lamps: run glow.py after light.py'); }        // Dust2's few lamps all hang above the cut or under the floor
+});
 test('lineups have what the page needs', () => {
   for (const m of maps) { const o = D.maps['de_' + m], ids = new Set(o.lineups.map(l => l.id)); assert.equal(ids.size, o.lineups.length, m + ' has a repeated id');
     for (const l of o.lineups) { assert.ok(['smoke', 'molotov', 'flash', 'he'].includes(l.type) && ['t', 'ct'].includes(l.side), l.id); for (const p of [l.stand, l.land]) assert.ok(p.length === 3 && p.every(Number.isFinite), l.id); assert.ok(l.path.length >= 6 && l.path.length % 3 === 0 && l.path.every(Number.isFinite), l.id + ' path'); }
