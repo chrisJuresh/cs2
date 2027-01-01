@@ -150,7 +150,7 @@ test('a small place shows a shape for each type of grenade, and a count when the
   await press(page, '[data-type=smoke]'); await expect.poll(async () => { const {got, want} = await look(); return JSON.stringify(got) === JSON.stringify(want) && Object.values(got).every(v => /^smoke\d*$/.test(v)); }).toBe(true);
 });
 // where the shapes and counts of every small place really are
-const shapes = page => page.evaluate(() => { const o = document.querySelector('#labels').getBoundingClientRect(); return [...document.querySelectorAll('.mk-place')].filter(e => e.style.visibility === 'visible').map(e => { const mini = e.matches('.mini'), m = mini && new DOMMatrix(e.style.transform.replace(/ translate\(-50%.*/, ''));
+const shapes = page => page.evaluate(() => { const o = document.querySelector('#labels').getBoundingClientRect(); return [...document.querySelectorAll('.mk-place')].filter(e => e.style.visibility === 'visible').map(e => { const mini = e.matches('.mini'), m = mini && new DOMMatrix(e.parentNode.style.transform.replace(/ translate\(-50%.*/, ''));
   return {key:e.dataset.key, mini, spot:mini ? [m.e + o.left, m.f + o.top] : null, parts:(mini ? [...e.querySelectorAll('path, .mk-one b')] : [e]).map(q => { const r = q.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }), marks:[...e.querySelectorAll('.mk-one')].map(q => { const r = q.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; })}; }); });
 test('a small place is centred on its spot, and small on a phone', async ({ page }) => {
   await page.setViewportSize({ width:390, height:844 }); await open(page, 'mirage/t/lineups/all'); test.skip(await page.evaluate(() => flat), 'no 3D in this browser here');

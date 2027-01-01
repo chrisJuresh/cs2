@@ -17,7 +17,7 @@ export class Studio {
     R.autoClear = false; R.setPixelRatio(1); R.info.autoReset = true;
     const coarse = matchMedia('(pointer: coarse)').matches; this.shadowN = coarse ? 2048 : 4096;
     this.sun = new Vector3();
-    this.light = { uSun: U(this.sun), uSunCol: U(new Color(1.02, .955, .85)), uSkyCol: U(new Color(.36, .375, .41)), uGround: U(new Color('#e7ad62')), uGlow: U(new Color(0)), uAir: U(new Color(0)), uAirSun: U(new Color(0)), uHaze: U(0), uTurn: U(new Vector3(1, 0, 1)), uLamp: U(new Color(0)), tShadow: U(null), uShadowM: U(new Matrix4()), uShadowV: U(new Matrix4()), uShadowP: U(new Vector4(60, 80, .2, 1 / this.shadowN)), uFrame: U(0) };
+    this.light = { uSun: U(this.sun), uSunCol: U(new Color(1.02, .955, .85)), uSkyCol: U(new Color(.36, .375, .41)), uGround: U(new Color('#e7ad62')), uGlow: U(new Color(0)), uAir: U(new Color(0)), uAirSun: U(new Color(0)), uHaze: U(0), uTime: U(0), uTurn: U(new Vector3(1, 0, 1)), uLamp: U(new Color(0)), tShadow: U(null), uShadowM: U(new Matrix4()), uShadowV: U(new Matrix4()), uShadowP: U(new Vector4(60, 80, .2, 1 / this.shadowN)), uFrame: U(0) };
     this.u = { light: this.light, px: U(.001), view: U(new Vector2(1, 1)), vp: U(new Matrix4()), caps: U(new Color()), walls: U(new Color()), decks: U(new Color()), rim: U(.12), liftC: U(new Vector2(.9, 1.17)), top: U(new Color()), disc: U(0), line: U(new Color()), casing: U(new Color()), low: U(.4), room: U(new Color()) }; this.white = new DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); this.white.needsUpdate = true;
     this.keyCol = new Color(); this.fillCol = new Color(); this.theme = {}; this.wall0 = new Color(); this.climb = 1; this.az = -126; this.el = 41; this.setSun(1);
     this.defines = { BLOCK: 12, FILTER: 18 };
@@ -29,7 +29,7 @@ export class Studio {
     this.quad = new Mesh(new PlaneGeometry(2, 2)); this.quad.frustumCulled = false; this.qs = new Scene(); this.qs.add(this.quad); this.qcam = new OrthographicCamera(-1, 1, 1, -1, 0, 1); this.mats = new Map();
     this.groundMat = new ShaderMaterial({ vertexShader: X.GROUND_VS, fragmentShader: X.GROUND_FS, defines: { ...this.defines }, ...PM, depthWrite: false, uniforms: { ...this.light, tContact: U(null), tContact2: U(null), uLower: U(0), uContact: U(new Vector4(0, 0, 1, 1)), uShadowCol: U(new Color(0)), uPoolCol: U(new Color(1, 1, 1)), uFarCol: U(new Color(1, 1, 1)), uFloor: U(new Vector4(.5, .15, 40, 0)) } });
     this.ground = new Mesh(new PlaneGeometry(400, 400), this.groundMat); this.ground.rotation.x = -Math.PI / 2; this.ground.renderOrder = 0; this.ground.frustumCulled = false; this.scene.add(this.ground);
-    this.n = 0; this.scale = 1; this.slow = 0; this.shadowDirty = true; this.w = this.h = 0; this.renderer = R; this.stored = fast ? new Light(this) : null; if (fast) this.groundFast(); this.aniso = Math.min(fast ? 4 : 8, R.capabilities.getMaxAnisotropy()); this.retheme({})(1);
+    this.n = this.m = 0; this.split = false; this.scale = 1; this.slow = 0; this.shadowDirty = true; this.w = this.h = 0; this.renderer = R; this.stored = fast ? new Light(this) : null; if (fast) this.groundFast(); this.aniso = Math.min(fast ? 4 : 8, R.capabilities.getMaxAnisotropy()); this.retheme({})(1);
   }
   makeShadow() {
     if (this.sh) { this.sh.depthTexture.dispose(); this.sh.dispose(); } const n = this.shadowN;
@@ -41,7 +41,7 @@ export class Studio {
     const cap = 5.2e6; let d = Math.min(window.devicePixelRatio || 1, 2); d = Math.min(d, Math.sqrt(cap / (W * H))); const w = Math.max(2, Math.round(W * d)), h = Math.max(2, Math.round(H * d));
     this.dpr = d; if (w === this.w && h === this.h) return false; this.w = w; this.h = h; this.R.setSize(w, h, false);
     if (this.fast) { this.acc && this.acc.dispose(); this.grab && this.grab.dispose(); this.acc = this.grab = null; this.zoomed = 0; return true; }
-    this.rt && this.rt.dispose(); this.acc && this.acc.dispose();
+    this.rt && this.rt.dispose(); this.acc && this.acc.dispose(); this.top && this.top.dispose(); this.top = null;
     const o = { type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter, generateMipmaps: false };
     this.rt = new WebGLRenderTarget(w, h, { ...o, samples: w * h > 3.4e6 ? 2 : 4 }); this.acc = new WebGLRenderTarget(w, h, { ...o, depthBuffer: false }); return true;
   }
@@ -84,31 +84,42 @@ export class Studio {
     this.quad.material = m; this.R.setRenderTarget(target); this.R.render(this.qs, this.qcam);
   }
   shadow() { const R = this.R, n = this.shadowN; R.setClearColor(0xffffff, 1); for (const real of [0, 1]) { this.reals.visible = !!real; this.sh.viewport.set(real * n, 0, n, n); this.sh.scissor.copy(this.sh.viewport); R.setRenderTarget(this.sh); R.clear(); R.render(this.casters, this.lcam); } this.shadowDirty = false; }
-  draw(target, cam) { const R = this.R; this.u.vp.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); R.setRenderTarget(target); R.setClearColor(0, 0); R.clear(); R.render(this.scene, cam); }
+  // what: layers to draw. 1 what stands still, 2 what moves, 4 depth of what stands still
+  draw(target, cam, what = 3) { const R = this.R; cam.layers.mask = what; this.u.vp.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); R.setRenderTarget(target); R.setClearColor(0, 0); R.clear(); R.render(this.scene, cam); }
   groundFast() { const g = this.groundMat, u = this.stored.u, old = g.uniforms; g.dispose(); this.groundMat = this.ground.material = new ShaderMaterial({ vertexShader: X.GROUND_VS, fragmentShader: X.finish(X.FLOOR_FS, false), ...PM, depthWrite: false, uniforms: { ...old, tGA: u.tGA, tGB: u.tGB, uLK: u.uLK, uFloorAt2: u.uFloorAt2 } }); }
   // One frame, straight to the page. At rest eight of them, each a fraction of a pixel aside, are averaged, so edges end up as smooth as on a computer.
   frameFast(rig, still) {
     const R = this.R, k = still ? 1 : this.scale, w = Math.round(this.w * k), h = Math.round(this.h * k), i = still ? ++this.n : this.n = 0;
+    if (still && i > this.frames) { this.n = this.frames; if (this.split) { rig.jx = rig.jy = 0; rig.update(); this.pass(X.COPY_FS, { tSrc: this.acc.texture, uW: 1 }, null); this.movingFast(rig); } return; }
     rig.jx = i > 1 ? (halton(i, 2) - .5) / this.dpr : 0; rig.jy = i > 1 ? (halton(i, 3) - .5) / this.dpr : 0; rig.update(); this.u.px.value = rig.px; this.u.view.value.set(w, h); this.light.uFrame.value = i % 64;
     // a slow tablet draws a smaller picture in the corner while things move, and the page stretches it, which costs nothing
     if (this.zoomed !== k) { this.zoomed = k; R.domElement.style.transformOrigin = '0 0'; R.domElement.style.transform = k < 1 ? `scale(${this.w / w},${this.h / h})` : ''; }
     R.setRenderTarget(null); R.setViewport(0, 0, w, h); if (k < 1) R.setViewport(0, this.h - h, w, h);
-    this.u.vp.value.multiplyMatrices(rig.cam.projectionMatrix, rig.cam.matrixWorldInverse); R.setClearColor(this.light.uGround.value, 1); R.clear(); R.render(this.scene, rig.cam);
-    if (!still || this.plain) return;
+    this.u.vp.value.multiplyMatrices(rig.cam.projectionMatrix, rig.cam.matrixWorldInverse); R.setClearColor(this.light.uGround.value, 1); R.clear(); rig.cam.layers.mask = still && this.split ? 1 : 3; R.render(this.scene, rig.cam);
+    if (!still) return;
     if (!this.acc) { this.acc = new WebGLRenderTarget(this.w, this.h, { type: HalfFloatType, minFilter: NearestFilter, magFilter: NearestFilter, depthBuffer: false, generateMipmaps: false }); this.grab = new FramebufferTexture(this.w, this.h); this.grab.format = RGBFormat; this.grab.internalFormat = 'RGB8'; this.grab.minFilter = this.grab.magFilter = NearestFilter; }
     R.copyFramebufferToTexture(this.grab); this.pass(X.COPY_FS, { tSrc: this.grab, uW: 1 }, this.acc, 1 / i); if (i > 1) this.pass(X.COPY_FS, { tSrc: this.acc.texture, uW: 1 }, null);
+    if (this.split) { rig.jx = rig.jy = 0; rig.update(); this.movingFast(rig); }
   }
+  // What moves, over the finished picture of what does not: the still map counts only as depth here.
+  movingFast(rig) { const R = this.R; this.u.vp.value.multiplyMatrices(rig.cam.projectionMatrix, rig.cam.matrixWorldInverse); R.setRenderTarget(null); R.setViewport(0, 0, this.w, this.h); R.clearDepth(); rig.cam.layers.mask = 6; R.render(this.scene, rig.cam); }
   // still: refine the picture a little more each frame (edges, soft shadows); otherwise draw a single frame.
   frame(rig, still) {
     if (this.fast) return this.frameFast(rig, still);
     if (this.shadowDirty) this.shadow();
+    if (still && this.n >= FRAMES) return this.split && this.moving(rig);
     if (still) { this.n++; const i = this.n; this.light.uFrame.value = i % 64; rig.jx = (halton(i, 2) - .5) / this.dpr; rig.jy = (halton(i, 3) - .5) / this.dpr; } else { this.n = 0; this.light.uFrame.value = 0; rig.jx = rig.jy = 0; }
     rig.update(); this.u.px.value = rig.px; const k = still ? 1 : this.scale, w = Math.round(this.w * k), h = Math.round(this.h * k); this.u.view.value.set(w, h); this.rt.viewport.set(0, 0, w, h); this.rt.scissor.set(0, 0, w, h);
-    this.draw(this.rt, rig.cam); let src = this.rt;
-    if (still) { this.pass(X.COPY_FS, { tSrc: this.rt.texture, uW: 1 }, this.acc, 1 / this.n); src = this.acc; }
+    this.draw(this.rt, rig.cam, still && this.split ? 1 : 3); let src = this.rt;
+    if (still) { this.pass(X.COPY_FS, { tSrc: this.rt.texture, uW: 1 }, this.acc, 1 / this.n); src = this.acc; if (this.split) return this.moving(rig); }
     this.out(src.texture, null, k);
   }
-  out(tex, target, k = 1) { this.pass(X.OUT_FS, { tSrc: tex, uSeed: 0, uK: k }, target); }
+  // At rest only what moves is drawn again and laid over the finished picture. A few frames flow into each other, which smooths its edges and shadows.
+  moving(rig) {
+    if (this.n === 1) this.m = 0; const i = this.m++ % 16 + 1; this.light.uFrame.value = i; rig.jx = (halton(i, 2) - .5) / this.dpr; rig.jy = (halton(i, 3) - .5) / this.dpr; rig.update();
+    if (!this.top) { this.top = this.acc.clone(); this.m = 1; } this.draw(this.rt, rig.cam, 6); this.pass(X.COPY_FS, { tSrc: this.rt.texture, uW: 1 }, this.top, this.m === 1 ? 1 : .34); this.out(this.acc.texture, null, 1, this.top.texture);
+  }
+  out(tex, target, k = 1, top = null) { this.pass(X.OUT_FS, { tSrc: tex, tTop: top || this.white, uTop: top ? 1 : 0, uSeed: 0, uK: k }, target); }
   // Slow machines draw at a lower resolution while things move; the resting picture is always full quality.
   pace(dt) {
     if (this.fast) return this.paceFast(dt);
@@ -121,5 +132,5 @@ export class Studio {
     if (this.slow > 14 && this.scale > .5) { this.scale = Math.max(.5, this.scale - .17); this.slow = 0; }
     else if (this.quick > 150 && this.scale < 1 && (this.raised || 0) < 2) { this.scale = Math.min(1, this.scale + .17); this.raised = (this.raised || 0) + 1; this.quick = 0; }
   }
-  dispose() { this.stored?.dispose(); this.grab?.dispose(); for (const m of this.mats.values()) m.dispose(); this.sh.depthTexture.dispose(); this.sh.dispose(); this.white.dispose(); this.rt && this.rt.dispose(); this.acc && this.acc.dispose(); this.groundMat.dispose(); this.ground.geometry.dispose(); this.quad.geometry.dispose(); this.instDepth.dispose(); this.meshDepth.dispose(); this.R.dispose(); }
+  dispose() { this.stored?.dispose(); this.grab?.dispose(); for (const m of this.mats.values()) m.dispose(); this.sh.depthTexture.dispose(); this.sh.dispose(); this.white.dispose(); this.rt && this.rt.dispose(); this.acc && this.acc.dispose(); this.top && this.top.dispose(); this.groundMat.dispose(); this.ground.geometry.dispose(); this.quad.geometry.dispose(); this.instDepth.dispose(); this.meshDepth.dispose(); this.R.dispose(); }
 }

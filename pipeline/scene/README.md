@@ -21,7 +21,8 @@ The 3D map behind the page. `src/` is bundled with three.js into one classic scr
 | `light.js` | For touch screens and slow computers: works the light of a map out once, on the device, and keeps it in a picture |
 | `volumes.js` | For the same devices: smoke and fire worked out once in 3D textures |
 | `shaders.js` | All GLSL, except the water, smoke and fire volumes |
-| `water.js` | The water: still ripples, sky and sun on the baked bed. It has no clock, so a resting view costs nothing |
+| `water.js` | The water and waterfalls: ripples, sky and sun on the baked bed, streaks that run down |
+| `moving.js` | Rain, drips, steam, mist and dust, drawn in one go from the places `moves.py` found in the map |
 
 The model is cut open, but the light is the real map's. `models/<map>-light.js` (made by `../maquette/light.py`) holds the walls, roofs and ceilings that were cut off, and a picture of how much sky each spot sees. There are two shadow maps, side by side in one texture so that each pixel reads only one: the model as it stands shades the cut tops and the studio floor, and the model plus its missing parts shades everything inside. Under a roof the sky gives way to the light worked out in advance by `../maquette/bounce.py` (daylight through doors, windows and skylights, sun off walls and floors, and lamps), or to the plain `room` colour where a file has none. `lamp` in the theme sets how strong the lamps are; their shining parts and halos come from `../maquette/glow.py`. Without that file a map is lit as it stands.
 

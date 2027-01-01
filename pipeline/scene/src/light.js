@@ -25,31 +25,37 @@ export class Light {
   material(defines, uniforms) { return new ShaderMaterial({ vertexShader: X.STORE_VS, fragmentShader: X.MODEL_FS, defines: { ...this.st.defines, ...defines, STORE: 1 }, side: 2, depthTest: false, depthWrite: false, blending: NoBlending, uniforms: { ...uniforms, ...this.b } }); }
   slot() { const n = this.size, t = { type: UnsignedByteType, format: RGBAFormat, depthBuffer: false, magFilter: LinearFilter }, a = new WebGLRenderTarget(n, n, { ...t, minFilter: LinearMipmapLinearFilter, generateMipmaps: true }), g = new WebGLRenderTarget(FLOOR, FLOOR, { ...t, minFilter: LinearFilter, generateMipmaps: false });
     for (const x of [a, g]) { this.R.initRenderTarget(x); x.scissorTest = true; x.texture.generateMipmaps = false; } return { a, g, key: null, sun: new Color(), fine: false }; }
-  free() { for (const s of this.slots) { s.a.dispose(); s.g.dispose(); } this.slots = []; this.tile?.dispose(); this.raw?.dispose(); this.raw = this.tile = this.cast0 = null; this.job = null; this.fence = null; this.on = null; this.u.uLK.value = 0; }
+  free() { for (const s of this.slots) { s.a.dispose(); s.g.dispose(); } this.slots = []; this.tile?.dispose(); this.raw?.dispose(); this.raw = this.tile = this.cast0 = this.shaded = null; this.job = null; this.fence = null; this.on = null; this.u.uLK.value = 0; }
   get busy() { return !!this.job; }
   has(key) { return this.slots.some(s => s.key === key); }
   /* Asks for the light of a map in a look. want: {key, M, look, lower, inside}. Resolves when it can be shown, false if something else was asked for since. */
   want(o) {
     if (this.job?.key === o.key && !this.job.shown) return this.job.ready; this.job?.done(false); this.job = null; this.settle();
-    const have = this.slots.find(s => s.key === o.key); if (have && have.fine) { this.next = have; return Promise.resolve(true); }
+    const have = this.slots.find(s => s.key === o.key); if (have && have.fine) { this.next = have; if (this.shaded !== have) this.shade({ ...o, slot: have }); return Promise.resolve(true); }
     let slot = have || this.slots.find(s => s !== this.on); if (!slot || slot === this.on && !have) { slot = this.slot(); this.slots.push(slot); }
     const job = { ...o, slot, at: 0, n: have ? FINE : QUICK, shown: !!have, sun: new Vector3() }; job.ready = new Promise(r => { job.done = r; }); this.job = job; this.next = slot; if (have) job.done(true); else { slot.key = null; slot.fine = false; } this.prepare(job); return job.ready;
   }
   // Puts the newest light on show; k 0..1 fades it in over the one before.
   show(k = 1) {
     const n = this.next, u = this.u; if (!n) return; if (!this.on || this.on === n) k = 1;
+    if (k >= 1 && this.shaded === n) { const l = this.st.light; for (const m of ['uShadowM', 'uShadowV', 'uShadowP']) l[m].value.copy(this.b[m].value); }
     if (k >= 1) { this.on = n; u.tLA.value = n.a.texture; u.tGA.value = n.g.texture; u.uSunA.value.copy(n.sun); u.uLK.value = 0; } else { u.tLB.value = n.a.texture; u.tGB.value = n.g.texture; u.uSunB.value.copy(n.sun); u.uLK.value = k; }
   }
   settle() { if (this.u.uLK.value > 0) this.show(1); }
-  prepare(job) {
+  // The sun of a look and its shadow map: also for what is lit as it is drawn, falling water and rain.
+  shade(job) {
     const { M, look: { c, n }, lower, inside } = job, b = this.b, st = this.st, az = n.az * RAD, el = n.el * RAD;
     b.uSun.value.set(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)).normalize(); const t = Math.min(1, Math.max(0, .5 + Math.sin(az) * .65)); b.uTurn.value.set(t, 1 - t, 1);
-    b.uSunCol.value.copy(c.key); b.uSkyCol.value.copy(c.fill); b.uGround.value.copy(c.ground); b.uGlow.value.copy(c.glow); b.uRoom.value.copy(c.room); b.uLamp.value.setScalar(n.lamp); b.uLow.value = inside ? 1 : n.low; job.slot.sun.copy(c.key);
+    b.uSunCol.value.copy(c.key); b.uSkyCol.value.copy(c.fill); b.uGround.value.copy(c.ground); b.uGlow.value.copy(c.glow); b.uRoom.value.copy(c.room); b.uLamp.value.setScalar(n.lamp); b.uLow.value = inside ? 1 : n.low;
     st.aim(M, b.uSun.value, b);
     // the shadow map of this view: both storeys on the ground, or the lower one with the real storey over it
     st.casters.clear(); st.reals.clear(); st.casters.add(...M.casts, st.reals); if (M.real.length) st.reals.add(...M.real); const keep = []; for (const l of Object.values(M.levels)) { keep.push([l.uLift, l.uLift.value], [l.uSkirt.value, 'y', l.uSkirt.value.y]); l.uLift.value = 0; if (l.uSkirt.value.x > 0) l.uSkirt.value.y = 0; for (const m of l.casts) { keep.push([m, 'visible', m.visible]); m.visible = !(lower && l === M.levels.upper); } }
     for (const m of M.real) { keep.push([m, 'visible', m.visible]); m.visible = !m.lifted || lower; } st.shadow();
     for (const [o, k, v] of keep) v === undefined ? o.value = k : o[k] = v;
+    this.shaded = job.slot;
+  }
+  prepare(job) {
+    const { M, look: { c, n }, lower } = job, el = n.el * RAD; job.slot.sun.copy(c.key); this.shade(job);
     const g = this.floorMat.uniforms; g.tContact.value = (lower && M.contact2 || M.contact).texture; g.uContact.value.set(0, 0, M.size, 0); const H = (M.half.y + 1) / Math.tan(el), s = 2 * (Math.max(M.half.x, M.half.z) + H + 6); this.u.uFloorAt2.value.set(0, 0, s, 0);
     this.scene.clear(); this.scene.add(...M.stores); job.units = TILES * TILES * job.n + 4 * job.n; this.batch = Math.min(this.batch, 8);
   }

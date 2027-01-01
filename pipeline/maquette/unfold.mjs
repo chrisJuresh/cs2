@@ -20,7 +20,9 @@ if (job === 'pack') {
   const take = n => { const a = new Uint8Array(bin.buffer.slice(bin.byteOffset + o, bin.byteOffset + o + n * 4)); o += n * 4; return a; }, sizes = [0, 0, 0];
   const enc = (a, n, mode, k) => { const s = Buffer.from(mode === 'ATTRIBUTES' ? E.encodeVertexBufferLevel(a, n, 4, 3, 1) : E.encodeGltfBuffer(a, n, 4, mode)).toString('base64'); sizes[k] += zlib.gzipSync(s, {level: 9}).length; return s; };
   const charts = [], u32 = n => new Uint32Array(take(n).buffer), b8 = a => new Uint8Array(a.buffer);
-  const parts = man.parts.map(({nv, ni}) => {
+  const parts = man.parts.map(p => {
+    if (!p) return null; // falling water keeps no light
+    const {nv, ni} = p;
     const f0 = u32(nv), uv0 = u32(nv), i = u32(ni), c0 = u32(nv), [to, n] = E.reorderMesh(i, true, true), f = new Uint32Array(n), uv = new Uint32Array(n), c = new Uint32Array(n); // an order that suits the GPU
     for (let v = 0; v < nv; v++) { f[to[v]] = f0[v]; uv[to[v]] = uv0[v]; c[to[v]] = c0[v]; } charts.push(raw(c));
     return {nv: n, ni, from: enc(b8(f), n, 'INDICES', 0), uv: enc(b8(uv), n, 'ATTRIBUTES', 1), i: enc(b8(i), ni, 'TRIANGLES', 2)};
@@ -32,7 +34,7 @@ if (job === 'pack') {
 // node unfold.mjs check <map> <work>/unfold_<map>     the finished file, read as the viewer reads it, as plain arrays for unfold.py
 if (job === 'check') {
   const w = {}; new Function('window', text(map + '-unfold.js'))(w); const U = w.MAQUETTE_UNFOLD[map], meshes = await model(), chunks = []; if (U.parts.length !== meshes.length) throw new Error('parts');
-  meshes.forEach((m, k) => { const p = U.parts[k], from = new Uint32Array(unpack(p.from, p.nv, 4, 'INDICES').buffer), i = new Uint32Array(unpack(p.i, p.ni, 4, 'TRIANGLES').buffer), n = m.geometry.attributes.position.count; if (from.some(v => v >= n) || i.some(v => v >= p.nv)) throw new Error('out of range');
+  meshes.forEach((m, k) => { const p = U.parts[k]; if (!p) return; const from = new Uint32Array(unpack(p.from, p.nv, 4, 'INDICES').buffer), i = new Uint32Array(unpack(p.i, p.ni, 4, 'TRIANGLES').buffer), n = m.geometry.attributes.position.count; if (from.some(v => v >= n) || i.some(v => v >= p.nv)) throw new Error('out of range');
     chunks.push(raw(from), unpack(p.uv, p.nv, 4, 'ATTRIBUTES'), raw(i)); });
-  fs.writeFileSync(base + '.back.bin', Buffer.concat(chunks)); fs.writeFileSync(base + '.back.json', JSON.stringify({size: U.size, density: U.density, parts: U.parts.map(p => ({nv: p.nv, ni: p.ni}))}));
+  fs.writeFileSync(base + '.back.bin', Buffer.concat(chunks)); fs.writeFileSync(base + '.back.json', JSON.stringify({size: U.size, density: U.density, parts: U.parts.map(p => p && {nv: p.nv, ni: p.ni})}));
 }

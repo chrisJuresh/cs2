@@ -14,6 +14,7 @@ Turns the exported CS2 maps into roofless scale models, one `models/<map>.js` pe
     sh run.sh mirage nuke            # plan, cut, finish, review pictures
     PY light.py mirage nuke          # what was cut off, for shade: models/<map>-light.js
     PY glow.py mirage nuke           # lamps that look switched on, added to the same file
+    PY moves.py train overpass       # rain, steam, mist, drips and dust where the game has them, added to the same file
     PY bounce.py mirage              # bounced daylight and lamp light, added to the same file (slow, see below)
     PY unfold.py mirage nuke --jobs 3 # a flat place for every triangle, for stored light: models/<map>-unfold.js
     PY check.py                      # numbers for all finished maps
@@ -37,11 +38,13 @@ usual place.
 | `plan.py` | Open area from the radar mask, floor height from the tracks (`cut.py` tidies it: gaps, islands and ragged edges where one floor lies over another), cut height in steps, wall rims and sunken decks |
 | `cut.py`, `clip.py` | Clips the real map along the plan, drops ceilings, wires, leaves and hidden faces, builds the walls, bakes the top-down colour |
 | `paint.py` | The top-down picture from the full materials, with decals in their own blend modes, low plants on the floor and the bed seen through water |
+| `leaves.py` | Ivy, hanging plants and bushes as small folded leaves with the colour of the game's pictures, and falling water. Walls are cut low, so what grows on one comes down with its top |
 | `finish.py`, `simplify.mjs`, `pack.mjs` | Grades colour, simplifies (the loose stones that make up a floor always stay), repairs holes in floors, bakes shade, compresses, writes the model |
 | `light.py`, `light.mjs` | Packs what was cut off as invisible shadow casters, and a picture of how much sky each spot sees in the whole map. Run it again after a cut, or if the sun in `THEMES` (`app.js`) moves outside the angles in `suns()` |
 | `windows.py` | Finds real windows in the walls, and stretches where the map has only a railing, a ledge or a drop, so that `cut.py` leaves them open or low. `PY windows.py <map>` lists them |
 | `passes.py` | Which materials let light through: glass, fences, grates, leaves. Used by `light.py`, `bounce.py` and `windows.py` |
 | `bounce.py`, `bounce.mjs` | Follows light through the whole real map: sky, sunlight off its surroundings for the sun of either side, and the map's own lamps. Stored as small pictures per level, for floors and for walls facing four ways. Dim halls are lifted a little, as eyes would, and passages with next to no light get a trace of daylight so that nothing is black |
+| `moves.py` | Reads the map's own particle systems: where roofs leak, pipes steam, falls throw up mist and dust hangs in the light. Only what is near the walkable area and below the cut walls. Maps without any are left as they are |
 | `glow.py`, `glow.mjs` | The shining parts of lamps, and where each needs a halo. Fittings on and in the walls only, not the lit rooms behind sealed windows. Lamps the model hides (under a floor, in a ceiling, on the back of a wall) are left out |
 | `unfold.py`, `unfold.mjs` | Lays all triangles of a map out flat in one 4096 x 4096 picture without overlap, so that the viewer can work out the light once and keep it. Reads the finished model through the viewer's own reader, leaves it unchanged, then checks the result the same way and draws it to `review/unfold_<map>.png`. `--check` only checks |
 | `view.mjs`, `view.html`, `zoom.sh` | Review pictures in headless Chrome |
@@ -49,7 +52,7 @@ usual place.
 
 ## Order
 
-`light.py` writes the light file from scratch, so run `glow.py` and `bounce.py` after it. A new cut needs all three again; a change of
+`light.py` writes the light file from scratch, so run `glow.py`, `moves.py` and `bounce.py` after it. A new cut needs all three again; a change of
 colour alone needs only `finish.py`. `unfold.py` comes last and must run again whenever `models/<map>.js` is written, also after `finish.py`
 alone, because it refers to the vertices of that file by number. The finished light uses 510 rays a spot, in three parts that can run side by side (about 1 GB each):
 
@@ -63,5 +66,7 @@ Top nodes `upper` and, for nuke, train and vertigo, `lower`. Under each:
 - `detail_1`: floors and prop tops with the baked picture. Shade is in the picture, vertex alpha is 1.
 - `detail_2`: everything else, vertex colour, shade in alpha.
 - `water`: flat sheets over the baked picture, which already holds the bed seen through the water. The viewer adds ripples, sky and sun (`pipeline/scene/src/water.js`). Only where a map has water.
+- `leaves`: plants on and along the walls. They cast shade but never count as a floor.
+- `falls`: falling water; the vertex colour says how high in the fall and how much water. The viewer draws the streaks. On maps with `lit` in `config.py` (Nuke's pool) the vertex colour of `water` is 0 and it shines by itself.
 - `walls`: plaster sides, plus coloured backing behind the real wall faces.
 - `caps`: pale wall rims. `decks`: the sunken tops between rooms.

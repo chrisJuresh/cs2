@@ -1,7 +1,8 @@
 // One map: GPU meshes, height maps for floor lookups, and the soft contact shade under the slab.
 import { Box3, CustomBlending, FloatType, FrontSide, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Matrix3, Matrix4, Mesh, NearestFilter, NoColorSpace, OrthographicCamera, Points, RGBAFormat, RedFormat, BufferAttribute, BufferGeometry, SRGBColorSpace, Scene, ShaderMaterial, Texture, Vector2, Vector3, Vector4, WebGLRenderTarget } from 'three';
 import * as X from './shaders.js';
-import { WATER_FS, WATER_FAST_FS, Waves } from './water.js';
+import { FALLS_FS, WATER_FS, WATER_FAST_FS, Waves } from './water.js';
+import { airborne } from './moving.js';
 import { S } from './util.js';
 import { PM } from './throws.js';
 import { parseGLB, unbase64, unpack } from './glb.js';
@@ -10,6 +11,9 @@ import { regather, tiles } from './light.js';
 const U = value => ({ value }), HN = 768;
 const TAPS = [[0, 0], [.16, 0], [-.16, 0], [0, .16], [0, -.16]];
 const NOSKIRT = U(new Vector2(-1, 1));
+// Layers: 0 stands still, MOVES moves with time, HIDES is the still model once more as depth alone, which hides what moves behind it
+const LIVELY = /^(water|leaves|sway)$/;
+export const MOVES = 1, HIDES = 2, FLAMES = /^ancient$/; // maps lit by open flames
 let blank; const none = () => blank || (blank = Object.assign(new Texture(), { name: 'none' }));
 
 // light: what the model lost when it was cut open (see pipeline/maquette/light.py). Without it the model is lit as it stands.
@@ -29,41 +33,50 @@ export async function buildModel(id, b64, env, light, fold) {
   for (const k in B ? B.levels : {}) { const l = B.levels[k], [up, side] = await Promise.all([plan(l.up), plan(l.side)]); bounce[k] = { tUp: U(up), tSide: U(side), uRange: U(new Vector4(...B.range)), uFloorAt: U(new Vector2(l.floor[0] * S + off.y, (l.floor[1] - l.floor[0]) * S)) }; }
   const skyAt = light ? new Vector4(light.frame[0] * S + off.x, -(light.frame[1] + light.frame[2]) * S + off.z, light.frame[2] * S, 0) : new Vector4(0, 0, 1, 0);
   for (const [nth, m] of meshes.entries()) {
-    const name = m.path.includes('lower') ? 'lower' : 'upper', part = m.path.find(p => /^(detail|walls|caps|decks|water)/.test(p)) || 'detail';
+    const name = m.path.includes('lower') ? 'lower' : 'upper', part = m.path.find(p => /^(detail|walls|caps|decks|water|leaves|falls|sway)/.test(p)) || 'detail';
     const kind = part.replace(/_.*/, ''), L = M.levels[name] || (M.levels[name] = { name, meshes: [], pre: [], casts: [], uLift: U(0), uSkirt: U(new Vector2(-1, 1)), foot: 1e9, uAlpha: U(1), tHigh: U(null), tSky: U(sky[name] || env.white), skyAt: U(skyAt), bounce: bounce[name] }), t = tex(m.texture), uv = new Matrix3();
     if (m.texture && m.texture.transform) { const { offset: o = [0, 0], scale: s = [1, 1], rotation: r = 0 } = m.texture.transform; uv.setUvTransform(o[0], o[1], s[0], s[1], -r, 0, 0); }
     const g = m.geometry; own(g); if (!g.attributes.uv) g.setAttribute('uv', g.attributes.position);
     const shared = { uLift: L.uLift, uSkirt: kind === 'walls' ? L.uSkirt : NOSKIRT, uAlpha: L.uAlpha }, side = FrontSide, plain = { ...PM, blending: CustomBlending, side };
     const same = { uTint: env.u[kind] || env.u.caps, uLiftC: env.u.liftC, tHigh: L.tHigh, uSize: M.uSize, uTall: M.uTall, tSky: L.tSky, uSkyAt: L.skyAt, uCapped: U(kind === 'caps' || kind === 'decks' ? 1 : 0), uRim: kind === 'caps' ? env.u.rim : U(0) };
-    if (fold) fastPart(m, fold.parts[nth], g, { L, name, kind, t, uv, side, shared, same }); const mat = fold ? null : own(new ShaderMaterial({ vertexShader: X.MODEL_VS, fragmentShader: kind === 'water' ? WATER_FS : X.MODEL_FS, defines: { ...env.defines, ...(L.bounce && { BOUNCE: 1 }) }, ...plain, uniforms: { ...env.u.light, ...shared, ...L.bounce, tMap: U(t || none()), uHasMap: U(t ? 1 : 0), uUvM: U(uv), uTint: env.u[kind] || env.u.caps, uPlaster: U(kind === 'detail' ? 0 : 1), uRim: kind === 'caps' ? env.u.rim : U(0), uSat: U(1), uLiftC: env.u.liftC, tHigh: L.tHigh, uSize: M.uSize, uLow: env.u.low, uTall: M.uTall, uRoom: env.u.room, tSky: L.tSky, uSkyAt: L.skyAt, uCapped: U(kind === 'caps' || kind === 'decks' ? 1 : 0) } }));
+    if (fold && kind !== 'falls') fastPart(m, fold.parts[nth], g, { L, name, kind, t, uv, side, shared, same });
+    const mat = fold && kind !== 'falls' ? null : own(new ShaderMaterial({ vertexShader: X.MODEL_VS, fragmentShader: kind === 'water' ? WATER_FS : kind === 'falls' ? env.finish(FALLS_FS, false) : X.MODEL_FS, defines: { ...env.defines, ...(kind === 'leaves' && { LEAVES: 1 }), ...(kind === 'sway' && { SWAY: 1 }), ...(L.bounce && { BOUNCE: 1 }) }, ...plain, uniforms: { ...env.u.light, ...shared, ...L.bounce, tMap: U(t || none()), uHasMap: U(t ? 1 : 0), uUvM: U(uv), uTint: env.u[kind] || env.u.caps, uFoot: U(0), uPlaster: U(kind === 'detail' || kind === 'leaves' || kind === 'sway' ? 0 : 1), uRim: kind === 'caps' ? env.u.rim : U(0), uSat: U(1), uLiftC: env.u.liftC, tHigh: L.tHigh, uSize: M.uSize, uLow: env.u.low, uTall: M.uTall, uRoom: env.u.room, tSky: L.tSky, uSkyAt: L.skyAt, uCapped: U(kind === 'caps' || kind === 'decks' ? 1 : 0) } }));
     const dep = own(new ShaderMaterial({ vertexShader: X.DEPTH_VS, fragmentShader: X.DEPTH_FS, side: 2, uniforms: shared })), pre = own(new ShaderMaterial({ vertexShader: X.DEPTH_VS, fragmentShader: X.HEIGHT_FS, side, colorWrite: false, uniforms: shared }));
+    if (kind === 'sway') { g.computeBoundingBox(); mat.uniforms.uFoot.value = g.boundingBox.clone().applyMatrix4(m.matrix).min.y + off.y; }
     if (kind === 'walls') { g.computeBoundingBox(); L.foot = Math.min(L.foot, g.boundingBox.clone().applyMatrix4(m.matrix).min.y + off.y); }
     // where both storeys share an outline, the upper one wins cleanly
     if (name === 'lower') for (const x of [mat, pre]) if (x) { x.polygonOffset = true; x.polygonOffsetFactor = 1; x.polygonOffsetUnits = 2; }
     const mk = (mt, list, order) => { const o = new Mesh(g, mt); o.matrixAutoUpdate = false; o.matrix.copy(m.matrix).premultiply(move); o.matrixWorldNeedsUpdate = true; o.frustumCulled = false; o.renderOrder = order; list.push(o); return o; };
-    if (mat) mk(mat, L.meshes, name === 'lower' ? 2 : 4); mk(pre, L.pre, name === 'lower' ? 1 : 3).visible = false; mk(dep, L.casts, 0);
+    if (kind === 'falls') { mat.side = 2; mk(mat, L.meshes, name === 'lower' ? 2 : 4).layers.set(MOVES); continue; } // water one sees through casts no shade
+    const shown = mat && mk(mat, L.meshes, name === 'lower' ? 2 : 4); if (LIVELY.test(kind)) shown?.layers.set(MOVES); else mk(pre, L.meshes, 0).layers.set(HIDES); mk(pre, L.pre, name === 'lower' ? 1 : 3).visible = false; mk(dep, L.casts, 0).airy = kind === 'leaves' || kind === 'sway';
   }
   // The same part twice over: as it is drawn, with its colour and its place in the atlas, and as its light is stored, tile by tile.
   function fastPart(m, f, g, { L, name, kind, t, uv, side, shared, same }) {
-    const A = g.attributes, from = new Uint32Array(unpack(f.from, f.nv, 4, 'INDICES').buffer), at = new Uint16Array(unpack(f.uv, f.nv, 4, 'ATTRIBUTES').buffer), index = new Uint32Array(unpack(f.i, f.ni, 4, 'TRIANGLES').buffer), d = own(new BufferGeometry()), b = own(new BufferGeometry()), water = kind === 'water';
+    const A = g.attributes, from = new Uint32Array(unpack(f.from, f.nv, 4, 'INDICES').buffer), at = new Uint16Array(unpack(f.uv, f.nv, 4, 'ATTRIBUTES').buffer), index = new Uint32Array(unpack(f.i, f.ni, 4, 'TRIANGLES').buffer), d = own(new BufferGeometry()), b = own(new BufferGeometry()), water = kind === 'water', lively = { ...(kind === 'leaves' && { LEAVES: 1 }), ...(kind === 'sway' && { SWAY: 1 }) };
     const put = (k, a, T, size) => { const x = new BufferAttribute(regather(a, from, f.nv, T, size), size, a.normalized); d.setAttribute(k, x); b.setAttribute(k, x); return x; }, typeOf = a => (a.data || a).array.constructor;
     put('position', A.position, typeOf(A.position), 4); const aL = new BufferAttribute(at, 2, true); d.setAttribute('aL', aL); b.setAttribute('aL', aL); if (A.color) put('color', A.color, typeOf(A.color), 4); if (t) { put('uv', A.uv, typeOf(A.uv), 2); b.deleteAttribute('uv'); if (!water) d.deleteAttribute('color'); }
     put('normal', A.normal, typeOf(A.normal), 4); d.deleteAttribute('normal'); d.setIndex(new BufferAttribute(index, 1)); const s = tiles(at, index); b.setIndex(new BufferAttribute(s.index, 1)); for (const k of ['normal', 'color', 'uv']) g.deleteAttribute(k); // what is left of the first copy only casts shade
-    const mat = own(new ShaderMaterial({ vertexShader: X.DRAW_VS, fragmentShader: env.finish(water ? WATER_FAST_FS.replace('#include_light', X.LIGHT_AT) : X.DRAW_FS, false), defines: { ...(t ? { MAP: 1 } : kind !== 'detail' && { TINT: 1 }) }, ...PM, blending: CustomBlending, side, uniforms: { ...env.u.light, ...env.stored.u, ...shared, ...same, uRoom: env.u.room, tMap: U(t || none()), uUvM: U(uv) } }));
+    const mat = own(new ShaderMaterial({ vertexShader: X.DRAW_VS, fragmentShader: env.finish(water ? WATER_FAST_FS.replace('#include_light', X.LIGHT_AT) : X.DRAW_FS, false), defines: { ...(t ? { MAP: 1 } : !/^(detail|leaves|sway)$/.test(kind) && { TINT: 1 }), ...lively }, ...PM, blending: CustomBlending, side, uniforms: { ...env.u.light, ...env.stored.u, ...shared, ...same, uRoom: env.u.room, uFoot: U(0), tMap: U(t || none()), uUvM: U(uv) } }));
     if (water) { const q = new Box3().setFromBufferAttribute(A.position).applyMatrix4(m.matrix.clone().premultiply(move)); const w = own(new Waves(env, q)); Object.assign(mat.uniforms, w.uniforms); (M.waves ||= []).push(w); }
     if (name === 'lower') { mat.polygonOffset = true; mat.polygonOffsetFactor = 1; mat.polygonOffsetUnits = 2; }
-    const o = new Mesh(d, mat), q = new Mesh(b, own(env.stored.material({ ...(L.bounce && { BOUNCE: 1 }) }, { ...L.bounce, ...same, uPlaster: U(kind === 'detail' || water ? 0 : 1), uSat: U(1), uLift: U(0), uSkirt: NOSKIRT, tMap: U(none()), uHasMap: U(0), uAlpha: U(1) }))); q.userData.at = s.at; M.stores.push(q); L.meshes.push(o);
-    for (const x of [o, q]) { x.matrixAutoUpdate = false; x.matrix.copy(m.matrix).premultiply(move); x.matrixWorld.copy(x.matrix); x.matrixWorldNeedsUpdate = true; x.frustumCulled = false; } o.renderOrder = name === 'lower' ? 2 : 4;
+    const o = new Mesh(d, mat), q = new Mesh(b, own(env.stored.material({ ...lively, ...(L.bounce && { BOUNCE: 1 }) }, { ...L.bounce, ...same, uPlaster: U(/^(detail|water|leaves|sway)$/.test(kind) ? 0 : 1), uSat: U(1), uLift: U(0), uSkirt: NOSKIRT, tMap: U(none()), uHasMap: U(0), uAlpha: U(1) }))); q.userData.at = s.at; M.stores.push(q); L.meshes.push(o);
+    for (const x of [o, q]) { x.matrixAutoUpdate = false; x.matrix.copy(m.matrix).premultiply(move); x.matrixWorld.copy(x.matrix); x.matrixWorldNeedsUpdate = true; x.frustumCulled = false; } o.renderOrder = name === 'lower' ? 2 : 4; if (LIVELY.test(kind)) o.layers.set(MOVES);
+    if (kind === 'sway') { g.computeBoundingBox(); mat.uniforms.uFoot.value = g.boundingBox.clone().applyMatrix4(m.matrix).min.y + off.y; }
   }
   for (const k in (light && light.glow) || {}) {
     const p = light.glow[k], L = M.levels[k]; if (!L) continue;
     const g = own(new BufferGeometry()); g.setAttribute('position', new BufferAttribute(new Uint16Array(unpack(p.v, p.nv, 8, 'ATTRIBUTES').buffer), 4)); g.setAttribute('color', new BufferAttribute(unpack(p.c, p.nv, 4, 'ATTRIBUTES'), 4, true)); g.setIndex(new BufferAttribute(new Uint32Array(unpack(p.i, p.ni, 4, 'TRIANGLES').buffer), 1));
     const mt = own(new ShaderMaterial({ vertexShader: X.GLOW_VS, fragmentShader: env.finish(X.GLOW_FS, false), ...PM, blending: CustomBlending, side: 2, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -2, uniforms: { uLamp: env.u.light.uLamp, uLift: L.uLift, uSkirt: NOSKIRT, uAlpha: L.uAlpha } })), o = new Mesh(g, mt), q = p.q * S;
     o.matrixAutoUpdate = false; o.matrix.set(q, 0, 0, p.min[0] * S + off.x, 0, 0, q, p.min[2] * S + off.y, 0, -q, 0, -p.min[1] * S + off.z, 0, 0, 0, 1); o.matrixWorldNeedsUpdate = true; o.frustumCulled = false; o.renderOrder = k === 'lower' ? 2 : 4; L.meshes.push(o);
-    const H = p.halo || [], hg = own(new BufferGeometry()), hm = own(new ShaderMaterial({ vertexShader: X.HALO_VS, fragmentShader: env.finish(X.HALO_FS), defines: env.fast ? { FAST: 1 } : {}, ...PM, blending: CustomBlending, depthWrite: false, uniforms: { uLamp: env.u.light.uLamp, uView: env.u.view, uLift: L.uLift, uSkirt: NOSKIRT, uAlpha: L.uAlpha } }));
+    const H = p.halo || [], hg = own(new BufferGeometry()), hm = own(new ShaderMaterial({ vertexShader: X.HALO_VS, fragmentShader: env.finish(X.HALO_FS), defines: env.fast ? { FAST: 1 } : {}, ...PM, blending: CustomBlending, depthWrite: false, uniforms: { uLamp: env.u.light.uLamp, uView: env.u.view, uTime: env.u.light.uTime, uFlame: U(FLAMES.test(id) ? 1 : 0), uLift: L.uLift, uSkirt: NOSKIRT, uAlpha: L.uAlpha } }));
     hg.setAttribute('position', new BufferAttribute(new Float32Array(H.flatMap(h => [h[0] * S + off.x, h[2] * S + off.y, -h[1] * S + off.z])), 3)); hg.setAttribute('color', new BufferAttribute(new Float32Array(H.flatMap(h => [h[4], h[5], h[6], h[3] * S])), 4));
-    if (H.length) { const h = new Points(hg, hm); h.matrixAutoUpdate = false; h.frustumCulled = false; h.renderOrder = 9; L.meshes.push(h); }
+    if (H.length) { const h = new Points(hg, hm); h.matrixAutoUpdate = false; h.frustumCulled = false; h.renderOrder = 9; if (FLAMES.test(id)) h.layers.set(MOVES); L.meshes.push(h); }
   }
+  for (const k in (light && light.moves) || {}) {
+    const L = M.levels[k]; if (!L) continue;
+    const o = airborne(light.moves[k], off, { ...env.u.light, ...L.bounce, uView: env.u.view, uLift: L.uLift, uSkirt: NOSKIRT, uAlpha: L.uAlpha, uRoom: env.u.room, tSky: L.tSky, uSkyAt: L.skyAt }, { ...env.defines, ...(L.bounce && { BOUNCE: 1 }) }, own); o.layers.set(MOVES); L.meshes.push(o); o.material.fragmentShader = env.finish(o.material.fragmentShader);
+  }
+  for (const l of Object.values(M.levels)) l.moves = l.meshes.some(o => o.layers.mask === 1 << MOVES);
   M.all = Object.values(M.levels).flatMap(l => [...l.meshes, ...l.pre]); M.casts = Object.values(M.levels).flatMap(l => l.casts);
   // walls, roofs and ceilings that cast shade but are never drawn
   M.real = (light ? light.parts : []).map(p => { const g = own(new BufferGeometry()); g.setAttribute('position', new BufferAttribute(new Uint16Array(unpack(p.v, p.nv, 8, 'ATTRIBUTES').buffer), 4)); g.setIndex(new BufferAttribute(new Uint32Array(unpack(p.i, p.ni, 4, 'TRIANGLES').buffer), 1)); const o = new Mesh(g, env.meshDepth), k = p.q * S; o.matrixAutoUpdate = false; o.matrix.set(k, 0, 0, p.min[0] * S + off.x, 0, 0, k, p.min[2] * S + off.y, 0, -k, 0, -p.min[1] * S + off.z, 0, 0, 0, 1); o.matrixWorldNeedsUpdate = true; o.frustumCulled = false; o.lifted = p.when === 'lifted'; g.computeBoundingBox(); o.box = g.boundingBox.clone().applyMatrix4(o.matrix); return o; });
@@ -81,7 +94,7 @@ export function survey(M, env) {
   const cam = new OrthographicCamera(-size / 2, size / 2, size / 2, -size / 2, .1, 200); cam.position.set(0, 100, 0); cam.up.set(0, 0, -1); cam.lookAt(0, 0, 0); cam.updateMatrixWorld();
   const rt = new WebGLRenderTarget(HN, HN, { type: FloatType, format: RGBAFormat, RedFormat, minFilter: NearestFilter, magFilter: NearestFilter, generateMipmaps: false, colorSpace: NoColorSpace }), sc = new Scene();
   M.uSize.value = size; const mats = {}, keep = {};
-  for (const l of Object.values(M.levels)) { keep[l.name] = l.uLift.value; l.uLift.value = 0; for (const c of l.casts) { sc.add(c); mats[l.name] = 1; } }
+  for (const l of Object.values(M.levels)) { keep[l.name] = l.uLift.value; l.uLift.value = 0; for (const c of l.casts) if (!c.airy) { sc.add(c); mats[l.name] = 1; } } // leaves are not a floor to stand on
   const h = new ShaderMaterial({ vertexShader: X.DEPTH_VS, fragmentShader: X.HEIGHT_FS, side: 2, uniforms: { uLift: U(0), uSkirt: NOSKIRT } });
   const draw = (rt_ = rt) => { const old = R.getRenderTarget(); R.setRenderTarget(rt_); R.setClearColor(0, 0); R.clear(); sc.overrideMaterial = h; R.render(sc, cam); R.setRenderTarget(old); };
   for (const l of Object.values(M.levels)) {

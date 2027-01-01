@@ -465,6 +465,13 @@ if (self !== top) {
   });
   for (const t of ['pointerdown', 'keydown']) addEventListener(t, () => tell(true), {capture:true, passive:true});
 }
+// Back pressed while the page still glides to what was opened: the rest of that glide would carry the row away again
+let glide = -1e4;
+function stayOn(row) {
+  const end = new AbortController(), {signal} = end; setTimeout(() => end.abort(), 1000);
+  for (const t of ['pointerdown', 'wheel', 'keydown', 'popstate']) addEventListener(t, () => end.abort(), {signal, capture:true, passive:true});
+  addEventListener('scroll', () => row.isConnected ? row.scrollIntoView({block:'center', behavior:'instant'}) : end.abort(), {signal});
+}
 function go(change, {push = true, focus = true} = {}) {
   const before = {...st}; Object.assign(st, change, {hot:null, over:null});
   if (st.id && !LU(st.id)) st.id = null;
@@ -476,10 +483,10 @@ function go(change, {push = true, focus = true} = {}) {
   const samePage = before.map === st.map && before.side === st.side && before.buy === st.buy && before.view === st.view && before.id === st.id && before.pos === st.pos;
   setLook(st.side); drawChrome(); drawSlab(); drawMap(); tell();
   const samePlace = samePage && before.place === st.place;
-  if (!samePlace) { slab.scrollTop = 0; if (push && narrow.matches && (st.id || st.place || st.pos != null)) slab.scrollIntoView({behavior:still.matches ? 'auto' : 'smooth', block:'start'}); }
+  if (!samePlace) { slab.scrollTop = 0; if (push && narrow.matches && (st.id || st.place || st.pos != null)) { glide = performance.now(); slab.scrollIntoView({behavior:still.matches ? 'auto' : 'smooth', block:'start'}); } }
   if (!focus || samePlace) return;
   const back = before.id && !st.id && $(`.row[data-l="${before.id}"]`) || (before.pos != null && st.pos == null && !st.id && $(`.rank[data-p="${before.pos}"]`)) || (before.place && !st.place && !st.id && $(`.group h2 [data-place="${before.place}"]`));
-  if (back) { back.focus({preventScroll:true}); back.scrollIntoView({block:'center'}); }
+  if (back) { back.focus({preventScroll:true}); back.scrollIntoView({block:'center'}); if (performance.now() - glide < 1500) stayOn(back); }
   else if (st.id || st.place || st.pos != null) slab.querySelector('h1')?.focus({preventScroll:true});
 }
 function read(ev) {

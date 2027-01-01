@@ -7,6 +7,8 @@ from heapq import heappop, heappush
 import cv2
 import numpy as np
 from numba import njit
+from scipy.sparse import coo_matrix
+from scipy.sparse.csgraph import connected_components
 from scipy.spatial import cKDTree
 from common import HERE, MAPS, REVIEW, WORK
 
@@ -16,11 +18,13 @@ THIN, LOOSE, JOIN = 1.5, 60., 75.               # triangles thinner than this (t
 SIDE, DOWN, WET = .8, .35, .5                   # density of walls, undersides and water beside floors
 
 def load(m):
-    """All triangles of a map: corners in model steps, part, source vertex, and a group that charts never cross (level, kind of surface)."""
+    """All triangles of a map: corners in model steps, part, source vertex, and a group that charts never cross (level, kind of surface). Falling water keeps no light."""
     b = f"{WORK}/unfold_{m}"; meta = json.load(open(b + ".in.json")); raw = open(b + ".in.bin", "rb").read(); o = 0; Q, K, V, G = [], [], [], []
     for k, p in enumerate(meta):
         q = np.frombuffer(raw, np.uint16, p["nv"] * 3, o).reshape(-1, 3); o += p["nv"] * 6; ix = np.frombuffer(raw, np.uint32, p["ni"], o).reshape(-1, 3); o += p["ni"] * 4
-        kind = p["path"][1]; Q.append(q[ix].astype(np.int64)); V.append(ix.astype(np.int64)); K.append(np.full(len(ix), k)); G.append(np.full(len(ix), 3 * (p["path"][0] == "lower") + (1 if kind in ("caps", "decks") else 2 if kind == "water" else 0)))
+        kind = p["path"][1]
+        if kind == "falls": continue
+        Q.append(q[ix].astype(np.int64)); V.append(ix.astype(np.int64)); K.append(np.full(len(ix), k)); G.append(np.full(len(ix), 4 * (p["path"][0] == "lower") + {"caps": 1, "decks": 1, "water": 2, "leaves": 3}.get(kind, 0)))
     Q, K, V, G = map(np.concatenate, (Q, K, V, G)); n = np.cross(Q[:, 1] - Q[:, 0], Q[:, 2] - Q[:, 0]); k = (n != 0).any(1)        # triangles without any area are dropped
     return meta, Q[k], K[k], V[k], G[k], meta[0]["scale"]
 
@@ -78,6 +82,17 @@ def absorb(lab, at, nb, N, A, u, small, cos):
     for t in range(len(lab)):
         if to[lab[t]] >= 0: lab[t] = to[lab[t]]
     return (to >= 0).sum()
+
+def leaflets(V, K):
+    """Every leaf as one chart of two by one texels, whatever its fold: each of its halves holds the middle of one. Places, chart and size."""
+    key = K[:, None] * (V.max(initial=0) + 1) + V; _, v = np.unique(key, return_inverse=True); v = v.reshape(-1, 3); n = v.max(initial=-1) + 1
+    _, l = connected_components(coo_matrix((np.ones(len(v) * 2), (np.r_[v[:, 0], v[:, 1]], np.r_[v[:, 1], v[:, 2]])), (n, n)), False); _, lab = np.unique(l[v[:, 0]], return_inverse=True) if len(v) else (0, np.zeros(0, np.int64)); nc = lab.max(initial=-1) + 1
+    I = np.zeros((len(v), 3, 2), np.int64); one = np.array([[0, 0], [2 * SUB, 0], [0, SUB]]); other = np.array([[2 * SUB, SUB], [0, SUB], [2 * SUB, 0]])
+    for T in np.split(np.argsort(lab, kind="stable"), np.cumsum(np.bincount(lab, minlength=nc))[:-1]) if nc else []:
+        if len(T) == 1: I[T[0]] = one; continue
+        assert len(T) == 2, "a leaf is two triangles along one fold"
+        for t, u, half in ((T[0], T[1], one), (T[1], T[0], other)): I[t] = np.roll(half, np.flatnonzero(~np.isin(v[t], v[u]))[0], 0)      # the free corners lie opposite each other
+    return I, lab.astype(np.int64), np.full(nc, 2), np.full(nc, 1)
 
 def means(lab, N, A, nc):
     m = np.stack([np.bincount(lab, N[:, k] * A, nc) for k in range(3)], 1); return m / np.maximum(np.linalg.norm(m, axis=1), 1e-12)[:, None]
@@ -282,16 +297,16 @@ def ranked(W, H, st, tri):
 def run(m, d=0.):
     t0 = time.time(); say = lambda *a: print(f"   {m} {time.time() - t0:.0f}s", *a, flush=True)
     subprocess.run(["node", "unfold.mjs", "dump", m, f"{WORK}/unfold_{m}"], cwd=HERE, check=True)
-    meta, Q, K, V, G, q = load(m); P = Q * q; N = np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]); A = np.linalg.norm(N, axis=1); N /= A[:, None]; A /= 2; order = np.argsort(-A)
+    meta, Q, K, V, G, q = load(m); k = G % 4 == 3; KV = [np.r_[a[~k], a[k]] for a in (K, V)]; leaf = leaflets(V[k], K[k]); Q, K, V, G = (a[~k] for a in (Q, K, V, G)); P = Q * q; N = np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]); A = np.linalg.norm(N, axis=1); N /= A[:, None]; A /= 2; order = np.argsort(-A)
     at, nb = neighbours(P, Q, G); say("triangles", len(Q), "pairs", len(nb) // 2)
-    down = N[:, 1]; d = d or np.sqrt(.645 * SIZE * SIZE / (A * np.where(G % 3 == 2, WET, np.where(down > .5, 1, np.where(down < -.5, DOWN, SIDE))) ** 2).sum()); high = 2 * A / np.linalg.norm(P - np.roll(P, 1, 1), axis=2).max(1) * d; bend = np.cos(np.radians(np.where(high < THIN, LOOSE, TURN)))
+    down = N[:, 1]; d = d or np.sqrt(.645 * SIZE * SIZE / (A * np.where(G % 4 == 2, WET, np.where(down > .5, 1, np.where(down < -.5, DOWN, SIDE))) ** 2).sum()); high = 2 * A / np.linalg.norm(P - np.roll(P, 1, 1), axis=2).max(1) * d; bend = np.cos(np.radians(np.where(high < THIN, LOOSE, TURN)))
     lab = np.full(len(Q), -1); nc = grow(lab, 0, at, nb, N, A, P.min(1), P.max(1), order, bend, WIDE); say("charts", nc)
     for least in (4, 8, 16):        # texels
         small = np.bincount(lab, A, nc) * d * d < least; absorb(lab, at, nb, N, A, means(lab, N, A, nc), small, np.cos(np.radians(JOIN))); _, lab = np.unique(lab, return_inverse=True); nc = lab.max() + 1
     say("after joining small ones", nc)
     thin = np.zeros(len(Q), bool)
     def shape():
-        F, u = flatten(P, lab, N, A, nc); st, tri = listed(lab, nc, A); turned(F, st, tri, nc); wet = np.zeros(nc, bool); wet[lab[G % 3 == 2]] = True
+        F, u = flatten(P, lab, N, A, nc); st, tri = listed(lab, nc, A); turned(F, st, tri, nc); wet = np.zeros(nc, bool); wet[lab[G % 4 == 2]] = True
         return F, u, st, tri, np.where(wet, WET, np.where(u[:, 1] > .5, 1, np.where(u[:, 1] < -.5, DOWN, SIDE)))
     def measure(S, d): F, u, st, tri, w = S; I = np.zeros(F.shape, np.int64); W = np.zeros(nc, np.int64); H = W.copy(); none = sized(F, st, tri, nc, w * d, I, W, H); return I, W, H, none
     def apart(d):
@@ -305,8 +320,9 @@ def run(m, d=0.):
             _, l = np.unique(lab, return_inverse=True); lab[:] = l; nc = lab.max() + 1
         return S, I, W, H, none, bad.sum()
     def attempt(d):
-        S, I, W, H, none, left = apart(d); X, Y, Z = (np.zeros(nc, np.int64) for _ in range(3)); lost = pack(I, S[2], S[3], ranked(W, H, S[2], S[3]), W, H, X, Y, Z); say(f"density {d:.1f} charts {nc} without a texel {none} still folded {left} no room for {lost}")
-        return None if lost else (lab.copy(), placed(I, lab, W, H, X, Y, Z), d)
+        S, I, W, H, none, left = apart(d); I, l, W, H = np.r_[I, leaf[0]], np.r_[lab, leaf[1] + nc], np.r_[W, leaf[2]], np.r_[H, leaf[3]]; X, Y, Z = (np.zeros(len(W), np.int64) for _ in range(3))
+        st, tri = listed(l, len(W), np.r_[A, np.zeros(len(leaf[1]))]); lost = pack(I, st, tri, ranked(W, H, st, tri), W, H, X, Y, Z); say(f"density {d:.1f} charts {nc} leaves {len(leaf[2])} without a texel {none} still folded {left} no room for {lost}")
+        return None if lost else (l, placed(I, l, W, H, X, Y, Z), d)
     # the closest packing that still fits
     best = attempt(d); up = best is not None
     for _ in range(12):
@@ -314,11 +330,12 @@ def run(m, d=0.):
         if up and r is None: break
         best = r or best
         if not up and r: break
-    write(m, meta, K, V, *best); say("written")
+    write(m, meta, *KV, *best); say("written")
 
 def write(m, meta, K, V, lab, UV, d):
     b = f"{WORK}/unfold_{m}"; parts, chunks = [], []
     for k in range(len(meta)):
+        if not (K == k).any(): parts.append(None); continue
         i = np.flatnonzero(K == k); first = np.full(lab.max() + 1, 1 << 40); np.minimum.at(first, lab[i], i); i = i[np.argsort(first[lab[i]], kind="stable")]        # chart by chart, else in file order
         v = V[i].ravel(); c = np.repeat(lab[i], 3); uv = UV[i].reshape(-1, 2); key = v * (lab.max() + 1) + c; _, f, ix = np.unique(key, return_index=True, return_inverse=True)
         parts.append({"nv": len(f), "ni": len(v)}); chunks += [v[f].astype(np.uint32), uv[f].astype(np.uint16), ix.astype(np.uint32), c[f].astype(np.uint32)]
@@ -363,6 +380,7 @@ def check(m):
     import gzip
     b = f"{WORK}/unfold_{m}"; [subprocess.run(["node", "unfold.mjs", j, m, b], cwd=HERE, check=True) for j in ("dump", "check")]; meta, Q, K, V, G, q = load(m); back = json.load(open(b + ".back.json")); raw = open(b + ".back.bin", "rb").read(); o = base = 0; UV, L, R, same = [], [], [], True
     for k, p in enumerate(back["parts"]):
+        if p is None: same &= meta[k]["path"][1] == "falls"; R.append(np.zeros((0, 3), np.int64)); continue
         f = np.frombuffer(raw, np.uint32, p["nv"], o); o += p["nv"] * 4; uv = np.frombuffer(raw, np.uint16, p["nv"] * 2, o).reshape(-1, 2).astype(np.int64); o += p["nv"] * 4; i = np.frombuffer(raw, np.uint32, p["ni"], o).reshape(-1, 3); o += p["ni"] * 4
         # the same triangles, turning the same way, whichever corner comes first
         rot = lambda t: np.sort(np.take_along_axis(t, (np.argmin(t, 1)[:, None] + np.arange(3)) % 3, 1).astype(np.int64) @ np.array([1 << 40, 1 << 20, 1])); same &= bool(np.array_equal(rot(f[i].astype(np.int64)), rot(V[K == k])))
@@ -373,9 +391,9 @@ def check(m):
     for p, r in zip(meta, R): P.append(np.frombuffer(raw, np.uint16, p["nv"] * 3, o).reshape(-1, 3)[r] * q); o += p["nv"] * 6 + p["ni"] * 4
     P = np.concatenate(P); N = np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]); A = np.linalg.norm(N, axis=1) / 2; up = N[:, 1] / 2 / A
     own = np.full((SIZE, SIZE), -1, np.int32); near = own.copy(); inner, between, none = painted(UV, lab, own, near); gap = closest(near); a, b = UV[:, 1] - UV[:, 0], UV[:, 2] - UV[:, 0]; E = np.abs(a[:, 0] * b[:, 1] - a[:, 1] * b[:, 0]) / 2 / SUB ** 2; dens = lambda k: float(np.sqrt(E[k].sum() / A[k].sum())) if k.any() else 0
-    wet = np.concatenate([np.full(len(r), p["path"][1] == "water") for p, r in zip(meta, R)]); s = open(f"{HERE}/../../models/{m}-unfold.js", "rb").read()
+    kind = np.concatenate([np.full(len(r), p["path"][1]) for p, r in zip(meta, R)]); wet = kind == "water"; leaf = kind == "leaves"; tree = np.isin(own, np.unique(lab[leaf])) if leaf.any() else np.zeros(1); s = open(f"{HERE}/../../models/{m}-unfold.js", "rb").read()
     far = cv2.distanceTransform((own < 0).astype(np.uint8), cv2.DIST_C, 3); mid = UV.mean(1) / SUB; dim = far[mid[:, 1].astype(int), mid[:, 0].astype(int)] > 2
-    r = {"map": m, "same": same, "charts": int(len(np.unique(lab))), "between": int(between), "inner": int(inner), "gap": int(gap), "none": int(none), "dark": int(dim.sum()), "used": round(float((own >= 0).mean() * 100), 1), "touched": round(float((near >= 0).mean() * 100), 1), "floors": round(dens((up > .5) & ~wet), 1), "walls": round(dens(np.abs(up) <= .5), 1), "under": round(dens(up < -.5), 1), "water": round(dens(wet), 1), "raw": len(s) // 1024, "gz": len(gzip.compress(s, 9)) // 1024, "nv": int(base)}
+    r = {"map": m, "same": same, "charts": int(len(np.unique(lab))), "between": int(between), "inner": int(inner), "gap": int(gap), "none": int(none), "dark": int(dim.sum()), "used": round(float((own >= 0).mean() * 100), 1), "touched": round(float((near >= 0).mean() * 100), 1), "floors": round(dens((up > .5) & ~wet & ~leaf), 1), "walls": round(dens((np.abs(up) <= .5) & ~leaf), 1), "under": round(dens((up < -.5) & ~leaf), 1), "water": round(dens(wet), 1), "leaves": int(len(np.unique(lab[leaf]))), "leaf%": round(float(tree.mean() * 100), 2), "raw": len(s) // 1024, "gz": len(gzip.compress(s, 9)) // 1024, "nv": int(base)}
     col = np.random.default_rng(3).integers(70, 256, (lab.max() + 1, 3)).astype(np.uint8); pic = np.where((own >= 0)[:, :, None], col[np.maximum(own, 0)], 20).astype(np.uint8); Image.fromarray(pic).resize((2048, 2048), Image.BOX).save(f"{REVIEW}/unfold_{m}.png"); print(json.dumps(r), flush=True); return r
 
 def both(m): run(m); return check(m)
