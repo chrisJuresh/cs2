@@ -43,9 +43,13 @@ test('player colours mark the five CTs, and can be turned off', async ({ page })
   await press(page, '[data-side=t]'); await expect(page.locator('[data-paint]')).toHaveCount(0);
 });
 test('held spots are quiet dots, and the list names them on the map', async ({ page }) => {
-  await open(page, 'mirage/ct/positions/all'); const n = await page.evaluate(() => S().holds.length), rows = page.locator('#slab [data-hold]'), has3D = !await page.evaluate(() => flat); await expect(rows).toHaveCount(n); if (has3D) await expect(page.locator('.mk-hold')).toHaveCount(n);
-  const name = await rows.first().locator('b').textContent(); await rows.first().click(); await expect(rows.first()).toHaveAttribute('aria-pressed', 'true'); await expect(page.locator('#scene, #flat').first()).toBeInViewport(); if (has3D) await expect(page.locator('.mk-hold.active .mk-label')).toHaveText(name); await rows.first().click(); await expect(rows.first()).toHaveAttribute('aria-pressed', 'false'); await expect(page.locator('.mk-hold.active')).toHaveCount(0);
+  await open(page, 'mirage/ct/positions/all'); const n = await page.evaluate(() => S().holds.length), rows = page.locator('#slab [data-hold]'), has3D = !await page.evaluate(() => flat); await expect(rows).toHaveCount(n); await expect(page.locator(has3D ? '.mk-hold' : '.pin.dot')).toHaveCount(n);
+  const name = await rows.first().locator('b').textContent(); await rows.first().click(); await expect(rows.first()).toHaveAttribute('aria-pressed', 'true'); await expect(page.locator(has3D ? '#scene' : '#flat')).toBeInViewport(); await expect(page.locator(has3D ? '.mk-hold.active .mk-label' : '.pin.dot.on text')).toHaveText(name); await rows.first().click(); await expect(rows.first()).toHaveAttribute('aria-pressed', 'false'); await expect(page.locator('.mk-hold.active, .pin.dot.on')).toHaveCount(0);
   await press(page, '[data-side=t]'); await expect(page.locator('.held h2').first()).toContainText('After planting A'); await press(page, '[data-buy=pistol]'); await expect(page.locator('.held')).toHaveCount(0);
+});
+test('the flat map has the held spots too, and a key press names one', async ({ page }) => {
+  await flatOnly(page); await open(page, 'mirage/ct/positions/all'); const dots = page.locator('.pin.dot'); await expect(dots).toHaveCount(await page.evaluate(() => S().holds.length));
+  const name = await dots.first().getAttribute('aria-label'); await dots.first().focus(); await page.keyboard.press('Enter'); await expect(page.locator('.pin.dot.on text')).toHaveText(name); await expect(dots.first()).toBeFocused(); await expect(page.locator('#slab [data-hold][aria-pressed=true] b')).toHaveText(name); await expect(page.locator('#flat')).toBeInViewport(); await expect(page.locator('#still')).not.toHaveClass(/on/);
 });
 test('positions go under the buttons and off the edge, and never just vanish', async ({ page }) => {
   await open(page, 'mirage/ct/positions/all'); test.skip(await page.evaluate(() => flat), 'no 3D in this browser here');

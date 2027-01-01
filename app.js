@@ -398,10 +398,12 @@ function drawFlat() {
   const path = l => { let s = ''; for (let i = 0; i < l.path.length; i += 3) s += (i ? 'L' : 'M') + px(l.path[i], l.path[i + 1]).map(v => v.toFixed(1)).join(' '); return s; };
   const R = {smoke:144, molotov:110, flash:50, he:60};
   const pad = pads(); box.style.inset = `${pad.top}px ${pad.right}px ${pad.bottom}px ${pad.left}px`;
+  const dot = document.activeElement?.closest?.('.pin.dot')?.dataset.hold; // drawing it anew must not lose the keyboard's place
   box.innerHTML = `<svg viewBox="${flatBox()}" role="group" aria-label="${MAPS[st.map].name} radar"><image href="assets/${st.map}-${lowr ? 'lower' : 'radar'}.png" width="1024" height="1024"/>
   ${throws().map(l => { const [x, y] = px(l.land[0], l.land[1]); return `<g class="nade ${l.type}" data-l="${l.id}"><path class="hit" d="${path(l)}"/><path class="arc" d="${path(l)}"/><circle cx="${x}" cy="${y}" r="${st.id ? R[l.type] / o.s : 8}"/></g>`; }).join('')}
   ${['ties', 'joins'].flatMap(how => markers().flatMap((m, _, all) => (m[how] || []).map(k => all.find(o => o.key === k)).filter(Boolean).map(o => { const [x, y] = px(m.x, m.y), [u, v] = px(o.x, o.y); return `<path class="join ${how === 'ties' ? 'soft' : ''}" d="M${x} ${y}L${u} ${v}"/>`; }))).join('')}
   ${markers().filter((m, i) => i < 14 || m.kind === 'hold').map(m => { const [x, y] = px(m.x, m.y); if (m.kind === 'hold') return `<g class="pin dot ${m.soft ? 'soft' : ''} ${m.active ? 'on' : ''}" data-hold="${m.key.slice(1)}" tabindex="0" role="button" aria-label="${esc(m.label)}" transform="translate(${x} ${y})"><circle r="7"/>${m.active ? `<text y="-18">${esc(m.label)}</text>` : ''}</g>`; return `<g class="pin ${m.active ? 'on' : ''} ${m.ring ? 'ring' : ''} ${isLow(m.z) !== lowr && o.low != null ? 'away' : ''}" ${m.kind === 'place' ? `data-place="${m.key}"` : `data-p="${m.key}"`} tabindex="0" role="button" aria-label="${esc(m.label)}${m.badge ? ', ' + m.badge : ''}" transform="translate(${x} ${y})"><circle r="17"/><text>${m.n ?? ''}</text>${m.badge ? `<text class="pin-with" x="19" y="-14">${m.badge}</text>` : ''}</g>`; }).join('')}</svg>`;
+  if (dot != null) box.querySelector(`.pin[data-hold="${dot}"]`)?.focus({preventScroll:true});
 }
 // The flat map moves under the fingers like the 3D one: x, y is the radar point in the middle, k how far it is zoomed in
 const fv = {map:null}; let flatHand = null;
@@ -547,7 +549,7 @@ document.addEventListener('click', ev => {
   else if ((e = c('[data-buy]'))) setBuy(e.dataset.buy);
   else if ((e = c('[data-paint]'))) { paint = e.dataset.paint; drawSlab(); drawMap(); $(`[data-paint=${paint}]`).focus({preventScroll:true}); }
   else if ((e = c('[data-by]'))) { st.by = e.dataset.by; drawSlab(); drawMap(); $(`[data-by=${st.by}]`).focus({preventScroll:true}); }
-  else if ((e = c('[data-hold]'))) hold(+e.dataset.hold);
+  else if ((e = c('[data-hold]'))) hold(+e.dataset.hold, e.matches('.pin'));
   else if ((e = c('[data-p]'))) go({pos:+e.dataset.p, id:null, type:'all'});
   else if ((e = c('[data-place]'))) { const k = e.dataset.place || null; go({place:k === st.place ? null : k, id:null}); }
   else if ((e = c('[data-l]'))) go({id:e.dataset.l});
@@ -590,7 +592,7 @@ try {
     else if (e.kind === 'position') go({pos:+e.key, id:null, type:'all'});
     else go({id:e.key}); });
   scene.on('hover', e => { if (!st.id) setHot(e?.kind === 'throw' ? e.key : null); });
-} catch (e) { console.warn('3D is not available, showing the flat radar.', e); flat = true; }
+} catch (e) { console.warn('3D is not available, showing the flat radar.', e); flat = true; showStill(null); }
 if (window.Maquette) flatTouch();
 read();
 document.documentElement.classList.add('ready');
