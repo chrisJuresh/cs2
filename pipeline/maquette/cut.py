@@ -105,20 +105,48 @@ def upright(cells, base, FLz, step=96, only=None, depth=None, top=0.):
                 q0, q1, q2, q3 = [*p0, z0], [*p1, z0], [*p1, z1], [*p0, z1]; T += [[q0, q1, q2], [q0, q2, q3]]
     return np.array(T, np.float64).reshape(-1, 3, 3)
 
-def close_gaps(pl, G, P, T):
-    """The walkable heights have small gaps on some walkways, where they give the ground far below, and the floor there would be cut away as if it hung overhead.
-    Closes a gap up to 60 wide wherever the map has a floor level with the walkway around it. T: how much light each triangle lets by (0 is solid)."""
-    F, R = pl["F"], pl["R"]; up = ni.grey_closing(np.where(R & (F < 1e5), F, -1e9), (15, 15)); g = R & (F < up - 60) & (up > -1e8); J, I = np.nonzero(g)
-    if not len(J): return 0
-    n = G.n; A = np.pad(g.cumsum(0).cumsum(1), ((1, 0), (1, 0))); lo, hi = P.min(1), P.max(1); i0, j0 = G.ij(lo[:, 0], lo[:, 1]); i1, j1 = G.ij(hi[:, 0], hi[:, 1]); k = (T == 0) & (A[j1 + 1, i1 + 1] - A[j0, i1 + 1] - A[j1 + 1, i0] + A[j0, i0] > 0) & (hi[:, 2] > up[g].min() - 30) & (lo[:, 2] < up[g].max() + 30); Q = np.asarray(P[k]); Q = Q[normals(Q)[0][:, 2] > .5]
-    if not len(Q): return 0
-    o = np.c_[G.x0 + (I + .5) * CELL, G.y0 + (J + .5) * CELL, up[g] + 24].astype(np.float32); r = scene(Q.astype(np.float32)).run(o, np.tile(np.float32([0, 0, -1]), (len(o), 1)), output=True); ok = (r["primID"] >= 0) & (r["tfar"] < 54); F = F.copy(); F[J[ok], I[ok]] = up[g][ok]; pl["F"] = F; return int(ok.sum())
+def tidy_floor(pl, G, P, T):
+    """The walkable heights come from where players went, so where one floor lies over another they have gaps, islands and ragged edges, and the upper floor would be cut to shreds along them.
+    Closes the gaps, gives small islands the floor around them and smooths the edges, each only where the map has a floor at the new height. Returns the smoothed edges, for a clean cut.
+    T: how much light each triangle lets by (0 is solid)."""
+    R = pl["R"] & (pl["F"] < 1e5); F = np.where(R, pl["F"], np.nan).astype(float); n = G.n; J, I = np.nonzero(R); lo, hi = P.min(1), P.max(1); i0, j0 = G.ij(lo[:, 0], lo[:, 1]); i1, j1 = G.ij(hi[:, 0], hi[:, 1])
+    def floor(q, z):
+        """Is there a solid floor within reach of height z in the cells q?"""
+        ok = np.zeros((n, n), bool); J, I = np.nonzero(q)
+        if not len(J): return ok
+        A = np.pad(q.cumsum(0).cumsum(1), ((1, 0), (1, 0))); k = (T == 0) & (A[j1 + 1, i1 + 1] - A[j0, i1 + 1] - A[j1 + 1, i0] + A[j0, i0] > 0) & (hi[:, 2] > z[q].min() - 30) & (lo[:, 2] < z[q].max() + 30); Q = np.asarray(P[k]); Q = Q[normals(Q)[0][:, 2] > .5]
+        if not len(Q): return ok
+        o = np.c_[G.x0 + (I + .5) * CELL, G.y0 + (J + .5) * CELL, z[q] + 24].astype(np.float32); r = scene(Q.astype(np.float32)).run(o, np.tile(np.float32([0, 0, -1]), (len(o), 1)), output=True); ok[J, I] = (r["primID"] >= 0) & (r["tfar"] < 54); return ok
+    def regions(F):
+        """Areas one can cross without a step of more than 40."""
+        idx = np.arange(n * n).reshape(n, n); e = []
+        for a, b in ((np.s_[:, :-1], np.s_[:, 1:]), (np.s_[:-1], np.s_[1:])): k = np.abs(F[a] - F[b]) < 40; e.append((idx[a][k], idx[b][k]))
+        a, b = (np.concatenate(x) for x in zip(*e)); _, l = connected_components(coo_matrix((np.ones(len(a), np.int8), (a, b)), (n * n, n * n)), False); return l.reshape(n, n)
+    def jumps(F, d): return R & (ni.maximum_filter(np.nan_to_num(F, nan=-1e9), 3) > F + d)
+    done = 0; up = ni.grey_closing(np.nan_to_num(F, nan=-1e9), (15, 15)); g = R & (F < up - 60) & (up > -1e8); ok = floor(g, up); F[ok] = up[ok]; done += int(ok.sum())
+    L = regions(F); size = np.bincount(L.ravel()); size[L[~R]] = 0
+    for l in np.unique(L[jumps(F, 60)]):       # islands
+        if not 0 < size[l] < 1500: continue
+        q = L == l; ring = ni.binary_dilation(q, iterations=3) & R & ~q; w = ring & (F > np.nanmax(F[q]) + 60)
+        if w.sum() < .6 * ring.sum() or not w.any(): continue
+        z = np.where(q, np.median(F[w]), np.nan); ok = floor(q, z)
+        if ok.sum() > .5 * q.sum(): F[q] = z[q]; done += int(q.sum())
+    L = regions(F); e = jumps(F, 76); near = ni.binary_dilation(e, iterations=8); ids = [l for l in np.unique(L[ni.binary_dilation(e, iterations=2) & R]) if (L == l).sum() > 300]
+    if len(ids) < 2: pl["F"] = np.where(R, F, pl["F"]).astype(pl["F"].dtype); return done, []
+    B = np.stack([ni.gaussian_filter((L == l).astype(np.float32), 3) for l in ids]); to = np.array(ids)[B.argmax(0)]; q = near & R & (to != L) & (B.max(0) > .3); z = np.full((n, n), np.nan)
+    for l in np.unique(to[q]): a = ni.distance_transform_edt(L != l, return_distances=False, return_indices=True); w = q & (to == l); z[w] = F[a[0][w], a[1][w]]
+    q &= np.isfinite(z); q &= np.abs(z - F) > 60; ok = floor(q, np.nan_to_num(z)); F[ok] = z[ok]; done += int(ok.sum()); L = regions(F); e = ni.binary_dilation(jumps(F, 76), iterations=3); out = []
+    for l in np.unique(L[jumps(F, 76) | ni.binary_dilation(jumps(F, 76)) & R]):
+        if (L == l).sum() < 300: continue
+        for p in polys(vector(ni.gaussian_filter((L == l).astype(np.float32), 1.5), .5, G, tol=6)):
+            for r in [p.exterior, *p.interiors]: c = np.asarray(r.coords); w = np.c_[c[:-1], c[1:]]; i, j = G.ij((w[:, 0] + w[:, 2]) / 2, (w[:, 1] + w[:, 3]) / 2); out.append(w[e[j, i]])
+    pl["F"] = np.where(R, F, pl["F"]).astype(pl["F"].dtype); return done, out
 
 def main(m, lv):
     t0 = time.time(); c = cfg(m); pl = pickle.load(open(f"{WORK}/plan_{m}_{lv}.pkl", "rb")); info = json.load(open(f"{WORK}/mats_{m}.json")); z = mapped(f"{WORK}/soup_{m}.npz")
-    P, U, C, M = z["P"], z["U"], z["C"], np.asarray(z["M"]); G = Grid(pl["ov"]); op, solid = pl["open"], pl["solid"]; shut = close_gaps(pl, G, P, np.array([0 if i["kind"] in ("solid", "blend") else 1 for i in info])[M])
-    if shut: pickle.dump(pl, open(f"{WORK}/plan_{m}_{lv}.pkl", "wb"))
-    print("  gaps closed in the floor heights:", shut, flush=True); FL = pl["F"]; lev = np.array(pl["levels"])
+    P, U, C, M = z["P"], z["U"], z["C"], np.asarray(z["M"]); G = Grid(pl["ov"]); op, solid = pl["open"], pl["solid"]; pl.setdefault("F0", pl["F"].copy())
+    pl["F"] = pl["F0"].copy(); shut, edges = tidy_floor(pl, G, P, np.array([0 if i["kind"] in ("solid", "blend") else 1 for i in info])[M]); pickle.dump(pl, open(f"{WORK}/plan_{m}_{lv}.pkl", "wb"))
+    print("  floor heights tidied:", shut, "edges", sum(map(len, edges)), f"{time.time()-t0:.0f}s", flush=True); FL = pl["F"]; lev = np.array(pl["levels"])
     kind = np.array([i["kind"] for i in info]); alpha = np.array([i["alpha"] for i in info]); names = [i["name"] for i in info]
     wires = r"wire|cable|rope|antenna|clothes_?line|birds?_|pigeon|" + c.get("drop", r"$^"); plants = r"leaves|leaf|branch|foliage|ivy|vine|grass|weed|frond"
     drop = np.array([bool(re.search(wires, n, re.I) and not re.search("blend|spool|drum", n, re.I) or k != "solid" and re.search(plants, n, re.I)) for n, k in zip(names, kind)])
@@ -157,7 +185,7 @@ def main(m, lv):
     whole = prop[co]
     for q in c.get("whole", {}).get(lv, []): b = pxbox(pl["ov"], [q]).bounds; whole |= ((mid[:, 0] > b[0]) & (mid[:, 0] < b[2]) & (mid[:, 1] > b[1]) & (mid[:, 1] < b[3]) & (sz.max(1) < 760) & (mx[:, 2] < f + 260))[co]
     k = ~junk[co] | whole; P, U, C, M, SI, whole = P[k], U[k], C[k], M[k], SI[k], whole[k]
-    sg = np.concatenate([segs([keep]), segs([s.intersection(keep.buffer(40)) for s in pl["steps"][1:]])]).astype(np.float64); nb = int(np.ceil(G.n * CELL / 64)); st, ix = clip.bucket(sg, G.x0, G.y0, nb, 64.)
+    sg = np.concatenate([segs([keep]), segs([s.intersection(keep.buffer(40)) for s in pl["steps"][1:]]), *edges]).astype(np.float64); nb = int(np.ceil(G.n * CELL / 64)); st, ix = clip.bucket(sg, G.x0, G.y0, nb, 64.)
     Q, src, n = clip.run(P, U, whole, sg, st, ix, G.x0, G.y0, nb, 64., cutr, float(FINE), cm, len(P) * 3 + 400000)
     assert n >= 0; Q = Q[:, :, :3]; QC, QM, QW, QS = C[src], M[src], whole[src], SI[src]     # QS: the whole triangle each piece came from
     Q[(kind == "water")[QM], :, 2] += 3; nn, ar = normals(Q); k = ar > .01; cz = Q.mean(1)     # water a touch higher, so the ground never shows through
