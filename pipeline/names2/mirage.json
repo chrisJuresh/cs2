@@ -381,6 +381,24 @@
     -88.7,
     -212.2
    ]
+  },
+  "ct-200": {
+   "name": "Palace balcony",
+   "role": "Holds A from the balcony; the first enemy is usually in palace or already on the site.",
+   "at": [
+    152.0,
+    -2072.0,
+    -40.0
+   ]
+  },
+  "ct-201": {
+   "name": "Jungle",
+   "role": "Holds A from jungle; the first enemy is usually coming out of palace or on the site.",
+   "at": [
+    -974.8,
+    -1527.8,
+    -166.4
+   ]
   }
  }
 }
