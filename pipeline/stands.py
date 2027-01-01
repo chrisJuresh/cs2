@@ -35,18 +35,20 @@ def film():
     c('fps_max 240; firstperson; -duck; r_drawviewmodel 1; cam_snapto 0; cam_collision 1; cam_idealpitch 0; cam_idealyaw 0; cam_idealdist 150'); time.sleep(.3)
     cs2.stop(p); json.dump(log,open(f'data/capture/{TAG}_log.json','w')); print(m,'recorded',len(log),KIND,'pictures')
 def cut(out):
-    import sync
-    log=json.load(open(f'data/capture/{TAG}_log.json')); t0=sync.cached(TAG); src=f'data/capture/{TAG}.mkv'; os.makedirs(f'{out}/img/{m}',exist_ok=True)
-    made=os.path.getmtime(f'data/capture/{TAG}_log.json')
+    import anchor
+    log=json.load(open(f'data/capture/{TAG}_log.json')); T0=f'data/capture/{TAG}_t0.json'
+    if not os.path.exists(T0): json.dump(anchor.anchor(TAG)[0],open(T0,'w'))
+    t0=json.load(open(T0)); src=f'data/capture/{TAG}.mkv'; os.makedirs(f'{out}/img/{m}',exist_ok=True)
+    made=max(os.path.getmtime(f'data/capture/{TAG}_log.json'),os.path.getmtime(T0))
     def one(e):
         f=f"{out}/img/{m}/{e['id']}-{KIND}.webp"
-        if os.path.exists(f) and os.path.getmtime(f)>made: return os.path.getsize(f)
+        if os.path.exists(f) and os.path.getmtime(f)>made and not (ids and e['id'] in ids.split(',')): return os.path.getsize(f)
         for back in(0,.1,.25):          # the last spot can sit right at the end of the film
             raw=subprocess.run(['ffmpeg','-hide_banner','-loglevel','error','-threads','2','-ss',f"{e['t']-t0-back:.3f}",'-i',src,'-frames:v','1','-vf','scale=1280:720:flags=lanczos','-f','image2pipe','-c:v','png','-'],capture_output=True).stdout
             if raw: break
         else: print('FAILED',e['id'],flush=True); return 0
         Image.open(io.BytesIO(raw)).convert('RGB').save(f+'.tmp','WEBP',quality=66,method=6); os.replace(f+'.tmp',f); return os.path.getsize(f)
-    with ThreadPoolExecutor(3) as ex: S=list(ex.map(one,log))
+    with ThreadPoolExecutor(int(os.environ.get('W',3))) as ex: S=list(ex.map(one,log))
     print(m,KIND,sum(x>0 for x in S),'of',len(log),'pictures, KB avg %.0f'%(sum(S)/len(S)/1024))
 if __name__=='__main__' and len(sys.argv)<3:
     while os.path.exists('data/capture/PAUSE'): time.sleep(2)          # another chat has the game: wait here, between maps
