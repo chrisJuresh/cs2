@@ -2,9 +2,9 @@
 import fs from 'fs';
 let s=fs.readFileSync('contact3.mjs','utf8');s=s.slice(0,s.indexOf('const meta='));
 fs.writeFileSync(`_pc_${process.argv[2]}.mjs`,s+`
-const S=JSON.parse(fs.readFileSync(ROOT+'data/capture/paths.json')),F=ROOT+'data/capture/'+m+'_standcams.json',out=JSON.parse(fs.readFileSync(F));let bad=0;
+const S=JSON.parse(fs.readFileSync(ROOT+(process.argv[3]==='smoke'?'data/capture/paths_smoke.json':'data/capture/paths.json'))),F=ROOT+'data/capture/'+m+'_standcams.json',out=JSON.parse(fs.readFileSync(F));let bad=0;
 const free=(x,y,z)=>[[14,0,0],[-14,0,0],[0,14,0],[0,-14,0],[0,0,14],[0,0,-14]].every(d=>clear(x,y,z,x+d[0],y+d[1],z+d[2]));
-for(const [key,v] of Object.entries(S)){const [mm,id]=key.split('|');if(mm!==m||+id.split('@')[0].split('-')[2]<100)continue;const [X,Y,Z,,yaw]=v.me[v.contact],b0=(yaw+180)*Math.PI/180;let best=null;
+for(const [key,v] of Object.entries(S)){const [mm,id]=key.split('|');if(mm!==m||(process.argv[3]!=='smoke'&&+id.split('@')[0].split('-')[2]<100))continue;const [X,Y,Z,,yaw]=v.me[v.contact],b0=(yaw+180)*Math.PI/180;let best=null;
  for(let k=-9;k<=9;k++)for(const el of [10,18,28,42,60])for(const d of [260,220,180,140,105,80]){const a=b0+k*Math.PI/12,e=el*Math.PI/180,x=X+Math.cos(a)*Math.cos(e)*d,y=Y+Math.sin(a)*Math.cos(e)*d,z=Z+50+Math.sin(e)*d;
   const sc=d*.45-Math.abs(Math.abs(k)-2)*13-Math.abs(el-18)*1.3;if(best&&sc<=best.sc)continue;
   if(!clear(X,Y,Z+62,x,y,z)||!clear(X,Y,Z+20,x,y,z)||!free(x,y,z))continue;best={sc,x,y,z}}

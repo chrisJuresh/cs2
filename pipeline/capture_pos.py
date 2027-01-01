@@ -12,6 +12,9 @@ if K.OPEN:                                                                      
     A=json.load(open('data/capture/paths.json')); P={f'{i}@{k}':A[f'{m}|{i}'+(f'@{k}' if k else '')] for i in os.environ['OPEN'].split(',') for k in range(6) if f'{m}|{i}'+(f'@{k}' if k else '') in A}; tag=f'pos_{m}_open_retake'
 if os.environ.get('EXTRA'):                                                      # the spots that only matter on another buy, numbered from 100: three real examples each, the first that shows the enemy wins
     A=json.load(open('data/capture/paths.json')); P={f'{i}@{k}':A[f'{m}|{i}'+(f'@{k}' if k else '')] for i in {q.split('|')[1].split('@')[0] for q in A if q.startswith(m+'|')} if int(i.split('-')[2])>=100 for k in [k for k in range(20) if f'{m}|{i}'+(f'@{k}' if k else '') in A][:3]}; tag=f'pos_{m}_extra_retake'
+import props; PROPS=props.wanted(m)
+if PROPS:                                                                         # the spots that usually have a smoke or fire in view, again with it there: a few real examples each
+    P={k.split('|')[1]:v for k,v in json.load(open('data/capture/paths_smoke.json')).items() if k.startswith(m+'|')}; tag=f'pos_{m}_smoke_retake'          # smoke_examples.py: real rounds that had it up and the enemy in view
 LATE=float(os.environ.get('LATE',0)); tag+=os.environ.get('SUFFIX','')                     # the enemy was still behind a crest or corner at first contact: put the enemy this many seconds further on, with the view as it was
 CAM=json.load(open(f'data/capture/{m}_standcams.json')); CAM.update({k+'@0':v for k,v in CAM.items() if '@' not in k}); c=cs2.attach(); log=[]; side=None; rec=None
 def track(a):
@@ -33,16 +36,17 @@ for key in sorted(P):
     if sd!=side:
         c('bot_kick'); (K.load(c,m,sd) if side is None and not os.environ.get('NOLOAD') else K.team(c,sd)); side=sd; foe='t' if sd=='ct' else 'ct'
         base=set(bots()); c('bot_quota_mode normal','bot_stop 1','bot_dont_shoot 1','bot_join_after_player 0',f'bot_add_{foe}'); time.sleep(1.2); e=[x for x in bots() if x not in base]; c(f'bot_add_{sd}'); time.sleep(1.2); a=[x for x in bots() if x not in base and x not in e]; print(side,'enemy',e,'friend',a,flush=True); E,F=e,a; c('mp_restartgame 1'); time.sleep(9); c(*[x for x in K.SETUP if not x.startswith('bot_')]); c('bot_stop 1','r_drawviewmodel 1')
+        if PROPS: K.arm(c,sd)
         c('give '+('weapon_m4a1_silencer' if sd=='ct' else 'weapon_ak47')); time.sleep(1.2); c('slot1')
         if rec is None: rec=cs2.record(f'data/capture/{tag}.mkv'); time.sleep(1.5)
     if K.OPEN: K.openup(c)
     A,ta=track(v['me']); B,tb=track(v['foe']); K.noclip(c,True); p=A(0); q=B(0); cuts=[]; far=(0,0,3000)
-    c('r_drawviewmodel 1; slot1',put(F,*far)); K.place(c,p[:3],p[3],p[4]); cuts.append(time.time()); c(put(E,*q[:3])); time.sleep(.6); t0=time.time(); con=v['contact']/8
+    full=props.drop(c,v.get('props') if PROPS else None,True); c('r_drawviewmodel 1; slot1',put(F,*far)); K.place(c,p[:3],p[3],p[4]); cuts.append(time.time()); c(put(E,*q[:3])); time.sleep(.6); props.wait(full); t0=time.time(); con=v['contact']/8
     while (t:=time.time()-t0)<ta: p=A(t); q=B(t); c(f'setpos {p[0]:.2f} {p[1]:.2f} {p[2]:.2f}; setang {p[3]:.2f} {p[4]:.2f} 0; '+put(E,*q[:3])); time.sleep(.0045)
     e1=dict(id=key,start=t0,contact=t0+con,end=time.time(),cuts=cuts,late=LATE); p=A(con); q=B(con+LATE); c(f'setpos {p[0]:.2f} {p[1]:.2f} {p[2]:.2f}; setang {p[3]:.2f} {p[4]:.2f} 0'); c(put(E,*q[:3])); time.sleep(.8); e1['still']=time.time(); time.sleep(.3); c(put(E,*far)); time.sleep(.3); e1['empty']=time.time(); time.sleep(.25)      # the same view without the enemy, to tell whether they can be seen
     if key in CAM:
         g=CAM[key]; c(f'bot_stop 0; bot_mimic 1; bot_mimic_yaw_offset {(p[4]-g[4])%360:.1f}')      # the stand-in copies the camera's angles, turned to face the way the pro looked
         c('r_drawviewmodel 0',put(F,p[0],p[1],p[2]),f'setpos {g[0]} {g[1]} {g[2]-64:.1f}; setang {g[3]} {g[4]} 0'); cuts.append(time.time()); time.sleep(1.1); c(put(F,p[0],p[1],p[2])); time.sleep(.3); e1['stand']=time.time(); time.sleep(.3); c('bot_mimic 0; bot_stop 1')
-    K.noclip(c,False); log.append(e1); print(key,round(ta,1),'ok',flush=True); json.dump(log,open(f'data/capture/{tag}_log.json','w'))
+    c('ent_remove_all smokegrenade_projectile; ent_remove_all inferno'); K.noclip(c,False); log.append(e1); print(key,round(ta,1),'ok',flush=True); json.dump(log,open(f'data/capture/{tag}_log.json','w'))
 if rec: cs2.stop(rec)
 c('bot_kick'); print(m,'positions recorded',len(log))

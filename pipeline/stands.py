@@ -10,9 +10,9 @@ from PIL import Image
 m=sys.argv[1]; ids=os.environ.get('IDS'); G=bool(os.environ.get('GROUND')); KIND='ground' if G else 'stand'; TAG=os.environ.get('TAG') or KIND+'_'+m; N=int(os.environ.get('CAM',0))
 def film():
     from capture import load,team,place,spot,SLOT
-    D=json.load(open(f'data/capture/{m}_stand.json')); c=cs2.attach(); log=[]; p=None
+    import props; PROPS=props.wanted(m); D=json.load(open(f'data/capture/{m}_stand.json')); c=cs2.attach(); log=[]; p=None
     if G: near=json.load(open(f'data/capture/{m}_touch.json')); want={l['id'] for l in json.load(open('data/site3.json'))['de_'+m]['lineups'] if l['move']!='stand' or not l['spawn']}; D={i:l for i,l in D.items() if i in want and near[i]!='corner'}
-    L=[(i,l) for i,l in D.items() if l['cams'] and (not ids or i in ids.split(','))]; L.sort(key=lambda x:(x[1]['side'],x[1]['type'],x[1]['at']))
+    L=[(i,l) for i,l in D.items() if l['cams'] and (not ids or i in ids.split(',')) and (not PROPS or i in PROPS)]; L.sort(key=lambda x:(x[1]['side'],x[1]['type'],x[1]['at']))
     side=None
     for i,l in L:
         if l['side']!=side:
@@ -21,14 +21,17 @@ def film():
             else: team(c,l['side'])
             if p is None: p=cs2.record(f'data/capture/{TAG}.mkv'); time.sleep(1.5)
             c('firstperson; r_drawviewmodel 0' if G else 'thirdperson; cam_collision 0; cam_snapto 1'); c('fps_max 60'); side=l['side']; duck=False; time.sleep(4)          # let the match titles go
+        full=props.drop(c,PROPS.get(i)) if not G and i in PROPS else 0
+        if i in PROPS: c('thirdperson')
         y,el,d,_=l['cams'][min(N,len(l['cams'])-1)]; at=l['at']; turn=(y-l['yaw']+180)%360-180
         if l['duck']!=duck: c('+duck' if l['duck'] else '-duck'); duck=l['duck']
         if G: l={**l,'pitch':89}
         else: c(f"thirdperson; {SLOT[l['type']]}; cam_idealdist {d}; cam_idealpitch {el-l['pitch']:.2f}; cam_idealyaw {turn:.2f}")
         bad=any('into world' in x for x in c.ask(f"setpos {at[0]:.2f} {at[1]:.2f} {at[2]+1:.2f}; setang {l['pitch']:.3f} {l['yaw']:.3f} 0; echo OBMARK",pat='OBMARK',limit=1)); cut=time.time()
+        if PROPS and not bad: c(f"{SLOT[l['type']]}")
         if bad: at=spot(c,l['at']) or l['at']; place(c,at,l['pitch'],l['yaw']); cut=time.time()
         if not at: print('no room to stand',i,flush=True); continue
-        time.sleep(.5 if G else .75); log.append(dict(id=i,cuts=[cut],t=time.time()-.08))
+        time.sleep(.5 if G else .75); props.wait(full); log.append(dict(id=i,cuts=[cut],t=time.time()-.08))
         if not c.alive: print('connection lost at',i,flush=True); break
         if len(log)%50==0: print(len(log),'of',len(L),flush=True)
     time.sleep(.6)          # keep filming a moment, so the last spot isn't lost at the very end

@@ -2,6 +2,7 @@
 Usage (from F:/cs2-data): python code/capture.py <map> [first] [count]   ->  data/capture/<map>.mkv, <map>_log.json"""
 from lift import settle
 import sys; sys.path.insert(0,'code')
+import props
 import json, time, math, os, re
 import cs2
 SLOT=dict(he='slot6',flash='slot7',smoke='slot8',molotov='slot10')
@@ -86,16 +87,18 @@ def run_speed(l,V,u):
 def heading(yaw,keys):
     """the way these keys move you while you look along yaw"""
     a=math.radians(yaw); f=('forward' in keys)-('back' in keys); s=('left' in keys)-('right' in keys); x=f*math.cos(a)-s*math.sin(a); y=f*math.sin(a)+s*math.cos(a); n=math.hypot(x,y) or 1; return [x/n,y/n]
+PROPS={}          # lineup -> smokes and fires to have up (props.py), when PROPS=1
 def throw(c,l,cam,log,run=None,want=None,again=False):
     """Aim picture from the exact release spot, then (for moving throws) the real run-in, the throw, and the landing camera.
     The game logs each grenade's release point and speed. A take that leaves the pro's release point is dropped, corrected and thrown again."""
     l,run,want=settle(l,run,want)
     run0=run; cuts=[]; go=lambda s,p,y: (place(c,s,p,y),cuts.append(time.time()))
-    c('-attack; -attack2; -jump; -duck; -forward; -back; -left; -right; -sprint; r_drawviewmodel 1; ent_remove_all smokegrenade_projectile; ent_remove_all inferno; ent_remove_all molotov_projectile'); at=spot(c,l['stand'])
+    c('-attack; -attack2; -jump; -duck; -forward; -back; -left; -right; -sprint; r_drawviewmodel 1; ent_remove_all smokegrenade_projectile; ent_remove_all inferno; ent_remove_all molotov_projectile'); full=props.drop(c,PROPS.get(l['id'])); at=spot(c,l['stand'])
     if not at: log.append(dict(id=l['id'],stuck=True)); return
     c(SLOT[l['type']]); go(at,l['pitch'],l['yaw']); e=dict(id=l['id'],spot=at,cuts=cuts,how=dict(move=l['move'],jump=l['jump'],dir=l['dir'],air=bool(l.get('air'))))
+    if PROPS.get(l['id']): e['props']=len(PROPS[l['id']])
     if l['crouch']: c('+duck')
-    time.sleep(.85); c(f"setang {l['pitch']:.3f} {l['yaw']:.3f} 0"); e['aim']=time.time(); time.sleep(.45)
+    time.sleep(.85); props.wait(full); c(f"setang {l['pitch']:.3f} {l['yaw']:.3f} 0"); e['aim']=time.time(); time.sleep(.45)
     B={'left':['attack'],'right':['attack2'],'both':['attack','attack2']}[l['btn']]; rel='; '.join('-'+b for b in B); start=None
     walk=l['move']=='walk'; P=[want[k] for k in('x0','y0','z0')]
     air=run['keys'].split('-') if run and l['move']=='stand' else []
@@ -110,14 +113,17 @@ def throw(c,l,cam,log,run=None,want=None,again=False):
                 time.sleep(.3); g=[re.search('setpos'+N*3,x) for x in c.ask('getpos',pat='setpos -?\\d+\\.\\d{4}',limit=.5)]; g=[x for x in g if x]
                 if g and abs(float(g[-1][3])-64-r[2])<26: return r,t         # still on solid ground, not falling under the map
             return None,T
-        shift=[x*sp*.2 if l['jump'] else 0 for x in u]; start,T=begin(T,shift)          # a jump throw leaves the hand later, further along the run
+        shift=[x*sp*.2 if l['jump'] else 0 for x in u]; sd=l.get('seed')
+        if sd: shift=[sd[0][i]-at[i]+u[i]*far(sd[1]) for i in(0,1)]; start,T=sd          # the run that worked last time
+        else: start,T=begin(T,shift)          # a jump throw leaves the hand later, further along the run
     snap=l['jump'] and 5<=want['airticks']<=17      # the game gives every normal jump throw the same height, whatever the exact timing
     hold=(.05 if snap else max(-.12,min(.25,(want['airticks']-14)/64))) if l['jump'] else 0; tries=[]; best=None; capped=False; T,shift=(T,shift) if run else (0,[0,0]); N_=6 if start or l['jump'] else 3
     if walk and start: c('+sprint')
     for k in range(N_):
         if k:
             c(f"{SLOT[l['type']]}; ent_remove_all smokegrenade_projectile; ent_remove_all molotov_projectile; ent_remove_all inferno; ent_remove_all flashbang_projectile; ent_remove_all hegrenade_projectile")
-            place(c,start or at,l['pitch'],l['yaw']); time.sleep(.6)          # a teleport keeps your speed, so stop first
+            if PROPS.get(l['id']): full=props.drop(c,PROPS[l['id']]); c(SLOT[l['type']])
+            place(c,start or at,l['pitch'],l['yaw']); time.sleep(.6); props.wait(full)          # a teleport keeps your speed, so stop first
         if k or start: go(start or at,l['pitch'],run['yaw'] if start and TURN else l['yaw']); time.sleep(.35)
         c('; '.join('+'+b for b in B)); time.sleep(.42); up=time.time()
         if start: c('; '.join('+'+x for x in K)); e['run']=up; up+=max(.02,T-.11)
@@ -168,7 +174,7 @@ def throw(c,l,cam,log,run=None,want=None,again=False):
     if os.environ.get('SAY'): print(time.strftime('%X'),l['id'],e.get('miss'),bool(start),tries,flush=True)
 if __name__=='__main__':
     while os.path.exists('data/capture/HOLD') and not os.environ.get('TAG'): time.sleep(2)          # a pause between maps, for tests or for another chat that needs the game
-    m=sys.argv[1]; a=int(sys.argv[2]) if len(sys.argv)>2 else 0; n=int(sys.argv[3]) if len(sys.argv)>3 else 9999
+    m=sys.argv[1]; PROPS=props.wanted(m); a=int(sys.argv[2]) if len(sys.argv)>2 else 0; n=int(sys.argv[3]) if len(sys.argv)>3 else 9999
     M=json.load(open('data/site3.json'))['de_'+m]; cams=json.load(open(f'data/capture/{m}_cams.json')); cams2=json.load(open(f'data/capture/{m}_cams2.json')) if os.path.exists(f'data/capture/{m}_cams2.json') else {}; cams={**cams,**cams2} if os.environ.get('RESHOOT') else {**cams,**{i:v[0] for i,v in cams2.items() if i not in cams}}; c=cs2.attach()
     L=sorted(M['lineups'],key=lambda l:(l['side'],l['type'],l['id']))[a:a+n]; log=[]; side=None; tag=os.environ.get('TAG') or f'{m}_{a}'
     if os.environ.get('IDS'): want=set(os.environ['IDS'].split(',')); L=[l for l in L if l['id'] in want]
@@ -178,6 +184,11 @@ if __name__=='__main__':
     if os.environ.get('RESHOOT'):
         best=json.load(open('data/capture/results.json')); ALT=json.load(open('data/capture/alts.json')); LIM=dict(smoke=60,molotov=60,flash=100,he=100)
         ids={i for v in json.load(open(f"data/capture/{os.environ['RESHOOT']}.json")).values() for i in v}; tag=os.environ.get('TAG') or (f"{m}_retry_view{os.environ.get('CAM',0)}" if os.environ['RESHOOT']=='reshoot' else f"{m}_retry_{os.environ['RESHOOT']}"); L=[l for l in sorted(M['lineups'],key=lambda l:(l['side'],l['type'],l['id'])) if l['id'] in ids and (not os.environ.get('IDS') or l['id'] in os.environ['IDS'].split(',')) and best[l['id']]['ok'] and (l['type']=='he' or not os.environ.get('CAM'))]
+    SEED={}
+    if os.environ.get('RESHOOT') and PROPS:
+        for l in L:
+            b=best[l['id']]
+            if not b['turned']: SEED.update({e['id']:[e['start'],e['T']] for e in json.load(open(f"data/capture/{b['tag']}_log.json")) if e['id']==l['id'] and e.get('miss')==b['miss'] and e.get('start') and e.get('T')})
     for l in L:
         if l['side']!=side:
             if side is None: (team(c,l['side']) if os.environ.get('NOLOAD') else load(c,m,l['side'])); p=cs2.record(f'data/capture/{tag}.mkv'); time.sleep(1.5)
@@ -188,7 +199,7 @@ if __name__=='__main__':
                 k=best[l['id']].get('alt'); x=dict(rec={},run=W[l['id']]['run'],rel=W[l['id']]) if k is None else ALT[l['id']][k]
                 for go2 in range(3):
                     swing(c,dict(l,**x['rec']),best[l['id']]['doors'])
-                    n=len(log); throw(c,dict(l,**x['rec']),cams.get(l['id']),log,x['run'],x['rel'])
+                    n=len(log); throw(c,dict(l,**x['rec'],seed=SEED.get(l['id']) if not go2 else None),cams.get(l['id']),log,x['run'],x['rel'])
                     if len(log)>n: log[-1]['alt']=k; log[-1]['doors']=best[l['id']].get('doors','shut')
                     if len(log)>n and log[-1].get('miss',9999)<=LIM[l['type']]: break
             elif not os.environ.get('RETRY'): throw(c,l,cams.get(l['id']),log,W[l['id']]['run'],W[l['id']])

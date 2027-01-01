@@ -5,7 +5,7 @@ import json, os, subprocess, sync, io, math
 import numpy as np
 from concurrent.futures import ThreadPoolExecutor
 from PIL import Image, ImageDraw
-m,out=sys.argv[1:3]; tag=sys.argv[3] if len(sys.argv)>3 else f'pos_{m}'; f=f'data/capture/{tag}.mkv'; L=json.load(open(f'data/capture/{tag}_log.json')); P=json.load(open('data/capture/paths.json')); t0=sync.cached(tag); pop=json.load(open(f'data/capture/{tag}_toasts.json')); redo=[]
+m,out=sys.argv[1:3]; tag=sys.argv[3] if len(sys.argv)>3 else f'pos_{m}'; f=f'data/capture/{tag}.mkv'; L=json.load(open(f'data/capture/{tag}_log.json')); P=json.load(open('data/capture/paths.json')); SMOKE='_smoke_' in tag; P.update(json.load(open('data/capture/paths_smoke.json')) if SMOKE else {}); t0=sync.cached(tag); pop=json.load(open(f'data/capture/{tag}_toasts.json')); redo=[]
 for d in(f'{out}/img/{m}',f'{out}/clips/{m}'): os.makedirs(d,exist_ok=True)
 def frame(t):
     r=subprocess.run(['ffmpeg','-hide_banner','-loglevel','error','-ss',f'{t-t0:.3f}','-i',f,'-frames:v','1','-vf','scale=1280:720:flags=lanczos','-f','image2pipe','-c:v','png','-'],capture_output=True).stdout; return Image.open(io.BytesIO(r)).convert('RGB')
@@ -32,5 +32,8 @@ def one(e):
 PICK={}
 with ThreadPoolExecutor(1 if '_retake' in tag else 3) as ex: R=list(ex.map(one,L))
 if '_retake' in tag:                                                             # which real example each retaken position now shows
-    g='data/capture/pos_pick.json'; old=json.load(open(g)) if os.path.exists(g) else {}; old.update({f'{m}|{k}':v for k,v in PICK.items()}); json.dump(old,open(g,'w'))
+    g='data/capture/pos_smoke.json' if SMOKE else 'data/capture/pos_pick.json'; old=json.load(open(g)) if os.path.exists(g) else {}
+    if SMOKE:          # where the player and the enemy are in the round it shows, for the site's map
+        for k,n in PICK.items(): v=P[f'{m}|{k}@{n}']; c=v['contact']; a,b=v['me'][c],v['foe'][min(c,len(v['foe'])-1)]; old[f'{m}|{k}']=dict(x=a[0],y=a[1],z=a[2],pitch=a[3],yaw=a[4],enemy=[b[0],b[1],b[2],b[4]],up=[u['kind'] for u in v['props']])
+    else: old.update({f'{m}|{k}':v for k,v in PICK.items()}); json.dump(old,open(g,'w'))
 print(m,len(R),'positions, enemy on screen in',sum(r[0] for r in R),'clip KB avg %.0f'%(sum(r[1] for r in R)/len(R)/1024),'redo',redo); json.dump(redo,open(f'data/capture/{tag}_redo.json','w'))

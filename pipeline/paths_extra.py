@@ -1,9 +1,11 @@
-"""The same real movement as paths.py, for the spots that only matter on another buy (numbered from 100). Adds them to data/capture/paths.json and leaves the rest alone.
+"""The same real movement as paths.py, for the spots that only matter on another buy (numbered from 100) and the ones watched from several angles (from 200). Adds them to data/capture/paths.json and leaves the rest alone.
 Usage (from F:/cs2-data): python code/paths_extra.py"""
 import json, os, numpy as np
-B=json.load(open('data/buys.json')); F='data/capture/paths.json'; out=json.load(open(F)); N=601; n=0; lost=[]
+B=json.load(open('data/buys.json')); W=json.load(open('data/positions2.json')); F='data/capture/paths.json'; out=json.load(open(F)); N=601; n=0; lost=[]
 for mk,M in B.items():
-    if not mk.startswith('de_') or not any(M[s]['extra'] for s in('ct','t')): continue
+    if not mk.startswith('de_'): continue
+    for s in('ct','t'): M[s]['extra']=M[s]['extra']+[p for p in W[f'{mk}|{s}']['pos'] if p['c']>=200]          # and the spots from wide.py
+    if not any(M[s]['extra'] for s in('ct','t')): continue
     src=[]
     for d in('contact_rest','contact'):
         meta=json.load(open(f'data/{d}/{mk}.json')); src.append(({(a['map_uid'],a['real_round']):i for i,a in enumerate(meta)},meta,np.memmap(f'data/{d}/{mk}.bin',np.float32,'r',shape=(len(meta),N,10,6))))
