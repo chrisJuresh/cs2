@@ -215,6 +215,24 @@
     220.8,
     64.4
    ]
+  },
+  "ct-200": {
+   "name": "A main corner",
+   "role": "Holds the corner where main meets A; the first enemy almost always comes through main.",
+   "at": [
+    1569.0,
+    1475.0,
+    -151.5
+   ]
+  },
+  "ct-201": {
+   "name": "A connector",
+   "role": "Holds A from the connector; the first enemy is usually on A site, by the fountain or in mid.",
+   "at": [
+    750.0,
+    1392.7,
+    -88.0
+   ]
   }
  }
 }

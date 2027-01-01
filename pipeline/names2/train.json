@@ -177,6 +177,42 @@
   "t-8": {
    "name": "Top B halls, facing upper B",
    "role": "Looks down B halls from the top; the first enemy is usually at the upper B entrance."
+  },
+  "ct-200": {
+   "name": "E-box",
+   "role": "Holds A from the electrical box; the first enemy is usually on the site or in T main.",
+   "at": [
+    -103.4,
+    168.4,
+    -216.0
+   ]
+  },
+  "ct-201": {
+   "name": "Lower B exit",
+   "role": "Holds B close to the lower exit; the first enemy usually comes out of lower B.",
+   "at": [
+    -399.3,
+    -947.0,
+    -319.0
+   ]
+  },
+  "ct-202": {
+   "name": "Locomotive",
+   "role": "Holds B from between the trains; the first enemy is usually on the site or at the B exits.",
+   "at": [
+    160.1,
+    -997.8,
+    -315.7
+   ]
+  },
+  "t-200": {
+   "name": "B halls",
+   "role": "Plays in B halls; the first enemy is usually on B site, or pushing into the halls.",
+   "at": [
+    -1005.6,
+    -801.4,
+    -154.0
+   ]
   }
  }
 }

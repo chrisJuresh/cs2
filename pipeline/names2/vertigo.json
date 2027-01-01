@@ -101,6 +101,24 @@
   "t-4": {
    "name": "Top A ramp",
    "role": "Enters A from the top of the ramp; the first enemy is usually at the back of the site."
+  },
+  "ct-200": {
+   "name": "A ramp corner",
+   "role": "Holds the top of A ramp; the first enemy usually comes up the ramp.",
+   "at": [
+    -375.8,
+    -1000.8,
+    11792.0
+   ]
+  },
+  "ct-201": {
+   "name": "Top of B stairs",
+   "role": "Holds the stairs up to B; the first enemy is usually on the stairs or in the tunnels.",
+   "at": [
+    -2328.8,
+    217.4,
+    11744.0
+   ]
   }
  }
 }

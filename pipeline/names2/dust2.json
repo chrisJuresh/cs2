@@ -350,6 +350,15 @@
     20.8,
     229.1
    ]
+  },
+  "ct-200": {
+   "name": "Boxes up to short",
+   "role": "Watches short from on top of the boxes; the first enemy is usually on the short stairs.",
+   "at": [
+    556.2,
+    2398.5,
+    127.0
+   ]
   }
  }
 }

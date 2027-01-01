@@ -313,6 +313,42 @@
     -6.7,
     229.9
    ]
+  },
+  "ct-200": {
+   "name": "Cave",
+   "role": "Holds the middle of the map from cave; the first enemy is usually outside it or inside cave.",
+   "at": [
+    473.0,
+    -323.3,
+    189.0
+   ]
+  },
+  "ct-201": {
+   "name": "Donut, A side",
+   "role": "Covers donut and A from the A end; the first enemy is usually in mid or on A site.",
+   "at": [
+    -1435.4,
+    108.7,
+    102.2
+   ]
+  },
+  "ct-202": {
+   "name": "Cave, mid side",
+   "role": "Watches the way into cave from mid; the first enemy is usually right outside cave.",
+   "at": [
+    26.0,
+    -564.0,
+    182.0
+   ]
+  },
+  "ct-203": {
+   "name": "Top mid",
+   "role": "Looks down mid from the top of the steps; the first enemy is almost always in mid.",
+   "at": [
+    -468.4,
+    302.0,
+    162.0
+   ]
   }
  }
 }

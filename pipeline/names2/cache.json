@@ -229,6 +229,24 @@
     147.6,
     176.4
    ]
+  },
+  "ct-200": {
+   "name": "B site boxes",
+   "role": "Holds B from beside the boxes; the first enemy is usually on the site or in B main.",
+   "at": [
+    -196.6,
+    -1320.9,
+    1660.0
+   ]
+  },
+  "ct-201": {
+   "name": "A site, CT corner",
+   "role": "Holds A from the CT corner; the first enemy is usually on the site, in mid or in A main.",
+   "at": [
+    -423.8,
+    1470.4,
+    1688.0
+   ]
   }
  }
 }
