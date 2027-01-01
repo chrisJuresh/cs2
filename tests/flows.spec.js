@@ -33,7 +33,7 @@ test('the setup shows who covers what, for CTs only', async ({ page }) => {
   await open(page, 'mirage/ct/positions/all'); await press(page, '[data-by=setup]'); await expect(page.locator('.jobs li')).toHaveCount(5); await expect(page.locator('.jobs .rank')).toHaveCount(10);
   const held = (await page.locator('.jobs li > .v').allTextContents()).map(parseFloat); expect(held).toEqual([...held].sort((a, b) => b - a));
   if (!await page.evaluate(() => flat)) { await expect(page.locator('.mk-join')).toHaveCount(5); await expect(page.locator('.mk-position.ring').first()).toBeAttached(); }
-  await press(page, '.jobs .rank[data-p="0"]'); await expect(page.locator('.why').first()).toContainText('rarely both'); const other = page.locator('.why .link').first(), name = await other.textContent(); await press(page, '.why .link'); await expect(page.locator('h1')).toContainText(name);
+  await press(page, '.jobs .rank[data-p="0"]'); await expect(page.locator('.why').first()).toContainText(/rarely (both|two at once)/); const other = page.locator('.why .link').first(), name = await other.textContent(); await press(page, '.why .link'); await expect(page.locator('h1')).toContainText(name);
   if (!await page.evaluate(() => flat)) await expect.poll(() => page.locator('.mk-position.dim').first().evaluate(e => +getComputedStyle(e).opacity)).toBeLessThan(.9);
   await press(page, '[data-side=t]'); await expect(page.locator('.ranks .with').first()).toBeVisible(); await expect(page.locator('[data-by=setup]')).toHaveCount(0); await expect(page.locator('[data-by=best]')).toHaveAttribute('aria-pressed', 'true');
 });

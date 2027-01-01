@@ -48,6 +48,7 @@ const COVERED = .75, SPARE = .4, DOUBLE = 1 / 3;
 const planned = () => st.side === 'ct' && S().pos.some(p => p.held != null);
 const order = () => st.by === 'setup' && !planned() ? 'best' : st.by; // only CTs have a setup to show, and only where enough rounds were followed
 const either = p => (p.either || []).map(c => S().pos.findIndex(q => q.c === c)).filter(i => i >= 0);
+const rarely = p => either(p).length > 1 ? 'rarely two at once' : 'rarely both';
 const badge = p => p.group ? p.solo ? 'solo' : '×' + p.group : '';
 const jobs = () => S().pos.map((p, i) => [i, ...either(p)].sort((a, b) => a - b)).filter((g, i) => g[0] === i).sort((a, b) => S().pos[b[0]].held - S().pos[a[0]].held);
 // the lines on the map: each spot to the nearest one already joined, so three spots get two lines
@@ -222,7 +223,7 @@ function positionsHTML() {
   <div class="types by" role="group" aria-label="Order positions by">${Object.entries({best:'Best overall', kills:'Kills', ...(planned() && {setup:'Setup'})}).map(([k, n]) => `<button data-by="${k}" aria-pressed="${by === k}">${n}</button>`).join('')}</div>
   ${key()}
   ${setup ? setupHTML() : `<p class="heads" aria-hidden="true">${kills ? '<span>Per round</span><span>Total</span>' : '<span>Score</span><span>Won</span>'}</p>
-  <ol class="ranks">${ranking().map((i, k) => { const p = s.pos[i]; return `<li><button class="rank" data-p="${i}"><span class="n">${k + 1}</span><b>${esc(p.name)}${badge(p) ? ` <i class="with ${p.solo ? 'solo' : ''}">${badge(p)}</i>` : ''}</b>${kills ? cell(perRound(p).toFixed(2), '', 'kills per round') + cell(num(p.kills), '', 'kills in total') : cell(Math.round(p.score), 'Score', '') + cell(pct(p.win), '', 'of rounds won')}<span class="role">${esc(p.role)}${either(p).length ? ` <em>Usually here or ${either(p).map(name).join(' or ')}, rarely both.</em>` : ''}</span></button></li>`; }).join('')}</ol>`}
+  <ol class="ranks">${ranking().map((i, k) => { const p = s.pos[i]; return `<li><button class="rank" data-p="${i}"><span class="n">${k + 1}</span><b>${esc(p.name)}${badge(p) ? ` <i class="with ${p.solo ? 'solo' : ''}">${badge(p)}</i>` : ''}</b>${kills ? cell(perRound(p).toFixed(2), '', 'kills per round') + cell(num(p.kills), '', 'kills in total') : cell(Math.round(p.score), 'Score', '') + cell(pct(p.win), '', 'of rounds won')}<span class="role">${esc(p.role)}${either(p).length ? ` <em>Usually here or ${either(p).map(name).join(' or ')}, ${rarely(p)}.</em>` : ''}</span></button></li>`; }).join('')}</ol>`}
   <p class="fine">${SIDES[st.side]} sides win ${pct(s.base)} of these ${FULL && s.rounds ? num(s.rounds) + ' ' : ''}rounds.</p>${ABOUT[st.buy] ? `<p class="fine">${ABOUT[st.buy]}${s.pos.some(p => p.n < 40) ? ' Spots here rest on as few as ' + Math.min(...s.pos.map(p => p.n)) + ' rounds, so take the win rates as a hint.' : ''}</p>` : ''}`;
 }
 // what the marks on the map mean
@@ -236,7 +237,7 @@ function setupHTML() {
 // the same for one position, in words
 function withHTML(p) {
   const e = either(p).map(i => `<button class="link" data-p="${i}">${esc(S().pos[i].name.split(',')[0])}</button>`).join(' or '), b = badge(p);
-  return p.held != null ? `<p class="why">${e ? `Usually here or ${e}, rarely both. ` : ''}A CT covers this area ${pct(p.held)} of the time${p.two >= DOUBLE ? ', often with two players' : ''}${p.held >= COVERED ? ', so don\'t leave it empty' : p.held < SPARE ? ', so it can be left empty' : ''}.</p>`
+  return p.held != null ? `<p class="why">${e ? `Usually here or ${e}, ${rarely(p)}. ` : ''}A CT covers this area ${pct(p.held)} of the time${p.two >= DOUBLE ? ', often with two players' : ''}${p.held >= COVERED ? ', so don\'t leave it empty' : p.held < SPARE ? ', so it can be left empty' : ''}.</p>`
     : b ? `<p class="why">${p.solo ? `Often played alone: ${pct(p.alone)} of the time no teammate is near.` : `Usually ${p.group} Ts play here together.`}</p>` : '';
 }
 function positionHTML() {
