@@ -55,7 +55,8 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
   }
   // How much of the sight line from the camera to a point is blocked by walls or the storey above: 0 to 6.
   function hidden(p, h, A, E) { let n = 0; for (let s = .2; s < 6; s += .2) { const f = M.topAt(p.x + Math.sin(A) * Math.cos(E) * s, p.z + Math.cos(A) * Math.cos(E) * s, level === 'lower'); if (f > p.y + h + Math.sin(E) * s) n++; } return Math.min(n, 6); }
-  function reframe(ms = 900, force = true) { const p = framing(); if (!p) return; if (force) { moved = false; } else if (moved) { wake(); return; } rig.to(p, ms); state(); wake(); }
+  // framed for the room there will be, as the panel may still be changing width
+  function reframe(ms = 900, force = true) { const now = rig.pads; if (padGoal) rig.pads = padGoal; const p = framing(); rig.pads = now; if (!p) return; if (force) { moved = false; } else if (moved) { wake(); return; } rig.to(p, ms); state(); wake(); }
   const limits = () => { const m = M || { half: { x: 20, z: 20 } }; return { minH: 1.8, maxH: (home ? home.h : 60) * 1.35, x: m.half.x, z: m.half.z }; };
   let home = null;
   function measureHome() { if (!M) return; const s = sel; sel = null; home = framing(); sel = s; }
