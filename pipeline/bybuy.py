@@ -21,6 +21,7 @@ def join(maps,out=None):
             now={p['c']:p for p in G['buys']['full']['pos']}
             for p in side['pos']: p.update(num(now[p['c']],'full'))
             side['rounds']=G['buys']['full']['rounds']; side['games']=G['buys']['full']['games']; side['links']=links('full'); side['extra']=[]
+            if sd=='ct': side['roles']=json.load(open(f'data/roles/{mk}.json'))['spots']; assert all(p['c'] in map(int,side['roles']) for p in side['pos']),f'{mk}: run roles.py {mk} again'
             for e in G['extra']:
                 w=N.get(f"{sd}-{e['c']}"); bare+=[] if w else [f"{m} {sd}-{e['c']}"]; assert not w or math.dist(w['seed'],e['seed'])<=190,f"{m} {sd}-{e['c']} is named {w['name']}, but it is another spot now"; e={k:v for k,v in e.items() if k not in('ex','t','dist','seed')}; f=f"pos-{sd}-{e['c']}"
                 e.update({k:v for k,v in w.items() if k!='seed'} if w else dict(name=Z(e['place']).capitalize(),role=''))
