@@ -38,7 +38,7 @@ test('the setup shows who covers what, for CTs only', async ({ page }) => {
   await press(page, '[data-side=t]'); await expect(page.locator('.ranks .with').first()).toBeVisible(); await expect(page.locator('[data-by=setup]')).toHaveCount(0); await expect(page.locator('[data-by=best]')).toHaveAttribute('aria-pressed', 'true');
 });
 test('faint lines join CT spots players move between and T spots played together', async ({ page }) => {
-  await open(page); for (const [side, words] of [['ct', /often move between/], ['t', /same time/]]) { await to(page, `mirage/${side}/positions/all`); const n = await page.evaluate(() => S().links.length); expect(n).toBeGreaterThan(1); await expect(page.locator('.key')).toContainText(words);
+  await open(page); for (const [side, words] of [['ct', /help/], ['t', /same time/]]) { await to(page, `mirage/${side}/positions/all`); const n = await page.evaluate(() => new Set(S().links.map(l => l.slice(0, 2).sort().join())).size); expect(n).toBeGreaterThan(1); await expect(page.locator('.key')).toContainText(words);
     if (!await page.evaluate(() => flat)) await expect(page.locator('.mk-join.soft')).toHaveCount(n); else await expect(page.locator('.join.soft').first()).toBeAttached();
     const i = await page.evaluate(() => S().pos.findIndex(p => p.c === S().links[0][0])); await press(page, `.rank[data-p="${i}"]`); const why = page.locator('.why').last(); await expect(why).toContainText(words); const link = why.locator('.link').first(), name = await link.textContent(); await link.click(); await expect(page.locator('h1')).toHaveText(name); }
 });
