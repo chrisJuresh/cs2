@@ -23,7 +23,8 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 24 }
       - name: Every file the page needs is there
-        run: node --test tests/files.test.mjs
+        run: |
+          node --test tests/files.test.mjs
       - name: scene.js matches its source
         working-directory: pipeline/scene
         run: |

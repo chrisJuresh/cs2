@@ -4,7 +4,7 @@ GitHub runs these on every pull request and every push to `main` (`.github/workf
 
 | File | What it checks |
 |---|---|
-| `files.test.mjs` | Every file the page needs is committed, and the lineup data is sound. No browser needed |
+| `files.test.mjs` | Every file the page needs is there, and the lineup data is sound. No browser needed |
 | `sweep.spec.js` | Opens every place, position and lineup on every map at 1440 and 360 px: no errors, missing pictures or overflow |
 | `maps.spec.js` | All ten models load and are really drawn |
 | `flows.spec.js` | Back, search, floors, focus and bad links, in Chrome, Firefox, Safari's engine and two phone sizes |

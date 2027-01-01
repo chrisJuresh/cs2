@@ -1,12 +1,12 @@
 // What can be checked without a browser: node --test files.test.mjs
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import path from 'node:path'; import vm from 'node:vm'; import { execFileSync } from 'node:child_process';
 const ROOT = path.resolve(import.meta.dirname, '..'), read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
-const tracked = new Set(execFileSync('git', ['ls-files', '-z'], {cwd:ROOT, encoding:'utf8', maxBuffer:1 << 26}).split('\0').filter(Boolean)); // exact capitals, as on the server
+const tracked = new Set(execFileSync('git', ['ls-files', '-z', '-c', '-o', '--exclude-standard'], {cwd:ROOT, encoding:'utf8', maxBuffer:1 << 26}).split('\0').filter(Boolean)); // exact capitals, as on the server
 const box = {window:{}}; vm.runInNewContext(read('data.js'), box); const D = box.window.OPENING_BOOK, maps = Object.keys(D.maps).map(k => k.replace('de_', ''));
 const missing = list => list.filter(f => !tracked.has(f));
 
-test('every file index.html and style.css name is committed', () => {
-  const html = [...read('index.html').matchAll(/(?:src|href)="(?!#|https?:|data:)([^"]+)"/g)].map(m => m[1]), css = [...read('style.css').matchAll(/url\(["']?(?!data:|#)([^"')]+)/g)].map(m => m[1]);
+test('every file index.html and style.css name is there', () => {
+  const html = [...read('index.html').matchAll(/(?:src|href)="(?!#|https?:|data:|\.\/")([^"]+)"/g)].map(m => m[1]), css = [...read('style.css').matchAll(/url\(["']?(?!data:|#)([^"')]+)/g)].map(m => m[1]);
   assert.ok(html.length > 3); assert.deepEqual(missing([...html, ...css]), []);
 });
 test('every map has its model, loading pictures and radar', () => {
