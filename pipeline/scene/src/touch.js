@@ -84,7 +84,7 @@ export function attachTouch(canvas, labels, cam, calm) {
     if (left) { if (now - left.t < 120) letGo(left.v, left.x, left.y); left = null; return; }
     if (was.rest) return; // the last finger of a pinch is not a tap
     if (was.slide) { cam.zoomTo(p.x, p.y, 2); return; }
-    if (!bare(e)) return; if (!was.stopped && cam.tap(p)) return;
+    if (!bare(e)) return; if (!was.stopped && cam.tap(p)) { swallow = true; return; } // what it opened may now lie under the finger, and the click that follows would close it
     lastTap = { t: now, x: p.x, y: p.y };
   }
   for (const r of roots) {
