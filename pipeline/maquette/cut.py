@@ -12,7 +12,7 @@ from shapely.ops import polygonize, unary_union
 from shapely import prepare, contains_xy
 from embreex import rtcore_scene as rtc
 from embreex.mesh_construction import TriangleMesh
-import clip
+import clip, windows
 from common import *
 from config import cfg
 from plan import Grid, polys, pxbox, vector, mass, tidy_open
@@ -48,9 +48,9 @@ def even(Q, C, M):
     _, g = np.unique(k.view(np.dtype((np.void, k.dtype.itemsize * k.shape[1]))).ravel(), return_inverse=True); w = a + 1e-3; W = np.bincount(g, w); m = np.stack([np.bincount(g, C[:, i] * w) / W for i in range(3)], 1)
     return (.25 * C + .75 * m[g]).astype(np.float32)
 
-def arrange(pl, op, solid, hole=None):
-    """Cells of the plan: list of (polygon, kind, height)."""
-    fr = box(*solid.buffer(200).bounds); ls = [fr.boundary, op.boundary, solid.boundary] + [s.boundary.intersection(solid.buffer(1)) for s in pl["steps"][1:]]
+def arrange(pl, op, solid, wins=()):
+    """Cells of the plan: list of (polygon, kind, height). A window leaves its wall standing only up to the sill."""
+    fr = box(*solid.buffer(200).bounds); ls = [fr.boundary, op.boundary, solid.boundary] + [s.boundary.intersection(solid.buffer(1)) for s in pl["steps"][1:]] + [w.boundary.intersection(solid.buffer(1)) for w, _ in wins]
     U = unary_union(ls); U = U.segmentize(96); out = []; prepare(op); prepare(solid)
     st = [None] + [s for s in pl["steps"][1:]]
     for f in polygonize(U):
@@ -58,18 +58,18 @@ def arrange(pl, op, solid, hole=None):
         q = f.representative_point(); L = 0
         for i, s in enumerate(st):
             if s is not None and s.contains(q): L = i
-        out.append((f, "open" if op.contains(q) else "wall" if solid.contains(q) else "out", pl["levels"][L]))
+        h = min([z for w, z in wins if w.contains(q)] + [pl["levels"][L]]); out.append((f, "open" if op.contains(q) else "wall" if solid.contains(q) else "out", h))
     return out
 
-def tidy(cells, small=1800):
+def tidy(cells, small=1800, wins=()):
     """Small or sliver-like pieces of cap take the height of the wall piece they share most edge with."""
     cells = [list(c) for c in cells]; w = [i for i, c in enumerate(cells) if c[1] == "wall"]; done = set()
     for i in sorted(w, key=lambda i: cells[i][0].area):
         f = cells[i][0]
-        if f.area > small: continue
+        if f.area > small or any(z == cells[i][2] and w.contains(f.representative_point()) for w, z in wins): continue
         best, ln = None, 1.
         for j in w:
-            if j == i or cells[j][2] == cells[i][2] or not cells[j][0].intersects(f): continue
+            if j == i or cells[j][2] == cells[i][2] or cells[j][2] in {z for _, z in wins} or not cells[j][0].intersects(f): continue
             L = cells[j][0].intersection(f).length
             if L > ln and cells[j][0].area > f.area: best, ln = j, L
         if best is not None: cells[i][2] = cells[best][2]
@@ -119,7 +119,8 @@ def main(m, lv):
     lab = np.zeros((H.n, H.n), int)
     for i, s in enumerate(pl["steps"]):
         if s is not None: lab[ras(s)] = i
-    keep = op.buffer(c.get("margin", 10), join_style=2, mitre_limit=2); kr = ras(keep); cutr = np.where(kr, lev[lab] - 1.5, -1e9).astype(np.float64)
+    WN = windows.places(m, lv)[0]; panes = unary_union([q["poly"] for q in WN]) if WN else Polygon(); print("  windows", len(WN))
+    keep = op.buffer(c.get("margin", 10), join_style=2, mitre_limit=2).union(panes); kr = ras(keep); cutr = np.where(kr, lev[lab] - 1.5, -1e9).astype(np.float64)
     up2 = lambda r: np.repeat(np.repeat(r, CELL // FINE, 0), CELL // FINE, 1); over = pl.get("over")
     if over is not None: cutr = np.minimum(cutr, np.where(kr & ~ras(op), up2(over) - 14, np.where(kr & (up2(over) > up2(FL) + 90), up2(over) - 14, 1e9)))        # stay under the floor above
     fl = np.repeat(np.repeat(FL, CELL // FINE, 0), CELL // FINE, 1); opr = ras(op); inner = ni.binary_erosion(opr, iterations=3)
@@ -149,6 +150,7 @@ def main(m, lv):
     # ceilings, lintels and anything hanging: level faces well above the local floor
     ff = at(fl, cz[:, 0], cz[:, 1])
     if pl.get("two") and lv == "upper": k &= Q[:, :, 2].max(1) > pl["ov"]["low"] - 40
+    for q in WN: k &= ~(contains_xy(q["poly"].difference(op.buffer(c.get("margin", 10), join_style=2)), cz[:, 0], cz[:, 1]) & (Q[:, :, 2].min(1) < q["sill"] - 12))        # only the window itself, not the outside of the wall below it
     k &= ~((np.abs(nn[:, 2]) > .5) & (cz[:, 2] > ff + c.get("ceil", 76)) & ~QW & ((nn[:, 2] < 0) | (cz[:, 2] > ff + 100)))
     Q, QU, QC, QM, QW, nn, cz = [a[k] for a in (Q, QU, QC, QM, QW, nn, cz)]
     nc, co = components(Q); o = np.argsort(co, kind="stable"); cs = np.searchsorted(co[o], np.arange(nc)); mn = np.minimum.reduceat(Q.min(1)[o], cs); mx = np.maximum.reduceat(Q.max(1)[o], cs)
@@ -163,13 +165,14 @@ def main(m, lv):
         if p.buffer(8).intersects(op.boundary) and p.area < 60000: op = op.difference(p.buffer(3, join_style=2))
         else: patch.append((p, float(np.median(fl[ras(p)])) - 1.5))
     q0 = op.area; op = tidy_open(op); print("  floorless places: patched", len(patch), "opened area now", int(op.area), "of", int(pl["open"].area)); how = dict(pl["how"]); how["full"] = how["full"].difference(pl["open"].difference(op).buffer(2)) if pl.get("two") else None; solid, holes, _ = mass(op, c=c, **how); pl["holes"] = holes
-    kr = ras(op.buffer(14, join_style=2).union(pl["how"]["J"].buffer(8)) if pl.get("two") else op.buffer(14, join_style=2)); ce = Q.mean(1); k = at(kr, ce[:, 0], ce[:, 1]); Q, QU, QC, QM, QW, nn, cz = [a[k] for a in (Q, QU, QC, QM, QW, nn, cz)]
+    kr = ras(op.buffer(14, join_style=2).union(pl["how"]["J"].buffer(8)) if pl.get("two") else op.buffer(14, join_style=2)) | ras(panes); ce = Q.mean(1); k = at(kr, ce[:, 0], ce[:, 1]); Q, QU, QC, QM, QW, nn, cz = [a[k] for a in (Q, QU, QC, QM, QW, nn, cz)]
+    wins = windows.carve(WN, solid)
     PT = np.concatenate([fan(p, z) for p, z in patch]) if patch else np.zeros((0, 3, 3))
     # wall mass
     base = c.get("base", {}).get(lv, round(float(FL[pl["R"]].min()) - 56)); FLz = lambda p: FL[G.ij(p[0], p[1])[::-1]]
     bz = (lambda p: float(FLz(p)) - 40) if c.get("float") and lv == "upper" else (lambda p: base)
     decks = []; dz = c.get("deck", 40); lowest = lev.max()
-    cap_op = op.buffer(-.8, join_style=2); cells = tidy(arrange(pl, cap_op, solid)); cin = tidy(arrange(pl, op.buffer(4, join_style=2, mitre_limit=2), solid))
+    cap_op = op.buffer(-.8, join_style=2); cells = tidy(arrange(pl, cap_op, solid, wins), wins=wins); cin = tidy(arrange(pl, op.buffer(4, join_style=2, mitre_limit=2), solid, wins), wins=wins)
     if over is not None:
         def under(cs):
             for q in cs:

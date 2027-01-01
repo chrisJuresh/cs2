@@ -15,7 +15,7 @@ export class Studio {
     const coarse = matchMedia('(pointer: coarse)').matches; this.shadowN = coarse ? 2048 : 4096;
     this.sun = new Vector3();
     this.light = { uSun: U(this.sun), uSunCol: U(new Color(1.02, .955, .85)), uSkyCol: U(new Color(.36, .375, .41)), uGround: U(new Color('#e7ad62')), uGlow: U(new Color(0)), uAir: U(new Color(0)), uAirSun: U(new Color(0)), uHaze: U(0), uTurn: U(new Vector3(1, 0, 1)), uLamp: U(new Color(0)), tShadow: U(null), uShadowM: U(new Matrix4()), uShadowV: U(new Matrix4()), uShadowP: U(new Vector4(60, 80, .2, 1 / this.shadowN)), uFrame: U(0) };
-    this.u = { light: this.light, px: U(.001), vp: U(new Matrix4()), caps: U(new Color()), walls: U(new Color()), decks: U(new Color()), rim: U(.12), liftC: U(new Vector2(.9, 1.17)), top: U(new Color()), disc: U(0), line: U(new Color()), casing: U(new Color()), low: U(.4), room: U(new Color()) }; this.white = new DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); this.white.needsUpdate = true;
+    this.u = { light: this.light, px: U(.001), view: U(new Vector2(1, 1)), vp: U(new Matrix4()), caps: U(new Color()), walls: U(new Color()), decks: U(new Color()), rim: U(.12), liftC: U(new Vector2(.9, 1.17)), top: U(new Color()), disc: U(0), line: U(new Color()), casing: U(new Color()), low: U(.4), room: U(new Color()) }; this.white = new DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); this.white.needsUpdate = true;
     this.keyCol = new Color(); this.fillCol = new Color(); this.theme = {}; this.wall0 = new Color(); this.climb = 1; this.az = -126; this.el = 41; this.setSun(1);
     this.defines = { BLOCK: 12, FILTER: 18 };
     this.scene = new Scene(); this.casters = new Scene(); this.reals = new Group(); this.casters.add(this.reals); this.scene.matrixWorldAutoUpdate = true;
@@ -84,7 +84,7 @@ export class Studio {
   frame(rig, still) {
     if (this.shadowDirty) this.shadow();
     if (still) { this.n++; const i = this.n; this.light.uFrame.value = i % 64; rig.jx = (halton(i, 2) - .5) / this.dpr; rig.jy = (halton(i, 3) - .5) / this.dpr; } else { this.n = 0; this.light.uFrame.value = 0; rig.jx = rig.jy = 0; }
-    rig.update(); this.u.px.value = rig.px; const k = still ? 1 : this.scale, w = Math.round(this.w * k), h = Math.round(this.h * k); this.rt.viewport.set(0, 0, w, h); this.rt.scissor.set(0, 0, w, h);
+    rig.update(); this.u.px.value = rig.px; const k = still ? 1 : this.scale, w = Math.round(this.w * k), h = Math.round(this.h * k); this.u.view.value.set(w, h); this.rt.viewport.set(0, 0, w, h); this.rt.scissor.set(0, 0, w, h);
     this.draw(this.rt, rig.cam); let src = this.rt;
     if (still) { this.pass(X.COPY_FS, { tSrc: this.rt.texture, uW: 1 }, this.acc, 1 / this.n); src = this.acc; }
     this.out(src.texture, null, k);

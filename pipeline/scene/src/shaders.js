@@ -96,6 +96,23 @@ void main(){
   gl_Position = projectionMatrix * viewMatrix * w;
 }`;
 
+// what shines by itself: bulbs, lit signs, screens, lampshades
+export const GLOW_VS = /* glsl */`
+attribute vec4 color; varying vec3 vC; varying vec3 vW;
+${GROW}
+void main(){ vec4 w = modelMatrix * vec4(position, 1.); w.xyz = grown(w.xyz); vW = w.xyz; vC = color.rgb; gl_Position = projectionMatrix * viewMatrix * w; }`;
+export const GLOW_FS = /* glsl */`
+varying vec3 vC; varying vec3 vW; uniform float uAlpha; uniform vec3 uLamp;
+void main(){ vec3 c = vC * vC; float l = max(c.r, max(c.g, c.b)); gl_FragColor = vec4(mix(c, vec3(l), .12 * l) * (1.5 + 1.1 * l) * min(1., uLamp.g * 1.6), 1.) * uAlpha; }`;
+
+export const HALO_VS = /* glsl */`
+attribute vec4 color; varying vec3 vC; uniform vec2 uView;
+${GROW}
+void main(){ vec4 w = modelMatrix * vec4(position, 1.); w.xyz = grown(w.xyz); w.xyz += normalize(cameraPosition - w.xyz) * .16; vC = color.rgb; gl_Position = projectionMatrix * viewMatrix * w; gl_PointSize = min(color.a * uView.y * projectionMatrix[1][1] / gl_Position.w, 400.); }`;
+export const HALO_FS = /* glsl */`
+varying vec3 vC; uniform float uAlpha; uniform vec3 uLamp;
+void main(){ float r = length(gl_PointCoord - .5) * 2., a = max(0., 1. - r); gl_FragColor = vec4(vC * vC * a * a * a * .5 * min(1., uLamp.g * 1.6) * uAlpha, 0.); }`;
+
 export const MODEL_FS = /* glsl */`
 ${COMMON}
 varying vec3 vW; centroid varying vec3 vN; centroid varying vec4 vC; centroid varying vec2 vUv;
@@ -130,7 +147,7 @@ void main(){
   fill = mix(uRoom * (.72 + .28 * n.y), fill, open); // under a roof there is no sky, only what the rooms give back
   fill *= mix(1., mix(uLow, 1., smoothstep(-.2, uTall, vW.y - uLift)), 1. - smoothstep(.2, .7, abs(n.y)));
 #ifdef BOUNCE
-  if (real > .5) fill = mix(indirect(vec3(vW.x, vW.y - uLift, vW.z), n), fill, smoothstep(.85, .9, sky));
+  if (real > .5) fill = mix(indirect(vec3(vW.x, vW.y - uLift, vW.z), n) * mix(1., mix(uLow, 1., smoothstep(-.2, uTall, vW.y - uLift)), uPlaster * (1. - smoothstep(.2, .7, abs(n.y)))), fill, smoothstep(.85, .9, sky));
 #endif
   vec3 L = uSunCol * nl * sh * mix(ao, 1., .6) + fill * ao;
   gl_FragColor = vec4(air(c * L * (1. + uRim * rim), vW, cameraPosition), 1.) * uAlpha;

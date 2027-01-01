@@ -1,7 +1,9 @@
 """Light that does not come straight from the sun: sky through windows and doors, sunlight off walls and floors, and the
 map's own lamps, followed through the whole real map. Adds `bounce` to models/<map>-light.js. Run after light.py.
-Needs the map package for its lamps. Arguments: maps, --rays <n> for a quick look (default 96), --pack to only store earlier results again."""
-import json, os, pickle, re, subprocess, sys, time
+Needs the map package for its lamps. The work is split in parts that can run side by side, each with its own rays:
+    PY bounce.py mirage --part 0     and the same for 1 and 2 (about 1 GB each), then
+    PY bounce.py mirage              averages the parts and stores the pictures"""
+import argparse, json, os, pickle, re, subprocess, sys, time
 import cv2, numpy as np
 from PIL import Image
 from scipy import ndimage as ni
@@ -39,6 +41,7 @@ class Light:
     def __init__(s, P, C, T, G, L, rng):
         v = T > 0; s.S = scene(P); s.hard = scene(P[~v]); s.soft = scene(P[v]) if v.any() else None; s.T = T; s.Ts = T[v]; s.G = G; s.n = normals(P)[0].astype(np.float32); s.C = np.clip(C.astype(np.float32), .02, .8); s.L = L; s.rng = rng
         s.suns = np.array([[np.sin(a) * np.cos(e), -np.cos(a) * np.cos(e), np.sin(e)] for a, e in (np.radians(x) for x in SUNS.values())], np.float32)
+    def touch(s, o, d): r = s.S.run(o, d, output=1); return r["primID"], r["tfar"]   # the nearest thing, see-through or not
     def first(s, o, d):
         """The first thing a ray does not pass through: its triangle (-1 is the sky) and the distance."""
         r = s.S.run(o, d, output=1); h, t = r["primID"].copy(), r["tfar"].copy(); k = np.nonzero(h >= 0)[0]; k = k[s.T[h[k]] > 0]
@@ -47,7 +50,7 @@ class Light:
             if not len(k): break
             q = (o[k] + d[k] * (t[k] + .4)[:, None]).astype(np.float32); r = s.S.run(q, d[k], output=1); h[k] = r["primID"]; t[k] = np.where(r["primID"] >= 0, t[k] + .4 + r["tfar"], 1e9); k = k[h[k] >= 0]; k = k[s.T[h[k]] > 0]
         return h, t
-    def within(s, o):
+    def within(s, o):   # no chance in here: every part must choose the same points
         """Inside a crate or a wall one looks at the backs of things: true where most directions do."""
         b = np.zeros(len(o), int)
         for d in np.float32([[1, .1, .1], [-1, .1, .12], [.1, 1, .1], [.1, -1, .12], [.1, .1, 1]]): r = s.S.run(o, np.ascontiguousarray(np.broadcast_to(d / np.linalg.norm(d), o.shape)), output=1); h = r["primID"]; b += (h >= 0) & (s.n[h] @ d > 0) & (r["tfar"] < 160)
@@ -113,31 +116,31 @@ def adapt(v, ok, px):
     l = sum(v[i] @ np.float32([.2126, .7152, .0722]) * w for i, w in enumerate((.85, .9, .9, .8))); w = ok.astype(np.float32); s = 120 / px
     return np.clip((.34 / (cv2.GaussianBlur(l * w, (0, 0), s) / np.maximum(cv2.GaussianBlur(w, (0, 0), s), 1e-4) + .03)) ** .62, .85, 3.6)
 
-def main(m, rays):
+def main(m, rays, part=0):
     t0 = time.time(); c = cfg(m); lvs = list(c["z"]); info = json.load(open(f"{WORK}/mats_{m}.json")); z = np.load(f"{WORK}/soup_{m}.npz"); P, M, C = z["P"], z["M"], z["C"]
     T, G = through(info, c.get("drop", "$^"))[M], glow(info)[M]
     L = {lv: pickle.load(open(f"{WORK}/plan_{m}_{lv}.pkl", "rb")) for lv in lvs}; E = {lv: pickle.load(open(f"{WORK}/final_{m}_{lv}.pkl", "rb")) for lv in lvs}; H, ras = fine(Grid(L[lvs[0]]["ov"])); side = H.n * FINE
-    k = (T >= 0) & (normals(P)[1] > 1.5); P, C, T, G = P[k], C[k], T[k], G[k]; del M, z; J = lamps(m); S = Light(P, C, T, G, J, np.random.default_rng(7)); print(m, "triangles", len(P), "see-through", int((T > 0).sum()), "glowing", int((G.max(1) > 0).sum()), "lamps", len(J["o"]) if J else 0, f"{time.time()-t0:.0f}s", flush=True)
+    k = (T >= 0) & (normals(P)[1] > 1.5); P, C, T, G = P[k], C[k], T[k], G[k]; del M, z; J = lamps(m); S = Light(P, C, T, G, J, np.random.default_rng(7 + part)); print(m, "triangles", len(P), "see-through", int((T > 0).sum()), "glowing", int((G.max(1) > 0).sum()), "lamps", len(J["o"]) if J else 0, f"{time.time()-t0:.0f}s", flush=True)
     up2 = lambda r: np.repeat(np.repeat(r, CELL // FINE, 0), CELL // FINE, 1); at = lambda r, x, y: r[np.clip(((y - H.y0) / FINE).astype(int), 0, H.n - 1), np.clip(((x - H.x0) / FINE).astype(int), 0, H.n - 1)]
     def spots(lv, n):
         """What one sees from above at every pixel of the open floor: its height, or nothing inside a thing too tall to look over."""
         px = side / n; x, y = np.meshgrid(H.x0 + (np.arange(n) + .5) * px, H.y0 + (np.arange(n) + .5) * px); ok = at(ni.binary_dilation(ras(E[lv]["open"]), iterations=2), x, y); f = at(up2(L[lv]["F"]).astype(np.float32), x, y)
-        o = np.c_[x[ok], y[ok], f[ok] + 70].astype(np.float32); h, t = S.first(o, np.ascontiguousarray(np.broadcast_to(np.float32([0, 0, -1]), o.shape))); good = (h >= 0) & (S.n[h][:, 2] > .2) & (t < 110) & ~S.within(o); top = np.where(good, o[:, 2] - t, f[ok]); f[ok] = top; v = ok.copy(); v[ok] = good; return x, y, f, v
+        o = np.c_[x[ok], y[ok], f[ok] + 70].astype(np.float32); h, t = S.touch(o, np.ascontiguousarray(np.broadcast_to(np.float32([0, 0, -1]), o.shape))); good = (h >= 0) & (S.n[h][:, 2] > .2) & (t < 110) & ~S.within(o); top = np.where(good, o[:, 2] - t, f[ok]); f[ok] = top; v = ok.copy(); v[ok] = good; return x, y, f, v
     for lv in lvs:
         x, y, f, ok = spots(lv, UP); o = np.c_[x[ok], y[ok], f[ok] + 2].astype(np.float32); R = S.gather(o, np.broadcast_to(np.float32([0, 0, 1]), o.shape), rays, f"{lv} floors"); raw = dict(f=f, ok=ok, R=R)
         for i, t in enumerate(TERMS): print("     ", t, "floors", np.percentile(R[i].mean(1), [5, 25, 50, 75, 95, 99]).round(3).tolist(), flush=True)
         x, y, f, ok = spots(lv, SIDE); O, N, bad = [], [], np.zeros(ok.sum(), bool)
         for h in HEIGHTS:
-            o = np.c_[x[ok], y[ok], f[ok] + h].astype(np.float32); d, t = S.first(np.c_[o[:, :2], f[ok] + 3].astype(np.float32), np.ascontiguousarray(np.broadcast_to(np.float32([0, 0, 1]), o.shape))); o[:, 2] = np.minimum(o[:, 2], np.where(d < 0, 1e9, f[ok] + 3 + t - 6))   # under a low ceiling
+            o = np.c_[x[ok], y[ok], f[ok] + h].astype(np.float32); d, t = S.touch(np.c_[o[:, :2], f[ok] + 3].astype(np.float32), np.ascontiguousarray(np.broadcast_to(np.float32([0, 0, 1]), o.shape))); o[:, 2] = np.minimum(o[:, 2], np.where(d < 0, 1e9, f[ok] + 3 + t - 6))   # under a low ceiling
             bad |= S.within(o)
             for b in range(4): O.append(o); N.append(np.broadcast_to(WALLS[b], o.shape))
-        R = S.gather(np.concatenate(O), np.concatenate(N), max(rays * 2 // 3, 1), f"{lv} walls").reshape(4, 8, -1, 3)[:, :, ~bad]; ok[ok] = ~bad; raw |= dict(f2=f, ok2=ok, R2=R); np.savez(f"{WORK}/bounce_{m}_{lv}.npz", side=side, **raw); print("  ", lv, "done", f"{time.time()-t0:.0f}s", flush=True)
+        R = S.gather(np.concatenate(O), np.concatenate(N), max(rays * 2 // 3, 1), f"{lv} walls").reshape(4, 8, -1, 3)[:, :, ~bad]; ok[ok] = ~bad; raw |= dict(f2=f, ok2=ok, R2=R); np.savez(f"{WORK}/bounce_{m}_{lv}_{part}.npz", side=side, **raw); print("  ", lv, "done", f"{time.time()-t0:.0f}s", flush=True)
 
-def pack(m):
-    """Smooths and stores what main() found."""
+def pack(m, parts=1):
+    """Averages the parts, smooths them and stores the pictures."""
     enc = lambda v, r: (np.sqrt(np.clip(v / r, 0, 1)) * 255).round().astype(np.uint8); out = {}
     for lv in cfg(m)["z"]:
-        z = np.load(f"{WORK}/bounce_{m}_{lv}.npz"); side = float(z["side"]); n = f"{WORK}/bounce_{m}_{lv}"
+        Z = [np.load(f"{WORK}/bounce_{m}_{lv}_{i}.npz") for i in range(parts)]; z = {k: Z[0][k] for k in ("side", "f", "ok", "f2", "ok2")}; z |= {k: np.mean([q[k] for q in Z], 0) for k in ("R", "R2")}; side = float(z["side"]); n = f"{WORK}/bounce_{m}_{lv}"
         f, ok, R = z["f"], z["ok"], z["R"]; v = np.zeros((4, UP, UP, 3), np.float32); v[:, ok] = R; v[0] = smooth(v[0], ok, f, side / UP); v[0] = daylight(v[0]); g = adapt(v, ok, side / UP); big = np.zeros((UP * 2, UP * 2, 3), np.uint8)
         for i, t in enumerate(TERMS): big[(i // 2) * UP:, (i % 2) * UP:][:UP, :UP] = enc(smooth(v[i] * g[..., None], ok, f, side / UP), RANGE[t])[::-1]
         print("  ", m, lv, "lifted by", np.percentile(g[ok], [5, 50, 95]).round(2).tolist()); g = cv2.resize(g, (SIDE, SIDE), interpolation=cv2.INTER_AREA); f, ok, R = z["f2"], z["ok2"], z["R2"]; wall = np.zeros((SIDE * 5, SIDE * 8, 3), np.uint8)
@@ -148,7 +151,5 @@ def pack(m):
     json.dump(dict(map=m, levels=out, range=[RANGE[t] for t in TERMS]), open(f"{WORK}/bounce_{m}.json", "w")); subprocess.run(["node", f"{HERE}/bounce.mjs", f"{WORK}/bounce_{m}.json", f"{SITE}/models/{m}-light.js"], check=True)
 
 if __name__ == "__main__":
-    a = sys.argv[1:]; rays = int(a[a.index("--rays") + 1]) if "--rays" in a else 96
-    for m in [x for i, x in enumerate(a) if x[:2] != "--" and (i == 0 or a[i - 1] != "--rays")]:
-        if "--pack" not in a: main(m, rays)
-        pack(m)
+    a = argparse.ArgumentParser(); a.add_argument("maps", nargs="+"); a.add_argument("--rays", type=int, default=170); a.add_argument("--part", type=int); a.add_argument("--parts", type=int, default=3); a = a.parse_args()
+    for m in a.maps: main(m, a.rays, a.part) if a.part is not None else pack(m, a.parts)
