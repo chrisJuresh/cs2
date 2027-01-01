@@ -1,5 +1,5 @@
 """Cut the real map along the plan: keeps floors, props and wall shells inside the open area, clipped at the
-stepped cut height, builds the synthetic wall mass, drops everything nobody can see, bakes the top-down colour.
+stepped cut height, builds the synthetic wall mass, drops everything nobody can see, draws the top-down picture.
 Reads work/soup, plan. Writes work/cut_<map>_<level>.npz and tex_<map>_<level>_rgb.npy"""
 import pickle, sys, time, json
 from scipy.spatial import cKDTree
@@ -12,10 +12,12 @@ from shapely.ops import polygonize, unary_union
 from shapely import prepare, contains_xy
 from embreex import rtcore_scene as rtc
 from embreex.mesh_construction import TriangleMesh
-import clip, windows
+import clip, paint, windows
 from common import *
 from config import cfg
 from plan import Grid, polys, pxbox, vector, mass, tidy_open
+from load import Glb, surfaces
+from material import water
 
 FINE = 2
 PLASTER = (.80, .765, .70)
@@ -104,8 +106,8 @@ def upright(cells, base, FLz, step=96, only=None, depth=None, top=0.):
     return np.array(T, np.float64).reshape(-1, 3, 3)
 
 def main(m, lv):
-    t0 = time.time(); c = cfg(m); pl = pickle.load(open(f"{WORK}/plan_{m}_{lv}.pkl", "rb")); info = json.load(open(f"{WORK}/mats_{m}.json")); z = np.load(f"{WORK}/soup_{m}.npz")
-    P, U, C, M = z["P"], z["U"], z["C"].astype(np.float32), z["M"]; G = Grid(pl["ov"]); op, solid = pl["open"], pl["solid"]; FL = pl["F"]; lev = np.array(pl["levels"])
+    t0 = time.time(); c = cfg(m); pl = pickle.load(open(f"{WORK}/plan_{m}_{lv}.pkl", "rb")); info = json.load(open(f"{WORK}/mats_{m}.json")); z = mapped(f"{WORK}/soup_{m}.npz")
+    P, U, C, M = z["P"], z["U"], z["C"], np.asarray(z["M"]); G = Grid(pl["ov"]); op, solid = pl["open"], pl["solid"]; FL = pl["F"]; lev = np.array(pl["levels"])
     kind = np.array([i["kind"] for i in info]); alpha = np.array([i["alpha"] for i in info]); names = [i["name"] for i in info]
     wires = r"wire|cable|rope|antenna|clothes_?line|birds?_|pigeon|" + c.get("drop", r"$^"); plants = r"leaves|leaf|branch|foliage|ivy|vine|grass|weed|frond"
     drop = np.array([bool(re.search(wires, n, re.I) and not re.search("blend|spool|drum", n, re.I) or k != "solid" and re.search(plants, n, re.I)) for n, k in zip(names, kind)])
@@ -131,7 +133,9 @@ def main(m, lv):
     bx = (hi3[:, 0] > op.bounds[0] - 12) & (lo3[:, 0] < op.bounds[2] + 12) & (hi3[:, 1] > op.bounds[1] - 12) & (lo3[:, 1] < op.bounds[3] + 12)
     near = bx & (big | at(np.repeat(np.repeat(nr, 8, 0), 8, 1)[:H.n, :H.n], cx[:, 0], cx[:, 1])) & (lo3[:, 2] < cm + 400) & (hi3[:, 2] > FL[pl["R"]].min() - 90) & (hi3[:, 2] > zlo) & (lo3[:, 2] < zhi)
     ovl = near & ((kind == "overlay") | ((kind == "blend") & (alpha <= .8)))[M] & ~drop[M]; k = near & solidm[M]
-    OP, OU, OM = P[ovl], U[ovl], M[ovl]; P, U, C, M, cx, lo3, hi3 = P[k], U[k], C[k], M[k], cx[k], lo3[k], hi3[k]
+    IO = np.nonzero(ovl)[0]; OP = P[ovl]
+    grow = (kind == "foliage") | np.array([bool(re.search(plants, n, re.I)) and k in ("mask", "blend") for n, k in zip(names, kind)]); IG0 = np.nonzero(near & grow[M] & (lo3[:, 2] < at(fl, cx[:, 0], cx[:, 1]) + 60))[0]
+    SI = np.nonzero(k)[0].astype(np.int32); P, U, C, M, cx, lo3, hi3 = P[k], U[k], C[k].astype(np.float32), M[k], cx[k], lo3[k], hi3[k]
     print(m, lv, "near", len(P), f"{time.time()-t0:.0f}s", flush=True)
     # whole props: stand on the floor, well inside, and only a little taller than the cut
     nc, co = components(P); o = np.argsort(co, kind="stable"); cs = np.searchsorted(co[o], np.arange(nc)); mn = np.minimum.reduceat(lo3[o], cs); mx = np.maximum.reduceat(hi3[o], cs)
@@ -141,20 +145,19 @@ def main(m, lv):
     gap = np.minimum.reduceat((lo3[:, 2] - at(fl, cx[:, 0], cx[:, 1]))[o], cs); junk = (gap > 64) | (sz.max(1) < 5)
     whole = prop[co]
     for q in c.get("whole", {}).get(lv, []): b = pxbox(pl["ov"], [q]).bounds; whole |= ((mid[:, 0] > b[0]) & (mid[:, 0] < b[2]) & (mid[:, 1] > b[1]) & (mid[:, 1] < b[3]) & (sz.max(1) < 760) & (mx[:, 2] < f + 260))[co]
-    k = ~junk[co] | whole; P, U, C, M, whole = P[k], U[k], C[k], M[k], whole[k]
+    k = ~junk[co] | whole; P, U, C, M, SI, whole = P[k], U[k], C[k], M[k], SI[k], whole[k]
     sg = np.concatenate([segs([keep]), segs([s.intersection(keep.buffer(40)) for s in pl["steps"][1:]])]).astype(np.float64); nb = int(np.ceil(G.n * CELL / 64)); st, ix = clip.bucket(sg, G.x0, G.y0, nb, 64.)
     Q, src, n = clip.run(P, U, whole, sg, st, ix, G.x0, G.y0, nb, 64., cutr, float(FINE), cm, len(P) * 3 + 400000)
-    assert n >= 0; QU = Q[:, :, 3:]; Q = Q[:, :, :3]; QC, QM, QW = C[src], M[src], whole[src]; e1, e2 = U[:, 1] - U[:, 0], U[:, 2] - U[:, 0]; ua = np.minimum(np.abs(e1[:, 0] * e2[:, 1] - e1[:, 1] * e2[:, 0]) * 2, 1)[src]
-    QC = np.c_[QC, ua]
+    assert n >= 0; Q = Q[:, :, :3]; QC, QM, QW, QS = C[src], M[src], whole[src], SI[src]     # QS: the whole triangle each piece came from
     Q[(kind == "water")[QM], :, 2] += 3; nn, ar = normals(Q); k = ar > .01; cz = Q.mean(1)     # water a touch higher, so the ground never shows through
     # ceilings, lintels and anything hanging: level faces well above the local floor
     ff = at(fl, cz[:, 0], cz[:, 1])
     if pl.get("two") and lv == "upper": k &= Q[:, :, 2].max(1) > pl["ov"]["low"] - 40
     for q in WN: k &= ~(contains_xy(q["poly"].difference(op.buffer(c.get("margin", 10), join_style=2)), cz[:, 0], cz[:, 1]) & (Q[:, :, 2].min(1) < q["sill"] - 12))        # only the window itself, not the outside of the wall below it
     k &= ~((np.abs(nn[:, 2]) > .5) & (cz[:, 2] > ff + c.get("ceil", 76)) & ~QW & ((nn[:, 2] < 0) | (cz[:, 2] > ff + 100)))
-    Q, QU, QC, QM, QW, nn, cz = [a[k] for a in (Q, QU, QC, QM, QW, nn, cz)]
+    Q, QS, QC, QM, QW, nn, cz = [a[k] for a in (Q, QS, QC, QM, QW, nn, cz)]
     nc, co = components(Q); o = np.argsort(co, kind="stable"); cs = np.searchsorted(co[o], np.arange(nc)); mn = np.minimum.reduceat(Q.min(1)[o], cs); mx = np.maximum.reduceat(Q.max(1)[o], cs)
-    gap = np.minimum.reduceat((Q[:, :, 2].min(1) - at(fl, cz[:, 0], cz[:, 1]))[o], cs); junk = (gap > 58) | ((mx - mn).max(1) < c.get("debris", 13)); k = ~junk[co] | QW; Q, QU, QC, QM, QW, nn, cz = [a[k] for a in (Q, QU, QC, QM, QW, nn, cz)]
+    gap = np.minimum.reduceat((Q[:, :, 2].min(1) - at(fl, cz[:, 0], cz[:, 1]))[o], cs); junk = (gap > 58) | ((mx - mn).max(1) < c.get("debris", 13)); k = ~junk[co] | QW; Q, QS, QC, QM, QW, nn, cz = [a[k] for a in (Q, QS, QC, QM, QW, nn, cz)]
     print("  clipped", len(Q), f"{time.time()-t0:.0f}s", flush=True)
     # open places without any floor: beside a wall they become wall, elsewhere they get a plain floor patch
     ZG = np.full((H.n, H.n), -1e9); IG = np.full((H.n, H.n), -1, np.int32); clip.top(Q.astype(np.float64), ZG, IG, H.x0, H.y0, float(FINE), np.zeros(len(Q)), normals(Q)[0][:, 2] > .2)
@@ -165,7 +168,7 @@ def main(m, lv):
         if p.buffer(8).intersects(op.boundary) and p.area < 60000: op = op.difference(p.buffer(3, join_style=2))
         else: patch.append((p, float(np.median(fl[ras(p)])) - 1.5))
     q0 = op.area; op = tidy_open(op); print("  floorless places: patched", len(patch), "opened area now", int(op.area), "of", int(pl["open"].area)); how = dict(pl["how"]); how["full"] = how["full"].difference(pl["open"].difference(op).buffer(2)) if pl.get("two") else None; solid, holes, _ = mass(op, c=c, **how); pl["holes"] = holes
-    kr = ras(op.buffer(14, join_style=2).union(pl["how"]["J"].buffer(8)) if pl.get("two") else op.buffer(14, join_style=2)) | ras(panes); kr &= ras(solid.union(op).buffer(1)); ce = Q.mean(1); k = at(kr, ce[:, 0], ce[:, 1]); Q, QU, QC, QM, QW, nn, cz = [a[k] for a in (Q, QU, QC, QM, QW, nn, cz)]
+    kr = ras(op.buffer(14, join_style=2).union(pl["how"]["J"].buffer(8)) if pl.get("two") else op.buffer(14, join_style=2)) | ras(panes); kr &= ras(solid.union(op).buffer(1)); ce = Q.mean(1); k = at(kr, ce[:, 0], ce[:, 1]); Q, QS, QC, QM, QW, nn, cz = [a[k] for a in (Q, QS, QC, QM, QW, nn, cz)]
     solid = solid.buffer(14, join_style=2, mitre_limit=2).buffer(-14, join_style=2, mitre_limit=2).difference(unary_union(holes) if len(holes) else Polygon()).union(solid).buffer(0)      # no cracks in the outline
     wins = windows.neat(windows.carve(WN, solid) + WE, op, solid)
     PT = np.concatenate([fan(p, z) for p, z in patch]) if patch else np.zeros((0, 3, 3))
@@ -198,26 +201,29 @@ def main(m, lv):
         b = pts[r % 4]; d = D[rng.integers(0, len(D), len(i))]; d = np.where((np.einsum("ij,ij->i", d, n[i]) < 0)[:, None] & (n[i][:, 2:] < 0), d * [-1, -1, 1], d).astype(np.float32); fc = np.einsum("ij,ij->i", d, n[i]) > .02
         i = i[fc]; d = d[fc]; og = (al[i] * b[None, :, None]).sum(1) + n[i] * .4
         alive[i[S.run(og.astype(np.float32), d, query="OCCLUDED") < 0]] = True
-    Q, QU, QC, QM, QW = [a[alive] for a in (Q, QU, QC, QM, QW)]; print("  visible", len(Q), "caps", len(caps), "walls", len(walls), f"{time.time()-t0:.0f}s", flush=True)
+    wet = (kind == "water")[QM]; BQ, BS = Q[~wet & (nn[:, 2] > .2)], QS[~wet & (nn[:, 2] > .2)]       # what lies under water is not drawn, but shows through it
+    Q, QS, QC, QM, QW = [a[alive] for a in (Q, QS, QC, QM, QW)]; print("  visible", len(Q), "caps", len(caps), "walls", len(walls), f"{time.time()-t0:.0f}s", flush=True)
     # top-down colour: owner triangle per texel at twice the final size
     b = op.buffer(14).bounds; side = max(b[2] - b[0], b[3] - b[1]); N = 4096; px = side / N; X0, Y0 = b[0], b[1]
-    ZB = np.full((N, N), -1e9); I = np.full((N, N), -1, np.int32); nn, ar = normals(Q); clip.top(Q.astype(np.float64), ZB, I, X0, Y0, px, np.zeros(len(Q)), nn[:, 2] > .2)
-    tx = np.load(f"{WORK}/tex_{m}.npz"); tk = {k: i for i, k in enumerate(tx["k"].tolist())}; tid = np.array([tk.get(i["img"], -1) for i in info]); F = np.array([c.get("water", [.24, .36, .35]) if i["kind"] == "water" and not i["img"] else i["f"] for i in info], np.float64); T = tx["t"]
-    from load import lin
-    lut = lin(np.arange(256) / 255); L0 = []; lb = np.zeros((len(T), 8), np.int64); p = 0
-    for i, a in enumerate(T):
-        f = np.dstack([lut[a[..., :3]], a[..., 3:] / 255]).astype(np.float32)
-        for l in range(8): lb[i, l] = p; L0.append(f.reshape(-1, 4)); p += f.shape[0] ** 2; f = f.reshape(f.shape[0] // 2, 2, f.shape[1] // 2, 2, 4).mean((1, 3)) if f.shape[0] > 1 else f
-    L0 = np.concatenate(L0); MC = np.array([(L0[lb[t, 7]][:3] if t >= 0 else np.array([.5] * 3)) for t in tid]) * F; QC = (QC[:, :3] * (1 - QC[:, 3:]) + MC[QM] * QC[:, 3:]).astype(np.float32); QC = even(Q, QC, QM); wt = (tid[QM] < 0) & (kind[QM] == "water"); QC[wt] = (.5 * F)[QM[wt]]; out = np.zeros((N, N, 3)); clip.shade(Q.astype(np.float64), QU.astype(np.float64), QM.astype(np.int64), F, I, ZB, L0, lb, tid, X0, Y0, px, out, False, ZB)
+    ZB = np.full((N, N), -1e9, np.float32); I = np.full((N, N), -1, np.int32); nn, ar = normals(Q); clip.top(Q.astype(np.float64), ZB, I, X0, Y0, px, np.zeros(len(Q)), nn[:, 2] > .2)
+    gl = Glb(glb_path(m)).g["materials"]; S = surfaces(m, info, {"materials": gl}); QC = even(Q, QC, QM); wet = (kind == "water")[QM]; own = np.where(I >= 0, QS[I], -1).astype(np.int32); wi = (I >= 0) & wet[I]
+    if wi.any():        # the bed beneath, seen through the water
+        k = (BQ[:, :, 0].max(1) > Q[wet][:, :, 0].min()) & (BQ[:, :, 0].min(1) < Q[wet][:, :, 0].max()); BZ = np.full((N, N), -1e9, np.float32); BI = np.full((N, N), -1, np.int32); clip.top(BQ[k].astype(np.float64), BZ, BI, X0, Y0, px, np.zeros(k.sum()), np.ones(k.sum(), bool)); own = np.where(wi, np.where((BI >= 0) & (BZ < ZB + 1), BS[k][BI], -1), own).astype(np.int32)
+        deep = np.where(own >= 0, ZB - 3 - BZ, 90)
+    out = paint.picture(S, z, own, X0, Y0, px)[..., :3]; print("  picture", f"{time.time()-t0:.0f}s", flush=True)
     # hidden backing behind the real wall faces borrows their colour, so hairline gaps never flash white
     nn, ar = normals(Q); v = (np.abs(nn[:, 2]) < .3) & (ar > 20); tr = cKDTree(Q[v].mean(1)); d, i = tr.query(inside.mean(1), k=24, distance_upper_bound=260); g = np.isfinite(d); i = np.where(g, i, 0); w = g * np.minimum(ar[v][i], 3000) / (20 + np.where(g, d, 1)) ** 2
     ic = np.where(w.sum(1, keepdims=True) > 0, (QC[v][i] * w[..., None]).sum(1) / np.maximum(w.sum(1, keepdims=True), 1e-9), np.array([[.3, .27, .23]]))
-    on, _ = normals(OP) if len(OP) else (np.zeros((0, 3)), 0)
+    on, _ = normals(OP) if len(OP) else (np.zeros((0, 3)), 0); ZF = np.where(wi & (own >= 0), BZ, ZB) if wi.any() else ZB
     if len(OP):
-        cap = np.where(ZB > -1e8, ZB + 12, -1e9); OZ = np.full((N, N), -1e9); OI = np.full((N, N), -1, np.int32); ocz = OP[:, :, 2].max(1); f = at(fl, OP.mean(1)[:, 0], OP.mean(1)[:, 1])
-        clip.top(OP.astype(np.float64), OZ, OI, X0, Y0, px, np.zeros(len(OP)), (np.abs(on[:, 2]) > .5) & (ocz < f + 60)); clip.shade(OP.astype(np.float64), OU.astype(np.float64), OM.astype(np.int64), F, OI, OZ, L0, lb, tid, X0, Y0, px, out, True, ZB)
+        mode = np.array([int(a.get("extras", {}).get("vmat", {}).get("IntParams", {}).get("F_BLEND_MODE", 1)) if "overlay" in i["shader"] else 1 for a, i in zip(gl, info)]); OM = mode[z["M"][IO]]; f = at(fl, OP.mean(1)[:, 0], OP.mean(1)[:, 1]); lie = (np.abs(on[:, 2]) > .5) & (OP[:, :, 2].max(1) < f + 60)
+        for tone in (True, False):      # stains that darken or lighten first, painted marks over them
+            OZ = np.full((N, N), -1e9, np.float32); OI = np.full((N, N), -1, np.int32); clip.top(OP.astype(np.float64), OZ, OI, X0, Y0, px, np.zeros(len(OP)), lie & (np.isin(OM, (3, 4, 5)) == tone)); hit = (OI >= 0) & (np.abs(OZ - ZF) < 12)
+            if hit.any(): paint.over(out, paint.picture(S, z, np.where(hit, IO[OI], -1), X0, Y0, px), np.where(hit, OM[OI], 1), hit)
+    if len(IG0): print("  plants cover", round(paint.plants(S, z, IG0, out, np.where(ZF > -1e8, ZF, 1e9), X0, Y0, px), 3), "of the floor", flush=True)
+    for mi in np.unique(QM[I[wi]]) if wi.any() else []: k = wi & (QM[I] == mi); out[k] = water(S.p[mi], np.where((own[k] >= 0)[:, None], out[k], .35), deep[k])
     rgb = out.reshape(N // 2, 2, N // 2, 2, 3); w = (ZB > -1e8).reshape(N // 2, 2, N // 2, 2, 1); rgb = (rgb * w).sum((1, 3)) / np.maximum(w.sum((1, 3)), 1); hv = w.any((1, 3))[..., 0]
-    np.savez(f"{WORK}/cut_{m}_{lv}.npz", Q=Q, C=QC, W=QW, M=QM, caps=caps.astype(np.float32), decks=decks.astype(np.float32), inside=inside.astype(np.float32), ic=ic.astype(np.float32), walls=walls.astype(np.float32), rgb=rgb.astype(np.float32), have=hv, Z=ZB[::2, ::2].astype(np.float32), Z4=ZB.astype(np.float32), frame=np.array([X0, Y0, side]), base=base)
+    np.savez(f"{WORK}/cut_{m}_{lv}.npz", Q=Q, C=QC, wet=wet, W=QW, M=QM, caps=caps.astype(np.float32), decks=decks.astype(np.float32), inside=inside.astype(np.float32), ic=ic.astype(np.float32), walls=walls.astype(np.float32), rgb=rgb.astype(np.float32), have=hv, Z=ZB[::2, ::2].astype(np.float32), Z4=ZB.astype(np.float32), frame=np.array([X0, Y0, side]), base=base)
     pickle.dump(dict(open=op, solid=solid, holes=holes), open(f"{WORK}/final_{m}_{lv}.pkl", "wb")); print("  baked", f"{time.time()-t0:.0f}s", flush=True)
 import re
 from plan import CELL

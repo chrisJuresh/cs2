@@ -65,7 +65,7 @@ uniform float uLift; uniform vec2 uSkirt;
 // The upper storey stands on the ground: the foot of its skirt (below uSkirt.x) reaches down, and draws back up when it is lifted off.
 vec3 grown(vec3 w){ if (w.y < uSkirt.x) w.y *= uSkirt.y; w.y = max(w.y, 0.) + uLift; return w; }`;
 
-const INDIRECT = /* glsl */`
+export const INDIRECT = /* glsl */`
 #ifdef BOUNCE
 // Light followed through the whole real map in advance (pipeline/maquette/bounce.py): sky, sunlight off its surroundings for the sun of either side, and the map's lamps.
 uniform sampler2D tUp, tSide; uniform vec2 uFloorAt; // height of the lowest floor, and from there to the highest
