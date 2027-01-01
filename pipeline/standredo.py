@@ -7,7 +7,7 @@ if sys.argv[1]=='film':
     for m,ids in G.items():
         if len(sys.argv)>2 and m!=sys.argv[2]: continue
         for n in range(3):
-            e=dict(os.environ,IDS=','.join(ids),CAM=str(n),TAG=f"{os.environ.get('SET','standredo')}{n}_{m}",**({'NOLOAD':'1'} if n or os.environ.get('NOLOAD') else {})); e.pop('GROUND',None)
+            e=dict(os.environ,IDS=','.join(ids),CAM=str(n+int(os.environ.get('OFF',0))),TAG=f"{os.environ.get('SET','standredo')}{n}_{m}",**({'NOLOAD':'1'} if n or os.environ.get('NOLOAD') else {})); e.pop('GROUND',None)
             r=subprocess.run([sys.executable,'code/stands.py',m],env=e,capture_output=True,text=True); print(m,n,(r.stdout.strip().splitlines() or ['?'])[-1],r.stderr[-200:],flush=True)
 else:
     from PIL import Image,ImageDraw
