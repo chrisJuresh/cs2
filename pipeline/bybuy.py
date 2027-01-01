@@ -26,7 +26,7 @@ def join(maps,out=None):
             now={p['c']:p for p in G['buys']['full']['pos']}; was={p['c']:p for p in side['pos'] if p['c']>=200}; side['pos']=[p for p in side['pos'] if p['c']<200]
             for o in P[f'{mk}|{sd}']['pos']:      # the spots from wide.py
                 if o['c']<200: continue
-                w=N[f"{sd}-{o['c']}"]; assert math.dist(w['at'],o['at'])<=150,f"{m} {sd}-{o['c']} is named {w['name']}, but it is another spot now"; f=f"pos-{sd}-{o['c']}"; p={k:o[k] for k in('c','x','y','z','pitch','yaw','enemy','place')}|dict(name=w['name'],role=w['role']); pics(p,f,was.get(o['c'],{})); side['pos'].append(p)
+                w=N[f"{sd}-{o['c']}"]; assert math.dist(w['at'],o['at'])<=150,f"{m} {sd}-{o['c']} is named {w['name']}, but it is another spot now"; f=f"pos-{sd}-{o['c']}"; p={k:o[k] for k in('c','x','y','z','pitch','yaw','enemy','place')}|dict(name=w['name'],role=w['role'],**({'hold':o['hold']} if o['hold'] else {})); pics(p,f,was.get(o['c'],{})); side['pos'].append(p)
             for p in side['pos']: p.update(num(now[p['c']],'full'))
             side['rounds']=G['buys']['full']['rounds']; side['games']=G['buys']['full']['games']; side['links']=links('full'); side['extra']=[]
             H=json.load(open(f'data/holds/{mk}.json')); W=json.load(open(f'data/holdnames/{mk}.json',encoding='utf8')); side['holds']=[{k:(round(v) if k in 'xyz' else v) for k,v in h.items() if k in('when','x','y','z','early','late','share')}|dict(name=held(W[sd],h)) for h in H[sd]]
