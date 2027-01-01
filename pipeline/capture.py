@@ -46,7 +46,7 @@ def swing(c,l,state):
     if state=='gone': c('ent_remove_all prop_door_rotating'); time.sleep(.2); return
     if state=='open': return openup(c)
     c('ent_fire prop_door_rotating Close'); time.sleep(1.3); at=spot(c,l['stand'])
-    if state=='toward' and at: far=l['path'][len(l['path'])//6*3:][:3]; at=spot(c,[far[0],far[1],far[2]-40],True) or at      # stand on the far side, so the door swings back at the thrower
+    if state=='toward' and at: far=[float(x) for x in os.environ['FAR'].split(',')] if os.environ.get('FAR') else l['path'][len(l['path'])//6*3:][:3]; at=spot(c,[far[0],far[1],far[2]-40],True) or at      # stand on the far side, so the door swings back at the thrower
     if at: place(c,at,l['pitch'],l['yaw']); time.sleep(.2)
     c('ent_fire prop_door_rotating OpenAwayFrom !player'); time.sleep(1.1)
 def team(c,side):
@@ -174,7 +174,7 @@ if __name__=='__main__':
     if os.environ.get('IDS'): want=set(os.environ['IDS'].split(',')); L=[l for l in L if l['id'] in want]
     W=json.load(open('data/capture/release.json'))
     if os.environ.get('RETRY'):                                                  # second pass: the lineups that missed, with up to three other pros' versions of the same throw
-        bad=json.load(open(f'data/capture/{os.environ["BAD"]}.json' if os.environ.get('BAD') else 'data/capture/misses2.json' if OPEN else 'data/capture/misses1.json')); ALT=json.load(open('data/capture/alts.json')); tag=f'{m}_retry'+('_'+DOORS if DOORS else '_open' if OPEN else '')+str(a); LIM=dict(smoke=60,molotov=60,flash=100,he=100); L=[l for l in sorted(M['lineups'],key=lambda l:(l['side'],l['type'],l['id'])) if l['id'] in bad][a:a+n]
+        bad=json.load(open(f'data/capture/{os.environ["BAD"]}.json' if os.environ.get('BAD') else 'data/capture/misses2.json' if OPEN else 'data/capture/misses1.json')); ALT=json.load(open('data/capture/alts.json')); tag=os.environ.get('TAG') or f'{m}_retry'+('_'+DOORS if DOORS else '_open' if OPEN else '')+str(a); LIM=dict(smoke=60,molotov=60,flash=100,he=100); L=[l for l in sorted(M['lineups'],key=lambda l:(l['side'],l['type'],l['id'])) if l['id'] in bad][a:a+n]
     if os.environ.get('RESHOOT'):
         best=json.load(open('data/capture/results.json')); ALT=json.load(open('data/capture/alts.json')); LIM=dict(smoke=60,molotov=60,flash=100,he=100)
         ids={i for v in json.load(open(f"data/capture/{os.environ['RESHOOT']}.json")).values() for i in v}; tag=os.environ.get('TAG') or (f"{m}_retry_view{os.environ.get('CAM',0)}" if os.environ['RESHOOT']=='reshoot' else f"{m}_retry_{os.environ['RESHOOT']}"); L=[l for l in sorted(M['lineups'],key=lambda l:(l['side'],l['type'],l['id'])) if l['id'] in ids and (not os.environ.get('IDS') or l['id'] in os.environ['IDS'].split(',')) and best[l['id']]['ok'] and (l['type']=='he' or not os.environ.get('CAM'))]
