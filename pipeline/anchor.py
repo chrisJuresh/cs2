@@ -20,6 +20,13 @@ def anchor(tag,verbose=True):
     best.sort(key=lambda b:-b[0]); top=best[0]; t=float(np.median([y[0] for y in top[1]])); rival=next((b for b in best if abs(b[1][0][0]-t)>.2),None); margin=top[0]-(rival[0] if rival else 0)
     print(tag,'score %.2f, next best %.2f |'%(top[0],rival[0] if rival else 0),' '.join('%.0f%%%s'%(y[2]*100,' still' if y[3] else ' MOVING') for y in top[1]),'| first cut %.2f s | moved by %s s'%(base-t,'new' if t0 is None else round(t-t0,2)),'' if margin>.3 and len(top[1])==len(starts) else 'CHECK',flush=True)
     return t,margin
+def byclock(tag):
+    """For films with few spots, where spacing can't tell neighbours apart: the file's last write is the end of the film, on the same clock as the log (within .05 to .4 s on 20 films matched above).
+    Then settle on the hard cuts. Returns the offset and the share of spots with a cut right there."""
+    v=f'data/capture/{tag}.mkv'; log=json.load(open(f'data/capture/{tag}_log.json')); d=float(subprocess.run(['ffprobe','-v','error','-show_entries','format=duration','-of','csv=p=0',v],capture_output=True,text=True).stdout)
+    t=os.stat(v).st_mtime-d-.08; C=[x for x,_ in cuts(tag,0,d)]; L=[e['cuts'][0] for e in log]; off=[c-(a-t) for a in L for c in C if abs(c-(a-t))<.4]
+    best=max(off,key=lambda o:(sum(any(abs(c-(a-t)-o)<.05 for c in C) for a in L),-abs(o)),default=0); hit=float(np.mean([any(abs(c-(a-t)-best)<.05 for c in C) for a in L]))
+    print(tag,'by the clock, settled by %+.2f s, cuts seen at %.0f%% of %d spots'%(best,hit*100,len(L)),flush=True); return t-best,hit
 if __name__=='__main__':
     for t in sys.argv[1:]:
         t0,m=anchor(t)
