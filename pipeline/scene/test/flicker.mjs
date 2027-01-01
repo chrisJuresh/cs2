@@ -21,14 +21,18 @@ const measure = async (map, pics, again) => { // runs in the page
     for (let a = 0; a < 8; a++) views.push({ t: new V(0, 0, 0), az: a * 45 * RAD, el: 47 * RAD, h: M.rad * 1.9, fov: 23 });
     for (const v of again.filter(v => v.level === level)) views.push({ t: new V(...v.t), az: v.az, el: v.el, h: v.h, fov: 23, keep: 1 });
     for (const v of views) {
-      const f = [0, 2e-6, -3e-6, 5e-6, -7e-6].map(e => shot(v, e)); let n = 0; const hit = [], on = new Uint8Array(W * H); let patch = 0;
-      for (let i = 0; i < W * H; i++) { let d = 0; for (let c = 0; c < 3; c++) { let lo = 255, hi = 0; for (const a of f) { const q = a[i * 4 + c]; if (q < lo) lo = q; if (q > hi) hi = q; } d = Math.max(d, hi - lo); } if (d > 14) { n++; hit.push(i); on[i] = 1; } }
-      for (const i of hit) if (on[i]) { const todo = [i]; on[i] = 0; let k = 0; while (todo.length) { const j = todo.pop(); k++; for (const q of [j - 1, j + 1, j - W, j + W]) if (on[q]) { on[q] = 0; todo.push(q); } } patch = Math.max(patch, k); }
-      res.push({ level, n, patch, v: { t: [v.t.x, v.t.y, v.t.z], az: v.az, el: v.el, h: v.h }, hit: n > 60 || v.keep ? hit : null, a: n > 60 || v.keep ? f[0] : null, keep: v.keep }); const k = res.filter(r => r.hit && !r.keep).sort((p, q) => q.n - p.n); for (const r of k.slice(pics)) r.hit = r.a = null;
+      const f = [0, 2e-6, -3e-6, 5e-6, -7e-6].map(e => shot(v, e)); let n = 0; const hit = [], on = new Uint8Array(W * H), raw = new Uint8Array(W * H); let patch = 0, where = null;
+      for (let i = 0; i < W * H; i++) { let d = 0; for (let c = 0; c < 3; c++) { let lo = 255, hi = 0; for (const a of f) { const q = a[i * 4 + c]; if (q < lo) lo = q; if (q > hi) hi = q; } d = Math.max(d, hi - lo); } if (d > 14) { n++; hit.push(i); raw[i] = 1; } }
+      // the largest solid patch tells a flickering face from the lone pixels and thin lines along edges
+      for (const i of hit) if (raw[i + 1] && raw[i + W] && raw[i + W + 1]) on[i] = on[i + 1] = on[i + W] = on[i + W + 1] = 1;
+      for (const i of hit) if (on[i]) { const todo = [i]; on[i] = 0; let k = 0; while (todo.length) { const j = todo.pop(); k++; for (const q of [j - 1, j + 1, j - W, j + W]) if (on[q]) { on[q] = 0; todo.push(q); } } if (k > patch) { patch = k; where = [i % W + 1, (i / W | 0) + 1]; } }
+      // the line of sight through it, in the game's units
+      if (where) { shot(v, 0); const [e, q] = [-1, 1].map(z => new V(where[0] / W * 2 - 1, where[1] / H * 2 - 1, z).unproject(rig.cam)).map(o => [(o.x - M.off.x) * 100, -(o.z - M.off.z) * 100, (o.y - M.off.y) * 100].map(Math.round)); where = [e, q]; }
+      res.push({ level, n, patch, where, v: { t: [v.t.x, v.t.y, v.t.z], az: v.az, el: v.el, h: v.h }, hit: n > 60 || v.keep ? hit : null, a: n > 60 || v.keep ? f[0] : null, keep: v.keep }); const k = res.filter(r => r.hit && !r.keep).sort((p, q) => q.patch - p.patch); for (const r of k.slice(pics)) r.hit = r.a = null;
     }
   }
-  const pictures = res.filter(r => r.hit).sort((p, q) => (q.keep || 0) - (p.keep || 0) || (q.keep ? 0 : q.n - p.n)).map(r => [0, 1].map(mark => { const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'), d = g.createImageData(W, H); for (let y = 0; y < H; y++) d.data.set(r.a.subarray((H - 1 - y) * W * 4, (H - y) * W * 4), y * W * 4); if (mark) for (const i of r.hit) { const o = ((H - 1 - (i / W | 0)) * W + i % W) * 4; d.data[o] = 255; d.data[o + 1] = 0; d.data[o + 2] = 255; } for (let i = 3; i < d.data.length; i += 4) d.data[i] = 255; g.putImageData(d, 0, 0); return c.toDataURL('image/png').split(',')[1]; }));
-  const own = res.filter(r => !r.keep), tot = own.reduce((q, r) => q + r.n, 0); return { map, views: own.length, perMillion: +(tot / (own.length * W * H) * 1e6).toFixed(1), worst: own.sort((p, q) => q.n - p.n).slice(0, 3).map(r => ({ n: r.n, patch: r.patch, level: r.level, ...r.v })), patch: Math.max(...own.map(r => r.patch)), pictures };
+  const pictures = res.filter(r => r.hit).sort((p, q) => (q.keep || 0) - (p.keep || 0) || (q.keep ? 0 : q.patch - p.patch)).map(r => [0, 1].map(mark => { const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'), d = g.createImageData(W, H); for (let y = 0; y < H; y++) d.data.set(r.a.subarray((H - 1 - y) * W * 4, (H - y) * W * 4), y * W * 4); if (mark) for (const i of r.hit) { const o = ((H - 1 - (i / W | 0)) * W + i % W) * 4; d.data[o] = 255; d.data[o + 1] = 0; d.data[o + 2] = 255; } for (let i = 3; i < d.data.length; i += 4) d.data[i] = 255; g.putImageData(d, 0, 0); return c.toDataURL('image/png').split(',')[1]; }));
+  const own = res.filter(r => !r.keep), tot = own.reduce((q, r) => q + r.n, 0); return { map, views: own.length, perMillion: +(tot / (own.length * W * H) * 1e6).toFixed(1), worst: own.sort((p, q) => q.n - p.n).slice(0, 3).map(r => ({ n: r.n, patch: r.patch, level: r.level, ...r.v })), ...own.reduce((a, r) => r.patch > a.patch ? { patch: r.patch, where: r.where } : a, { patch: 0 }), pictures };
 };
 let fail = 0; const queue = [...MAPS], all = {}, t0 = Date.now();
 await Promise.all(Array.from({ length: Math.min(JOBS, MAPS.length) }, async () => {
@@ -36,7 +40,7 @@ await Promise.all(Array.from({ length: Math.min(JOBS, MAPS.length) }, async () =
     const p = await b.newPage(); p.on('pageerror', e => console.log(map, 'PAGEERR', e.message)); await p.setViewport({ width: 1100, height: 760 });
     try {
       await p.goto(`http://127.0.0.1:${srv.address().port}/pipeline/scene/test/test.html?models=${MODELS}&still&pads={"right":0}`); await p.waitForFunction('window.ready'); const r = await p.evaluate(measure, map, PICS, old[map]?.worst || []);
-      r.pictures.forEach((x, i) => x.forEach((d, k) => fs.writeFileSync(`${OUT}/${TAG}-${map}-${i}${k ? '-marked' : ''}.png`, Buffer.from(d, 'base64')))); delete r.pictures; all[map] = r; console.log(map, r.views, 'views', r.perMillion, 'flickering pixels per million, worst', r.worst.map(w => w.n).join(' '), '| largest patch', r.patch, ((Date.now() - t0) / 1000).toFixed(0) + 's');
+      r.pictures.forEach((x, i) => x.forEach((d, k) => fs.writeFileSync(`${OUT}/${TAG}-${map}-${i}${k ? '-marked' : ''}.png`, Buffer.from(d, 'base64')))); delete r.pictures; all[map] = r; console.log(map, r.views, 'views', r.perMillion, 'flickering pixels per million, worst', r.worst.map(w => w.n).join(' '), '| largest solid patch', r.patch, ((Date.now() - t0) / 1000).toFixed(0) + 's');
     } catch (e) { fail = 1; console.log(map, 'FAILED', e.message.slice(0, 300)); } await p.close();
   }
 }));

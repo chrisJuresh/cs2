@@ -50,26 +50,35 @@ def meet(T, near=NEAR, seed=0):
     X = T[t, 0] + u[:, :1] * (T[t, 1] - T[t, 0]) + u[:, 1:] * (T[t, 2] - T[t, 0]); org = T.min((0, 1)) - 1; lo, hi = ((T.min(1) - .5 - org) / CELL).astype(np.int64), ((T.max(1) + .5 - org) / CELL).astype(np.int64); dim = hi.max(0) + 1; st, ix = _grid(lo, hi, dim); A, h = _find(X, t, T, n, org, dim, st, ix, near, len(X)); return t[A[:, 0]], A[:, 1], h, (a / np.maximum(c, 1))[t[A[:, 0]]], A[:, 0], c
 
 MOVES = ("detail_1", "detail_2"); RANK = dict(detail_1=3, detail_2=3, detail_3=1, caps=2, walls=0, decks=0)
-def settle(levels, rounds=10):
-    """levels: [(name, {mesh: dict(P, I, ...)})]. Changes P and I of the real faces in place."""
+def settle(levels, rounds=16, alone=7):
+    """levels: [(name, {mesh: dict(P, I, ...)})]. Changes the real faces in place.
+    After a few rounds only tight stacks are left: there the smaller face lets go of its neighbours and is lifted clear by itself."""
     from scipy.sparse import coo_matrix
     from scipy.sparse.csgraph import connected_components
     G = [(lv, nm, g) for lv, out in levels for nm, g in out.items() if nm in RANK and len(g["I"])]; base = np.cumsum([0] + [len(g["P"]) for *_, g in G]); P = np.concatenate([g["P"] for *_, g in G]).astype(np.float64); I = np.concatenate([g["I"] + b for (*_, g), b in zip(G, base)]).astype(np.int64)
     own = np.repeat(np.arange(len(G)), [len(g["I"]) for *_, g in G]); up = np.array([lv != "lower" for lv, *_ in G])[own]; rank = np.array([RANK[nm] for _, nm, _ in G])[own] + 10 * up; free = np.array([nm in MOVES for _, nm, _ in G])[own]
     grp = np.repeat([2 * (lv != "lower") + (nm in MOVES) + (0 if nm in MOVES else 4 + 8 * i) for i, (lv, nm, _) in enumerate(G)], [len(g["P"]) for *_, g in G]); _, V = np.unique(np.c_[grp, np.round(P * 16)].astype(np.int64), axis=0, return_inverse=True); V = V.ravel(); F = V[I]; nv = V.max() + 1       # corners in one place move together, so nothing tears
-    _, comp = connected_components(coo_matrix((np.ones(2 * len(F)), (np.r_[F[:, 0], F[:, 1]], np.r_[F[:, 1], F[:, 2]])), (nv, nv)), False); comp = comp[F[:, 0]]; D = np.zeros((nv, 3)); live = np.ones(len(I), bool); log = []
+    _, comp = connected_components(coo_matrix((np.ones(2 * len(F)), (np.r_[F[:, 0], F[:, 1]], np.r_[F[:, 1], F[:, 2]])), (nv, nv)), False); comp = comp[F[:, 0]]; D = np.zeros((nv, 3)); E = np.zeros((len(I), 3)); live = np.ones(len(I), bool); log = []
     for r in range(rounds):
-        ids = np.nonzero(live)[0]; T = (P + D[V])[I[ids]]; n, ar = _normals(T); i, j, h, w, s, c = meet(T, seed=r)
+        ids = np.nonzero(live)[0]; T = (P + D[V])[I[ids]] + E[ids][:, None]; n, ar = _normals(T); i, j, h, w, s, c = meet(T, seed=r)
         a, b = ids[i], ids[j]; same = comp[a] == comp[b]; dn = rank[a] - rank[b]; key = np.minimum(comp[a], comp[b]).astype(np.int64) * nv + np.maximum(comp[a], comp[b]); sg = np.where(comp[a] < comp[b], 1, -1); _, kk = np.unique(key, return_inverse=True)
         mean = np.bincount(kk, h * sg * w) / np.maximum(np.bincount(kk, w), 1e-9); lead = np.where(np.abs(mean) > .04, mean > 0, True)[kk] if len(kk) else np.zeros(0, bool)       # of two pieces alike, the one a little in front stays there
         front = np.where(same, (ar[i] > ar[j]) | (ar[i] == ar[j]) & (a < b), np.where(dn != 0, dn > 0, lead == (sg > 0)))
         # a real face wholly behind others in its plane is never seen: it goes, unless what hides it goes too
         gone = np.zeros(len(ids), bool)
         for _ in range(2): q = ~front & free[a] & ~gone[j]; hit = np.bincount(i[q][np.unique(s[q], return_index=True)[1]] if q.any() else np.zeros(0, int), minlength=len(ids)); last = gone; gone = (hit >= c * .97) & (c > 0)
-        gone &= last; live[ids[gone]] = False; k = ~same & (free[a] | free[b]) & ~gone[i] & ~gone[j]; log.append(int(w[k].sum() / 2))
-        if not k.any(): break
+        gone &= last; live[ids[gone]] = False; k = (~same | (r >= alone)) & (free[a] | free[b]) & ~gone[i] & ~gone[j]; log.append(int(w[k].sum() / 2))
+        if not k.any():
+            if r >= alone: break
+            continue
         i, j, a, b, h, w, front = i[k], j[k], a[k], b[k], h[k], w[k], front[k]; gap = np.where(front, h, -h); mover = np.where(free[a] & (front | ~free[b]), i, j); ahead = np.where(mover == i, front, ~front); way = n[mover] * np.where(ahead, 1, -1)[:, None]; need = GAP - gap
+        if r >= alone:
+            small = np.where(free[a] & free[b], np.where((ar[i] < ar[j]) | (ar[i] == ar[j]) & (a < b), i, j), np.where(free[a], i, j)); need = GAP - np.where(small == i, h, -h); up_ = np.zeros(len(ids)); np.maximum.at(up_, small, need); E[ids] += n * up_[:, None]; continue
         o = np.argsort(-need, kind="stable"); _, f = np.unique(np.c_[mover, ahead][o], axis=0, return_index=True); o = o[f]; D2 = np.zeros_like(D); _push(D2, F[ids], mover[o], way[o], need[o]); D += D2; l = np.linalg.norm(D, axis=1, keepdims=True); D *= np.minimum(1, MOST / np.maximum(l, 1e-9))
-    P = P + D[V]; e = np.cumsum([0] + [len(g["I"]) for *_, g in G])
-    for x, (_, _, g) in enumerate(G): g["P"] = P[base[x]:base[x + 1]].astype(np.float32); g["I"] = g["I"][live[e[x]:e[x + 1]]]
-    print("   apart: shared planes", " > ".join(map(str, log)), "| corners moved", int((np.abs(D).max(1) > 0).sum()), "most", round(float(np.linalg.norm(D, axis=1).max()), 2), "| doubles dropped", int((~live).sum()), flush=True)
+    P = P + D[V]; e = np.cumsum([0] + [len(g["I"]) for *_, g in G]); loose = live & (np.abs(E).max(1) > 0)
+    for x, (_, _, g) in enumerate(G):
+        k, f = live[e[x]:e[x + 1]], np.nonzero(loose[e[x]:e[x + 1]])[0]; v = g["I"][f].ravel(); own_ = g["I"].copy(); own_[f] = len(g["P"]) + np.arange(len(v)).reshape(-1, 3); q = P[base[x]:base[x + 1]]; g["P"] = np.concatenate([q, q[v] + np.repeat(E[e[x]:e[x + 1]][f], 3, 0)]).astype(np.float32)
+        for c in ("N", "C", "UV"):
+            if g.get(c) is not None: g[c] = np.concatenate([g[c], g[c][v]])
+        g["I"] = own_[k]
+    print("   apart: shared planes", " > ".join(map(str, log)), "| corners moved", int((np.abs(D).max(1) > 0).sum()), "most", round(float(np.linalg.norm(D, axis=1).max()), 2), "| lifted alone", int(loose.sum()), "most", round(float(np.linalg.norm(E, axis=1).max()), 2), "| hidden faces dropped", int((~live).sum()), flush=True)
