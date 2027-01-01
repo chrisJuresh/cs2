@@ -29,7 +29,7 @@ for mk,M in S.items():
         if l['jump'] and lift(l)<70 and rel['z0']-l['stand'][2]<88: l['jump']=False; l['air']=False; flat+=1
         if v: l['runup']=v['start']
         l['unsure']=not(v and v['ok']); unsure+=l['unsure']
-        l['doors']=v['doors'] if v and v['ok'] and v.get('doors','shut')!='shut' else None
+        l['doors']=None if not v or not v['ok'] or 'shut' in v['lands'] else 'open' if {'away','toward'}<=set(v['lands']) else v['doors']          # lands with them shut: nothing to say; lands opened either way: just open
         for k in('air','unsure','doors'):
             if not l.get(k): l.pop(k,None)
         l['clip']=has(f"clips/{m}/{l['id']}.mp4"); clips+=l['clip']
