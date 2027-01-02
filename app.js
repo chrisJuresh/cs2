@@ -19,7 +19,8 @@ const SIDES = {t:'T', ct:'CT'};
 const BUYS = {full:'Full buy', half:'Half buy', eco:'Eco', pistol:'Pistol'}, BUYIN = {full:'full buys', half:'half buys', eco:'ecos', pistol:'pistol rounds'};
 const FULL = 'demos' in D.totals; // the larger data set: every repeated lineup, first-contact positions, clips
 
-const st = {map:'mirage', side:'t', view:'positions', pos:null, hold:null, place:null, id:null, type:'all', q:'', spawn:false, level:'upper', want:'upper', cam:'3d', by:'best', buy:'full', hot:null, over:null};
+const st = {map:'mirage', side:'t', view:'positions', pos:null, hold:null, place:null, id:null, type:'all', q:'', spawn:false, level:'upper', want:'upper', cam:'3d', by:'best', buy:'full', hot:null, over:null, callouts:false};
+try { st.callouts = localStorage.getItem('callouts') === 'on'; } catch {}
 const M = () => D.maps['de_' + st.map], S = () => M().sides[st.side].on[st.buy], P = () => st.hold != null ? held()[st.hold] : S().pos[st.pos], spotOpen = () => st.pos != null || st.hold != null, // a numbered position, or one of the quiet dots
    LU = id => all(st.map).find(l => l.id === id);
 
@@ -401,7 +402,7 @@ function drawChrome() {
 function drawTools() {
   const seg = (o, cur, k, name) => `<div class="seg" role="group" aria-label="${name}">${Object.entries(o).map(([v, n]) => `<button data-${k}="${v}" aria-pressed="${v === cur}">${n}</button>`).join('')}</div>`;
   $('#tools').innerHTML = `${st.id && !flat ? `<div class="seg act"><button data-replay>Replay throw</button></div>` : ''}
-  ${flat ? '' : seg({'3d':'3D', top:'Top down'}, st.cam, 'cam', 'Camera')}${M().ov.low != null ? seg({upper:'Upper', lower:'Lower'}, st.level, 'level', 'Floor') : ''}${flat && !flatHand ? '' : '<div class="seg zoom"><button data-zoom="1.35" aria-label="Zoom in">+</button><button data-zoom=".74" aria-label="Zoom out">−</button><button data-reset>Reset</button></div>'}`;
+  ${flat ? '' : seg({'3d':'3D', top:'Top down'}, st.cam, 'cam', 'Camera')}<div class="seg"><button data-callouts aria-pressed="${st.callouts}">Callouts</button></div>${M().ov.low != null ? seg({upper:'Upper', lower:'Lower'}, st.level, 'level', 'Floor') : ''}${flat && !flatHand ? '' : '<div class="seg zoom"><button data-zoom="1.35" aria-label="Zoom in">+</button><button data-zoom=".74" aria-label="Zoom out">−</button><button data-reset>Reset</button></div>'}`;
 }
 
 /* ---- the sight on the aim picture: a plain crosshair, or the reticle the game draws while you hold a grenade ---- */
@@ -475,7 +476,7 @@ async function drawMap() {
     if (loaded !== id) return; $('#wait').textContent = ''; showStill(null);
   }
   if (!st.level) { st.level = autoFloor(); if (M().ov.low != null) drawTools(); }
-  scene.setPads(pads()); scene.setView(st.cam); scene.setLevel(st.level); scene.setMarkers([...markers(), ...you()]); scene.setThrows(throws());
+  scene.setPads(pads()); scene.setView(st.cam); scene.setLevel(st.level); scene.setMarkers([...markers(), ...you()]); scene.setNames(written()); scene.setThrows(throws());
   const l = st.id && LU(st.id); scene.select(l || null, l ? eyeOf(l) : undefined);
 }
 function setHot(id, over = null) { st.over = over; if (st.hot === id) return nameSpot(); st.hot = id; scene && !flat && scene.setHot(id); $$('.row').forEach(r => r.classList.toggle('hot', r.dataset.l === id)); $$('.nade').forEach(n => n.classList.toggle('hot', n.dataset.l === id)); nameSpot(); }
@@ -491,7 +492,10 @@ function drawFlat() {
   box.innerHTML = `<svg viewBox="${flatBox()}" role="group" aria-label="${MAPS[st.map].name} radar"><image href="assets/${st.map}-${lowr ? 'lower' : 'radar'}.png" width="1024" height="1024"/>
   ${throws().map(l => { const [x, y] = px(l.land[0], l.land[1]); if (st.id && l.id !== st.id) { const o = LU(st.id), far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), [u, v] = far(l.land, o.land) > far(l.path, o.path) ? [x, y] : px(l.path[0], l.path[1]); return `<g class="nade faint ${l.type}" data-l="${l.id}"><path class="arc" d="${path(l)}"/><circle cx="${u}" cy="${v}" r="7"/></g>`; } return `<g class="nade ${l.type}" data-l="${l.id}"><path class="hit" d="${path(l)}"/><path class="arc" d="${path(l)}"/><circle cx="${x}" cy="${y}" r="${st.id ? R[l.type] / o.s : 8}"/></g>`; }).join('')}
   ${['ties', 'joins'].flatMap(how => markers().flatMap((m, _, all) => (m[how] || []).map(k => all.find(o => o.key === k)).filter(Boolean).map(o => { const [x, y] = px(m.x, m.y), [u, v] = px(o.x, o.y); return `<path class="join ${how === 'ties' ? 'soft' : ''}" d="M${x} ${y}L${u} ${v}"/>`; }))).join('')}
-  ${markers().filter((m, i) => i < 20 || m.faint || m.kind === 'hold').map(m => { const [x, y] = px(m.x, m.y); if (m.kind === 'hold') return `<g class="pin dot ${m.soft ? 'soft' : ''} ${m.active ? 'on' : ''}" data-hold="${m.key.slice(1)}" tabindex="0" role="button" aria-label="${esc(m.label)}" transform="translate(${x} ${y})"><circle r="7"/>${m.active ? `<text y="-18">${esc(m.label)}</text>` : ''}</g>`; return `<g class="pin ${m.active ? 'on' : ''} ${m.faint ? 'faint' : ''} ${m.ring ? 'ring' : ''} ${isLow(m.z) !== lowr && o.low != null ? 'away' : ''}" ${m.kind === 'place' ? `data-place="${m.key}"` : `data-p="${m.key}"`} tabindex="0" role="button" aria-label="${esc(m.label)}${m.badge ? ', ' + m.badge : ''}" transform="translate(${x} ${y})"><circle r="${m.faint && m.kind === 'place' ? 8 : 17}"/><text>${m.faint && m.kind === 'place' ? '' : m.n ?? ''}</text>${m.badge ? `<text class="pin-with" x="19" y="-14">${m.badge}</text>` : ''}</g>`; }).join('')}${you().map(m => { const [x, y] = px(m.x, m.y); return `<path class="you" d="${m.yaw == null ? 'M-9 0a9 9 0 1 0 18 0a9 9 0 1 0-18 0z' : 'M20 0L-13 14L-6 0L-13-14z'}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${-(m.yaw ?? 0)})"/>`; }).join('')}</svg>`;
+  ${markers().filter((m, i) => i < 20 || m.faint || m.kind === 'hold').map(m => { const [x, y] = px(m.x, m.y); if (m.kind === 'hold') return `<g class="pin dot ${m.soft ? 'soft' : ''} ${m.active ? 'on' : ''}" data-hold="${m.key.slice(1)}" tabindex="0" role="button" aria-label="${esc(m.label)}" transform="translate(${x} ${y})"><circle r="7"/>${m.active ? `<text y="-18">${esc(m.label)}</text>` : ''}</g>`; return `<g class="pin ${m.active ? 'on' : ''} ${m.faint ? 'faint' : ''} ${m.ring ? 'ring' : ''} ${isLow(m.z) !== lowr && o.low != null ? 'away' : ''}" ${m.kind === 'place' ? `data-place="${m.key}"` : `data-p="${m.key}"`} tabindex="0" role="button" aria-label="${esc(m.label)}${m.badge ? ', ' + m.badge : ''}" transform="translate(${x} ${y})"><circle r="${m.faint && m.kind === 'place' ? 8 : 17}"/><text>${m.faint && m.kind === 'place' ? '' : m.n ?? ''}</text>${m.badge ? `<text class="pin-with" x="19" y="-14">${m.badge}</text>` : ''}</g>`; }).join('')}${you().map(m => { const [x, y] = px(m.x, m.y); return `<path class="you" d="${m.yaw == null ? 'M-9 0a9 9 0 1 0 18 0a9 9 0 1 0-18 0z' : 'M20 0L-13 14L-6 0L-13-14z'}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${-(m.yaw ?? 0)})"/>`; }).join('')}${said(px)}</svg>`;
+}
+function said(px) { // the callouts on the flat map: one that would cover an earlier one is left out
+  const done = markers().map(m => [...px(m.x, m.y), 18, 18]); return written().map(n => { const [x, y] = px(n.x, n.y), w = n.name.length * 3.6 + 4, h = 9; if (done.some(o => Math.abs(o[0] - x) < o[2] + w && Math.abs(o[1] - y) < o[3] + h)) return ''; done.push([x, y, w, h]); return `<text class="said" x="${x}" y="${y + 4}">${esc(n.name)}</text>`; }).join('');
 }
 // The flat map moves under the fingers like the 3D one: x, y is the radar point in the middle, k how far it is zoomed in
 const fv = {map:null}; let flatHand = null;
@@ -514,6 +518,38 @@ function flatTouch() {
   flatHand = Maquette.attachTouch(box, null, cam, still.matches);
 }
 { let mouse = false; const box = $('#flat'); box.addEventListener('pointerdown', e => { mouse = e.pointerType === 'mouse'; }); box.addEventListener('click', e => { if (mouse && e.detail < 2 && !e.target.closest('.pin,.nade')) missed('mouse'); }); } // a finger's tap comes through miss
+
+/* ---- the callout under the mouse ---- */
+// callouts.js holds the name of every bit of floor, in squares. Where floors lie above each other the one nearest to z counts
+const ground = {};
+// the callouts to write on the map, once you switch them on
+const written = () => { const c = st.callouts && window.CALLOUTS?.[st.map]; return c ? c.spots.map(([n, x, y, z]) => ({name:c.names[n], x, y, z})).filter(n => flat ? M().ov.low == null || isLow(n.z) === (st.level === 'lower') : onFloor(n.x, n.y, n.z)) : []; };
+function calloutAt(map, x, y, z) {
+  const c = window.CALLOUTS?.[map]; if (!c) return null;
+  const g = ground[map] ||= c.runs.flatMap((k, i) => i % 2 ? [] : Array(c.runs[i + 1]).fill(k));
+  const u = Math.floor(x / 32) - c.x, v = Math.floor(y / 32) - c.y, k = u >= 0 && u < c.w && v >= 0 && c.kinds[g[v * c.w + u]]; if (!k?.length) return null;
+  let best = 0; for (let i = 2; i < k.length; i += 2) if (Math.abs(k[i + 1] * 32 - z) < Math.abs(k[best + 1] * 32 - z)) best = i; return c.names[k[best]];
+}
+{
+  const box = $('#callout'), text = box.firstChild, stage = $('#stage'); let mouse = null, frame = 0, gone = 0;
+  const name = () => {
+    if (!mouse || loaded !== st.map && !flat) return null;
+    if (!flat) { const p = scene?.at(mouse.x, mouse.y); return p && calloutAt(st.map, ...p); }
+    const m = $('#flat svg')?.getScreenCTM(), o = M().ov; if (!m) return null; const p = new DOMPoint(mouse.x, mouse.y).matrixTransform(m.inverse()); return calloutAt(st.map, o.x + p.x * o.s, o.y - p.y * o.s, st.level === 'lower' ? -1e6 : 1e6);
+  };
+  const say = () => { frame = 0; const n = name();
+    if (!n) { gone ||= setTimeout(() => { box.classList.remove('on'); gone = 0; }, mouse ? 160 : 0); return; } // a thin gap between two places does not make it blink
+    clearTimeout(gone); gone = 0; if (text.textContent !== n) {
+      const was = box.classList.contains('on'); text.textContent = n; const w = text.offsetWidth; if (!was) box.style.transition = 'none'; box.style.width = w + 'px';
+      const tools = $('#tools'), mid = box.offsetLeft, side = w / 2 + 12, met = [...tools.children].some(e => { const l = e.offsetLeft + tools.offsetLeft; return l < mid + side && l + e.offsetWidth > mid - side; });
+      box.style.bottom = met ? stage.clientHeight - tools.offsetTop + 8 + 'px' : '';
+      if (!was) { box.offsetWidth; box.style.transition = ''; } }
+    box.classList.add('on'); };
+  const ask = () => { frame ||= requestAnimationFrame(say); };
+  stage.addEventListener('pointermove', e => { if (e.pointerType === 'touch') return; const r = flat ? {left:0, top:0} : stage.getBoundingClientRect(); mouse = e.target.closest('#tools') ? null : {x:e.clientX - r.left, y:e.clientY - r.top}; ask(); });
+  stage.addEventListener('pointerleave', () => { mouse = null; ask(); });
+  calloutAt.again = () => { if (mouse) ask(); }; // the map turns, zooms or changes under a mouse that rests
+}
 
 /* ---- state and address ---- */
 // the order of each list when links still said "position 3"
@@ -654,6 +690,7 @@ document.addEventListener('click', ev => {
   else if ((e = c('[data-side]'))) go({...FRESH, side:e.dataset.side}, {focus:false}), $(`[data-side=${st.side}]`).focus();
   else if ((e = c('[data-view]'))) go({...FRESH, view:e.dataset.view}, {focus:false}), $(`[data-view=${st.view}]`).focus();
   else if ((e = c('[data-cam]'))) { st.cam = e.dataset.cam; scene.setView(st.cam); drawTools(); $(`[data-cam="${st.cam}"]`).focus(); }
+  else if ((e = c('[data-callouts]'))) { st.callouts = !st.callouts; try { localStorage.setItem('callouts', st.callouts ? 'on' : 'off'); } catch {} drawMap(); e.setAttribute('aria-pressed', st.callouts); }
   else if ((e = c('[data-level]'))) { st.level = e.dataset.level; if (!st.id && !st.place && !spotOpen()) st.want = st.level; drawMap(); drawTools(); $(`[data-level=${st.level}]`).focus(); }
   else if ((e = c('[data-zoom]'))) flat ? flatZoom(+e.dataset.zoom) : scene.zoom(+e.dataset.zoom);
   else if (c('[data-reset]')) flat ? flatZoom(0) : scene.reset();
@@ -716,7 +753,7 @@ try {
     else if (e.kind === 'hold') go({hold:+e.key.slice(1), id:null, type:'all'});
     else if (e.kind === 'position') go({pos:+e.key, id:null, type:'all'});
     else go({id:e.key}); });
-  scene.on('miss', missed);
+  scene.on('miss', missed); scene.on('view', calloutAt.again);
   scene.on('hover', e => { setHot(e?.kind === 'throw' ? e.key : null); });
 } catch (e) { console.warn('3D is not available, showing the flat radar.', e); flat = true; showStill(null); }
 if (window.Maquette) flatTouch();

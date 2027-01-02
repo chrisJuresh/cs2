@@ -1,6 +1,6 @@
 # How the site data was made
 
-These are copies of the scripts, kept for reference. The site itself only needs `index.html`, `style.css`, `app.js`, `data.js`, `spots.js`, `practice.cfg`, `assets/`, `img/` and `clips/`.
+These are copies of the scripts, kept for reference. The site itself only needs `index.html`, `style.css`, `app.js`, `data.js`, `spots.js`, `callouts.js`, `practice.cfg`, `assets/`, `img/` and `clips/`.
 They use fixed paths from the machine they ran on, so edit those before rerunning.
 
 Order:
@@ -36,6 +36,8 @@ Position pictures belong to a place, not to a number: `pictures.py` notes where 
 To recount without disturbing filming, make the new counts in `next/` (a copy of `code/` and `data/`) and put them in place with `swap_counts.sh` once nothing is filming positions. `bybuy.py <folder with data.js>` can publish from `next/` before that. `usecount.py` counts how often each lineup is thrown on the same matches.
 
 To correct a callout, edit `data/names2/<map>.json` (copies are in `names2/` here) and rerun `publish.py`.
+
+`callouts.py <site folder>` writes `callouts.js`, the callout for every bit of floor: what the label under the map says for the spot under the mouse, and the names the Callouts button writes on the map. Takes about half a minute. Run it again after names change; to correct one, edit the lists at its top. `--sheets <folder>` draws the result to check.
 
 ### Smokes, fires and the dots
 

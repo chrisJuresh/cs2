@@ -300,3 +300,21 @@ test('inside another page the map is bigger, and shows you when that page knows 
 test('a map point that grows stays the size of its words', async ({ page }) => {
   await open(page, 'mirage/t/lineups/all'); expect(await page.locator('#labels .mk').evaluateAll(all => Math.max(...all.map(e => { e.classList.remove('mini'); e.classList.add('big'); return e.offsetWidth; })))).toBeLessThan(320);
 });
+test('the callout under the mouse is named, also when the map moves under it', async ({ page }) => {
+  await open(page, 'mirage/t'); test.skip(page.viewportSize().width < 700 || await page.evaluate(() => flat), 'for a mouse on the 3D map'); await page.waitForTimeout(1500);
+  const box = page.locator('#callout'), at = (x, y, z) => page.evaluate(p => { const q = scene._.M.toWorld(...p), s = scene._.rig.project(q, q.clone()), r = document.querySelector('#scene').getBoundingClientRect(); return [s.x + r.left, s.y + r.top]; }, [x, y, z]);
+  await expect(box).not.toHaveClass(/on/);
+  for (const [name, ...p] of [['A site', -300, -2000, -170], ['B site', -2050, 250, -160], ['T spawn', 1250, -200, -165]]) { await page.mouse.move(...await at(...p)); await expect(box).toHaveText(name); await expect(box).toHaveClass(/on/); }
+  await page.locator('[data-cam=top]').click(); await page.waitForTimeout(1500); await expect(box).not.toHaveClass(/on/); // on the buttons there is no ground
+  const over = await page.evaluate(() => { const c = document.querySelector('#callout').getBoundingClientRect(); return [...document.querySelectorAll('#tools > *')].some(e => { const r = e.getBoundingClientRect(); return r.left < c.right && r.right > c.left && r.top < c.bottom && r.bottom > c.top; }); }); expect(over, 'covers the buttons').toBe(false);
+  await page.mouse.move(...await at(-300, -2000, -170)); await expect(box).toHaveText('A site'); await page.evaluate(() => { location.hash = 'inferno/t'; }); await settled(page); await expect(box).not.toHaveText('A site');
+});
+for (const kind of ['3D', 'flat']) test(`callouts are written on the map once you ask for them (${kind})`, async ({ page }) => {
+  if (kind === 'flat') await page.addInitScript(() => { const g = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (t, ...a) { return t === 'webgl2' ? null : g.call(this, t, ...a); }; });
+  await open(page, 'mirage/t'); test.skip(kind === '3D' && await page.evaluate(() => flat), 'no 3D in this browser here'); const names = page.locator(kind === 'flat' ? '#flat .said' : '.nm .on'), b = page.locator('[data-callouts]');
+  await expect(b).toHaveAttribute('aria-pressed', 'false'); expect(await names.count()).toBe(0);
+  await b.click(); await expect(b).toHaveAttribute('aria-pressed', 'true'); await expect.poll(() => names.count()).toBeGreaterThan(5);
+  const hit = await names.evaluateAll(a => { const r = a.map(e => e.getBoundingClientRect()); return r.some((p, i) => r.slice(0, i).some(q => p.left < q.right - 1 && p.right > q.left + 1 && p.top < q.bottom - 1 && p.bottom > q.top + 1)); }); if (kind === '3D') expect(hit, 'two names overlap').toBe(false);
+  await page.reload(); await settled(page); await expect(b).toHaveAttribute('aria-pressed', 'true'); await expect.poll(() => names.count()).toBeGreaterThan(5); // it is remembered
+  await b.click(); await expect.poll(() => names.count()).toBe(0);
+});
