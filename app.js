@@ -269,7 +269,7 @@ function withHTML(p) {
 // A bar grows from the typical line, right for higher and left for lower. The widest gap any other has fills its half. Gaps inside the 95% margin may be luck, so they stay faint
 function versus(gap, most, error, [up, down, tone], typical) {
   const sure = Math.abs(gap) >= 1.96 * error, say = `${sure ? `${gap > 0 ? up : down} than` : 'close to'} typical, ${typical}`;
-  return `<i class="vs ${gap > 0 ? 'up' : 'down'} ${!sure ? 'luck' : tone ? gap > 0 ? 'good' : 'bad' : ''}" style="--w:${(Math.min(1, Math.abs(gap) / (most || 1)) * 50).toFixed(1)}%" title="${cap(say)}"></i><span class="vh">${say}: </span>`;
+  return `<i class="vs ${gap > 0 ? 'up' : 'down'} ${!sure ? 'luck' : tone ? gap > 0 ? 'good' : 'bad' : ''}" style="--w:${(Math.min(1, Math.abs(gap) / (most || 1)) * 50).toFixed(1)}%" role="img" aria-label="${cap(say)}" title="${cap(say)}"></i>`;
 }
 const BETTER = ['better', 'worse', true], MORE = ['more', 'less'], CLOCK = ['earlier', 'later']; // the clock counts down, so a higher time is earlier
 const span = (a, b) => `${clock(a)}–${clock(b)}`, margin = (t, n) => Math.sqrt(t * (1 - t) / n); // the margin of a share comes from the typical one: at 0% or 100% here it would be nothing
