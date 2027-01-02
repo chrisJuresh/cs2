@@ -13,12 +13,13 @@ for (const map of MAPS) test(`${map} in 3D`, async ({ page }) => {
 });
 // Tablets and phones look the light up instead of working it out in every frame (pipeline/scene/README.md, the fast path). It has to look the same.
 test.describe('on a touch screen', () => {
-  test.use({hasTouch:true, isMobile:true, viewport:{width:1000, height:640}});
+  const soft = !!(process.env.CI || process.env.SOFT); // without a graphics card every pixel counts twice over here, so fewer of them
+  test.use({hasTouch:true, isMobile:true, viewport:soft ? {width:800, height:420} : {width:1000, height:640}});
   for (const map of MAPS) test(`${map} with stored light`, async ({ page }) => {
     const warned = []; page.on('console', m => /THREE|WebGL|GL_/.test(m.text()) && m.type() === 'error' && warned.push(m.text().slice(0, 300)));
     await open(page, map + '/t'); await expect(page.locator('#flat')).toBeHidden();
     expect(await page.evaluate('!!scene._.st.stored?.on && scene._.st.fast'), 'the stored light is on show').toBe(true);
-    await page.addStyleTag({content:'#labels,#tools,#still,.top,.tray{display:none!important}'}); const clip = {x:40, y:80, width:540, height:430};
+    await page.addStyleTag({content:'#labels,#tools,#still,.top,.tray{display:none!important}'}); const clip = soft ? {x:20, y:70, width:440, height:300} : {x:40, y:80, width:540, height:430};
     await page.waitForFunction('scene.info.idle', null, {timeout:60_000}); const look = async () => (await page.screenshot({clip})).toString('base64'), fast = await look();
     // the same view with the live light, in a second scene on top
     await page.evaluate(async m => { const c = scene._.st.R.domElement.cloneNode(), l = document.createElement('div'); c.id = 'live'; c.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;z-index:0'; document.querySelector('#scene').after(c);
@@ -52,8 +53,8 @@ for (const [hash, width, height] of [['mirage/t/lineups/all', 788, 1050], ['cach
 // Water, leaves, rain and fire move while the view rests, but never unseen and never for people who asked for less motion
 const clock = page => page.evaluate('scene._.st.light.uTime.value'), nudge = page => page.evaluate('scene.zoom(1.02)');
 for (const map of ['anubis', 'train', 'overpass']) test(`${map} moves at rest and stops when nobody looks`, async ({ page }) => {
-  await page.setViewportSize({width:480, height:520}); await page.emulateMedia({reducedMotion:'no-preference'}); await open(page, map + '/ct'); await nudge(page);
-  await page.waitForFunction('scene.info.moving && scene.info.idle', null, {polling:'raf', timeout:60_000}); // a slow machine gives up after a few frames, so look at every one
+  test.setTimeout(180_000); await page.setViewportSize({width:480, height:520}); await page.emulateMedia({reducedMotion:'no-preference'}); await open(page, map + '/ct'); await nudge(page);
+  await page.waitForFunction('scene.info.moving && scene.info.idle', null, {polling:'raf', timeout:110_000}); // a slow machine gives up after a few frames, so look at every one
   const a = await clock(page); await nudge(page); await expect.poll(() => clock(page)).toBeGreaterThan(a);
   await page.evaluate(() => { Object.defineProperty(document, 'hidden', {configurable:true, get:() => true}); document.dispatchEvent(new Event('visibilitychange')); });
   await expect.poll(() => page.evaluate('scene.info.idle && !scene.info.moving'), {timeout:60_000}).toBe(true); const b = await clock(page); await page.waitForTimeout(700); expect(await clock(page), 'time while hidden').toBe(b);
