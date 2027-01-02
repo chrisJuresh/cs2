@@ -12,6 +12,7 @@ import * as X from './shaders.js';
 
 const HOME = { az: 11 * RAD, el: 47 * RAD, fov: 23 }, OWN = { nuke: { az: 30 * RAD, el: 58 * RAD, fov: 23 } }, // Nuke is long and thin: turned and seen from higher up it fills the frame
    TOP = { az: 0, el: 90 * RAD, fov: 4 }, LIFT = 9;
+const PICTURED = { W: 1116, H: 818, pads: { left: 108, right: 108, top: 79.2, bottom: 79.2 } }; // the window the line drawings were made in, see drawings.mjs
 const base = (() => { const s = document.currentScript && document.currentScript.src; return s ? s.replace(/[^/]*([?#].*)?$/, '') : ''; })();
 
 function create({ canvas, labels, reducedMotion = false, theme, models, standCentre } = {}) {
@@ -85,6 +86,12 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
   const trim = () => { for (const [k, m] of cache) { if (cache.size <= 3) break; if (m === M) continue; cache.delete(k); m.dispose(); } };
   const pause = ms => new Promise(r => setTimeout(r, ms));
   function clearOverlay() { setMarkers([]); setThrows([]); drop(); hot = null; }
+  // The opening view from as far away as its line drawing was made from: then the two cover each other exactly, whatever the shape of this window.
+  function asDrawn() {
+    const k = view === 'top' ? TOP : OWN[M.id] || HOME, f = { ...k, fill: view === 'top' ? .97 : .985, level: 1 }, { W, H } = rig; rig.W = PICTURED.W; rig.H = PICTURED.H; const d = rig.fit(M.hull.upper, { ...f, pads: PICTURED.pads }).h / 2 / Math.tan(k.fov * RAD / 2); rig.W = W; rig.H = H;
+    let p, fov = k.fov; for (let i = 0; i < 6; i++) { p = rig.fit(M.hull.upper, { ...f, fov }); fov = 2 * Math.atan(p.h / 2 / d) / RAD; } return p;
+  }
+  // drawn: says, once the model is there, whether its line drawing is on the page. The light then comes up inside the lines, and the camera waits until they are gone.
   async function loadMap(id, o = {}) {
     if (id === mapId && (M && M.id === id || loading.has(id))) return loading.get(id);
     const my = ++token, first = !M; mapId = id; clearOverlay(); if (standing) leaveStand(0);
@@ -98,7 +105,8 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
     M.top = Math.max(...Object.values(M.levels).map(l => l.top)); rig.radius = M.rad + 6; st.aim(M);
     const g = st.groundMat.uniforms; contacts(); g.uLower.value = 0; g.uContact.value.set(0, 0, M.size, 0); g.uFloor.value.z = M.rad * 2.5;
     tw.stop('level'); moved = false; measureHome(); const p = home; tw.stop('cam');
-    if (p) { rig.cur = clone(p); if (!reducedMotion) { rig.cur.az -= (first ? 9 : 5) * RAD; rig.cur.el -= 3 * RAD; rig.cur.h *= 1.05; } rig.to(p, first ? 1700 : 1100, ease.out); }
+    if (p && !reducedMotion && o.drawn?.()) { rig.cur = asDrawn(); rig.to(p, 650, ease.soft, null, 900); }
+    else if (p) { rig.cur = clone(p); if (!reducedMotion) { rig.cur.az -= (first ? 9 : 5) * RAD; rig.cur.el -= 3 * RAD; rig.cur.h *= 1.05; } rig.to(p, first ? 1700 : 1100, ease.out); }
     fade(0); lightUp(first ? 1250 : 850); overlay = 0; tw.run('overlay', 500, k => { overlay = k; }, { delay: first ? 750 : 420, fn: ease.soft });
     introDone = true; trim(); state(); wake();
   }
@@ -254,7 +262,7 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
     raf = 0; if (!alive || lost) return; const resting = !active && !tw.m.size && st.n >= FRAMES && !flight;
     if (resting && st.split && now - drawn < 30) { raf = requestAnimationFrame(tick); return; } const raw = last ? now - last : 16, dt = Math.min(raw, 50); last = now;
     if (!rig.W || rig.W < 2) return; if (!reducedMotion) st.light.uTime.value += dt / 1000;
-    raf = 1; fingers.step(dt); raf = 0; /* it may ask for this very frame, not for another */ let busy = active; active = false; if (tw.tick(dt)) busy = true; if (rig.damp(dt)) busy = true;
+    raf = 1; fingers.step(dt); raf = 0; /* it may ask for this very frame, not for another */ let busy = active; active = false; if (tw.tick(dt, raw)) busy = true; if (rig.damp(dt)) busy = true;
     if (flight && sel) { flight.t += dt / 1000; selArc.head = flight.t / selArc.fly; selArc.at(Math.min(flight.t, selArc.fly), ballPos); st.shadowDirty = true; busy = true; if (flight.t >= selArc.fly) finish(); }
     if (busy) { if (raw < 200) st.pace(raw); rig.update(); clearTimeout(markerTimer); if (sync(now)) markerTimer = setTimeout(wake, 280); }
     if (busy) late = 0; else if (!st.n) { st.split = moves() && watched(); if (st.split) fx.traverse(o => o.layers.set(MOVES)); }

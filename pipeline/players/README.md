@@ -5,7 +5,7 @@
     F:/cs2-data/maquette/venv/Scripts/python.exe players.py     # poses them, makes the textures, lists the spawns -> F:/cs2-data/players
     node players.mjs                                            # fewer triangles, packed -> models/players.js
 
-The second step uses the packages in `../maquette`, so run `npm ci` there first. Run both again when Valve moves a spawn, then `../scene/stills.mjs` four times.
+The second step uses the packages in `../maquette`, so run `npm ci` there first. Run both again when Valve moves a spawn, then `../scene/drawings.mjs`.
 
 ## Light
 
