@@ -148,13 +148,13 @@ function places(ls = matches()) {
 /* ---- how to throw it ---- */
 const BTN = {left:'Left click', right:'Right click', both:'Left and right click together'};
 function technique(l) {
-  const b = BTN[l.btn], run = l.move !== 'stand', d = l.holdw ? 'W from spawn' : l.dir || 'forward', go = l.holdw ? 'Hold' : l.move === 'run' ? 'Run' : 'Walk';
+  const b = BTN[l.btn], run = l.move !== 'stand', d = l.holdw ? `${l.move === 'walk' ? 'Shift and ' : ''}${{right:'D', left:'A', back:'S'}[l.dir] || 'W'} from spawn` : l.dir || 'forward', go = l.holdw ? 'Hold' : l.move === 'run' ? 'Run' : 'Walk';
   if (l.late) return `${run ? `${go} ${d}, jump` : 'Jump'}, ${b.toLowerCase()} ${l.late === 'top' ? 'at the top' : 'on the way down'}`;
   if (l.air) return `Jump throw holding ${l.dir}${l.btn === 'left' ? '' : ', ' + b.toLowerCase()}`;
   if (l.jump) return (run ? `${go} ${d}, jump throw` : l.crouch ? 'Crouch, jump throw' : 'Jump throw') + (l.btn === 'left' ? '' : `, ${b.toLowerCase()}`);
   return run ? `${go} ${d}, ${b.toLowerCase()}` : l.crouch ? `Crouch, ${b.toLowerCase()}` : b;
 }
-const startOf = l => l.runup && Math.hypot(l.runup[0] - l.stand[0], l.runup[1] - l.stand[1]) < 260 ? l.runup : l.stand;
+const startOf = l => l.runup && (l.holdw || Math.hypot(l.runup[0] - l.stand[0], l.runup[1] - l.stand[1]) < 260) ? l.runup : l.stand;
 // spots.js, when present, holds teleport spots the game accepted: pros press against walls, and rounding can put you inside one
 const spotOf = l => { const s = startOf(l), t = (window.SPOTS || {})[l.id]; return t && Math.hypot(t[0] - s[0], t[1] - s[1]) < 9 && Math.abs(t[2] - s[2]) < 45 ? t : [s[0], s[1], s[2] + 1]; };
 const command = l => `setpos ${spotOf(l).map(v => v.toFixed(2)).join(' ')}; setang ${l.pitch.toFixed(2)} ${l.yaw.toFixed(2)} 0`;
