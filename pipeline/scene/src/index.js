@@ -6,6 +6,7 @@ import { DARK, Studio } from './studio.js';
 import { Rig, attachInput, clone } from './camera.js';
 import { attachTouch } from './touch.js';
 import { HIDES, MOVES, buildModel, survey } from './model.js';
+import { Spread } from './spread.js';
 import { Arc, COL, Effect, Footprint, Marks, PM, Pins, RADIUS, markKind } from './throws.js';
 import { Markers } from './markers.js';
 import { Names } from './names.js';
@@ -41,7 +42,7 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
   let looks = 0, lightTurn = 0; let M = null, token = 0, mapId = null, view = '3d', level = 'upper', arcs = [], throwSig = '', hot = null, sel = null, selArc = null, effect = null, foot = null, playing = false, standing = false, moved = false, userPose = null;
   let drawn = 0, late = 0, tired = 0, touched = 0, inView = true; // for what moves while the view rests
   let overlay = 0, alive = true, raf = 0, last = 0, lost = false, active = true, busyUntil = 0, stateSig = '', introDone = false, flight = null, hovered = null, markerTimer = 0;
-  const marks = new Marks(env), pins = new Pins(env); fx.add(marks.mesh, pins.group);
+  const marks = new Marks(env), pins = new Pins(env); spread = new Spread(env); fx.add(marks.mesh, pins.group, spread.mesh);
   const markers = new Markers(labels, (e, v) => emit(e, v)), names = new Names(labels); markers.onfonts = () => { names.measure(); wake(); };
   const ball = new Mesh(new SphereGeometry(1, 20, 14), new ShaderMaterial({ vertexShader: X.SOLID_VS, fragmentShader: env.finish(X.SOLID_FS), defines: { ...st.defines }, ...PM, uniforms: { ...st.light, uCol: { value: new Color() }, uCol2: { value: new Color() }, uA: { value: 1 }, uFlame: { value: 0 }, uGrowR: { value: 1 } } })); ball.visible = false; ball.frustumCulled = false; ball.renderOrder = 25; fx.add(ball);
   const sky = new Mesh(new PlaneGeometry(2, 2), new ShaderMaterial({ vertexShader: X.FULL_VS, fragmentShader: env.finish(X.SKY_FS, false), ...PM, depthTest: false, depthWrite: false, uniforms: { uTop: st.u.top, uAir: st.light.uAir, uAirSun: st.light.uAirSun, uSun: st.light.uSun, uDisc: st.u.disc, uA: { value: 0 }, uInv: { value: new Matrix4() }, uEye: { value: new Vector3() } } })); sky.frustumCulled = false; sky.renderOrder = -1; st.scene.add(sky);
@@ -66,7 +67,7 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
 
   // Water, leaves, rain and fire go on moving at rest, 30 times a second, but only while someone is looking: not behind another window
   // (such as the game itself), scrolled away, left alone for a few minutes, or on a machine that cannot keep up.
-  const IDLE = 180000, moves = () => !!M && !panes && (Object.values(M.levels).some(l => l.moves && (l.show ?? 1) > .004) || !!sel && (sel.type === 'smoke' || sel.type === 'molotov') && !!effect);
+  const IDLE = 180000, moves = () => !!M && !panes && (spread.on || Object.values(M.levels).some(l => l.moves && (l.show ?? 1) > .004) || !!sel && (sel.type === 'smoke' || sel.type === 'molotov') && !!effect);
   const watched = () => !reducedMotion && !document.hidden && inView && late < 8 && tired < 3 && performance.now() - touched < IDLE && (window.parent !== window || document.hasFocus());
   function stir() { if (reducedMotion || raf || !alive || lost || !moves() || !watched()) return; if (!st.split) wake(); else { last = 0; raf = requestAnimationFrame(tick); } }
   const look = e => { if (e && e.type !== 'focus') touched = performance.now(); stir(); }, LOOKS = ['pointermove', 'pointerdown', 'keydown', 'wheel', 'focus']; touched = performance.now();
@@ -128,7 +129,7 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
   }
   const trim = () => { for (const [k, m] of cache) { if (cache.size <= 3) break; if (m === M) continue; cache.delete(k); m.dispose(); } };
   const pause = ms => new Promise(r => setTimeout(r, ms));
-  function clearOverlay() { setMarkers([]); setNames([]); setThrows([]); drop(); hot = null; tw.stop('rest'); rest = 1; }
+  function clearOverlay() { spread.set(null); setMarkers([]); setNames([]); setThrows([]); drop(); hot = null; tw.stop('rest'); rest = 1; }
   // The opening view from as far away as its line drawing was made from: then the two cover each other exactly, whatever the shape of this window.
   function asDrawn() {
     const k = opening(), f = { ...k, fill: view === 'top' ? .97 : .985, level: 1 }, { W, H } = rig; rig.W = PICTURED.W; rig.H = PICTURED.H; const d = rig.fit(M.hull.upper, { ...f, pads: PICTURED.pads }).h / 2 / Math.tan(k.fov * RAD / 2); rig.W = W; rig.H = H;
@@ -152,7 +153,7 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
     if (wait) { rig.cur = asDrawn(); rig.to(p, 650, ease.soft, null, wait); }
     else if (p) { rig.cur = clone(p); if (!reducedMotion) { rig.cur.az -= (first ? 9 : 5) * RAD; rig.cur.el -= 3 * RAD; rig.cur.h *= 1.05; } rig.to(p, first ? 1700 : 1100, ease.out); }
     fade(0); lightUp(first ? 1250 : 850); clearTimeout(aheadTimer); aheadTimer = setTimeout(lookAhead, 1800); overlay = 0; tw.run('overlay', 500, k => { overlay = k; }, { delay: first ? 750 : 420, fn: ease.soft });
-    introDone = true; trim(); state(); wake();
+    if (glowing) setSpread(glowing); introDone = true; trim(); state(); wake();
   }
   function contacts() { const g = st.groundMat.uniforms; g.tContact.value = M.contact.texture; g.tContact2.value = (M.contact2 || M.contact).texture; }
   function fade(k) { if (!M) return; world.visible = k > .001; for (const l of Object.values(M.levels)) { l.fade = k; } levelLook(); }
@@ -239,8 +240,13 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
   function setMarkers(list) {
     if (!markers.set(M ? list || [] : [], (x, y, z, v) => M.toWorld(x, y, z, v))) return;
     for (const m of markers.order) if (m.kind === 'place') { const f = M.floorAt(m.world.x, m.world.z, m.world.y); if (f != null && Math.abs(f - m.world.y) < 3) m.world.y = f; }
+    else if (SEEN.has(m.kind)) m.world.y = M.floorAt(m.world.x, m.world.z, m.world.y) ?? m.world.y; // nobody knows how high: the floor nearest to the guess
     markers.changed = true; wake();
   }
+  // A light running over the floor, on the map it is for (spread.js). It moves like water does, and where nothing may move by itself it is drawn afresh now and then
+  let glowing = null; const SEEN = new Set(['seen', 'lost', 'old']);
+  function setSpread(d) { glowing = d || null; spread.set(M && d?.map === M.id ? d : null, M); touched = performance.now(); wake(); }
+  const pulse = setInterval(() => { if (spread.on && !raf && !document.hidden && inView) wake(); }, 1200);
   // A roof that was cut off has no name here: it would hang in the air
   const stands = n => { const p = M.toWorld(n.x, n.y, n.z), f = M.floorAt(p.x, p.z, p.y); return f == null || p.y - f < 60 * S; };
   function setNames(list) { if (names.set(M ? (list || []).filter(stands) : [], (x, y, z) => M.toWorld(x, y, z))) wake(); }
@@ -335,6 +341,7 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
   function tick(now) { try { frame(now); } catch (e) { fail('drawing stopped: ' + e.message, false); throw e; } }
   function frame(now) {
     raf = 0; if (!alive || lost) return; const quiet = !active && !tw.m.size && !flight, resting = quiet && st.n >= st.frames; if (fast && stored.job) stored.job.still = quiet;
+    if (spread.on) spread.tick();
     // on a tablet it also holds still while you scroll the page, which needs the graphics card itself then
     const page = fast && now < stored.calm; if (resting && st.split && (now - drawn < 30 || page)) { if (page) last = now; if (fast && stored.job) { const had = stored.job; if (!stored.step()) { if (!had.ahead) st.n = 0; lookAhead(); wake(); return; } } raf = requestAnimationFrame(tick); return; } const raw = last ? now - last : 16, dt = Math.min(raw, 50); last = now;
     if (fast && now < stored.paged && M && st.n && !active && !tw.m.size && !flight) { last = now; raf = requestAnimationFrame(tick); return; } // nor does it refine its picture then
@@ -380,12 +387,12 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
   const ro = new ResizeObserver(() => resize()); for (const e of [canvas, ...panes || []]) ro.observe(e); resize();
 
   return {
-    loadMap, expect, setPads, setView, setFacing, setLevel, setMarkers, setNames, setThrows, setHot, select, replay, stand, zoom: f => zoom(f), setTheme, light, resize, snapshot,
+    loadMap, expect, setPads, setView, setFacing, setLevel, setMarkers, setSpread, setNames, setThrows, setHot, select, replay, stand, zoom: f => zoom(f), setTheme, light, resize, snapshot,
     covered: (x, y, z) => { if (!M || M.id !== mapId || !M.hasLower) return false; const p = M.toWorld(x, y, z, tmp); return M.coveredAt(p.x, p.y, p.z); },
     at(x, y) { if (!M || M.id !== mapId || rig.fp > 0) return null; const p = surface(x, y); return p && M.topAt(p.x, p.z, level === 'lower') >= 0 ? fromWorld(p) : null; },
     reset() { if (standing) { const v = lastAim(); aimAt(sel, v); wake(); return; } reframe(1000); },
     on(e, f) { (on[e] || (on[e] = [])).push(f); return () => { on[e] = on[e].filter(x => x !== f); }; },
-    dispose() { if (!alive) return; alive = false; cancelAnimationFrame(raf); clearTimeout(markerTimer); clearTimeout(aheadTimer); for (const t of LOOKS) removeEventListener(t, look, { capture: t !== 'focus' }); document.removeEventListener('visibilitychange', stir); io.disconnect(); ro.disconnect(); for (const f of [...detach, ...fingers.map(f => f.detach)]) f(); canvas.removeEventListener('webglcontextlost', lose); canvas.removeEventListener('webglcontextrestored', back); markers.dispose(); names.dispose(); drop(); setThrows([]); for (const a of arcs) a.dispose(); if (foot) foot.dispose(); marks.dispose(); pins.dispose(); sky.geometry.dispose(); sky.material.dispose(); ball.geometry.dispose(); ball.material.dispose(); for (const m of cache.values()) m.dispose(); cache.clear(); st.dispose(); },
+    dispose() { if (!alive) return; alive = false; cancelAnimationFrame(raf); clearTimeout(markerTimer); clearTimeout(aheadTimer); clearInterval(pulse); spread.dispose(); for (const t of LOOKS) removeEventListener(t, look, { capture: t !== 'focus' }); document.removeEventListener('visibilitychange', stir); io.disconnect(); ro.disconnect(); for (const f of [...detach, ...fingers.map(f => f.detach)]) f(); canvas.removeEventListener('webglcontextlost', lose); canvas.removeEventListener('webglcontextrestored', back); markers.dispose(); names.dispose(); drop(); setThrows([]); for (const a of arcs) a.dispose(); if (foot) foot.dispose(); marks.dispose(); pins.dispose(); sky.geometry.dispose(); sky.material.dispose(); ball.geometry.dispose(); ball.material.dispose(); for (const m of cache.values()) m.dispose(); cache.clear(); st.dispose(); },
     get sunny() { return !fast; }, // the sun moves from one side to the other, and is not faded
     get info() { return { frames: st.n, scale: st.scale, dpr: st.dpr, memory: { ...R.info.memory }, calls: R.info.render.calls, programs: R.info.programs?.length, pose: { az: rig.cur.az / RAD, el: rig.cur.el / RAD, h: rig.cur.h }, idle: !raf || !active && st.n >= st.frames && !stored?.busy, moving: st.split && !!raf }; },
     _: { sight: seen, gap, st, rig, tw, surface, beside: ([x, y]) => nearThrow({ x, y }, 99).d, get M() { return M; } },

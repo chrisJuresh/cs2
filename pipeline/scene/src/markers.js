@@ -97,7 +97,7 @@ export class Markers {
     if (it.o !== o) it.at.style.opacity = it.o = o;
   }
   cls(it) { const c = `mk mk-${it.kind}${it.mini ? ' mini' : ''}${it.kinds ? ' kinds' : ''}${it.dim ? ' dim' : ''}${it.active ? ' active' : ''}${it.yaw != null ? ' has-yaw' : ''}${it.ring ? ' ring' : ''}${it.soft ? ' soft' : ''}${it.faint ? ' faint' : ''}${it.paint ? ' painted' : ''}`; if (it.c === c) return; it.el.className = it.c = c;
-    it.at.className = `mk-at z${it.active ? 5 : it.kind === 'me' ? 3 : !it.mini ? 1 : it.kind === 'position' ? 2 : 0}`; }
+    it.at.className = `mk-at z${it.active ? 5 : /^(me|seen|lost|old)$/.test(it.kind) ? 3 : !it.mini ? 1 : it.kind === 'position' ? 2 : 0}`; }
   // Measuring makes the browser lay out the page on the spot, so only what was never measured before is: the same words and shapes keep their size.
   measure(all) {
     if (all) this.sizes.clear(); if (all || this.edges === undefined) this.rim();

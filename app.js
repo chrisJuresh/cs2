@@ -466,11 +466,23 @@ function spot() {
   const top = narrow.matches ? $('#stage').getBoundingClientRect().bottom : 0, y = top + (innerHeight - top) / 3;
   return $$('.group').find(g => { const r = g.getBoundingClientRect(); return r.top <= y && r.bottom > y; })?.dataset.g ?? null;
 }
-function nameSpot() { if (scene && !flat && spot() !== nameSpot.at) scene.setMarkers([...markers(), ...you()]); }
+function nameSpot() { if (scene && !flat && spot() !== nameSpot.at) scene.setMarkers([...markers(), ...you(), ...others()]); }
 let me = null; // where you are, when the page around this one knows: {map, x, y, z, yaw}. Without a height you stand as high as the spot nearest to you
 function you() {
   if (me?.map !== st.map || st.id) return []; const far = p => Math.hypot(p.x - me.x, p.y - me.y), z = me.z ?? [...M().sides.ct.pos, ...M().sides.t.pos].reduce((a, b) => far(b) < far(a) ? b : a).z;
   return onFloor(me.x, me.y, z) ? [{key:'me', kind:'me', x:me.x, y:me.y, z, yaw:me.yaw ?? undefined, label:'You', minor:true}] : [];
+}
+// what the page around this one says others were seen at: {map, list:[{x, y, z, state}]}. seen: there now, lost: there last, old: no longer. And a light that runs over the floor from there (spread.js)
+let marks = null, light = null; const WHO = {seen:'In sight', lost:'Last seen here', old:'Was seen here'};
+function others() {
+  if (marks?.map !== st.map) return []; const all = [...M().sides.ct.pos, ...M().sides.t.pos];
+  return marks.list.map((m, i) => ({key:String(i), kind:m.state, x:m.x, y:m.y, z:m.z ?? all.reduce((a, b) => Math.hypot(b.x - m.x, b.y - m.y) < Math.hypot(a.x - m.x, a.y - m.y) ? b : a).z, label:WHO[m.state], minor:true})); // on both floors, as it may be either
+}
+function marked(d, v) { // checked: it comes from another page. -> whether there is anything new
+  const fine = (a, T, n) => a instanceof T && a.length === n, n = v?.when?.length;
+  if (d !== undefined) marks = d && Object.hasOwn(MAPS, d.map) && Array.isArray(d.list) ? {map:d.map, list:d.list.slice(0, 40).filter(m => m && Number.isFinite(m.x) && Number.isFinite(m.y) && Object.hasOwn(WHO, m.state)).map(({x, y, z, state}) => ({x, y, z:Number.isFinite(z) ? z : null, state}))} : null;
+  if (v !== undefined) { light = v && Object.hasOwn(MAPS, v.map) && Number.isFinite(v.at) && n > 2 && n < 65536 && fine(v.when, Float32Array, n) && fine(v.born, Float32Array, n) && fine(v.corners, Int16Array, n * 3) && v.triangles instanceof Uint16Array && v.triangles.length % 3 === 0 && v.triangles.every(i => i < n) ? v : null; scene?.setSpread?.(light); }
+  return d !== undefined || v !== undefined;
 }
 function markers() {
   const at = nameSpot.at = nameSpot.next = spot(); // only the place you opened or are looking at carries its name, so the map stays clear; the rest show which grenades they have
@@ -514,7 +526,7 @@ async function drawMap() {
     if (loaded !== id || flat) return; $('#wait').textContent = ''; showStill(null);
   }
   if (!st.level) { st.level = autoFloor(); if (M().ov.low != null) drawTools(); }
-  outline(); scene.setPads(pads()); scene.setView(st.cam); scene.setFacing(facing()); scene.setLevel(st.level); scene.setMarkers([...markers(), ...you()]); scene.setNames(written()); scene.setThrows(throws());
+  outline(); scene.setPads(pads()); scene.setView(st.cam); scene.setFacing(facing()); scene.setLevel(st.level); scene.setMarkers([...markers(), ...you(), ...others()]); scene.setNames(written()); scene.setThrows(throws());
   const l = st.id && LU(st.id); scene.select(l || null, l ? eyeOf(l) : undefined);
 }
 function setHot(id, over = null) { st.over = over; if (st.hot === id) return nameSpot(); st.hot = id; scene && !flat && scene.setHot(id); $$('.row').forEach(r => r.classList.toggle('hot', r.dataset.l === id)); $$('.nade').forEach(n => n.classList.toggle('hot', n.dataset.l === id)); nameSpot(); }
@@ -527,10 +539,22 @@ function drawFlat() {
   const path = l => { let s = ''; for (let i = 0; i < l.path.length; i += 3) s += (i ? 'L' : 'M') + px(l.path[i], l.path[i + 1]).map(v => v.toFixed(1)).join(' '); return s; };
   const R = {smoke:144, molotov:110, flash:50, he:60};
   const pad = pads(); box.style.inset = `${pad.top}px ${pad.right}px ${pad.bottom}px ${pad.left}px`;
-  box.innerHTML = `<svg viewBox="${flatBox()}" role="group" aria-label="${MAPS[st.map].name} radar"><image href="assets/${st.map}-${lowr ? 'lower' : 'radar'}.png" width="1024" height="1024"/>
+  box.innerHTML = `<svg viewBox="${flatBox()}" role="group" aria-label="${MAPS[st.map].name} radar"><image href="assets/${st.map}-${lowr ? 'lower' : 'radar'}.png" width="1024" height="1024"/>${light?.map === st.map ? '<image class="lit" width="1024" height="1024"/>' : ''}
   ${throws().map(l => { const [x, y] = px(l.land[0], l.land[1]); if (st.id && l.id !== st.id) { const o = LU(st.id), far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), [u, v] = far(l.land, o.land) > far(l.path, o.path) ? [x, y] : px(l.path[0], l.path[1]); return `<g class="nade faint ${l.type}" data-l="${l.id}"><path class="arc" d="${path(l)}"/><circle cx="${u}" cy="${v}" r="7"/></g>`; } return `<g class="nade ${l.type}" data-l="${l.id}"><path class="hit" d="${path(l)}"/><path class="arc" d="${path(l)}"/><circle cx="${x}" cy="${y}" r="${st.id ? R[l.type] / o.s : 8}"/></g>`; }).join('')}
   ${['ties', 'joins'].flatMap(how => markers().flatMap((m, _, all) => (m[how] || []).map(k => all.find(o => o.key === k)).filter(Boolean).map(o => { const [x, y] = px(m.x, m.y), [u, v] = px(o.x, o.y); return `<path class="join ${how === 'ties' ? 'soft' : ''}" d="M${x} ${y}L${u} ${v}"/>`; }))).join('')}
-  ${markers().filter((m, i) => i < 20 || m.faint || m.kind === 'hold').map(m => { const [x, y] = px(m.x, m.y); if (m.kind === 'hold') return `<g class="pin dot ${m.soft ? 'soft' : ''} ${m.active ? 'on' : ''}" data-hold="${m.key.slice(1)}" tabindex="0" role="button" aria-label="${esc(m.label)}" transform="translate(${x} ${y})"><circle r="7"/>${m.active ? `<text y="-18">${esc(m.label)}</text>` : ''}</g>`; return `<g class="pin ${m.active ? 'on' : ''} ${m.faint ? 'faint' : ''} ${isLow(m.z) !== lowr && o.low != null ? 'away' : ''}" ${m.kind === 'place' ? `data-place="${m.key}"` : `data-p="${m.key}"`} tabindex="0" role="button" aria-label="${esc(m.label)}${m.gun ? ', often held with an AWP' : ''}" transform="translate(${x} ${y})"><circle r="${m.faint && m.kind === 'place' ? 8 : 17}"/><text>${m.faint && m.kind === 'place' ? '' : m.n ?? ''}</text>${m.gun ? `<g transform="translate(11.6 11.6) rotate(-45) scale(.3) translate(-44 -14)">${m.gun.replace('<svg', '<svg width="88" height="28"')}</g>` : ''}</g>`; }).join('')}${you().map(m => { const [x, y] = px(m.x, m.y); return `<path class="you" d="${m.yaw == null ? 'M-9 0a9 9 0 1 0 18 0a9 9 0 1 0-18 0z' : 'M20 0L-13 14L-6 0L-13-14z'}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${-(m.yaw ?? 0)})"/>`; }).join('')}${said(px)}</svg>`;
+  ${markers().filter((m, i) => i < 20 || m.faint || m.kind === 'hold').map(m => { const [x, y] = px(m.x, m.y); if (m.kind === 'hold') return `<g class="pin dot ${m.soft ? 'soft' : ''} ${m.active ? 'on' : ''}" data-hold="${m.key.slice(1)}" tabindex="0" role="button" aria-label="${esc(m.label)}" transform="translate(${x} ${y})"><circle r="7"/>${m.active ? `<text y="-18">${esc(m.label)}</text>` : ''}</g>`; return `<g class="pin ${m.active ? 'on' : ''} ${m.faint ? 'faint' : ''} ${isLow(m.z) !== lowr && o.low != null ? 'away' : ''}" ${m.kind === 'place' ? `data-place="${m.key}"` : `data-p="${m.key}"`} tabindex="0" role="button" aria-label="${esc(m.label)}${m.gun ? ', often held with an AWP' : ''}" transform="translate(${x} ${y})"><circle r="${m.faint && m.kind === 'place' ? 8 : 17}"/><text>${m.faint && m.kind === 'place' ? '' : m.n ?? ''}</text>${m.gun ? `<g transform="translate(11.6 11.6) rotate(-45) scale(.3) translate(-44 -14)">${m.gun.replace('<svg', '<svg width="88" height="28"')}</g>` : ''}</g>`; }).join('')}${you().map(m => { const [x, y] = px(m.x, m.y); return `<path class="you" d="${m.yaw == null ? 'M-9 0a9 9 0 1 0 18 0a9 9 0 1 0-18 0z' : 'M20 0L-13 14L-6 0L-13-14z'}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${-(m.yaw ?? 0)})"/>`; }).join('')}${others().map(m => { const [x, y] = px(m.x, m.y).map(v => v.toFixed(1)); return m.kind === 'lost' ? `<text class="who lost" x="${x}" y="${+y + 9}">?</text>` : `<path class="who ${m.kind}" d="M0-10L10 0L0 10L-10 0z" transform="translate(${x} ${y})${m.kind === 'old' ? ' scale(.5)' : ''}"/>`; }).join('')}${said(px)}</svg>`; flatLight();
+}
+// the light on the flat map, a picture of a quarter of its size that is made again twice a second
+function flatLight() {
+  clearTimeout(flatLight.t); const e = $('#flat .lit'); if (!e || !flat || light?.map !== st.map) return; const N = 256, v = light, k = 4 * M().ov.s, o = M().ov;
+  if (flatLight.of !== v) {
+    flatLight.of = v; const g = flatLight.g = new Float32Array(N * N).fill(Infinity), b = flatLight.b = new Float32Array(N * N), X = i => (v.corners[i * 3] - o.x) / k - .5, Y = i => (o.y - v.corners[i * 3 + 1]) / k - .5;
+    for (let j = 0; j < v.triangles.length; j += 3) { const [p, q, r] = v.triangles.subarray(j, j + 3), x = [X(p), X(q), X(r)], y = [Y(p), Y(q), Y(r)], n = (x[1] - x[0]) * (y[2] - y[0]) - (y[1] - y[0]) * (x[2] - x[0]); if (!n) continue;
+      for (let c = Math.max(0, Math.ceil(Math.min(...y))); c <= Math.min(N - 1, Math.max(...y)); c++) for (let a = Math.max(0, Math.ceil(Math.min(...x))); a <= Math.min(N - 1, Math.max(...x)); a++) { const s = ((x[1] - a) * (y[2] - c) - (y[1] - c) * (x[2] - a)) / n, t = ((x[2] - a) * (y[0] - c) - (y[2] - c) * (x[0] - a)) / n, w = s * v.when[p] + t * v.when[q] + (1 - s - t) * v.when[r]; if (s >= 0 && t >= 0 && s + t <= 1 && w < g[c * N + a]) { g[c * N + a] = w; b[c * N + a] = v.born[p]; } } }
+  }
+  const c = flatLight.c ||= Object.assign(document.createElement('canvas'), {width:N, height:N}), x = c.getContext('2d'), p = x.createImageData(N, N), now = (Date.now() - v.at) / 1000;
+  for (let i = 0; i < N * N; i++) { const t = now - flatLight.g[i]; if (t > 0) p.data.set([255, 62, 52, 255 * (.42 + .45 * Math.exp(-t / .45)) * Math.max(.4, Math.min(1, 1.9 - (now - flatLight.b[i]) / 16))], i * 4); }
+  x.putImageData(p, 0, 0); e.setAttribute('href', c.toDataURL()); flatLight.t = setTimeout(flatLight, 500);
 }
 function said(px) { // the callouts on the flat map: one that would cover an earlier one is left out
   const done = markers().map(m => [...px(m.x, m.y), 18, 18]); return written().map(n => { const [x, y] = px(n.x, n.y), w = n.name.length * 3.6 + 4, h = 9; if (done.some(o => Math.abs(o[0] - x) < o[2] + w && Math.abs(o[1] - y) < o[3] + h)) return ''; done.push([x, y, w, h]); return `<text class="said" x="${x}" y="${y + 4}">${esc(n.name)}</text>`; }).join('');
@@ -598,9 +622,10 @@ function address() { return `#${st.map}/${st.side}/${st.buy === 'full' ? '' : st
 const tell = (touched = false) => { if (self !== top) parent.postMessage({book:1, at:address(), open:!!st.id || spotOpen(), touched}, '*'); };
 if (self !== top) {
   addEventListener('message', e => {
-    if (e.source !== parent) return; const {theme, sky, me:at} = e.data || {}, n = v => Number.isFinite(v) ? v : null; if (['dark', 'light'].includes(theme)) setLook(st.side, theme);
+    if (e.source !== parent) return; const {theme, sky, me:at, marks:who, light:lit} = e.data || {}, n = v => Number.isFinite(v) ? v : null; if (['dark', 'light'].includes(theme)) setLook(st.side, theme);
     if (Array.isArray(sky) && sky.length === 4 && sky.every(Number.isFinite)) for (const [k, v] of Object.entries({'sky-x':sky[0], 'sky-y':sky[1], 'sky-w':sky[2], 'sky-h':sky[3], 'sky-m':Math.max(sky[2], sky[3]), above:$('#stage').getBoundingClientRect().top + scrollY})) root.style.setProperty('--' + k, v + 'px');
-    if (at !== undefined) { me = at && Object.hasOwn(MAPS, at.map) && n(at.x) != null && n(at.y) != null ? {map:at.map, x:at.x, y:at.y, z:n(at.z), yaw:n(at.yaw)} : null; if (flat) drawFlat(); else if (scene && loaded === st.map) scene.setMarkers([...markers(), ...you()]); }
+    if (at !== undefined) { me = at && Object.hasOwn(MAPS, at.map) && n(at.x) != null && n(at.y) != null ? {map:at.map, x:at.x, y:at.y, z:n(at.z), yaw:n(at.yaw)} : null; }
+    if (marked(who, lit) || at !== undefined) { if (flat) drawFlat(); else if (scene && loaded === st.map) scene.setMarkers([...markers(), ...you(), ...others()]); }
   });
   for (const t of ['pointerdown', 'keydown']) addEventListener(t, () => tell(true), {capture:true, passive:true});
 }
