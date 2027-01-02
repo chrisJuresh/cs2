@@ -341,7 +341,13 @@ test('a spot often held with an AWP has a small rifle on its circle, clear of th
       return {right:x, down:y, middle:Math.hypot(x, y) / (r.width / 2), gap:Math.hypot(x, y) - half - corner}; }));
     expect(all.length).toBeGreaterThan(0); for (const o of all) { expect(o.right).toBeGreaterThan(3); expect(o.down).toBeGreaterThan(3); expect(o.middle, 'more on the circle than off it').toBeLessThan(1.1); expect(o.gap, 'the number stays clear').toBeGreaterThan(0); far.push(o.middle); }
   }
-  expect(Math.max(...far) - Math.min(...far), 'the same distance from the middle for every number').toBeLessThan(.02); expect(await page.locator('.painted .mk-gun').first().evaluate(e => getComputedStyle(e).maskImage), 'the ring shows through').toContain('radial-gradient');
+  expect(Math.max(...far) - Math.min(...far), 'the same distance from the middle for every number').toBeLessThan(.02);
+  const off = await page.evaluate(() => [...document.querySelectorAll('.painted:not(.mini) .mk-gun')].flatMap(e => { // the rifle has the ring's colour at every angle it covers
+    const ring = e.closest('.mk').querySelector('.mk-paint').style.background, from = +(ring.match(/from ([-\d.]+)deg/)?.[1] ?? 0), arcs = [...ring.matchAll(/var\(--p(-?\d)\) ([\d.]+)deg ([\d.]+)deg/g)].map(x => [x[1], +x[2], +x[3]]), one = ring.match(/--p(-?\d)/)[1], cut = e.querySelector('.cut'), s = getComputedStyle(e), at = new DOMMatrix(getComputedStyle(cut).transform);
+    const bad = [], y = 14 - parseFloat(s.getPropertyValue('--o')) * Math.SQRT2 * 88 / parseFloat(s.getPropertyValue('--w')); if (Math.abs(at.e - 44) > .2 || Math.abs(at.f - y) > .2) bad.push(`middle ${at.e} ${at.f}, not 44 ${y}`);
+    for (let a = 95; a <= 175; a += 2) { const q = ((a - from) % 360 + 360) % 360, want = arcs.length ? arcs.find(x => q > x[1] && q < x[2])?.[0] : one; if (want == null) continue; // between two colours
+      const r = (a - 45) * Math.PI / 180, p = new DOMPoint(60 * Math.cos(r), 60 * Math.sin(r)), got = [...cut.children].find(c => c.isPointInFill(p))?.style.fill; if (got !== `var(--p${want})`) bad.push(`${a}: ${got}, not ${want}`); }
+    return bad; })); expect(off, 'the colours of the ring under it').toEqual([]); expect(await page.locator('.painted:not(.mini) .mk-gun .cut path').count()).toBeGreaterThan(0);
   await to(page, 'inferno/ct/eco/positions/all'); await expect(guns).toHaveCount(0); await expect(page.locator('.key')).not.toContainText('AWP');
 });
 

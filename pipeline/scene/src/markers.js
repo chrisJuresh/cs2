@@ -3,6 +3,9 @@ import { Vector3 } from 'three';
 
 // Each button sits in a bare holder that carries its place on the screen. Working out the style of a button takes the browser about twenty times as long as that of a plain box, and every one of them moves in every frame.
 // The holder also says what lies on top, as the button's own z-index only counts inside it.
+// A rifle in the colours of its ring: slices of a pie around the middle of the circle, seen only inside the rifle. The rifle is drawn lying down and turned 45 degrees back by style.css, so the slices turn 45 on.
+const slices = (svg, key) => { const body = svg.querySelector('path'); body.insertAdjacentHTML('afterend', `<clipPath id="awp-${key}"><path d="${body.getAttribute('d')}"/></clipPath><g clip-path="url(#awp-${key})"><g class="cut"></g></g>`); return svg.querySelector('.cut'); };
+const cut = (g, arcs, turn) => { const p = a => { const r = (a + turn - 45) * Math.PI / 180; return `${(200 * Math.cos(r)).toFixed(1)} ${(200 * Math.sin(r)).toFixed(1)}`; }; g.innerHTML = arcs.map(([c, a, b]) => `<path style="fill:var(--p${c})" d="M0 0L${[0, .25, .5, .75, 1].map(f => p(a + (b - a) * f)).join('L')}Z"/>`).join(''); };
 const CSS = '.mk-at{position:absolute;left:0;top:0;will-change:transform;z-index:1}.mk-at.z0{z-index:0}.mk-at.z2{z-index:2}.mk-at.z3{z-index:3}.mk-at.z5{z-index:5}.mk-at:is(:hover,:has(>:focus-visible)){z-index:6}.mk-at>.mk{position:relative}.mk{z-index:1}.mk.mini{z-index:0;min-height:0;width:12px;height:12px;padding:0;border-radius:50%;gap:0}.mk.mini>:not(.mk-paint){display:none}.mk.mini::after{content:"";position:absolute;inset:-8px}' +
   '.mk>.mk-set{display:none}.mk.mini.kinds{width:auto;height:auto;background:none;box-shadow:none}.mk.mini>.mk-set{display:grid}.mk-measure .mk-set{transform:none!important;transition:none!important}' +
   '.mk-turn{position:absolute;z-index:-1;left:50%;top:50%;width:0;height:0}.mk-turn::before{content:"";position:absolute;left:0;top:0;width:0;height:0;margin:-6px 0 0 0;border:6px solid transparent;border-right:0;border-left:9px solid var(--wedge,#14110f);transform:translateX(15px)}.mk-position.ring .mk-turn::before{transform:translateX(19px)}.mk-gun{position:absolute;inset:-20px;pointer-events:none}.mk-gun>svg{position:absolute;overflow:visible}.mk-joins{position:absolute;inset:0;z-index:-1;pointer-events:none;contain:strict}.mk-join,.mk-leash{position:absolute;left:0;top:0;visibility:hidden}.mk-leash{height:1.5px;margin-top:-.75px;transform-origin:0 50%;background:var(--wedge,#14110f)}.mk-leash::after{content:"";position:absolute;right:-2.5px;top:-1.75px;width:5px;height:5px;border-radius:50%;background:inherit}';
@@ -52,7 +55,7 @@ export class Markers {
       if (it.html !== html) {
         it.html = html; it.el.textContent = '';
         const add = (c, t) => { const s = document.createElement('span'); s.className = c; s.textContent = t; it.el.append(s); };
-        if (m.kind === 'position') { if (m.paint) { add('mk-paint', ''); it.arcs = null; if (m.paint.length < 2) it.el.lastChild.style.background = `var(--p${m.paint[0][0]})`; } add('mk-n', m.n ?? ''); if (m.badge) add(`mk-badge ${m.badge === 'solo' ? 'solo' : ''}`, m.badge); it.yy = null; if (m.yaw != null) { add('mk-turn', ''); it.turn = it.el.lastChild; } if (m.gun) { add('mk-gun', ''); it.el.lastChild.innerHTML = m.gun; } } else { add('mk-label', m.label ?? ''); if (m.n != null) add('mk-n', m.n); if (m.kinds) it.el.append(badge(m.kinds)); }
+        if (m.kind === 'position') { if (m.paint) { add('mk-paint', ''); it.arcs = null; if (m.paint.length < 2) it.el.lastChild.style.background = `var(--p${m.paint[0][0]})`; } add('mk-n', m.n ?? ''); if (m.badge) add(`mk-badge ${m.badge === 'solo' ? 'solo' : ''}`, m.badge); it.yy = null; if (m.yaw != null) { add('mk-turn', ''); it.turn = it.el.lastChild; } it.cut = null; if (m.gun) { add('mk-gun', ''); it.el.lastChild.innerHTML = m.gun; if (m.paint) { it.cut = slices(it.el.lastChild.firstChild, m.key); if (m.paint.length < 2) cut(it.cut, [[m.paint[0][0], 0, 360]], 0); } } } else { add('mk-label', m.label ?? ''); if (m.n != null) add('mk-n', m.n); if (m.kinds) it.el.append(badge(m.kinds)); }
         it.el.title = m.kind === 'position' ? `${m.label ?? ''}${m.gun ? ', often held with an AWP' : ''}` : ''; it.el.setAttribute('aria-label', m.kind === 'position' ? `${m.n}. ${m.label ?? ''}${m.badge ? `, ${m.badge}` : ''}${m.gun ? ', often held with an AWP' : ''}` : m.n != null ? `${m.label}, ${m.n}` : m.label ?? ''); it.w = 0;
       }
       it.active = !!m.active; it.look = it.active || !!m.look; it.kinds = m.kinds; it.yaw = m.yaw; it.dim = !!m.dim; it.minor = !!m.minor; it.faint = !!m.faint; it.ring = !!m.ring; it.soft = !!m.soft; it.paint = m.paint; toWorld(m.x, m.y, m.z, it.world);
@@ -157,6 +160,7 @@ export class Markers {
     return moving;
   }
   // A spot shared by players has an arc for each. Every arc turns to the other spots in its colour, the near ones most, so the eye can follow a colour across the map.
+  // The rifle on a spot takes the colours it lies on, and changes colour where the ring does.
   face() {
     const all = this.order.filter(it => it.paint && it.px != null);
     for (const it of all) {
@@ -168,6 +172,7 @@ export class Markers {
       }
       const turn = best.turn.toFixed(1); if (it.arcs === turn && it.seq === best.seq) continue; it.arcs = turn; it.seq = best.seq;
       let at = 0; const g = 5; it.el.querySelector('.mk-paint').style.background = `conic-gradient(from ${turn}deg, ${best.seq.map(i => { const a = at * 360, b = (at += A[i][1]) * 360; return `transparent ${a.toFixed(1)}deg ${(a + g).toFixed(1)}deg, var(--p${A[i][0]}) ${(a + g).toFixed(1)}deg ${(b - g).toFixed(1)}deg, transparent ${(b - g).toFixed(1)}deg ${b.toFixed(1)}deg`; }).join(', ')})`;
+      if (it.cut) { at = 0; cut(it.cut, best.seq.map(i => [A[i][0], at * 360, (at += A[i][1]) * 360]), +turn); }
     }
   }
   // The marker closest to a fingertip that missed them all: dots are smaller than a finger.
