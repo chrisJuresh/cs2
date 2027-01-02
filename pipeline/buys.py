@@ -6,6 +6,7 @@ Spots from 200 up come from wide.py: they count whichever way the player looks, 
 import sys; sys.path.insert(0,'code')
 from common import *
 from contacts_places import places
+from credit import RAD, credit, throws
 from scipy.spatial import cKDTree
 import json, glob, math, os
 BUYS=('full','half','eco','pistol'); ECO=2000             # dollars of kit per player: under this nobody but a saver has a main gun
@@ -13,7 +14,6 @@ NEAR,SHARE=190,.07                                 # reach of a spot (as in cont
 PLAYED=dict(ct=.2,t=.05)                           # or a position that is played in this share of the rounds on that buy (played.py), as on full buys in wide.py
 KNOWN,FRESH,FEW=6,12,3                                    # with at least this many rounds: a spot full buys already have, and a new one. A list shorter than FEW says too little to show
 WIDE,NEW=250,320                                          # on the smaller samples a known spot reaches further, and a new one has to be clearly somewhere else, or face somewhere else
-RAD={'smoke':130,'molotov':140,'flash':230,'he':190}
 COL=['map_uid','real_round','steamid','side','t','x','y','z','pitch','yaw','enemy','ex','ey','ez','epitch','eyaw','off']
 def classes(r):
     """one row per team and round: the buy it counts for, or null. A full buy counts against another full buy, a half buy or eco against a team that has guns, so easy wins over an eco count for nobody"""
@@ -138,17 +138,16 @@ def positions(mk,C2,log):
         out[side]=dict(buys=res,extra=[{**dict(c=int(c),seed=[round(float(v),1) for v in (only[c] if c in only else seeds[c][0])]),**example(pl.concat(shown[c])),**{k:v for k,v in WAS.get((mk,side,c),{}).items() if k in('x','y','z','pitch','yaw','enemy','place','ex')}} for c in sorted(shown)])
     return out,pl.concat(asg)
 def lineups(mk,C2,A,out):
-    """how often each lineup is thrown on each buy. A throw counts for the nearest lineup by where it left from and where it landed, as in site.py"""
+    """how often each lineup is thrown on each buy. credit.py says which lineup a throw counts for"""
     L=SITE[mk]['lineups']; res={l['id']:{} for l in L}; r=C2.filter((pl.col('map_name')==mk)&pl.col('buy').is_not_null()); nr={(s,b):n for s,b,n in r.group_by('side','buy').len().iter_rows()}
-    U=UT.join(r.select('map_uid','real_round','side','buy','winner_side').lazy(),on=['map_uid','real_round']).collect().join(SL.join(pl.read_parquet(C+'round_slots.parquet',columns=['map_uid','real_round','steamid','side']).rename({'side':'s2'}),on=['map_uid','real_round','steamid']).select('map_uid','real_round','steamid','s2'),on=['map_uid','real_round','steamid']).filter(pl.col('side')==pl.col('s2'))
+    U=throws(mk).join(r.select('map_uid','real_round',pl.col('side').cast(pl.String),'buy','winner_side'),on=['map_uid','real_round','side'])
     link={}
     for sd in('ct','t'):
         base={b:r.filter((pl.col('side')==sd)&(pl.col('buy')==b)).select((pl.col('winner_side')==sd).mean()).item() for b in BUYS}
-        for ty,R in RAD.items():
+        for ty in RAD:
             q=[l for l in L if l['side']==sd and l['type']==ty]; v=U.filter((pl.col('side')==sd)&(pl.col('type')==ty))
             if not q or not v.height: continue
-            V=np.c_[v.select('x0','y0').to_numpy()/70,v.select('x','y').to_numpy()/R,v['z'].to_numpy()/R*.8].astype(float); T=np.array([[*(np.array(l['stand'][:2])/70),l['land'][0]/R,l['land'][1]/R,l['land'][2]/R*.8] for l in q]); dd,i=cKDTree(T).query(V)
-            v=v.with_columns(li=pl.Series(np.where(dd<1.15,i,-1))).filter(pl.col('li')>=0).unique(['map_uid','real_round','li'])
+            v=v.with_columns(li=pl.Series(credit(v,q,ty))).filter(pl.col('li')>=0).unique(['map_uid','real_round','li'])
             for (li,b),x in v.group_by(['li','buy']): n=x.height; w=(x['winner_side']==sd).mean(); res[q[li]['id']][b]=[n,round(w,3),round(1.96*math.sqrt(base[b]*(1-base[b])/n),3)]
             z=v.join(A.filter(pl.col('side')==sd).select('map_uid','real_round','steamid','c','buy'),on=['map_uid','real_round','steamid','buy'])
             for (b,c,li),x in z.group_by(['buy','c','li']): link.setdefault((sd,b,c),[]).append((x.height,q[li]['id']))
@@ -162,7 +161,7 @@ if __name__=='__main__':
     POS=json.load(open('data/positions2.json')); ASG=pl.read_parquet('data/assign2.parquet'); SITE=json.load(open('data/site3.json')); maps=sys.argv[1:] or sorted(SITE)
     EV=pl.read_parquet(C+'events.parquet',columns=['type','post_end','map_uid','real_round','a_slot','v_slot','time']).filter((pl.col('type')=='kill')&~pl.col('post_end')).select('map_uid','real_round','a_slot','v_slot',pl.col('time').cast(pl.Float64))
     SL=pl.read_parquet(C+'round_slots.parquet').select('map_uid','real_round','slot','steamid'); KIT=pl.concat([pl.read_parquet(f,columns=['key','rn','steamid','kind','armor','equip']) for f in sorted(glob.glob('data/kits/*.parquet'))],how='vertical_relaxed').with_columns(pl.col('rn').cast(pl.Int32)).unique(['key','rn','steamid'],keep='first',maintain_order=True)
-    UT=pl.scan_parquet(C+'utility.parquet').drop_nulls(['x','y','z','x0','y0']).select('map_uid','real_round','type','steamid','x0','y0','x','y','z'); C1=classes(rounds()); C2=classes(rounds()); ALL={}; os.makedirs('data/buys',exist_ok=True)
+    C1=classes(rounds()); C2=classes(rounds()); ALL={}; os.makedirs('data/buys',exist_ok=True)
     for mk in maps:
         r=[]; log=open(f'data/buys/{mk}.txt','w',encoding='utf8')
         for f in glob.glob(f'data/contact/{mk[3:]}_contacts*.json'): r+=json.load(open(f))
