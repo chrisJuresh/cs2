@@ -160,3 +160,26 @@ test('a large picture goes with a swipe down, and a swipe sideways shows the nex
   await f.go([[x + 70, y]], [[x - 70, y + 6]]); await expect(on).toHaveText('Straight down'); await f.go([[x - 70, y]], [[x + 70, y]]); await expect(on).toHaveText('Stand');
   await f.go([[x, y]], [[x, y + 30]]); await expect(big, 'a short pull is not enough').toBeVisible(); await f.go([[x, y - 40]], [[x + 8, y + 90]]); await expect(big).toBeHidden(); expect(await page.evaluate(() => st.id), 'the lineup stays open').toBe(id);
 });
+
+/* ---- what keeps a slow tablet smooth ---- */
+test('every shader is ready before the map shows, not in the middle of its first turn', async ({ page }) => {
+  await page.addInitScript(() => { window.__links = []; const P = WebGL2RenderingContext.prototype, f = P.linkProgram; P.linkProgram = function (p) { window.__links.push(typeof scene !== 'undefined' && !!scene?._.st.stored?.on); return f.call(this, p); }; });
+  const f = await ready(page); await f.go([[120, 120]], [[260, 130]], {steps:12}); await rest(page); await drawn(page);
+  const links = await page.evaluate('__links'); expect(links.length).toBeGreaterThan(8); expect(links.filter(Boolean).length, 'made after the map was there').toBe(0);
+});
+test('the map is left alone while the page scrolls, and named once that is over', async ({ page }) => {
+  await ready(page); await page.waitForFunction('scene._.st.n >= scene._.st.frames', null, {timeout:60_000}); const at = () => page.evaluate(() => document.querySelector('.mk.look, .mk-place:not(.mini)')?.dataset.key ?? null);
+  await page.evaluate(() => { window.__named = 0; const f = scene.setMarkers; scene.setMarkers = (...a) => { window.__named++; return f.apply(scene, a); }; });
+  await page.evaluate(async () => { const to = document.querySelector('.group:nth-child(3)').getBoundingClientRect().top; for (let i = 1; i <= 12; i++) { scrollTo(0, to * i / 12); await new Promise(r => setTimeout(r, 40)); } });
+  expect(await page.evaluate('__named'), 'while it scrolls').toBe(0); await expect.poll(() => page.evaluate('__named'), 'afterwards').toBeGreaterThan(0); await expect.poll(at).toBeTruthy();
+});
+test('the other side brings its own colours, and nothing of the blend stays behind', async ({ page }) => {
+  await page.emulateMedia({reducedMotion:'no-preference'}); await ready(page); await page.evaluate(() => { location.hash = 'mirage/ct/lineups/all'; });
+  await expect.poll(() => page.evaluate(() => [getComputedStyle(document.documentElement).getPropertyValue('--bg').trim(), document.documentElement.style.getPropertyValue('--bg')])).toEqual(['rgb(20, 36, 58)', '']);
+  await expect(page.locator('#sides [aria-pressed=true]')).toHaveText(/CT/); await expect.poll(() => page.evaluate(() => scene._.M?.id + ' ' + st.side)).toBe('mirage ct');
+});
+test('a slow tablet turns a smaller picture and rests on a sharp one', async ({ page }) => {
+  const f = await ready(page), width = () => page.evaluate(() => document.querySelector('#scene').width), full = await width(); await page.evaluate(() => { const s = scene._.st; s.paceFast = () => {}; s.scale = .66; });
+  await f.go([[120, 120]], [[240, 125]], {steps:8, lift:false}); expect(await width()).toBe(Math.round(full * .66)); await f.send('touchEnd', []); await expect.poll(width, {timeout:30_000}).toBe(full);
+  await page.waitForFunction('scene._.st.n >= scene._.st.frames', null, {timeout:60_000}); expect(await page.evaluate(() => document.querySelector('#scene').style.transform)).toBe('');
+});

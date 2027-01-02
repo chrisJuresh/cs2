@@ -40,7 +40,7 @@ export class Studio {
   size(W, H) {
     const cap = 5.2e6; let d = Math.min(window.devicePixelRatio || 1, 2); d = Math.min(d, Math.sqrt(cap / (W * H))); const w = Math.max(2, Math.round(W * d)), h = Math.max(2, Math.round(H * d));
     this.dpr = d; if (w === this.w && h === this.h) return false; this.w = w; this.h = h; this.R.setSize(w, h, false);
-    if (this.fast) { this.acc && this.acc.dispose(); this.grab && this.grab.dispose(); this.acc = this.grab = null; this.zoomed = 0; return true; }
+    if (this.fast) { this.acc && this.acc.dispose(); this.grab && this.grab.dispose(); this.acc = this.grab = null; this.zoomed = 1; this.ease(); return true; }
     this.rt && this.rt.dispose(); this.acc && this.acc.dispose(); this.top && this.top.dispose(); this.top = null;
     const o = { type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter, generateMipmaps: false };
     this.rt = new WebGLRenderTarget(w, h, { ...o, samples: w * h > 3.4e6 ? 2 : 4 }); this.acc = new WebGLRenderTarget(w, h, { ...o, depthBuffer: false }); return true;
@@ -94,12 +94,13 @@ export class Studio {
   groundFast() { const g = this.groundMat, u = this.stored.u, old = g.uniforms; g.dispose(); this.groundMat = this.ground.material = new ShaderMaterial({ vertexShader: X.GROUND_VS, fragmentShader: X.finish(X.FLOOR_FS, false), ...PM, depthWrite: false, uniforms: { ...old, tGA: u.tGA, tGB: u.tGB, uLK: u.uLK, uFloorAt2: u.uFloorAt2 } }); }
   // One frame, straight to the page. At rest eight of them, each a fraction of a pixel aside, are averaged, so edges end up as smooth as on a computer.
   frameFast(rig, still) {
+    if (!still) this.stir = performance.now(); else if (this.zoomed < 1 && performance.now() - this.stir < 140) return; // a finger that only pauses: the full size can wait
     const R = this.R, k = still ? 1 : this.scale, w = Math.round(this.w * k), h = Math.round(this.h * k), i = still ? ++this.n : this.n = 0;
     if (still && i > this.frames) { this.n = this.frames; if (this.split) { rig.jx = rig.jy = 0; rig.update(); this.pass(X.COPY_FS, { tSrc: this.acc.texture, uW: 1 }, null); this.movingFast(rig); } return; }
     rig.jx = i > 1 ? (halton(i, 2) - .5) / this.dpr : 0; rig.jy = i > 1 ? (halton(i, 3) - .5) / this.dpr : 0; rig.update(); this.u.px.value = rig.px; this.u.view.value.set(w, h); this.light.uFrame.value = i % 64;
-    // a slow tablet draws a smaller picture in the corner while things move, and the page stretches it, which costs nothing
-    if (this.zoomed !== k) { this.zoomed = k; R.domElement.style.transformOrigin = '0 0'; R.domElement.style.transform = k < 1 ? `scale(${this.w / w},${this.h / h})` : ''; }
-    R.setRenderTarget(null); R.setViewport(0, 0, w, h); if (k < 1) R.setViewport(0, this.h - h, w, h);
+    // A slow tablet gets a smaller canvas while things move, and the page stretches it. Only a smaller canvas helps: what it costs to smooth its edges and bring it to the screen depends on its size, not on how much of it is drawn.
+    if (this.zoomed !== k) { this.zoomed = k; R.setSize(w, h, false); }
+    R.setRenderTarget(null); R.setViewport(0, 0, w, h);
     this.u.vp.value.multiplyMatrices(rig.cam.projectionMatrix, rig.cam.matrixWorldInverse); R.setClearColor(this.light.uGround.value, 1); R.clear(); rig.cam.layers.mask = still && this.split ? 1 : 3; R.render(this.scene, rig.cam);
     if (!still) return;
     if (!this.acc) { this.acc = new WebGLRenderTarget(this.w, this.h, { type: HalfFloatType, minFilter: NearestFilter, magFilter: NearestFilter, depthBuffer: false, generateMipmaps: false }); this.grab = new FramebufferTexture(this.w, this.h); this.grab.format = RGBFormat; this.grab.internalFormat = 'RGB8'; this.grab.minFilter = this.grab.magFilter = NearestFilter; }
@@ -132,10 +133,13 @@ export class Studio {
   }
   // Here other work can hold frames up for a moment (a map that loads, light being stored), so that doesn't count, and a sharper picture gets another chance, twice at most.
   paceFast(dt) {
-    if (this.stored.busy || dt > 120) { this.slow = this.quick = 0; return; }
-    if (dt > 27) { this.slow++; this.quick = 0; } else { this.slow = Math.max(0, this.slow - 1); this.quick = dt < 20 ? (this.quick || 0) + 1 : 0; }
-    if (this.slow > 14 && this.scale > .5) { this.scale = Math.max(.5, this.scale - .17); this.slow = 0; }
-    else if (this.quick > 150 && this.scale < 1 && (this.raised || 0) < 2) { this.scale = Math.min(1, this.scale + .17); this.raised = (this.raised || 0) + 1; this.quick = 0; }
+    if (this.stored.busy && performance.now() > this.stored.calm || dt > 120) { this.seen = 0; return; }
+    if (!this.seen) this.mean = 17; this.seen = (this.seen || 0) + 1; this.mean += (Math.min(dt, 45) - this.mean) * .07;
+    if (this.seen > 18 && this.mean > 22.5 && this.scale > .5) { this.scale = Math.max(.5, this.scale - .17); this.seen = 0; this.keep(); }
+    else if (this.seen > 150 && this.mean < 18 && this.scale < 1 && (this.raised || 0) < 2) { this.scale = Math.min(1, this.scale + .17); this.raised = (this.raised || 0) + 1; this.seen = 0; this.keep(); }
   }
+  // what this screen could keep up with is remembered for next time, for each size of the map: upright it may manage what it can't on its side
+  ease() { try { this.scale = Math.min(1, Math.max(.5, JSON.parse(localStorage.getItem('moving-scale') || '{}')[this.w + 'x' + this.h] || 1)); } catch { this.scale = 1; } this.seen = 0; this.raised = 0; }
+  keep() { try { const o = JSON.parse(localStorage.getItem('moving-scale') || '{}'), n = { ...o, [this.w + 'x' + this.h]: +this.scale.toFixed(2) }; localStorage.setItem('moving-scale', JSON.stringify(Object.fromEntries(Object.entries(n).slice(-8)))); } catch {} }
   dispose() { this.stored?.dispose(); this.grab?.dispose(); for (const m of this.mats.values()) m.dispose(); this.sh.depthTexture.dispose(); this.sh.dispose(); this.white.dispose(); this.rt && this.rt.dispose(); this.acc && this.acc.dispose(); this.top && this.top.dispose(); this.groundMat.dispose(); this.ground.geometry.dispose(); this.quad.geometry.dispose(); this.instDepth.dispose(); this.meshDepth.dispose(); this.R.dispose(); }
 }
