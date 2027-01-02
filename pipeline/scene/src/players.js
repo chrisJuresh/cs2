@@ -53,22 +53,22 @@ export async function addPlayers(M, data, env, hides) {
   const storey = ([x, y, z]) => { const p = M.toWorld(x, y, z); let b = null, d = 1e9; for (const l of Object.keys(M.levels)) { const f = M.heightAt(l, p.x, p.z), e = f < 0 ? 1e6 : Math.abs(f - p.y); if (e < d) { d = e; b = l; } } return b; };
   for (const side of Object.keys(at)) for (const [name, L] of Object.entries(M.levels)) {
     const here = at[side].filter(p => storey(p) === name); if (!here.length) continue;
-    const floor = L.meshes.find(o => o.material.fragmentShader === X.MODEL_FS && o.material.uniforms.uPlaster.value === 0 && !('LEAVES' in o.material.defines) && !('SWAY' in o.material.defines)); if (!floor) continue;
+    const floor = L.live ? { material: L.live } : L.meshes.find(o => o.material.fragmentShader === X.MODEL_FS && o.material.uniforms.uPlaster.value === 0 && !('LEAVES' in o.material.defines) && !('SWAY' in o.material.defines)); if (!floor) continue; const page = (m, solid) => { if (env.fast) m.fragmentShader = env.finish(m.fragmentShader, !solid); return m; }; // with stored light everything is drawn straight to the page
     const g = own(crowd(who[side], data.q, here, M)), t = own(new Texture(who[side].tex)); t.colorSpace = SRGBColorSpace; t.flipY = false; t.generateMipmaps = true; t.minFilter = LinearMipmapLinearFilter; t.magFilter = LinearFilter; t.anisotropy = env.aniso; t.needsUpdate = true;
     // the same paint and light as the floor they stand on, a little lifted
     const from = floor.material, plain = { ...PM, blending: CustomBlending, side: FrontSide }, mat = own(new ShaderMaterial({ vertexShader: from.vertexShader, fragmentShader: from.fragmentShader, defines: { ...from.defines }, ...plain, uniforms: { ...from.uniforms, tMap: U(t), uHasMap: U(1), uUvM: U(new Matrix3()), uLiftC: U(new Vector2(...LIFT[side])), uLow: U(.8) } }));
     const roofed = here.filter(([x, y, z]) => { const p = M.toWorld(x, y, z); return M.heightAt(name, p.x, p.z) > p.y + .8; });
     const shared = { uLift: L.uLift, uSkirt: U(new Vector2(-1, 1)), uAlpha: L.uAlpha }, dep = own(new ShaderMaterial({ vertexShader: X.DEPTH_VS, fragmentShader: X.DEPTH_FS, side: 2, uniforms: shared })), pre = own(new ShaderMaterial({ vertexShader: X.DEPTH_VS, fragmentShader: X.HEIGHT_FS, colorWrite: false, uniforms: shared }));
     const mk = (mt, list, order) => { const o = new Mesh(g, mt); o.matrixAutoUpdate = false; o.frustumCulled = false; o.renderOrder = order; o.player = side; list.push(o); M.players.push(o); return o; }, lower = name === 'lower';
-    mk(mat, L.meshes, lower ? 2.2 : 4.2);
     const gt = own(new Texture(who[side].ground)); gt.flipY = false; gt.generateMipmaps = false; gt.minFilter = gt.magFilter = LinearFilter; gt.needsUpdate = true;
     const under = own(new ShaderMaterial({ vertexShader: from.vertexShader.replace(/\}\s*$/, NEARER), fragmentShader: from.fragmentShader.replace(/vec3 L = uSunCol[\s\S]*$/, SHADE), defines: { ...from.defines }, ...plain, side: DoubleSide, depthWrite: false, uniforms: { ...mat.uniforms, tMap: U(gt) } }));
     mk(under, L.meshes, lower ? 2.1 : 4.1).geometry = own(sheets(here, data.reach, M));
-    mk(pre, L.meshes, 0).layers.set(hides); mk(pre, L.pre, lower ? 1 : 3).visible = false; mk(dep, L.casts, 0).airy = true; // nobody is a floor to stand on
+    page(under); mk(pre, L.meshes, 0).layers.set(hides); mk(pre, L.pre, lower ? 1 : 3).visible = false; mk(dep, L.casts, 0).airy = true; // nobody is a floor to stand on
     if (roofed.length) {
-      const near = own(crowd(who[side], data.q, roofed, M)), first = own(new ShaderMaterial({ vertexShader: front(X.DEPTH_VS), fragmentShader: X.HEIGHT_FS, colorWrite: false, uniforms: shared })), clear = own(mat.clone()); clear.uniforms = mat.uniforms; clear.vertexShader = front(mat.vertexShader); clear.fragmentShader = mat.fragmentShader.replace(/\}\s*$/, 'gl_FragColor *= .6; }'); clear.depthWrite = false;
+      const near = own(crowd(who[side], data.q, roofed, M)), first = own(new ShaderMaterial({ vertexShader: front(X.DEPTH_VS), fragmentShader: X.HEIGHT_FS, colorWrite: false, uniforms: shared })), clear = own(mat.clone()); clear.uniforms = mat.uniforms; clear.vertexShader = front(mat.vertexShader); clear.fragmentShader = mat.fragmentShader.replace(/\}\s*$/, 'gl_FragColor *= .6; }'); clear.depthWrite = false; page(clear);
       for (const [mt, order] of [[first, 5], [clear, 6]]) mk(mt, L.meshes, order).geometry = near;
     }
+    mk(page(mat, true), L.meshes, lower ? 2.2 : 4.2);
   }
   M.all = Object.values(M.levels).flatMap(l => [...l.meshes, ...l.pre]); M.casts = Object.values(M.levels).flatMap(l => l.casts);
 }
