@@ -53,19 +53,20 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
   const io = new IntersectionObserver(e => { inView = e[e.length - 1].isIntersecting; stir(); }); io.observe(canvas);
 
   /* ---- framing ---- */
+  let facing = null; // the side of the map at the bottom of the screen, as an angle like that of the camera; null: as drawn for each map
   function framing() {
-    const o = view === 'top' ? TOP : M && OWN[M.id] || HOME;
+    const F = facing ?? 0, own = view === 'top' ? TOP : M && OWN[M.id] || HOME, o = facing == null ? own : { ...own, az: F };
     if (!M) return null;
     if (sel) {
       const p = selArc.pts, a = p[0], b = p[p.length - 1], r = RADIUS[sel.type] * S, pts = [...p];
       for (const [x, y, z] of [[r, 0, 0], [-r, 0, 0], [0, 0, r], [0, 0, -r], [0, r, 0]]) pts.push(new Vector3(b.x + x, b.y + y, b.z + z));
       pts.push(new Vector3(a.x, a.y - .7, a.z));
-      if (view === 'top') return rig.fit(pts, { ...TOP, fill: .74, level: b.y, minH: 16 });
-      // look across the flight where possible, without turning far from south, and not from behind a wall
-      const dir = Math.atan2(b.x - a.x, b.z - a.z); let side = wrap(dir + Math.PI / 2); if (Math.abs(side) > Math.PI / 2) side = wrap(side + Math.PI);
+      if (view === 'top') return rig.fit(pts, { ...TOP, az: F, fill: .74, level: b.y, minH: 16 });
+      // look across the flight where possible, without turning far from the usual side, and not from behind a wall
+      const dir = Math.atan2(b.x - a.x, b.z - a.z) - F; let side = wrap(dir + Math.PI / 2); if (Math.abs(side) > Math.PI / 2) side = wrap(side + Math.PI);
       let best = -1e9, az = 0, el = 46 * RAD, seen = false;
-      for (let i = -5; i <= 5 && !seen; i++) for (const e of [42, 56, 69]) if (!hidden(b, .8, i * 9 * RAD, e * RAD)) { seen = true; break; } // a landing no angle can show is best seen from above, not painted on an outer wall
-      for (let i = -5; i <= 5; i++) for (const e of [42, 49, 56, 62, 69, 76]) { const A = i * 9 * RAD, E = e * RAD, hb = hidden(b, .8, A, E), v = -hidden(b, .2, A, E) * .5 - hb * .4 - (hb ? 1 : 0) - hidden(a, 0, A, E) * .3 - Math.abs(wrap(A - side)) * .9 - Math.abs(A) * .7 - (e - 42) * (seen ? .03 : -.06); if (v > best) { best = v; az = A; el = E; } }
+      for (let i = -5; i <= 5 && !seen; i++) for (const e of [42, 56, 69]) if (!hidden(b, .8, F + i * 9 * RAD, e * RAD)) { seen = true; break; } // a landing no angle can show is best seen from above, not painted on an outer wall
+      for (let i = -5; i <= 5; i++) for (const e of [42, 49, 56, 62, 69, 76]) { const A = i * 9 * RAD, E = e * RAD, hb = hidden(b, .8, F + A, E), v = -hidden(b, .2, F + A, E) * .5 - hb * .4 - (hb ? 1 : 0) - hidden(a, 0, F + A, E) * .3 - Math.abs(wrap(A - side)) * .9 - Math.abs(A) * .7 - (e - 42) * (seen ? .03 : -.06); if (v > best) { best = v; az = F + A; el = E; } }
       // either a clear close-up of the throw or the whole map with the throw on it, never a map that is only just cut off
       const near = rig.fit(pts, { az, el, fov: 25, fill: .7, level: (a.y + b.y) / 2, minH: 16 }), whole = rig.fit([...M.hull[M.levels[level] ? level : 'upper'], ...pts], { az, el, fov: 25, fill: .985, level: 1 });
       return near.h > whole.h * .66 ? whole : near;
@@ -113,7 +114,7 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
     M.top = Math.max(...Object.values(M.levels).map(l => l.top)); rig.radius = M.rad + 6; st.aim(M);
     const g = st.groundMat.uniforms; contacts(); g.uLower.value = 0; g.uContact.value.set(0, 0, M.size, 0); g.uFloor.value.z = M.rad * 2.5;
     tw.stop('level'); moved = false; measureHome(); const p = home; tw.stop('cam');
-    if (p && !reducedMotion && o.drawn?.()) { rig.cur = asDrawn(); rig.to(p, 650, ease.soft, null, 900); }
+    if (p && !reducedMotion && o.drawn?.()) { rig.cur = asDrawn(); rig.to(p, facing == null ? 650 : 1400, ease.soft, null, 900); }
     else if (p) { rig.cur = clone(p); if (!reducedMotion) { rig.cur.az -= (first ? 9 : 5) * RAD; rig.cur.el -= 3 * RAD; rig.cur.h *= 1.05; } rig.to(p, first ? 1700 : 1100, ease.out); }
     fade(0); lightUp(first ? 1250 : 850); overlay = 0; tw.run('overlay', 500, k => { overlay = k; }, { delay: first ? 750 : 420, fn: ease.soft });
     introDone = true; trim(); state(); wake();
@@ -312,6 +313,8 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
   }
   let padGoal = null;
   function setView(v) { v = v === 'top' ? 'top' : '3d'; if (v === view) return; view = v; if (standing) leaveStand(700); measureHome(); reframe(1000); }
+  // Turns the map until this side of it is at the bottom: degrees, 0 south, 90 east; null for the usual view. With no time for it, the next map opens that way
+  function setFacing(d, ms = 1400) { const f = d == null ? null : d * RAD; if (f === facing) return; facing = f; if (!M || !ms) return; if (standing) leaveStand(700); measureHome(); reframe(ms); }
   function setTheme(t, ms = 0) { if (Object.keys(t).every(k => String(st.theme[k]) === String(t[k]))) return;
     if (fast) { const turn = st.retheme(t); goalLook = lookOf(st.theme); if (!M) return turn(1); tw.stop('relight'); stored.settle(); return relight(stored.has([M.id, goalLook.key, lower, inside].join()) ? ms : Math.min(ms, 600), turn); }
     tw.run('theme', M ? ms : 0, st.retheme(t)); wake(); }
@@ -332,7 +335,7 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
   const ro = new ResizeObserver(() => resize()); for (const e of [canvas, ...panes || []]) ro.observe(e); resize();
 
   return {
-    loadMap, setPads, setView, setLevel, setMarkers, setThrows, setHot, select, replay, stand, zoom: f => zoom(f), setTheme, light, resize, snapshot,
+    loadMap, setPads, setView, setFacing, setLevel, setMarkers, setThrows, setHot, select, replay, stand, zoom: f => zoom(f), setTheme, light, resize, snapshot,
     covered: (x, y, z) => { if (!M || M.id !== mapId || !M.hasLower) return false; const p = M.toWorld(x, y, z, tmp); return M.coveredAt(p.x, p.y, p.z); },
     reset() { if (standing) { const v = lastAim(); aimAt(sel, v); wake(); return; } reframe(1000); },
     on(e, f) { (on[e] || (on[e] = [])).push(f); return () => { on[e] = on[e].filter(x => x !== f); }; },
