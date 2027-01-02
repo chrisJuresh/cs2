@@ -38,6 +38,9 @@
   --bg:#cbdaea; --panel:#e0eaf4; --lift:rgb(16 44 84 / .075); --lift-2:rgb(16 44 84 / .15); --text:#10223b; --mute:#3f546f; --rule:rgb(16 44 84 / .15); --strong:#15325a; --on:#f2f7fd; --chip:rgb(242 247 253 / .9);
   --smoke:#10223b; --molotov:#9c371e; --flash:#5f4c08; --he:#235a3c; --glow:rgb(255 214 196 / .75); --glow-2:rgb(255 255 255 / .3);
 }
+/* on a touch screen: the page in its old colours fades away over the page in its new ones (setLook in app.js) */
+::view-transition { pointer-events:none; } ::view-transition-group(root), ::view-transition-old(root) { animation-duration:var(--blend, .5s); } ::view-transition-image-pair(root) { isolation:auto; }
+::view-transition-old(root) { z-index:1; mix-blend-mode:normal; animation-name:fade-old; animation-timing-function:var(--sweep); animation-fill-mode:both; } ::view-transition-new(root) { mix-blend-mode:normal; animation:none; } @keyframes fade-old { to { opacity:0; } }
 * { box-sizing:border-box; }
 [hidden] { display:none !important; }
 html { background:var(--bg); }

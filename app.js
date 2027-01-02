@@ -364,7 +364,7 @@ function drawChrome() {
   const all = Object.entries(MAPS), tray = $('#tray');
   if (!tray.firstChild) tray.innerHTML = `<div class="pool">${all.filter(x => !x[1].old).map(tile).join('')}</div><div class="pool old" role="group" aria-label="Older data"><span class="old-note">Older data</span>${all.filter(x => x[1].old).map(tile).join('')}</div>`;
   $$('#tray button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === st.map));
-  const on = $(`#tray [data-m=${st.map}]`); if (tray.scrollWidth > tray.clientWidth) tray.scrollTo({left:on.offsetLeft - tray.clientWidth / 2 + on.offsetWidth / 2, behavior:still.matches ? 'auto' : 'smooth'});
+  const on = $(`#tray [data-m=${st.map}]`); requestAnimationFrame(() => { if (tray.scrollWidth > tray.clientWidth) tray.scrollTo({left:on.offsetLeft - tray.clientWidth / 2 + on.offsetWidth / 2, behavior:still.matches ? 'auto' : 'smooth'}); }); // a frame later: asking now would lay out the old page, which is about to go
   drawTools();
 }
 function drawTools() {
@@ -395,14 +395,18 @@ const THEMES = {
     dark:{ground:'#2b1c1a', line:'#ffeedd', shadow:'#10060a', shadowOpacity:.62, exposure:1.14, key:'#ffb566', power:1.85, fill:'#ad9aa6', glow:'#f07a30', far:'#70404e', pool:.2, deck:'#2a1b1e', wall:'#5f4848', rim:'#dccfbc', sun:[-112, 34], room:'#b08470', top:'#3b2a55', air:'#b0607a', airSun:'#ff9a4a'},
     light:{ground:'#ecd2b6', line:'#2e160d', shadow:'#6a3040', shadowOpacity:.42, exposure:1.02, key:'#ffd28c', power:1.75, fill:'#d3c0c4', glow:'#ffa55e', far:'#dba6a4', pool:.45, deck:'#553a3a', wall:'#ac8c80', rim:'#fff3dc', sun:[-112, 37], room:'#dcb89c', lamp:.45, top:'#a58fc0', air:'#f2c0a0', airSun:'#ffc473'}}};
 const root = document.documentElement, mode = () => root.dataset.theme === 'light' ? 'light' : 'dark', look = () => THEMES[root.dataset.sun][mode()];
+// On a touch screen the page's colours don't turn one by one: that styles every word again in every frame, far too much for a tablet. There the browser blends a picture of the page into the next one.
+const COLOURS = 'bg panel lift lift-2 text mute rule strong on chip smoke molotov flash he glow glow-2 sun-x'.split(' ').map(n => '--' + n);
 // the page and the 3D turn together: slowly when the sun crosses the sky, quickly for the light switch
 function setLook(side, m = mode()) {
   if (root.dataset.sun === side && mode() === m) return;
-  const ms = root.dataset.sun === side ? 500 : 1400; root.style.setProperty('--turn', ms + 'ms'); root.style.setProperty('--quick', '0s'); clearTimeout(setLook.t); setLook.t = setTimeout(() => root.style.removeProperty('--quick'), ms + 50); root.dataset.sun = side; root.dataset.theme = m; $('meta[name=theme-color]').content = look().ground;
+  const blend = finger.matches && !still.matches && !!loaded && !document.hidden && !!document.startViewTransition, ms = root.dataset.sun === side ? 500 : blend ? 700 : 1400; root.style.setProperty('--turn', (finger.matches ? 0 : ms) + 'ms');
+  if (blend) { const was = getComputedStyle(root); COLOURS.map(c => [c, was.getPropertyValue(c)]).forEach(([c, v]) => root.style.setProperty(c, v)); root.style.setProperty('--blend', ms + 'ms'); } root.style.setProperty('--quick', '0s'); clearTimeout(setLook.t); setLook.t = setTimeout(() => root.style.removeProperty('--quick'), ms + 50); root.dataset.sun = side; root.dataset.theme = m; $('meta[name=theme-color]').content = look().ground;
+  if (blend) { const v = document.startViewTransition(() => COLOURS.forEach(c => root.style.removeProperty(c))); for (const p of [v.ready, v.finished, v.updateCallbackDone]) p.catch(() => {}); }
   if (scene && !flat) scene.setTheme(look(), ms);
   if ($('#still').classList.contains('on')) sketch(st.map, st.cam === 'top');
 }
-const still = matchMedia('(prefers-reduced-motion: reduce)'), narrow = matchMedia('(max-width: 899px)'), touch = matchMedia('(hover: none)');
+const still = matchMedia('(prefers-reduced-motion: reduce)'), narrow = matchMedia('(max-width: 899px)'), touch = matchMedia('(hover: none)'), finger = matchMedia('(pointer:coarse)');
 const eyeOf = l => { const s = l.stand; return {eye:[s[0], s[1], s[2] + (l.crouch ? 46 : 64)], pitch:l.pitch, yaw:l.yaw}; };
 // the place you are looking at in the list: under the pointer or the keyboard, or on a phone the one you have scrolled to
 function spot() {
@@ -518,6 +522,8 @@ function stayOn(row) {
   for (const t of ['pointerdown', 'wheel', 'keydown', 'popstate']) addEventListener(t, () => end.abort(), {signal, capture:true, passive:true});
   addEventListener('scroll', () => row.isConnected ? row.scrollIntoView({block:'center', behavior:'instant'}) : end.abort(), {signal});
 }
+// On a touch screen the page answers a tap first and the map follows right after: both at once kept a tablet busy for a quarter of a second
+const soon = f => { cancelAnimationFrame(soon.f); clearTimeout(soon.t); soon.f = requestAnimationFrame(() => { soon.t = setTimeout(f); }); };
 function go(change, {push = true, focus = true, onMap = false} = {}) { // onMap: a phone shows the map, not the list
   const before = {...st}; Object.assign(st, change, {hot:null, over:null});
   if (st.id && !LU(st.id)) st.id = null;
@@ -527,7 +533,7 @@ function go(change, {push = true, focus = true, onMap = false} = {}) { // onMap:
   const l = st.id && LU(st.id);
   document.title = `${l ? l.name : `${MAPS[st.map].name} ${SIDES[st.side]} ${st.view}${st.buy === 'full' ? '' : ' on ' + BUYIN[st.buy]}`}: CS2 Guide`;
   const samePage = before.map === st.map && before.side === st.side && before.buy === st.buy && before.view === st.view && before.id === st.id && before.pos === st.pos;
-  root.toggleAttribute('data-lineup', !!l); setLook(st.side); drawChrome(); drawSlab(); drawMap(); tell();
+  setLook(st.side); root.toggleAttribute('data-lineup', !!l); drawChrome(); drawSlab(); finger.matches && scene && !flat && loaded ? soon(drawMap) : drawMap(); tell();
   const samePlace = samePage && before.place === st.place;
   if (!samePlace) { go.at = performance.now(); slab.scrollTop = 0; if (l || onMap && narrow.matches) scrollTo({top:0, behavior:'instant'}); else if (push && narrow.matches && (st.id || st.place || st.pos != null)) { glide = performance.now(); slab.scrollIntoView({behavior:still.matches ? 'auto' : 'smooth', block:'start'}); } }
   if (!focus || samePlace) return;
@@ -556,7 +562,7 @@ function read(ev) {
 function refind() { history.replaceState(filter(), ''); $('#found').innerHTML = foundHTML(); drawMap(); }
 
 /* ---- dialogs ---- */
-const pic = $('#pic'), about = $('#about'), finger = matchMedia('(pointer:coarse)');
+const pic = $('#pic'), about = $('#about');
 function openPic(list, caps, i = 0) {
   const l = st.id && LU(st.id), c = caps[i], note = !l ? '' : /down/i.test(c) ? 'Look straight down and match the ground to this picture.' : /stand/i.test(c) ? l.where || 'Stand at ' + low(l.from) : /throw/i.test(c) ? technique(l) : l.aim || 'Put your crosshair on the mark';
   pic.innerHTML = `<div class="shot ${!/view|aim|up close|down/i.test(caps[i]) ? '' : st.id ? 'aim' : 'sight'}">${/\.mp4$/.test(list[i]) ? `<video ${finger.matches ? '' : 'controls'} autoplay muted loop playsinline src="${list[i]}" aria-label="The throw, recorded in the game"></video>` : `<img src="${list[i]}" alt="${esc(c)}">`}</div><div class="bar">${list.length > 1 ? `<div class="seg">${caps.map((c, k) => `<button data-show="${k}" aria-pressed="${k === i}">${esc(c)}</button>`).join('')}</div>` : ''}<p>${esc(note)}</p>${/aim|up close/i.test(c) && l ? sightHTML() : ''}</div><button class="x" data-x aria-label="Close"></button>`;
