@@ -110,7 +110,8 @@ test('a tap just beside a small point opens it', async ({ page }) => {
 });
 test('the map glides on after a flick, and a touch stops it', async ({ page }) => {
   await page.emulateMedia({reducedMotion:'no-preference'}); const f = await ready(page, 'mirage/ct/positions/1'), y = f.h * .5;
-  await f.go([[f.w * .7, y]], [[f.w * .7 - 110, y]]); const p = await pose(page); await expect.poll(async () => Math.abs((await pose(page)).x - p.x)).toBeGreaterThan(.1);
+  const from = f.w * .7, p = await spot(page, from, y); // the spot under the finger goes further than the finger did. Watching it move after letting go is no good: where drawing is slow, the glide is over before the first look
+  await f.go([[from, y]], [[from - 110, y]]); await expect.poll(async () => from - (await seen(page, p))[0], {message:'how far the map went, with the finger going 110'}).toBeGreaterThan(140);
   await f.go([[f.w * .3, y]], [[f.w * .3 + 110, y]]); await f.tap([f.w * .5, y]); const s = await pose(page); await page.waitForTimeout(200); await drawn(page); expect(await pose(page)).toEqual(s); expect(page.url()).toMatch(/positions\/c2$/);
 });
 // a finger on the map never scrolls; a finger anywhere else always does

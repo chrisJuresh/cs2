@@ -1,5 +1,5 @@
 // One map: GPU meshes, height maps for floor lookups, and the soft contact shade under the slab.
-import { Box3, Sphere, CustomBlending, FloatType, FrontSide, HalfFloatType, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, LinearMipmapLinearFilter, Matrix3, Matrix4, Mesh, NearestFilter, NoColorSpace, OrthographicCamera, RGBAFormat, RedFormat, BufferAttribute, BufferGeometry, SRGBColorSpace, Scene, ShaderMaterial, Texture, Vector2, Vector3, Vector4, WebGLRenderTarget } from 'three';
+import { Box3, Sphere, CustomBlending, FloatType, FrontSide, HalfFloatType, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, LinearMipmapLinearFilter, Matrix3, Matrix4, Mesh, NearestFilter, NoColorSpace, OneFactor, OneMinusDstColorFactor, OrthographicCamera, RGBAFormat, RedFormat, BufferAttribute, BufferGeometry, SRGBColorSpace, Scene, ShaderMaterial, Texture, Vector2, Vector3, Vector4, WebGLRenderTarget } from 'three';
 import * as X from './shaders.js';
 import { FALLS_FS, WATER_FS, WATER_FAST_FS, Waves, fallsFast } from './water.js';
 import { airborne } from './moving.js';
@@ -45,7 +45,7 @@ export async function buildModel(id, b64, env, light, fold) {
     const same = { uTint: env.u[kind] || env.u.caps, uLiftC: env.u.liftC, tHigh: L.tHigh, uSize: M.uSize, uTall: M.uTall, tSky: L.tSky, uSkyAt: L.skyAt, uCapped: U(kind === 'caps' || kind === 'decks' ? 1 : 0), uRim: kind === 'caps' ? env.u.rim : U(0) };
     if (env.fast) middle(g); if (fold && kind !== 'falls') fastPart(m, fold.parts[nth], g, { L, name, kind, t, uv, side, shared, same });
     const mat = fold && kind !== 'falls' ? null : own(new ShaderMaterial({ vertexShader: X.MODEL_VS, fragmentShader: kind === 'water' ? WATER_FS : kind === 'falls' ? FALLS_FS : X.MODEL_FS, defines: { ...env.defines, ...(kind === 'leaves' && { LEAVES: 1 }), ...(kind === 'sway' && { SWAY: 1 }), ...(L.bounce && { BOUNCE: 1 }) }, ...plain, uniforms: { ...env.u.light, ...shared, ...L.bounce, tMap: U(t || none()), uHasMap: U(t ? 1 : 0), uUvM: U(uv), uTint: env.u[kind] || env.u.caps, uFoot: U(0), uPlaster: U(kind === 'detail' || kind === 'leaves' || kind === 'sway' ? 0 : 1), uRim: kind === 'caps' ? env.u.rim : U(0), uSat: U(1), uLiftC: env.u.liftC, tHigh: L.tHigh, uSize: M.uSize, uLow: env.u.low, uTall: M.uTall, uRoom: env.u.room, tSky: L.tSky, uSkyAt: L.skyAt, uCapped: U(kind === 'caps' || kind === 'decks' ? 1 : 0) } }));
-    const dep = own(new ShaderMaterial({ vertexShader: X.DEPTH_VS, fragmentShader: X.DEPTH_FS, side: 2, uniforms: shared })), pre = own(new ShaderMaterial({ vertexShader: X.DEPTH_VS, fragmentShader: X.HEIGHT_FS, side, colorWrite: false, uniforms: shared }));
+    const dep = own(new ShaderMaterial({ vertexShader: X.DEPTH_VS, fragmentShader: X.DEPTH_FS, side: 2, uniforms: shared })), pre = own(new ShaderMaterial({ vertexShader: X.DEPTH_VS, fragmentShader: X.HEIGHT_FS, side, colorWrite: false, blending: CustomBlending, uniforms: shared })); // not the normal blending: levelLook (index.js) changes it, and three.js would make a new shader for that
     if (kind === 'sway' && mat) { g.computeBoundingBox(); mat.uniforms.uFoot.value = g.boundingBox.clone().applyMatrix4(m.matrix).min.y + off.y; }
     if (kind === 'walls') { g.computeBoundingBox(); L.foot = Math.min(L.foot, g.boundingBox.clone().applyMatrix4(m.matrix).min.y + off.y); }
     // where both storeys share an outline, the upper one wins cleanly
@@ -79,7 +79,7 @@ export async function buildModel(id, b64, env, light, fold) {
       const m = new Mesh(g, own(mt)); m.matrixAutoUpdate = false; m.frustumCulled = false; m.renderOrder = order; L.meshes.push(m); return m; };
     const lamp = { uLamp: env.u.light.uLamp, uLift: L.uLift, uSkirt: NOSKIRT, uAlpha: L.uAlpha }, H = p.halo || [];
     if (H.length) sprites([['aL', 4, H.flatMap(h => [...at(h), h[3] * S])], ['aC', 3, H.flatMap(h => h.slice(4, 7))], ...[0, 1, 2].map(i => ['aS' + i, 4, H.flatMap(h => { const q = h.slice(7 + i * 4, 11 + i * 4); return q.length ? [q[0], q[2], -q[1], q[3] * S] : [0, 0, 0, 0]; })])],
-      new ShaderMaterial({ vertexShader: X.HALO_VS, fragmentShader: env.finish(X.HALO_FS), defines: env.fast ? { FAST: 1 } : {}, ...PM, blending: CustomBlending, depthWrite: false, uniforms: { ...lamp, uVP: env.u.vp, uView: env.u.view } }), 9);
+      new ShaderMaterial({ vertexShader: X.HALO_VS, fragmentShader: env.finish(X.HALO_FS), defines: env.fast ? { FAST: 1 } : {}, ...PM, blending: CustomBlending, blendSrc: env.fast ? OneMinusDstColorFactor : OneFactor, depthWrite: false, uniforms: { ...lamp, uVP: env.u.vp, uView: env.u.view } }), 9);
     if (p.flames) sprites([['aF', 4, p.flames.flatMap(f => [...at(f), f[3] * S])]], new ShaderMaterial({ vertexShader: X.FLAME_VS, fragmentShader: env.finish(X.FLAME_FS), ...PM, depthWrite: false, uniforms: { ...lamp, uTime: env.u.light.uTime, uView: env.u.view } }), 10).layers.set(MOVES);
   }
   for (const k in (light && light.moves) || {}) {
