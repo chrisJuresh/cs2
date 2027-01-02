@@ -67,6 +67,6 @@ The pipeline is here to be read. Running it takes about 130 GB of recordings, a 
 
 ## Credits
 
-Match data: [weyoung-open-lab/cs2-s-tier-demos](https://github.com/weyoung-open-lab/cs2-s-tier-demos), and from Hugging Face [blanchon/opencs2_dataset_demo](https://huggingface.co/datasets/blanchon/opencs2_dataset_demo), [Malekbennabi3/CS2_MAJOR](https://huggingface.co/datasets/Malekbennabi3/CS2_MAJOR) and [skkwowee/chimera-cs2](https://huggingface.co/datasets/skkwowee/chimera-cs2). Its terms allow non-commercial research and teaching only.
+Match data: [weyoung-open-lab/cs2-s-tier-demos](https://github.com/weyoung-open-lab/cs2-s-tier-demos), and from Hugging Face [blanchon/opencs2_dataset_demo](https://huggingface.co/datasets/blanchon/opencs2_dataset_demo), [Malekbennabi3/CS2_MAJOR](https://huggingface.co/datasets/Malekbennabi3/CS2_MAJOR) and [skkwowee/chimera-cs2](https://huggingface.co/datasets/skkwowee/chimera-cs2). Nearly all of it is the first, whose recordings come from HLTV.org and whose terms allow non-commercial research and teaching only.
 
 The maps, icons and pictures of the game belong to Valve. This is a non-commercial fan project, not affiliated with Valve or any team.
