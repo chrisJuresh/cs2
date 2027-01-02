@@ -13,6 +13,8 @@ Order:
 5. `reps.py` picks the steadiest real example of every lineup and writes `data/site3.json`, the exact release point and speed to copy (`release.json`) and up to three spare examples (`alts.json`). `landcams.mjs` and `standcams.mjs` find camera spots.
 6. Recording, with CS2 open and not minimised. `cs2.py` swaps in high video settings; call its `restore()` once CS2 is closed to put the player's own back.
    - `record_all.sh <maps>` throws every lineup (`capture.py`) and walks every position (`capture_pos.py`). The game logs each release and landing, so each throw is corrected and repeated until it leaves the pro's release point.
+   - `exact.py` is for throws that miss, or that need the crosshair to turn. `rawthrows.py` pulls the pro's place and view 64 times a second from the raw archives. `exact.py` works out from that how the throw was really made, practises it with the crosshair held still, corrects the aim, run and timing from what the game logs, and saves the result in `exact.json`. `exactfilm.py` then films it. Lineups in `exact_use.json` always use these takes.
+     What used to go wrong: crouched jump throws were labelled standing (`stance.py` tells them apart by the height the grenade leaves at); a throw at the top of a jump is not a normal jump throw; some throws are made from a ladder, or with a strafe key held into a wall; and smokes that stop dead in the air were thrown onto a burning molotov (`firesmokes.json`), so they need a fire there. A molotov that has not landed after 2 seconds goes off in the air, in real games too.
    - `cut_all.sh <site folder> <maps>` can run beside it. It ties each video to its log (`sync.py`), finds Steam pop-ups (`toasts.py`), scores the landings (`results.py`) and cuts pictures and clips (`cut.py`, `cut_pos.py`).
    - Then `results.py`, copy `misses.json` to `misses1.json`, and `retry_all.sh <maps>` retakes what missed or was spoiled, using the spare examples. `cut_retry.sh <site folder>` cuts those and rebuilds the data.
    - A round starts with doors shut and glass whole, but pros have usually been through. Copy `misses.json` to `misses2.json` and `open_all.sh` tries what is left with everything open; `cut_retry.sh` cuts those too.
@@ -40,8 +42,8 @@ To correct a callout, edit `data/names2/<map>.json` (copies are in `names2/` her
 ### Smokes, fires and the dots
 
 - `holdviews.py` works out the view usually held from every dot, and `smokesight.mjs` with `holdsmokes.py` which smokes can really be seen from it. `holdshots.py` films them.
-- `always_pick.py` finds the lineups and positions where a smoke or fire is up in over half of pro rounds at the throw or the landing. `smoke_examples.py` picks real rounds for the positions. With `PROPS=1`, `capture.py`, `capture_pos.py` and `stands.py` film with those up; `props.py` drops them and checks each one landed.
-- `inside.json` lists lineups whose whole view would be smoke: they keep the clip without it. `covered.json` lists those where the smoke hides only the aim point: the aim picture is the clear one (`aimback.py`).
+- `always_pick.py` finds the lineups and positions where a smoke or fire is up in more than half of pro rounds at the throw or the landing. `smoke_examples.py` picks real rounds for the positions. With `PROPS=1`, `capture.py`, `capture_pos.py` and `stands.py` film with those up; `props.py` drops them and checks each one landed.
+- The smoke stays in even where it hides the aim point or the landing. Only when it is usually there just for the landing is the aim picture a clear one (`aimback.py`).
 - `smokes.sh` to `smokes5.sh` are the filming queues, in order; `follow4.sh` to `follow6.sh` cut each film as it finishes. `plainpos.py` uses a take as it is, for a position whose first enemy is still just out of sight.
 
 ## Where the data is kept
