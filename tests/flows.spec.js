@@ -101,7 +101,9 @@ test('held spots are quiet dots, and the list names them on the map', async ({ p
 test('a held spot shows the view usually held from it', async ({ page }) => {
   await open(page, 'mirage/ct/positions/all'); const i = await page.evaluate(() => S().holds.findIndex(h => h.views?.length)); expect(i).toBeGreaterThan(-1); const row = page.locator(`#slab [data-hold="${i}"]`), phone = await page.evaluate(() => narrow.matches), box = page.locator(phone ? '.heldtop' : '.heldshot');
   await row.click(); const shots = box.locator('.shot'); await expect(shots).toHaveCount(await page.evaluate(i => S().holds[i].views.length, i)); await expect(shots.first()).toBeInViewport(); await expect(box.locator('.cap').first()).toContainText(/% of the time/); await expect(shots.first().locator('img')).toHaveAttribute('src', /hold-ct-(early|late)-.+-view\.webp$/);
-  await shots.first().click(); await expect(page.locator('#pic')).toBeVisible(); await page.keyboard.press('Escape'); await row.click(); await expect(page.locator('.heldshot')).toHaveCount(0); await expect(page.locator('.heldtop')).toBeEmpty();
+  const cross = s => s.evaluate(e => { const c = getComputedStyle(e, '::after'); return c.content !== 'none' && c.backgroundImage.includes('gradient') && c.width; });
+  await page.evaluate(() => { document.documentElement.dataset.sight = 'reticle'; }); expect(await cross(shots.first())).toBe('15px'); // a gun's crosshair, even when lineups show the grenade reticle
+  await shots.first().click(); await expect(page.locator('#pic')).toBeVisible(); expect(await cross(page.locator('#pic .shot'))).toBe('23px'); await page.keyboard.press('Escape'); await row.click(); await expect(page.locator('.heldshot')).toHaveCount(0); await expect(page.locator('.heldtop')).toBeEmpty();
 });
 test('the flat map has the held spots too, and a key press names one', async ({ page }) => {
   await flatOnly(page); await open(page, 'mirage/ct/positions/all'); const dots = page.locator('.pin.dot'); await expect(dots).toHaveCount(await page.evaluate(() => S().holds.length));
@@ -201,7 +203,7 @@ test('a small place shows a shape for each type of grenade, and a count when the
   await press(page, '[data-type=smoke]'); await expect.poll(async () => { const {got, want} = await look(); return JSON.stringify(got) === JSON.stringify(want) && Object.values(got).every(v => /^smoke\d*$/.test(v)); }).toBe(true);
 });
 // where the shapes and counts of every small place really are
-const shapes = page => page.evaluate(() => { const o = document.querySelector('#labels').getBoundingClientRect(); return [...document.querySelectorAll('.mk-place')].filter(e => e.style.visibility === 'visible').map(e => { const mini = e.matches('.mini'), m = mini && new DOMMatrix(e.style.transform.replace(/ translate\(-50%.*/, ''));
+const shapes = page => page.evaluate(() => { const o = document.querySelector('#labels').getBoundingClientRect(); return [...document.querySelectorAll('.mk-place')].filter(e => e.style.visibility === 'visible').map(e => { const mini = e.matches('.mini'), m = mini && new DOMMatrix(e.parentNode.style.transform.replace(/ translate\(-50%.*/, ''));
   return {key:e.dataset.key, mini, spot:mini ? [m.e + o.left, m.f + o.top] : null, parts:(mini ? [...e.querySelectorAll('path, .mk-one b')] : [e]).map(q => { const r = q.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }), marks:[...e.querySelectorAll('.mk-one')].map(q => { const r = q.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; })}; }); });
 test('a small place is centred on its spot, and small on a phone', async ({ page }) => {
   await page.setViewportSize({ width:390, height:844 }); await open(page, 'mirage/t/lineups/all'); test.skip(await page.evaluate(() => flat), 'no 3D in this browser here');

@@ -21,7 +21,9 @@ The 3D map behind the page. `src/` is bundled with three.js into one classic scr
 | `players.js` | The CT and T on every spawn point, lit like the floor they stand on; hidden in first person |
 | `throws.js` | Arcs, marks, footprint, smoke, fire and bursts |
 | `markers.js` | The DOM buttons and how they avoid each other |
-| `shaders.js` | All GLSL, except the water |
+| `light.js` | For touch screens and slow computers: works the light of a map out once, on the device, and keeps it in a picture |
+| `volumes.js` | For the same devices: smoke and fire worked out once in 3D textures |
+| `shaders.js` | All GLSL, except the water, smoke and fire volumes |
 | `water.js` | The water and waterfalls: ripples, sky and sun on the baked bed, streaks that run down |
 | `moving.js` | Rain, drips, steam, mist and dust, drawn in one go from the places `moves.py` found in the map |
 
@@ -29,13 +31,27 @@ The model is cut open, but the light is the real map's. `models/<map>-light.js` 
 
 How a frame works: nothing is drawn unless something changes. While things move, one frame is drawn at a time. When everything rests, 20 more frames with tiny offsets are averaged, which smooths edges and soft shadows, and then drawing stops. Slow machines draw moving frames at a lower resolution.
 
+### The fast path
+
+Drawn as above, every pixel of every frame takes about sixty texture reads, most of them for soft shadows. A tablet can't do that. Nothing about the light depends on where you look from, so with `fast` (the default where the main pointer is a finger, and on a computer that proved too slow last time) it is stored:
+
+- `models/<map>-unfold.js`, made by `../maquette/unfold.py`, lays every surface of a map out flat in one square, the atlas.
+- `light.js` draws the map into that atlas with the same shader the computer uses (`MODEL_FS` with `STORE`), so both look alike. It does so in small pieces between frames, and waits while you touch or scroll. First a quick version (1 sample), then at rest a fine one (8). Two atlases are kept, so going back to the other side is instant. One is about 85 MB of graphics memory; a very slow graphics card gets half the width and height.
+- Then the map (`DRAW_FS`) reads its colour and its light, and nothing else. Every shader does the last colour step itself (`finish`) and draws straight to the page; at rest 8 frames are averaged.
+- The shadow of a landed smoke has a small shadow map of its own (`Light.cast`).
+- Water, leaves, falling water, rain and steam keep moving at rest, as on a computer, but only they are drawn, over a copy of the finished picture (`movingFast`). They hold still while you scroll the page, and stop for good on a tablet that can't keep up. Leaves take the light of the spot where they hang at rest.
+
+A change to the light in `MODEL_FS` shows up in both. A change to what is drawn on top needs a look at both: `create({fast: true})` and `create({fast: false})`. After a new model, run `../maquette/unfold.py` again.
+
+`?speed` in the address of the page shows the frame rate on any device. `node test/bench.mjs mirage/t [--gpu] [--cpu=6] [--scene=file]` measures turning, zooming and resting at the size of a Galaxy Tab S6 Lite, by default on the processor alone, which is slower than any tablet but shows what each change saves.
+
 `build.mjs` leaves out parts of three.js that a scene with only custom shaders never reaches (standard material shaders, XR, environment maps). If a built-in three.js material is ever added, remove those stubs.
 
 ## API
 
 As in the contract, plus:
 
-- `create({theme, models, standCentre})` and `setTheme(theme, ms)`, which moves the light there over `ms`; when the new sun is on the other side of the map it crosses the sky. Theme: `ground, line, shadow, shadowOpacity, exposure, key, fill`, and optionally `room` (the light under a roof), `rim, wall, deck` (plaster colours) `pool` (strength of the light on the floor) and `power` (strength of the sun against the sky). For a low sun: `sun` (`[direction, height]` in degrees, 0 is south, 90 east, 180 north), `glow` (light from the bright horizon around it), `far` (colour of the floor away from it), and for first person `top`, `air` and `airSun` (the sky overhead, at the horizon, and toward the sun). The four looks of the page are `THEMES` in `app.js`.
+- `create({theme, models, standCentre, fast})` and `setTheme(theme, ms)`, which moves the light there over `ms`; when the new sun is on the other side of the map it crosses the sky. Theme: `ground, line, shadow, shadowOpacity, exposure, key, fill`, and optionally `room` (the light under a roof), `rim, wall, deck` (plaster colours) `pool` (strength of the light on the floor) and `power` (strength of the sun against the sky). For a low sun: `sun` (`[direction, height]` in degrees, 0 is south, 90 east, 180 north), `glow` (light from the bright horizon around it), `far` (colour of the floor away from it), and for first person `top`, `air` and `airSun` (the sky overhead, at the horizon, and toward the sun). The four looks of the page are `THEMES` in `app.js`.
 - `standCentre: 'free'` puts the first-person view in the middle of the free area; by default it is the middle of the canvas.
 - `name` and `ground` in `loadMap` are accepted and ignored.
 - A marker with `minor: true` is a dot from the start; its name shows on hover or focus.
