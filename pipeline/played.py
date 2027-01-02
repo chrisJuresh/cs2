@@ -26,17 +26,19 @@ def main(m):
             on[:]=False; mark(cr,X)
             if sd=='ct': mark(H_[0],D[H_][:,:3]*W)
             return {b:on[buy==b].mean(0) for b in bs}
-        was=share(); up={b:was[b].copy() for b in bs}
+        was=share(); more=[]; up={b:was[b].copy() for b in bs}
         for b in bs if sd=='ct' else ():
             k=np.flatnonzero(buy==b)
             if len(k)<ROUNDS: continue
-            for s in spots(D[k],h[k],len(k),.2,ALL_,[at[j] for j in np.flatnonzero(was[b]>=.2)]):      # near a number that is only on other buys: that number is on this one too
-                q=s['at']*W; n=np.linalg.norm(S-q,axis=1) if len(S) else np.array([9e9]); j=n.argmin()
-                if n[j]<=R_: up[b][j]=max(up[b][j],len(s['rounds'])/len(k)); continue
-                if any(np.linalg.norm(s['at']-np.array(v))<=200 for v in dots): continue
-                if all(np.linalg.norm(np.array(v)*W-q)>R_ for v in held): held.append(s['at'])
+            seen=[at[j] for j in np.flatnonzero(was[b]>=.2)]
+            while new:=spots(D[k],h[k],len(k),.2,ALL_,seen):      # again until nothing is left. Near a number that is only on other buys: that number is on this one too
+                for s in new:
+                    seen.append(list(s['at'])); q=s['at']*W; v=len(s['rounds'])/len(k); n=np.linalg.norm(S-q,axis=1); j=n.argmin(); near=[i for i,w in enumerate(held) if np.linalg.norm(np.array(w)*W-q)<=R_]
+                    if n[j]<=R_: up[b][j]=max(up[b][j],v)
+                    elif near: more[near[0]][b]=v
+                    elif not any(np.linalg.norm(s['at']-np.array(w))<=200 for w in dots): held.append(s['at']); more.append({b:v})
         S=np.array(at+[list(q) for q in held])*W; on=np.zeros((nr,len(S)),bool); now=share(); n=len(P)
         out[sd]={b:{str(p['c']):round(float(max(now[b][j],up[b][j])),3) for j,p in enumerate(P)} for b in bs}
-        if sd=='ct': out['held']=[dict(at=[round(float(v),1) for v in q],**{b:round(float(now[b][n+j]),3) for b in bs}) for j,q in enumerate(held)]
+        if sd=='ct': out['held']=[dict(at=[round(float(v),1) for v in q],**{b:round(float(max(now[b][n+j],more[j].get(b,0))),3) for b in bs}) for j,q in enumerate(held)]
     os.makedirs('data/played',exist_ok=True); json.dump(out,open(f'data/played/{m}.json','w')); print(m,{sd:{b:sum(v>=(.2 if sd=='ct' else .05) for v in x.values()) for b,x in o.items()} for sd,o in out.items() if sd!='held'},'only here',len(out['held']))
 if __name__=='__main__': main(sys.argv[1])

@@ -101,7 +101,7 @@ test('no two spots show the same picture', () => { // a spot filmed under an old
 test('places held most of the time have a number, not only a dot', () => {
   const has = (m, name) => D.maps['de_' + m].sides.ct.pos.some(p => p.name === name); for (const [m, n] of [['ancient', 'Cave'], ['anubis', 'A main corner'], ['dust2', 'A cross'], ['dust2', 'Long corner']]) assert.ok(has(m, n), `${m} lost ${n}`); assert.ok(D.maps.de_ancient.sides.ct.pos.find(p => p.name === 'Cave').hold > .4);
   for (const [m, o] of Object.entries(D.maps)) for (const s of ['ct', 't']) for (const p of o.sides[s].pos.filter(p => p.c >= 200)) assert.ok(p.n >= 12 && p.name && p.role && typeof p.pics === 'boolean' && typeof p.clip === 'boolean' && [p.x, p.y, p.z, p.yaw].every(Number.isFinite), `${m} ${s} ${p.c}`);
-  for (const [m, o] of Object.entries(D.maps)) if (o.sides.ct.rounds >= 400) for (const h of o.sides.ct.holds) assert.ok(h.early < .36, `${m} ${h.name} is held in ${h.early} of rounds and is only a dot`);
+  for (const [m, o] of Object.entries(D.maps)) for (const [b, v] of [['full', o.sides.ct], ...Object.entries(o.sides.ct.buys)]) for (const h of v.holds) assert.ok(h.when !== 'early' || h.early < .3, `${m} ${b} ${h.name} is held in ${h.early} of rounds and is only a dot`);
 });
 test('no published file is too heavy', () => {
   const big = [...tracked].filter(f => !f.startsWith('pipeline/') && fs.existsSync(path.join(ROOT, f)) && fs.statSync(path.join(ROOT, f)).size > 5e6); assert.deepEqual(big, []);
