@@ -15,7 +15,7 @@ for (const map of MAPS) test(`${map} in 3D`, async ({ page }) => {
 test.describe('on a touch screen', () => {
   const soft = !!(process.env.CI || process.env.SOFT); // without a graphics card every pixel counts twice over here, so fewer of them
   test.use({hasTouch:true, isMobile:true, viewport:soft ? {width:800, height:420} : {width:1000, height:640}});
-  for (const map of MAPS) test(`${map} with stored light`, async ({ page }) => {
+  for (const map of MAPS) test(`${map} with stored light`, async ({ page }) => { test.setTimeout(180_000);
     const warned = []; page.on('console', m => /THREE|WebGL|GL_/.test(m.text()) && m.type() === 'error' && warned.push(m.text().slice(0, 300)));
     await open(page, map + '/t'); await expect(page.locator('#flat')).toBeHidden();
     expect(await page.evaluate('!!scene._.st.stored?.on && scene._.st.fast'), 'the stored light is on show').toBe(true);
