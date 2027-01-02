@@ -16,6 +16,7 @@ def view(l,near):
     C=[np.array([o[0]-math.sin(a)*s*28,o[1]+math.cos(a)*s*28]) for s in(1,-1)] if k.startswith('prop_door') else [np.array(o[:2])]
     c=min(C,key=lambda c:np.hypot(*(P[:,:2]-c).T).min()); d=np.hypot(*(P[:,:2]-c).T); hit=int(d.argmin()); z=o[2]+(50 if k.startswith('prop_door') else 0)
     far=[i for i in range(hit) if d[i]>=150]; e=P[far[-1]] if far else np.array(l['stand']); eye=[float(e[0]),float(e[1]),o[2]+66 if k.startswith('prop_door') else float(e[2])]
+    if abs(o[0]-257)<1 and abs(o[1]+1310)<1 and eye[0]>257: eye[:2]=[396.,-1350.]          # Nuke: further along the wall there is a wall in the way
     dx,dy,dz=c[0]-eye[0],c[1]-eye[1],z-eye[2]; return eye,-math.degrees(math.atan2(dz,math.hypot(dx,dy))),math.degrees(math.atan2(dy,dx))
 if __name__=='__main__':
     import cs2,capture as C

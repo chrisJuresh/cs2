@@ -23,7 +23,7 @@ for tag,ids in sorted(G.items()):
     for d in('img','clips'): os.makedirs(f'{out}/{d}/{m}',exist_ok=True)
     for e in json.load(open(f'data/capture/{tag}_log.json')):
         b=best.get(e['id'])
-        if e['id'] in ids and 'aim' in e and e.get('alt')==b.get('alt') and (e.get('miss',9999)==b['miss'] or b['miss']>=9998): L[e['id']]=e
+        if e['id'] in ids and 'aim' in e and e.get('alt')==b.get('alt') and (e.get('miss',9999)==b['miss'] or b['miss']>=9998) and ('_doorcheck' not in tag or e.get('doors')==b.get('doors')): L[e['id']]=e
     cut.GOOD.update({i:best[i]['ok'] for i in L}); E=list(L.values())[:limit-n]
     with ThreadPoolExecutor(w) as ex:
         for i,a,b,err in ex.map(cut.cut,[(e,t0,src,out,m) for e in E]):
