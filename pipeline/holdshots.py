@@ -23,12 +23,12 @@ def film():
         if not c.alive: print('connection lost at',i,flush=True); break
     time.sleep(.6); c('ent_remove_all smokegrenade_projectile'); cs2.stop(p); print(m,'recorded',len(log),'hold pictures')
 def cut(out):
-    import sync,subprocess,io
+    import sync,subprocess,io,keep
     from PIL import Image
     log=json.load(open(f'data/capture/{TAG}_log.json')); t0=sync.cached(TAG); os.makedirs(f'{out}/img/{m}',exist_ok=True); n=0; F=f'data/holdviews/shot_{m}.json'; done=json.load(open(F)) if os.path.exists(F) else {}
     for e in log:
         raw=subprocess.run(['ffmpeg','-hide_banner','-loglevel','error','-ss',f"{e['t']-t0:.3f}",'-i',f'data/capture/{TAG}.mkv','-frames:v','1','-vf','scale=1280:720:flags=lanczos','-f','image2pipe','-c:v','png','-'],capture_output=True).stdout
         if not raw: print('FAILED',e['id']); continue
-        f=f"{out}/img/{m}/hold-{e['id']}.webp"; Image.open(io.BytesIO(raw)).convert('RGB').save(f+'.tmp','WEBP',quality=72,method=6); os.replace(f+'.tmp',f); n+=1; done[e['id']]=e['key']
+        f=f"{out}/img/{m}/hold-{e['id']}.webp"; keep.picture(Image.open(io.BytesIO(raw)).convert('RGB'),f,72); n+=1; done[e['id']]=e['key']
     json.dump(done,open(F,'w')); print(m,n,'of',len(log),'pictures')
 if __name__=='__main__': cut(sys.argv[3]) if len(sys.argv)>2 else film()
