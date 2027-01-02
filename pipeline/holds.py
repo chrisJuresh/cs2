@@ -5,6 +5,7 @@ CT, early: 8 to 40 seconds into the round. CT, late: from 40 seconds until the b
 T, wait: from 8 seconds until the plant, away from the numbered positions. Half buys, ecos and pistol rounds get their own dots where there are enough rounds.
 T, after the plant: from three seconds after it, per bomb site, while a CT is alive. The tracks stop 115 seconds into the round, so only plants with at least 12 seconds left on them count.
 "used": the same share for every numbered position, so that the site can show both side by side: CT 8 to 40 seconds into the round, T from 8 seconds until the plant.
+A hold counts for the nearest numbered position only: some are closer together than the size of a spot, and both would count the same player.
 Every dot also gets the numbers a numbered position has (holdstats.py), from the very rounds and players its share counts."""
 import sys; sys.path.insert(0,'code')
 from links import *
@@ -53,17 +54,18 @@ def count(B,dec,K,win,sd,listed,plant,end,place):     # the dots of one side on 
         return out,int(far.sum())
     h=holds(D,live&(und&(hs>=16))[:,:,None])      # where Ts wait before the plant
     for s in spots(D,h,n,MIN['wait'],ALL_,listed):
-        if place(s['at'])!='TSpawn': out.append(dict(when='wait',**xyz(s),share=len(s['rounds'])/n,n=len(s['rounds']),_who=s['who'],_of=np.ones(n,bool)))
+        if place(s['at'])!='TSpawn': out.append(dict(when='wait',**xyz(s),share=share(h,s['at'],all_),n=len(s['rounds']),_who=who(h,s['at'],all_),_of=all_))
     ct=up.sum(2)>0; pt=np.array([plant.get(k,(999,''))[0] for k in K])*2; et=np.array([end.get(k,999) for k in K])*2
     for site in 'AB':
         on_=np.array([plant.get(k,(999,''))[1]==site and plant[k][0]<=103 for k in K],bool)
         if on_.sum()<25: continue      # too few plants say nothing
         h=holds(D,live&(ct&(hs>=pt[:,None]+6)&(hs<et[:,None]))[:,:,None]&on_[:,None,None])
-        for s in spots(D,h,int(on_.sum()),MIN['plant'],ALL_,[]): r=s['rounds']; out.append(dict(when=site,**xyz(s),share=len(r)/int(on_.sum()),n=len(r),win=float((win[r]=='t').mean()),base=float((win[on_]=='t').mean()),plants=int(on_.sum()),_who=s['who'],_of=on_,_from=pt))
+        for s in spots(D,h,int(on_.sum()),MIN['plant'],ALL_,[]): w=who(h,s['at'],on_); r=np.unique(w[:,0]); out.append(dict(when=site,**xyz(s),share=len(r)/int(on_.sum()),n=len(r),win=float((win[r]=='t').mean()),base=float((win[on_]=='t').mean()),plants=int(on_.sum()),_who=w,_of=on_,_from=pt))
     return out,int(far.sum())
 def used(B,dec,sd,at):     # {position: share of all rounds in which someone holds it}, counted as for an early dot
     hs=np.arange(N); D=B[:,:,:5] if sd=='ct' else B[:,:,5:]; h=holds(D,(D[...,3]>0)&((hs[None]<dec[:,None])&(hs>=16)&(hs<(80 if sd=='ct' else N)))[:,:,None]); r,f,p=np.nonzero(h); X=D[r,f,p,:3]
-    return {c:len(np.unique(r[np.linalg.norm((X-np.array(q))*W,axis=1)<=R_]))/len(B) for c,q in at.items()}
+    d=np.stack([np.linalg.norm((X-np.array(q))*W,axis=1) for q in at.values()],1); i=np.where(d.min(1)<=R_,d.argmin(1),-1) if len(X) else np.zeros(0,int)
+    return {c:len(np.unique(r[i==k]))/len(B) for k,c in enumerate(at)}
 if __name__=='__main__':
     from buys import classes
     S=json.load(open('data/buys.json')); O=json.load(open('data/positions2.json')); os.makedirs('data/holds',exist_ok=True); A=rounds(); PL=pl.scan_parquet(C+'positions.parquet'); KB={(u,r,s):b for u,r,s,b in classes(A).select('map_uid','real_round','side','buy').iter_rows()}
