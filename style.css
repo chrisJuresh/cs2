@@ -67,7 +67,9 @@ h1:focus, h2:focus, main:focus { outline:none; }
 .stage { position:fixed; inset:0; }
 #scene { position:absolute; inset:0; width:100%; height:100%; display:block; cursor:grab; outline:none; } #scene:active { cursor:grabbing; }
 #labels { position:absolute; inset:0; overflow:hidden; pointer-events:none; } #labels button { pointer-events:auto; }
-.still { position:absolute; inset:0; overflow:hidden; opacity:0; background:var(--bg); pointer-events:none; transition:opacity .5s; } .still i { position:absolute; left:28px; right:calc(var(--slab) + 24px); top:78px; bottom:128px; transform:scale(1.24); background:center/contain no-repeat; } .still.on { opacity:1; }
+.still { position:absolute; inset:0; overflow:hidden; opacity:0; pointer-events:none; transition:opacity .75s .25s; } .still.quick { transition:opacity .3s; } .still.on { opacity:1; background:var(--bg); transition:none; }
+/* --free is the part of the map the page leaves free, the same as pads() in app.js */
+.still i { position:absolute; inset:var(--free, 78px calc(var(--slab) + 24px) 128px 28px); background:center/contain no-repeat; opacity:0; transform:translateY(14px); } .still.in i { opacity:1; transform:none; transition:opacity .5s calc(var(--n) * 220ms), transform .9s calc(var(--n) * 220ms) var(--ease); } .still i:nth-child(1) { --n:0; } .still i:nth-child(2) { --n:1; } .still i:nth-child(3) { --n:2; }
 .wait { position:absolute; left:var(--gut); top:76px; padding:5px 11px; border-radius:8px; background:var(--chip); color:var(--text); font-size:14px; } .wait:empty { display:none; }
 .tools { position:absolute; left:var(--gut); right:calc(var(--slab) + var(--gut)); bottom:76px; display:flex; gap:8px; flex-wrap:wrap; pointer-events:none; }
 .tools .seg, .types { display:flex; gap:2px; padding:3px; border-radius:10px; background:color-mix(in srgb, var(--bg) 74%, transparent); pointer-events:auto; }
@@ -167,7 +169,7 @@ dialog .seg { display:flex; gap:2px; } dialog .seg button { min-height:44px; pad
   body { height:auto; overflow:visible; display:flex; flex-direction:column; }
   .wait { left:12px; top:12px; } .top { position:static; min-height:50px; padding:6px var(--gut) 0; gap:0 clamp(16px, 6vw, 28px); } .top .seg { gap:clamp(8px, 3vw, 16px); } .top .seg button { min-height:44px; min-width:26px; text-align:center; } .top .seg button::after { bottom:8px; } #sides span { display:none; } .mark { font-size:16px; white-space:nowrap; }
   .tray { position:static; order:1; margin:0 0 0 var(--gut); padding-right:40px; height:46px; -webkit-mask-image:linear-gradient(90deg, #000 calc(100% - 40px), transparent); mask-image:linear-gradient(90deg, #000 calc(100% - 40px), transparent); } .tray button::before { bottom:8px; } .tray::-webkit-scrollbar { display:none; }
-  .stage { position:sticky; order:2; inset:0 0 auto; height:40svh; background:var(--bg); } .still i { inset:30px 8px 54px; } .tools { left:10px; right:10px; bottom:10px; gap:6px; } .tools .seg button { min-height:40px; } .zoom [data-zoom] { display:none; }
+  .stage { position:sticky; order:2; inset:0 0 auto; height:40svh; background:var(--bg); } .still i { inset:var(--free, 30px 8px 62px); } .tools { left:10px; right:10px; bottom:10px; gap:6px; } .tools .seg button { min-height:40px; } .zoom [data-zoom] { display:none; }
   .sh h1 { font-size:clamp(58px, 18vw, 84px); } .step + .sh h1 { font-size:clamp(36px, 11vw, 48px); }
   .slab { position:relative; order:3; width:auto; overflow:visible; scroll-margin-top:40svh; background:var(--bg); } .page { min-height:60svh; padding-top:18px; } .types { flex-wrap:wrap; } .types button { min-height:44px; }
   #pic, #about { width:100vw; border-radius:0; } #about header, .cols, .fact { padding-left:18px; padding-right:18px; }
@@ -246,7 +248,7 @@ dialog .seg { display:flex; gap:2px; } dialog .seg button { min-height:44px; pad
 /* in a frame the sky is the one of the page around it: that page says where the frame sits in it */
 [data-framed] .stage::after { inset:auto; left:calc(0px - var(--sky-x, 0px)); top:calc(0px - var(--sky-y, 0px) - var(--above, 0px)); width:var(--sky-w, 100%); height:var(--sky-h, 100%); background:radial-gradient(calc(.62 * var(--sky-m, 100vmax)) calc(.46 * var(--sky-m, 100vmax)) at var(--sun-x) -6%, var(--glow), transparent), radial-gradient(calc(1.1 * var(--sky-m, 100vmax)) calc(.6 * var(--sky-m, 100vmax)) at var(--sun-x) -10%, var(--glow-2), transparent); }
 /* the map in a frame has all the height: only its edges fade */
-@media (min-width:900px) { [data-framed] { --slab:clamp(340px, 28vw, 520px); } [data-framed] .stage::before { background:linear-gradient(var(--bg), transparent 64px), linear-gradient(transparent calc(100% - 92px), var(--bg) calc(100% - 50px)), linear-gradient(270deg, var(--bg) var(--slab), transparent calc(var(--slab) + 60px)); } [data-framed] .tools { bottom:64px; }
+@media (min-width:900px) { [data-framed] { --slab:clamp(340px, 28vw, 520px); } [data-framed] .still i { inset:var(--free, 26px calc(var(--slab) + 12px) 64px 20px); } [data-framed] .stage::before { background:linear-gradient(var(--bg), transparent 64px), linear-gradient(transparent calc(100% - 92px), var(--bg) calc(100% - 50px)), linear-gradient(270deg, var(--bg) var(--slab), transparent calc(var(--slab) + 60px)); } [data-framed] .tools { bottom:64px; }
   [data-framed] #labels { -webkit-mask:linear-gradient(#000 calc(100% - 92px), transparent calc(100% - 50px)); mask:linear-gradient(#000 calc(100% - 92px), transparent calc(100% - 50px)); } }
 @media (max-width:899px) and (min-height:600px) { [data-framed] .stage { height:54svh; } [data-framed] .slab { scroll-margin-top:54svh; } }
 /* you, when the page around this one knows where you are */

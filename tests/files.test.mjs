@@ -11,7 +11,7 @@ test('every file index.html and style.css name is there', () => {
 });
 test('every map has its model, real light, loading pictures and radar', () => {
   assert.equal(maps.length, 10);
-  assert.deepEqual(missing(maps.flatMap(m => [`models/${m}.js`, `models/${m}-light.js`, ...['ct-dark', 'ct-light', 't-dark', 't-light'].map(k => `assets/still/${m}-${k}.webp`), `assets/${m}-radar.png`, ...(D.maps['de_' + m].ov.low != null ? [`assets/${m}-lower.png`] : [])])), []);
+  assert.deepEqual(missing(maps.flatMap(m => [`models/${m}.js`, `models/${m}-light.js`, `assets/lines/${m}.svg`, `assets/lines/${m}-top.svg`, `assets/${m}-radar.png`, ...(D.maps['de_' + m].ov.low != null ? [`assets/${m}-lower.png`] : [])])), []);
 });
 test('walls that stand back from the open area show the real wall, not plain backing', () => {
   for (const m of maps) { const t = read(`models/${m}.js`), b = Buffer.from(t.slice(t.indexOf('="') + 2, t.lastIndexOf('"')), 'base64'), g = JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)));
