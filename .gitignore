@@ -16,3 +16,8 @@ __pycache__/
 # worktree only gets a file if git puts it there.
 .claude/worktrees/
 .claude/settings.local.json
+# made by offline.mjs on each release, and by android/build.py
+/offline.txt
+/build.txt
+/android/out/
+.wrangler/

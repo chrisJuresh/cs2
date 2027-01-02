@@ -13,13 +13,14 @@ def pace(src,p,t0):
     if not k: return 'fps=30,'
     drop,n=k; r=60*(n-len(drop))/n
     return "select='not("+'+'.join(f'eq(n,{i})' for i in drop)+f")',select='not(mod(n,2))',setpts=N/{r/2:.3f}/TB,"
+INSMOKE=set(json.load(open('data/capture/insmoke.json'))) if os.path.exists('data/capture/insmoke.json') else set()
 def cut(a):
     e,t0,src,out,m=a; i=e['id']; still=f'{out}/img/{m}/{i}.webp'; clip=f'{out}/clips/{m}/{i}.mp4'
     raw=subprocess.run(['ffmpeg','-hide_banner','-loglevel','error','-ss',f"{e['aim']+.3-t0:.3f}",'-i',src,'-frames:v','1','-vf','scale=1280:720:flags=lanczos','-f','image2pipe','-c:v','png','-'],capture_output=True).stdout
     Image.open(io.BytesIO(raw)).convert('RGB').save(still,quality=66,method=6)
     if not GOOD.get(i): return i,os.path.getsize(still),0,''
     s=(e['run']-.7) if e.get('start') else e['rel']-.95; s=max([s]+[c+.06 for c in e['cuts'] if s<c<e['rel']]); first=(s,min(e['rel']+.85,e['cam']-.03) if e.get('cam') else e.get('off',e['end'])-.02)
-    parts=[first]+([(max(e['cam']+.06,e['land']-.55),e['end']-.05)] if e.get('cam') else [])
+    parts=[first]+([(max(e['cam']+.06,e['land']-.55),e['end']-.05+(.45 if e['id'] in INSMOKE else 0))] if e.get('cam') else [])          # thrown from inside a smoke: the picture takes half a second to clear
     a0=min(p[0] for p in parts); f=''.join(f"[0:v]trim={p[0]-a0:.3f}:{p[1]-a0:.3f},setpts=PTS-STARTPTS,{pace(src,p,t0)}scale=854:480:flags=lanczos,setsar=1"+(",drawbox=x=426:y=232:w=2:h=6:color=0x33ff66:t=fill,drawbox=x=426:y=242:w=2:h=6:color=0x33ff66:t=fill,drawbox=x=419:y=239:w=6:h=2:color=0x33ff66:t=fill,drawbox=x=429:y=239:w=6:h=2:color=0x33ff66:t=fill" if k==0 else '')+f"[p{k}];" for k,p in enumerate(parts))
     f+=''.join(f'[p{k}]' for k in range(len(parts)))+f'concat=n={len(parts)}:v=1,format=yuv420p[v]'
     r=subprocess.run(['ffmpeg','-hide_banner','-loglevel','error','-y','-ss',f'{a0-t0:.3f}','-t',f'{parts[-1][1]-a0+.2:.3f}','-i',src,'-filter_complex',f,'-map','[v]','-an','-fps_mode','vfr',*ENC,'-movflags','+faststart',clip],capture_output=True,text=True)

@@ -3,7 +3,7 @@ import fs from 'fs';
 let s=fs.readFileSync('contact3.mjs','utf8');s=s.slice(0,s.indexOf('const meta='));
 fs.mkdirSync('../data/capture',{recursive:true});
 fs.writeFileSync(`_lc_${process.argv[2]}.mjs`,s+`
-const S=JSON.parse(fs.readFileSync(ROOT+'data/site2.frozen.json'))['de_'+m],out={};let bad=0;
+const S=JSON.parse(fs.readFileSync(ROOT+'data/'+(process.env.SITE||'site2.frozen')+'.json'))['de_'+m],out={};let bad=0;
 const free=(x,y,z)=>[[30,0,0],[-30,0,0],[0,30,0],[0,-30,0],[0,0,24],[0,0,-24]].every(d=>clear(x,y,z,x+d[0],y+d[1],z+d[2]));
 for(const l of S.lineups){const [X,Y,Z]=l.land,tz=Z+(l.type==='smoke'?70:25),b0=Math.atan2(l.stand[1]-Y,l.stand[0]-X);let best=null;
  for(let k=0;k<16;k++)for(const el of [14,26,40,60])for(const d of [520,400,300,210]){const a=b0+k*Math.PI/8,e=el*Math.PI/180,x=X+Math.cos(a)*Math.cos(e)*d,y=Y+Math.sin(a)*Math.cos(e)*d,z=tz+Math.sin(e)*d;const off=Math.min(k,16-k);
