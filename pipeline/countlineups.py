@@ -11,7 +11,8 @@ if __name__=='__main__':
     for m,M in maps.items():
         for k,v in head[m].items():
             if M[k]!=v: print(m,k,v,'->',M[k])
-    buys.SITE=maps; A=pl.read_parquet('data/assign_buys.parquet'); C1=classes(rounds())
+    S=json.load(open('data/site3.json')); on={l['id'] for M in maps.values() for l in M['lineups']}; buys.SITE={m:dict(lineups=[l for l in S[m]['lineups'] if l['id'] in on]) for m in maps}          # by the throw most pros make, like usecount.py
+    A=pl.read_parquet('data/assign_buys.parquet'); C1=classes(rounds())
     for m,M in maps.items():
         a=pl.read_parquet(f'data/buys/{m}.parquet'); got=buys.lineups(m,C1,a,json.load(open(f'data/buys/{m}.json')))
         for l in M['lineups']: v=got.get(l['id'],{}); l['buy']={b:v[b] for b in('full','half','eco','pistol') if b in v}
