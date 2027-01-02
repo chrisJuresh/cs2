@@ -10,26 +10,18 @@ const SIDES = {t:'T', ct:'CT'}, LOW = 10, FLOORS = ['nuke', 'train', 'vertigo'],
 
 /* ---- the sun ---- */
 // time in hours, noon 12. turn: how far the path is turned over the map, clockwise from above; at 0 the noon sun stands at the bottom of the map. top: how high it is at noon.
-// Day and night are equally long here, so the path is a circle round the map, tilted by 90 - top, that it goes along at 15 degrees an hour.
-function sunAt({time, turn, top}) { const h = (time - 12) * 15 * RAD, t = top * RAD; return {az:-turn - Math.atan2(Math.sin(h), Math.cos(t) * Math.cos(h)) / RAD, el:Math.asin(Math.sin(t) * Math.cos(h)) / RAD}; } // az as in looks.js
+// Day and night are equally long here, so the path is a circle round the map, tilted by 90 - top, that it goes along at 15 degrees an hour. sunAt and sunlit are in looks.js, for the site too.
 const reach = top => Math.acos(clamp(Math.sin(LOW * RAD) / Math.sin(top * RAD), 0, 1)) / RAD / 15; // hours either side of noon with the sun at least LOW high. Below that nearly all of a map is in the shade of its walls
 function through(az, el, late, top = 55) { top = Math.max(top, Math.ceil(el) + 2); const h = Math.acos(Math.sin(el * RAD) / Math.sin(top * RAD)) / RAD / 15, time = 12 + (late ? h : -h); return {time, top, turn:round(sunAt({time, turn:0, top}).az - az)}; } // the path that puts the sun there
-// Low sunlight comes through more air, which takes out blue first and then green (air mass after Kasten and Young). The looks are made for one height, so this is the difference from that one; and the eye gets used to most of the change in brightness.
-const mass = el => 1 / (Math.sin(el * RAD) + .50572 * (el + 6.07995) ** -1.6364), TAU = [.1, .17, .31];
-const lin = v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4, hex = v => Math.round(255 * clamp(v <= .0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - .055, 0, 1)).toString(16).padStart(2, '0');
-function sunlit(look, {az, el}) {
-  const own = look.sun[1], more = mass(el) - mass(own), c = [1, 3, 5].map((i, k) => lin(parseInt(look.key.slice(i, i + 2), 16) / 255) * Math.exp(-TAU[k] * more)), most = Math.max(...c);
-  return {...look, sun:[az, el], key:'#' + c.map(v => hex(v / most)).join(''), power:look.power * most * (Math.sin(own * RAD) / Math.sin(el * RAD)) ** .6};
-}
 
 /* ---- what you have chosen, kept in this browser ---- */
 // for each map: the sun of t and ct, {time, turn, top}; link: both on one path, as long before noon as the other is after it
 const pair = (t, link = true) => ({t, ct:{...t, time:24 - t.time}, link});
 function fromGame(m) { const [d] = MAPS[m].sun, early = d < 180, a = {time:early ? 8 : 16, turn:0, top:55}; a.turn = round(sunAt(a).az - (180 - d)); return pair({...a, turn:Math.round(a.turn) % 360, time:16}); } // the sun of the game is the morning one, CT, where the site has its morning, and the evening one elsewhere
-const site = () => ({t:through(...THEMES.t.dark.sun, true), ct:through(...THEMES.ct.dark.sun, false), link:false});
+const site = m => pair({time:DAY[m].time, turn:round(DAY[m].turn), top:DAY[m].noon}); // as the guide shows this map
 const good = v => v && ['t', 'ct'].every(s => v[s] && ['time', 'turn', 'top'].every(k => Number.isFinite(v[s][k])));
 let kept = {}; try { kept = JSON.parse(localStorage.getItem('sun-path')) || {}; } catch {}
-const all = Object.fromEntries(Object.keys(MAPS).map(m => [m, good(kept.maps?.[m]) ? kept.maps[m] : fromGame(m)]));
+const all = Object.fromEntries(Object.keys(MAPS).map(m => [m, good(kept.maps?.[m]) ? kept.maps[m] : site(m)]));
 const ui = {map:'mirage', cam:'3d', level:'upper', length:LENGTHS.includes(kept.length) ? kept.length : 3, back:kept.back !== false, mode:root.dataset.theme};
 const save = () => { try { localStorage.setItem('sun-path', JSON.stringify({maps:all, length:ui.length, back:ui.back})); } catch {} };
 const now = () => all[ui.map], LOOK = s => THEMES[s][ui.mode], lit = s => sunlit(LOOK(s), sunAt(now()[s]));
@@ -118,7 +110,7 @@ document.addEventListener('click', async ev => {
   if (d.length) { ui.length = +d.length; save(); return draw(); }
   if (d.back) { ui.back = d.back === 'true'; if (!ui.back) go.dir = 1; save(); return draw(); }
   if ('link' in d) { n.link = !n.link; if (n.link) changed('t', {}); save(); return draw(); }
-  if (d.set) { all[ui.map] = d.set === 'site' ? site() : fromGame(ui.map); light(); draw(); return save(); }
+  if (d.set) { all[ui.map] = d.set === 'site' ? site(ui.map) : fromGame(ui.map); light(); draw(); return save(); }
   if (d.cam) { ui.cam = d.cam; scene?.setView(d.cam); return draw(); }
   if (d.level) { ui.level = d.level; scene?.setLevel(d.level); return draw(); }
   if (d.mode) { ui.mode = root.dataset.theme = d.mode; try { localStorage.setItem('theme', d.mode); } catch {} colours(); light(); return draw(); }

@@ -11,8 +11,8 @@ import { addPlayers } from './players.js';
 import { Panes } from './panes.js';
 import * as X from './shaders.js';
 
-const HOME = { az: 11 * RAD, el: 47 * RAD, fov: 23 }, OWN = { nuke: { az: 30 * RAD, el: 58 * RAD, fov: 23 } }, // Nuke is long and thin: turned and seen from higher up it fills the frame
-   TOP = { az: 0, el: 90 * RAD, fov: 4 }, LIFT = 9;
+const HOME = { az: 0, el: 53 * RAD, fov: 23 }, OWN = Object.fromEntries(Object.entries({ mirage: [0, 54], dust2: [0, 52], inferno: [0, 53], nuke: [25, 56], ancient: [0, 53], anubis: [62, 54], cache: [0, 54], overpass: [94, 56], train: [0, 53], vertigo: [0, 54] }).map(([m, [az, el]]) => [m, { ...HOME, az: az * RAD, el: el * RAD }])), // the side and the height each map is seen from when it opens, chosen by eye together with its sun (DAY in looks.js): square to the radar, unless the map fills the frame much better another way round
+  TOP = { az: 0, el: 90 * RAD, fov: 4 }, LIFT = 9;
 const PICTURED = { W: 1116, H: 818, pads: { left: 108, right: 108, top: 79.2, bottom: 79.2 } }; // the window the line drawings were made in, see drawings.mjs
 const base = (() => { const s = document.currentScript && document.currentScript.src; return s ? s.replace(/[^/]*([?#].*)?$/, '') : ''; })();
 
@@ -101,7 +101,7 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
     const k = view === 'top' ? TOP : OWN[M.id] || HOME, f = { ...k, fill: view === 'top' ? .97 : .985, level: 1 }, { W, H } = rig; rig.W = PICTURED.W; rig.H = PICTURED.H; const d = rig.fit(M.hull.upper, { ...f, pads: PICTURED.pads }).h / 2 / Math.tan(k.fov * RAD / 2); rig.W = W; rig.H = H;
     let p, fov = k.fov; for (let i = 0; i < 6; i++) { p = rig.fit(M.hull.upper, { ...f, fov }); fov = 2 * Math.atan(p.h / 2 / d) / RAD; } return p;
   }
-  // drawn: says, once the model is there, whether its line drawing is on the page. The light then comes up inside the lines, and the camera waits until they are gone.
+  // theme: gives the light of this map, which takes over while the old one is out. drawn: says, once the model is there, whether its line drawing is on the page. The light then comes up inside the lines, and the camera waits until they are gone.
   async function loadMap(id, o = {}) {
     if (id === mapId && (M && M.id === id || loading.has(id))) return loading.get(id);
     const my = ++token, first = !M; mapId = id; clearOverlay(); if (standing) leaveStand(0);
@@ -109,7 +109,7 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
     // the light goes down on the old map while the new one is fetched
     const down = first || reducedMotion ? null : new Promise(r => { const a = st.lit; tw.run('light', 380, k => { st.setLight(a * (1 - k)); fade(1 - k); }, { fn: ease.soft, done: r }); });
     let m; try { m = await fetchModel(id); } catch (e) { if (my === token) { mapId = null; if (M) { mapId = M.id; lightUp(500); } throw e; } return; }
-    if (down) await Promise.race([down, pause(420)]); if (my !== token || !alive) return; if (fast) { lower = inside = false; const ok = lightFor(m); wake(); if (!await ok || my !== token || !alive) return; stored.show(); }
+    if (down) await Promise.race([down, pause(420)]); if (my !== token || !alive) return; if (o.theme) { tw.stop('theme'); tw.stop('relight'); st.retheme(o.theme())(1); goalLook = lookOf(st.theme); } if (fast) { lower = inside = false; const ok = lightFor(m); wake(); if (!await ok || my !== token || !alive) return; stored.show(); }
     if (M) { world.remove(...M.all); st.casters.remove(...M.casts); st.reals.clear(); }
     M = m; world.add(...M.all); st.casters.add(...M.casts); if (M.real.length) st.reals.add(...M.real); level = 'upper'; for (const l of Object.values(M.levels)) { l.uLift.value = 0; l.uAlpha.value = 1; l.show = 1; if (l.uSkirt.value.x > 0) l.uSkirt.value.y = 0; } levelLook();
     M.top = Math.max(...Object.values(M.levels).map(l => l.top)); rig.radius = M.rad + 6; st.aim(M);

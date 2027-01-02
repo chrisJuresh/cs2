@@ -414,8 +414,8 @@ function setSight(k) {
 
 /* ---- the map ---- */
 let scene = null, flat = false, loaded = null;
-// THEMES, the light of each side, is in looks.js
-const root = document.documentElement, mode = () => root.dataset.theme === 'light' ? 'light' : 'dark', look = () => THEMES[root.dataset.sun][mode()];
+// THEMES, the light of each side, and DAY, the sun over each map, are in looks.js
+const root = document.documentElement, mode = () => root.dataset.theme === 'light' ? 'light' : 'dark', look = () => lookFor(st.map, root.dataset.sun, mode());
 // the page and the 3D turn together: slowly when the sun crosses the sky, quickly for the light switch
 function setLook(side, m = mode()) {
   if (root.dataset.sun === side && mode() === m) return;
@@ -474,7 +474,7 @@ async function drawMap() {
   if (loaded !== id) {
     loaded = id; $('#wait').textContent = `Setting up ${MAPS[id].name}`; showStill(id);
     scene.setMarkers([]); scene.setThrows([]); scene.setPads(pads()); scene.setView(st.cam);
-    scene.setFacing(facing(), 0); try { await scene.loadMap(id, {ov:M().ov, name:MAPS[id].name, ground:look().ground, drawn}); }
+    scene.setFacing(facing(), 0); try { await scene.loadMap(id, {ov:M().ov, name:MAPS[id].name, ground:look().ground, theme:look, drawn}); }
     catch (e) { console.error(e); if (loaded === id) { flat = true; $('#wait').textContent = ''; showStill(null); drawTools(); drawMap(); } return; }
     if (loaded !== id) return; $('#wait').textContent = ''; showStill(null);
   }
