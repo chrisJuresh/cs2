@@ -14,7 +14,7 @@ def clean(o,ids):
 for mk,M in live['maps'].items():
     N=new['maps'][mk]; ids={l['id'] for l in N['lineups']}; old={l['id'] for l in M['lineups']}
     for k in N:
-        if k!='sides': M[k]=N[k]
+        if k not in('sides','first','last'): M[k]=N[k]
     clean(M['sides'],ids); print(mk,len(old),'->',len(ids),'new',sorted(ids-old),'gone',sorted(old-ids))
 live['totals'].update({k:new['totals'][k] for k in('lineups','tested')})
 if len(sys.argv)>4: live['media']=sys.argv[4]
