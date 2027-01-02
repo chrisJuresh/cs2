@@ -1,4 +1,4 @@
-# Opening Book helper. Serves the site on this PC and lets its "Open in CS2" button drive the game.
+# CS2 Guide helper. Serves the site on this PC and lets its "Open in CS2" button drive the game.
 # It listens on localhost only, takes requests only from its own page, and builds every game command itself from checked numbers.
 param([int]$Port = 8377, [int]$GamePort = 27590, [switch]$NoBrowser)
 $ErrorActionPreference = 'Stop'
@@ -9,7 +9,7 @@ $maps = 'ancient','anubis','cache','dust2','inferno','mirage','nuke','overpass',
 $slot = @{ smoke = 'slot8'; molotov = 'slot10'; flash = 'slot7'; he = 'slot6' }
 $mime = @{ '.html' = 'text/html; charset=utf-8'; '.js' = 'text/javascript; charset=utf-8'; '.css' = 'text/css; charset=utf-8'; '.svg' = 'image/svg+xml'; '.png' = 'image/png'; '.webp' = 'image/webp'; '.mp4' = 'video/mp4'; '.cfg' = 'text/plain; charset=utf-8' }
 
-Add-Type -Namespace OpeningBook -Name Win -MemberDefinition @'
+Add-Type -Namespace Cs2Guide -Name Win -MemberDefinition @'
 [DllImport("user32.dll")] public static extern bool SetForegroundWindow(System.IntPtr h);
 [DllImport("user32.dll")] public static extern bool ShowWindowAsync(System.IntPtr h, int n);
 [DllImport("user32.dll")] public static extern bool IsIconic(System.IntPtr h);
@@ -54,7 +54,7 @@ function Install-Config($exe) {
 }
 function Show-Game {
   $p = Get-Process -Id $script:gamePid -ErrorAction SilentlyContinue
-  if ($p -and $p.MainWindowHandle -ne 0) { if ([OpeningBook.Win]::IsIconic($p.MainWindowHandle)) { [void][OpeningBook.Win]::ShowWindowAsync($p.MainWindowHandle, 9) }; return [OpeningBook.Win]::SetForegroundWindow($p.MainWindowHandle) }
+  if ($p -and $p.MainWindowHandle -ne 0) { if ([Cs2Guide.Win]::IsIconic($p.MainWindowHandle)) { [void][Cs2Guide.Win]::ShowWindowAsync($p.MainWindowHandle, 9) }; return [Cs2Guide.Win]::SetForegroundWindow($p.MainWindowHandle) }
   return $false
 }
 
@@ -151,8 +151,8 @@ try { $l.Start() } catch {
   # already running: just show the site
   if (-not $NoBrowser) { Start-Process "$site/" }; return
 }
-$Host.UI.RawUI.WindowTitle = 'Opening Book helper'
-Write-Host "Opening Book is running at $site"; Write-Host 'Leave this window open while you practise. Close it to stop.'; Write-Host ''
+$Host.UI.RawUI.WindowTitle = 'CS2 Guide helper'
+Write-Host "CS2 Guide is running at $site"; Write-Host 'Leave this window open while you practise. Close it to stop.'; Write-Host ''
 if (-not $NoBrowser) { Start-Process "$site/" }
 $next = $l.GetContextAsync()
 try {
