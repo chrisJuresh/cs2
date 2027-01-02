@@ -44,7 +44,9 @@ def build(out, key, password, origin, media, version, debug, work):
     tools, platform = TOOLS / 'sdk/build-tools' / BUILD_TOOLS, TOOLS / f'sdk/platforms/android-{SDK}/android.jar'
     manifest = (HERE / 'AndroidManifest.xml').read_text('utf8')
     shutil.copytree(HERE / 'res', work / 'res')
-    shutil.copy(ROOT / 'icons/maskable.png', work / 'res/drawable/icon.png')
+    # A plain picture, and not an adaptive icon: a launcher fills what one of those leaves empty, and this one is see-through.
+    (work / 'res/mipmap-xxxhdpi').mkdir()
+    shutil.copy(ROOT / 'icons/512.png', work / 'res/mipmap-xxxhdpi/icon.png')
     if debug: manifest = manifest.replace(
         '<application', '<application android:debuggable="true" android:usesCleartextTraffic="true"')
     (work / 'AndroidManifest.xml').write_text(manifest, 'utf8')
