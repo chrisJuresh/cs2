@@ -37,12 +37,12 @@ def split(P, size=160):
         r = P[go]; i = np.arange(len(r)); k = k[go]; a, b, c = r[i, k], r[i, (k + 1) % 3], r[i, (k + 2) % 3]; m = (a + b) / 2; P = np.concatenate([P[~go], np.stack([a, m, c], 1), np.stack([m, b, c], 1)])
     return P
 
-def suns():
-    """Every way the sun can stand or pass on its way between the two sides (see THEMES in app.js); 0 is south, 90 east."""
-    d = [(a, e) for a in (-130, -121, -112, -103, 105, 114, 123, 132) for e in (28, 33, 38, 43)] + [(a, e) for a in range(-95, 96, 19) for e in (42, 54, 66)]
+def suns(every=False):
+    """Every way the sun can stand or pass on its way between the two sides (see THEMES in looks.js); 0 is south, 90 east. every: from anywhere, for lighting.html."""
+    d = [(a + e * 7 % 15, e) for e in (9, 14, 20, 27, 35, 44, 54, 65, 78) for a in range(-180, 180, 15)] if every else [(a, e) for a in (-130, -121, -112, -103, 105, 114, 123, 132) for e in (28, 33, 38, 43)] + [(a, e) for a in range(-95, 96, 19) for e in (42, 54, 66)]
     a, e = np.radians(np.array(d)).T; return np.c_[np.sin(a) * np.cos(e), -np.cos(a) * np.cos(e), np.sin(e)].astype(np.float32)
 
-def main(m):
+def main(m, around=False):
     t0 = time.time(); c = cfg(m); lvs = list(c["z"]); info = json.load(open(f"{WORK}/mats_{m}.json")); z = mapped(f"{WORK}/soup_{m}.npz"); P, M = z["P"], z["M"]
     T = through(info, c.get("drop", "$^")); plant = np.array([i["kind"] != "solid" and bool(re.search(PLANTS, i["name"], re.I)) for i in info])
     ok = (T >= 0) & (T < .45) & ~plant; P = P[ok[M]]; del M, z
@@ -68,7 +68,7 @@ def main(m):
     else:       # over the upper storey its own cut counts; what it hides from the lower one only matters once it is lifted off
         up = solid["upper"]; parts = {"all": np.concatenate([missing("upper", up), missing("lower", ~up)]), "lifted": missing("lower", up & solid["lower"], cut["upper"])}
     # keep what stands between the sun and the play area, and its surroundings
-    D = suns(); O = []
+    D = suns(around); O = []
     for lv in lvs:
         jj, ii = np.nonzero(opened[lv][::16, ::16]); x = H.x0 + (ii * 16 + .5) * FINE; y = H.y0 + (jj * 16 + .5) * FINE; f = at(floor[lv], x, y); O += [np.c_[x, y, f + h] for h in (4, 60)]
     O = np.concatenate(O).astype(np.float32); out = []
@@ -77,7 +77,9 @@ def main(m):
         SQ = scene(Q); hit = np.zeros(len(Q), bool)
         for d in D[::2]: r = SQ.run(O, np.ascontiguousarray(np.broadcast_to(d, O.shape))); hit[r[r >= 0]] = True
         v = np.floor(Q.mean(1) / 64).astype(np.int64); v -= v.min(0); w = v.max(0) + 1; key = (v[:, 0] * w[1] + v[:, 1]) * w[2] + v[:, 2]; K = Q[np.isin(key, np.unique(key[hit]))]; print("  ", nm, "missing", len(Q), "in the way", len(K), f"{time.time()-t0:.0f}s", flush=True)
-        u, inv = np.unique(np.round(K.reshape(-1, 3) * 2).astype(np.int32), axis=0, return_inverse=True); I = inv.reshape(-1, 3); I = I[(I[:, 0] != I[:, 1]) & (I[:, 1] != I[:, 2]) & (I[:, 0] != I[:, 2])]; f = f"{WORK}/light_{m}_{nm}"; (u / 2).astype(np.float32).tofile(f + ".v"); I.astype(np.uint32).tofile(f + ".i"); out.append(dict(name=nm, file=f))
+        u, inv = np.unique(np.round(K.reshape(-1, 3) * 2).astype(np.int32), axis=0, return_inverse=True); I = inv.reshape(-1, 3); I = I[(I[:, 0] != I[:, 1]) & (I[:, 1] != I[:, 2]) & (I[:, 0] != I[:, 2])]; f = f"{WORK}/{'suns' if around else 'light'}_{m}_{nm}"; (u / 2).astype(np.float32).tofile(f + ".v"); I.astype(np.uint32).tofile(f + ".i"); out.append(dict(name=nm, file=f))
+    if around:
+        f = f"{WORK}/suns_{m}.json"; json.dump(dict(map=m, parts=out, bag="MAQUETTE_SUNS", target=c.get("shade", 36000) * 2), open(f, "w")); subprocess.run(["node", f"{HERE}/light.mjs", f, f"{SITE}/models/{m}-suns.js"], check=True); print(m, "done", f"{time.time()-t0:.0f}s", flush=True); return
     # share of the sky a player sees from every spot, in the whole map: 1..200 inside, 255 where the model ends
     dirs = hemi(110, 4); side = H.n * FINE; px = side / SKY; sky = {}
     for lv in lvs:
@@ -93,4 +95,5 @@ def main(m):
     json.dump(dict(map=m, parts=out, sky=sky, frame=[H.x0, H.y0, side], target=c.get("shade", 36000)), open(f"{WORK}/light_{m}.json", "w")); subprocess.run(["node", f"{HERE}/light.mjs", f"{WORK}/light_{m}.json", f"{SITE}/models/{m}-light.js"], check=True); print(m, "done", f"{time.time()-t0:.0f}s", flush=True)
 
 if __name__ == "__main__":
-    for m in sys.argv[1:]: main(m)
+    for m in sys.argv[1:]:
+        if m != "--every": main(m, "--every" in sys.argv)

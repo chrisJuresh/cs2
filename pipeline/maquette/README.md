@@ -13,6 +13,7 @@ Turns the exported CS2 maps into roofless scale models, one `models/<map>.js` pe
     PY load.py mirage                # once per map: world.glb to a triangle soup with its colours (run again if material.py changes)
     sh run.sh mirage nuke            # plan, cut, paint the walls, finish, review pictures
     PY light.py mirage nuke          # what was cut off, for shade: models/<map>-light.js
+    PY light.py mirage --every       # the same for a sun from anywhere: models/<map>-suns.js
     PY glow.py mirage nuke           # lamps that look switched on, added to the same file
     PY moves.py train overpass       # rain, steam, mist, drips and dust where the game has them, added to the same file
     PY bounce.py mirage              # bounced daylight and lamp light, added to the same file (slow, see below)
@@ -42,7 +43,7 @@ usual place.
 | `facing.py` | The cut keeps real wall faces only close to the edge of the open area. Where the wall stands further back one sees the flat backing, so it gets the colours of the real wall behind it, as a picture (`detail_3`), with the signs and stains on it. It reaches down to the floor of a pool or pit. The outside of an upper storey gets it too where it looks over the storey below, if most of it has a real wall behind it |
 | `apart.py` | Used by `finish.py`. Two faces in the same place flicker while the map moves, so every such face is moved a hair out of the other's plane. Painted backing that shares a plane with the cut steps back a hair. `node test/flicker.mjs` in `../scene` measures what is left |
 | `finish.py`, `simplify.mjs`, `pack.mjs` | Grades colour, simplifies (the loose stones that make up a floor always stay), repairs holes in floors, bakes shade, compresses, writes the model |
-| `light.py`, `light.mjs` | Packs what was cut off as invisible shadow casters, and a picture of how much sky each spot sees in the whole map. Run it again after a cut, or if the sun in `THEMES` (`app.js`) moves outside the angles in `suns()` |
+| `light.py`, `light.mjs` | Packs what was cut off as invisible shadow casters, and a picture of how much sky each spot sees in the whole map. Run it again after a cut, or if the sun in `THEMES` (`looks.js`) moves outside the angles in `suns()`. `--every` writes only the shadow casters, for a sun from any direction, to `models/<map>-suns.js`, for `lighting.html`: run that after a cut too |
 | `windows.py` | Finds real windows in the walls, and stretches where the map has only a railing, a ledge or a drop, so that `cut.py` leaves them open or low. `PY windows.py <map>` lists them |
 | `passes.py` | Which materials let light through: glass, fences, grates, leaves. Used by `light.py`, `bounce.py` and `windows.py` |
 | `bounce.py`, `bounce.mjs` | Follows light through the whole real map: sky, sunlight off its surroundings for the sun of either side, and the map's own lamps. Stored as small pictures per level, for floors and for walls facing four ways. Dim halls are lifted a little, as eyes would, and passages with next to no light get a trace of daylight so that nothing is black |
