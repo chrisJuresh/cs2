@@ -9,7 +9,7 @@ EXACT=set(json.load(open('data/capture/exact_use.json'))) if os.path.exists('dat
 ROUGH=json.load(open('data/capture/rough_takes.json')) if os.path.exists('data/capture/rough_takes.json') else {}          # id: {recording: how many uneven frames its clip had}, so the smoothest take that lands wins
 for f in sorted(x for x in glob.glob('data/capture/*_log.json') if not os.path.basename(x).startswith('block_')):
     tag=os.path.basename(f)[:-9]
-    if tag.startswith(('test','pos_')) or '_view' in tag: continue
+    if tag.startswith(('test','pos_')) or '_view' in tag or '_door' in tag and '_doorcheck' not in tag or '_glass' in tag: continue
     J=lambda x: json.load(open(f'data/capture/{tag}_{x}.json')) if os.path.exists(f'data/capture/{tag}_{x}.json') else None
     t0,pop=J('t0'),J('toasts')
     for e in json.load(open(f)):
