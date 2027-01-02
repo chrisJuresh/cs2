@@ -12,7 +12,7 @@ import { addPlayers } from './players.js';
 import { Panes } from './panes.js';
 import * as X from './shaders.js';
 
-const HOME = { az: 0, el: 53 * RAD, fov: 23 }, OWN = Object.fromEntries(Object.entries({ mirage: [0, 54], dust2: [0, 52], inferno: [0, 53], nuke: [25, 56], ancient: [0, 53], anubis: [62, 54], cache: [0, 54], overpass: [94, 56], train: [0, 53], vertigo: [0, 54] }).map(([m, [az, el]]) => [m, { ...HOME, az: az * RAD, el: el * RAD }])), // the side and the height each map is seen from when it opens, chosen by eye together with its sun (DAY in looks.js): square to the radar, unless the map fills the frame much better another way round
+const HOME = { az: 0, el: 53 * RAD, fov: 23 }, OWN = Object.fromEntries(Object.entries({ mirage: [180, 54], dust2: [-90, 53], inferno: [61, 56], nuke: [30, 55], ancient: [148, 55], anubis: [62, 54], cache: [-38, 55], overpass: [-80, 58], train: [107, 53], vertigo: [140, 54] }).map(([m, [az, el]]) => [m, { ...HOME, az: az * RAD, el: el * RAD }])), // the side and the height each map is seen from when it opens, chosen by eye together with its sun (DAY in looks.js). Which way is up on the radar does not count: a radar turns with its player
   TOP = { az: 0, el: 90 * RAD, fov: 4 }, LIFT = 9;
 const PICTURED = { W: 1116, H: 818, pads: { left: 108, right: 108, top: 79.2, bottom: 79.2 } }; // the window the line drawings were made in, see drawings.mjs
 const base = (() => { const s = document.currentScript && document.currentScript.src; return s ? s.replace(/[^/]*([?#].*)?$/, '') : ''; })();
@@ -64,9 +64,10 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
 
   /* ---- framing ---- */
   let facing = null; // what should be at the bottom of the screen, as an angle like that of the camera; null: each map as it opens
-  const usual = () => M && OWN[M.id] || HOME, quarters = () => facing == null ? 0 : Math.round((facing - usual().az) / (Math.PI / 2)) * Math.PI / 2; // whole quarter turns from the usual view, so walls lie on the screen the same way
+  const QUARTER = Math.PI / 2, usual = () => M && OWN[M.id] || HOME, above = k => ({ ...TOP, az: Math.round(k.az / QUARTER) * QUARTER }); // from above a map stands square, on the side nearest to its usual one
+  const turned = az => facing == null ? az : az + Math.round((facing - az) / QUARTER) * QUARTER; // whole quarter turns, so walls lie on the screen the same way
   function framing() {
-    const F = quarters(), own = view === 'top' ? TOP : usual(), o = { ...own, az: own.az + F };
+    const own = view === 'top' ? above(usual()) : usual(), F = turned(own.az), o = { ...own, az: F };
     if (!M) return null;
     if (sel) {
       const p = selArc.pts, a = p[0], b = p[p.length - 1], r = RADIUS[sel.type] * S, pts = [...p];
@@ -108,7 +109,7 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
   function clearOverlay() { setMarkers([]); setNames([]); setThrows([]); drop(); hot = null; tw.stop('rest'); rest = 1; }
   // The opening view from as far away as its line drawing was made from: then the two cover each other exactly, whatever the shape of this window.
   function asDrawn() {
-    const k = view === 'top' ? TOP : OWN[M.id] || HOME, f = { ...k, fill: view === 'top' ? .97 : .985, level: 1 }, { W, H } = rig; rig.W = PICTURED.W; rig.H = PICTURED.H; const d = rig.fit(M.hull.upper, { ...f, pads: PICTURED.pads }).h / 2 / Math.tan(k.fov * RAD / 2); rig.W = W; rig.H = H;
+    const k = view === 'top' ? above(usual()) : usual(), f = { ...k, fill: view === 'top' ? .97 : .985, level: 1 }, { W, H } = rig; rig.W = PICTURED.W; rig.H = PICTURED.H; const d = rig.fit(M.hull.upper, { ...f, pads: PICTURED.pads }).h / 2 / Math.tan(k.fov * RAD / 2); rig.W = W; rig.H = H;
     let p, fov = k.fov; for (let i = 0; i < 6; i++) { p = rig.fit(M.hull.upper, { ...f, fov }); fov = 2 * Math.atan(p.h / 2 / d) / RAD; } return p;
   }
   // theme: gives the light of this map, which takes over while the old one is out. drawn: says, once the model is there, whether its line drawing is on the page. The light then comes up inside the lines, and the camera waits until they are gone.

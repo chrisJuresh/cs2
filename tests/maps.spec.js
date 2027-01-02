@@ -119,6 +119,16 @@ test('the map turns to your side, only when asked', async ({ page }) => {
   for (const s of ['ct', 't', 'ct']) { await page.evaluate(s => { const r = scene._.rig; window.way = 0; let was = r.cur.az; const see = () => { way += Math.abs(r.cur.az - was); was = r.cur.az; window.seeing = requestAnimationFrame(see); }; cancelAnimationFrame(window.seeing); see(); document.querySelector(`[data-side=${s}]`).click(); }, s); await rest(); await page.waitForTimeout(400); expect(await page.evaluate(() => Math.round(way * 180 / Math.PI)), 'degrees turned in all').toBe(180); const b = await below(); expect(s === 't' ? -b : b, s + ' below').toBeGreaterThan(0); }
   await page.reload(); await open(page, 'mirage/t'); await expect(turn).toHaveAttribute('aria-pressed', 'true'); await turn.click(); await rest(); expect(((await deg() - from) % 360 + 360) % 360).toBe(0);
 });
+// A lineup and the view from above must not spin the map round to some other side
+test('a lineup and the view from above keep the side a map opens on', async ({ page }) => {
+  test.setTimeout(180_000); const rest = () => page.waitForFunction(() => { const r = scene._.rig; return !scene._.tw.has('cam') && Math.abs(r.cur.az - r.goal.az) < 1e-3; }, null, {timeout:30_000}), deg = () => page.evaluate(() => scene._.rig.cur.az * 180 / Math.PI), off = (a, b) => Math.abs(((a - b + 540) % 360 + 360) % 360 - 180);
+  await open(page, 'mirage/t'); test.skip(await page.evaluate(() => flat), 'no 3D in this browser here');
+  for (const m of ['mirage', 'ancient', 'dust2']) {
+    await page.evaluate(m => go({...FRESH, map:m}), m); await page.waitForFunction(m => scene._.M?.id === m && scene._.st.lit > .99, m, {timeout:60_000}); await rest(); const home = await deg();
+    for (const id of await page.evaluate(() => shown().slice(0, 4).map(l => l.id))) { await page.evaluate(id => go({id}), id); await page.waitForTimeout(150); await rest(); expect(off(await deg(), home), `${m} ${id}`).toBeLessThan(61); }
+    await page.evaluate(() => go({id:null})); await rest(); await page.evaluate(() => scene.setView('top')); await page.waitForTimeout(150); await rest(); expect(off(await deg(), home), m + ' from above').toBeLessThan(46); await page.evaluate(() => scene.setView('3d')); await rest();
+  }
+});
 test('every map has its own sun, and CT has it as long before noon as T after', async ({ page }) => {
   await open(page, 'nuke/t'); const all = await page.evaluate(() => Object.keys(DAY).map(m => ['t', 'ct'].map(s => lookFor(m, s, 'dark').sun))); expect(all.length).toBe(MAPS.length); for (const [t, ct] of all) { expect(ct[1]).toBeCloseTo(t[1], 6); expect(ct[0] - t[0]).toBeGreaterThan(70); } expect(new Set(all.map(String)).size).toBe(MAPS.length);
   await page.goto('/#mirage/ct'); await page.waitForFunction("scene._.M?.id === 'mirage' && scene._.st.lit > .99", null, {timeout:60_000}); expect(await page.evaluate(() => [scene._.st.az, scene._.st.el])).toEqual(await page.evaluate(() => lookFor('mirage', 'ct', root.dataset.theme).sun));
