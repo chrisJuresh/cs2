@@ -6,7 +6,7 @@ from credit import RAD, credit, throws
 def recount(maps):
     R=rounds()
     for m,M in maps.items():
-        r=R.filter(pl.col('map_name')==m).unique(['map_uid','real_round']); ev=r.select('ev','event_name').unique().sort('ev'); M.update(games=r['map_uid'].n_unique(),rounds=r.height,events=ev['event_name'].n_unique(),first=ev['event_name'][0],last=ev['event_name'][-1])
+        r=R.filter(pl.col('map_name')==m).unique(['map_uid','real_round']); ev=r.filter(pl.col('event_name')!='other match').group_by('event_name').agg(pl.col('ev').min(),a=pl.col('match_id').cast(pl.Int64).min(),b=pl.col('match_id').cast(pl.Int64).max()); M.update(games=r['map_uid'].n_unique(),rounds=r.height,events=ev.height,first=ev.sort('ev','a')['event_name'][0],last=ev.sort('ev','b')['event_name'][-1])      # two events can share a number, and then the later match decides
         U=throws(m).join(r.select('map_uid','real_round','winner_side'),on=['map_uid','real_round'])
         for sd in('ct','t'):
             base=(r['winner_side']==sd).mean()
