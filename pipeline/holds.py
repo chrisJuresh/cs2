@@ -4,6 +4,7 @@ A hold: a living player stays within 120 units for three seconds, so running thr
 CT, early: 8 to 40 seconds into the round. CT, late: from 40 seconds until the bomb is planted or the round is decided. Close to a numbered position it is that position, not a new spot.
 T, wait: from 8 seconds until the plant, away from the numbered positions. Half buys, ecos and pistol rounds get their own dots where there are enough rounds.
 T, after the plant: from three seconds after it, per bomb site, while a CT is alive. The tracks stop 115 seconds into the round, so only plants with at least 12 seconds left on them count.
+"used": the same share for every numbered position, so that the site can show both side by side: CT 8 to 40 seconds into the round, T from 8 seconds until the plant.
 Every dot also gets the numbers a numbered position has (holdstats.py), from the very rounds and players its share counts."""
 import sys; sys.path.insert(0,'code')
 from links import *
@@ -60,6 +61,9 @@ def count(B,dec,K,win,sd,listed,plant,end,place):     # the dots of one side on 
         h=holds(D,live&(ct&(hs>=pt[:,None]+6)&(hs<et[:,None]))[:,:,None]&on_[:,None,None])
         for s in spots(D,h,int(on_.sum()),MIN['plant'],ALL_,[]): r=s['rounds']; out.append(dict(when=site,**xyz(s),share=len(r)/int(on_.sum()),n=len(r),win=float((win[r]=='t').mean()),base=float((win[on_]=='t').mean()),plants=int(on_.sum()),_who=s['who'],_of=on_,_from=pt))
     return out,int(far.sum())
+def used(B,dec,sd,at):     # {position: share of all rounds in which someone holds it}, counted as for an early dot
+    hs=np.arange(N); D=B[:,:,:5] if sd=='ct' else B[:,:,5:]; h=holds(D,(D[...,3]>0)&((hs[None]<dec[:,None])&(hs>=16)&(hs<(80 if sd=='ct' else N)))[:,:,None]); r,f,p=np.nonzero(h); X=D[r,f,p,:3]
+    return {c:len(np.unique(r[np.linalg.norm((X-np.array(q))*W,axis=1)<=R_]))/len(B) for c,q in at.items()}
 if __name__=='__main__':
     from buys import classes
     S=json.load(open('data/buys.json')); O=json.load(open('data/positions2.json')); os.makedirs('data/holds',exist_ok=True); A=rounds(); PL=pl.scan_parquet(C+'positions.parquet'); KB={(u,r,s):b for u,r,s,b in classes(A).select('map_uid','real_round','side','buy').iter_rows()}
@@ -71,11 +75,12 @@ if __name__=='__main__':
         for d,bs in(('contact',['full']),('contact_rest',['half','eco','pistol'])):
             meta=json.load(open(f'data/{d}/{m}.json')); B,dec=load(m,meta,over); key=[(a['map_uid'],a['real_round']) for a in meta]; win=np.array([a['win'] for a in meta])
             for b,sd in itertools.product(bs,('ct','t')):
-                keep=np.array([i for i,k in enumerate(key) if b=='full' or KB.get((*k,sd))==b],int); o=dict(rounds=len(keep),later=0,holds=[])
+                keep=np.array([i for i,k in enumerate(key) if b=='full' or KB.get((*k,sd))==b],int); o=dict(rounds=len(keep),later=0,holds=[],used={}); at={p['c']:p.get('at') or [p[q] for q in 'xyz'] for c in S[m][sd]['buys'][b]['pos'] for p in O[f'{m}|{sd}']['pos']+S[m][sd]['extra'] if p['c']==c['c']}
+                if at: o['used']=used(B[keep],dec[keep],sd,at)
                 if len(keep)>=ROUNDS:
                     listed=[at for c in S[m][sd]['buys'][b]['pos'] for p in O[f'{m}|{sd}']['pos']+S[m][sd]['extra'] if p['c']==c['c'] for at in [[p[q] for q in 'xyz']]+([p['at']] if p.get('at') else [])]      # where its picture is taken, and the middle of the spot
                     o['holds'],o['later']=count(B[keep],dec[keep],[key[i] for i in keep],win[keep],sd,listed,plant,end,place)
-                if b=='full': out[sd]=same(o['holds'],was[sd]); out['rounds'],out['later']=o['rounds'],o['later']
+                if b=='full': out[sd]=same(o['holds'],was[sd]); out.setdefault('used',{})[sd]=o['used']; out['rounds'],out['later']=o['rounds'],o['later']
                 else: out['buys'].setdefault(b,{})[sd]=dict(o,holds=same(o['holds'],out[sd]))      # the same place as on a full buy is the same dot
                 holdstats.add(o['holds'],b,sd,B[keep],[meta[i] for i in keep],win[keep])
                 print('##',m,b,sd,o['rounds'],'rounds,',o['later'],'still open at 46 s',flush=True)

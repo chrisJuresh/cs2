@@ -17,7 +17,7 @@ def join(maps,out=None):
     read=lambda f: json.load(open(f)) if os.path.exists(f) else {}
     assert not out or os.path.exists('data/all') or not os.path.exists('next/data/all'),'the recount on every match waits in next/: run bash code/swap_counts.sh first, or this would publish the old numbers'
     import pictures; AT,HAT=read(pictures.P),read(pictures.H); assert AT,'run pictures.py start first'
-    SM=read('data/capture/pos_smoke.json'); BEST=read('data/capture/results.json')          # pictures with the smoke or fire that is usually in view (smoke_examples.py, always_pick.py)
+    MV=read('data/moved.json'); SM=read('data/capture/pos_smoke.json'); BEST=read('data/capture/results.json')          # pictures with the smoke or fire that is usually in view (smoke_examples.py, always_pick.py)
     for mk,M in maps.items():
         m=mk[3:]; L=json.load(open(f'data/links/{mk}.json')); N=json.load(open(f'data/names2/{m}.json',encoding='utf8'))['positions']; ids={l['id'] for l in M['lineups']}; has=(lambda p:os.path.exists(out+p)) if out else None
         UP=read(f'data/always/{m}.json')
@@ -54,7 +54,11 @@ def join(maps,out=None):
                 e.update({k:v for k,v in w.items() if k!='seed'} if w else dict(name=Z(e['place']).capitalize(),role=''))
                 side['extra'].append(e)
             pictures.match(m,sd,side['pos']+side['extra'],AT,SM,has)
+            for p in side['pos']+side['extra']:      # the numbers it had before, so that old links still find it (moved.py)
+                p.pop('was',None); p.update({'was':w} if (w:=sorted(int(a) for a,b in MV.get(f'{m}|{sd}',{}).items() if b==p['c'])) else {})
             side['buys']={b:dict(rounds=v['rounds'],games=v['games'],base=v.get('base',side['base']),links=links(b),pos=[num(p,b) for p in v['pos']],holds=other[b]) for b,v in G['buys'].items() if b!='full'}
+            for v,u in [(side,H['used'][sd])]+[(side['buys'][b],H['buys'][b][sd]['used']) for b in side['buys']]:      # how often each position is held, counted like the dots (holds.py)
+                for p in v['pos']: p['used']=u[str(p['c'])]
     return bare
 def dump(D):
     r=lambda o:round(o,3) if isinstance(o,float) else {k:r(v) for k,v in o.items()} if isinstance(o,dict) else [r(v) for v in o] if isinstance(o,list) else o
