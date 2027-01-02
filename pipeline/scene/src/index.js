@@ -52,6 +52,15 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
   for (const t of LOOKS) addEventListener(t, look, { passive: true, capture: t !== 'focus' }); document.addEventListener('visibilitychange', stir);
   const io = new IntersectionObserver(e => { inView = e[e.length - 1].isIntersecting; stir(); }); io.observe(canvas);
 
+  /* ---- shaders ---- */
+  // A tablet takes 10 to 60 ms for each shader, and the page stops dead when something is drawn with one that is not ready: in the middle of the first turn of a map, say.
+  // So they are all handed over beforehand, and nobody asks after them until the graphics card has passed a mark set behind them. target: a picture they draw into, or none for the page itself.
+  const passed = async () => { const gl = R.getContext(), mark = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), t = performance.now(); gl.flush(); while (mark && alive && !gl.isContextLost() && performance.now() - t < 4000 && gl.getSyncParameter(mark, gl.SYNC_STATUS) !== gl.SIGNALED) await new Promise(r => setTimeout(r, 6)); if (mark) gl.deleteSync(mark); };
+  function warm(list, target = null) { if (!fast || lost) return; const old = R.getRenderTarget(); R.setRenderTarget(target); R.compile({ traverse: f => { for (const o of list) o.traverse(f); }, traverseVisible() {} }, rig.cam, st.scene); R.setRenderTarget(old); }
+  // The first time a shader is used three.js also asks for its messages and inputs, and each answer takes the page 5 to 9 ms to get. Asked here instead, one shader at a time.
+  const asked = new WeakSet(); async function ready() { await passed(); for (const p of [...R.info.programs || []]) { if (!alive || lost) return; if (asked.has(p) || !R.info.programs.includes(p)) continue; asked.add(p); p.getUniforms(); p.getAttributes(); await new Promise(r => setTimeout(r)); } }
+  const warmed = fast ? (() => { const a = new Arc({ id: '', type: 'smoke', path: [0, 0, 0, 64, 0, 32, 128, 0, 0], t: null }, { ...env, toWorld: (x, y, z, v = new Vector3()) => v.set(x, z, y) }), quads = st.quads(); warm([st.scene, a.group, ...quads.page]); warm([stored.floor, ...quads.picture], st.sh); return passed(); })() : null; // the arc stays: three.js throws away a shader nothing uses
+
   /* ---- framing ---- */
   function framing() {
     const o = view === 'top' ? TOP : M && OWN[M.id] || HOME;
@@ -107,7 +116,7 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
     // the light goes down on the old map while the new one is fetched
     const down = first || reducedMotion ? null : new Promise(r => { const a = st.lit; tw.run('light', 380, k => { st.setLight(a * (1 - k)); fade(1 - k); }, { fn: ease.soft, done: r }); });
     let m; try { m = await fetchModel(id); } catch (e) { if (my === token) { mapId = null; if (M) { mapId = M.id; lightUp(500); } throw e; } return; }
-    if (down) await Promise.race([down, pause(420)]); if (my !== token || !alive) return; if (fast) { lower = inside = false; const ok = lightFor(m); wake(); if (!await ok || my !== token || !alive) return; stored.show(); }
+    if (down) await Promise.race([down, pause(420)]); if (my !== token || !alive) return; if (fast) { warm(m.all); warm([...m.stores, ...m.casts, ...m.real], st.sh); await warmed; for (const x of new Set(m.all.map(o => o.material.uniforms?.tMap?.value))) if (x?.image && alive && !lost) { R.initTexture(x); await pause(0); } await ready(); if (my !== token || !alive) return; lower = inside = false; const ok = lightFor(m); wake(); if (!await ok || my !== token || !alive) return; stored.show(); }
     if (M) { world.remove(...M.all); st.casters.remove(...M.casts); st.reals.clear(); }
     M = m; world.add(...M.all); st.casters.add(...M.casts); if (M.real.length) st.reals.add(...M.real); level = 'upper'; for (const l of Object.values(M.levels)) { l.uLift.value = 0; l.uAlpha.value = 1; l.show = 1; if (l.uSkirt.value.x > 0) l.uSkirt.value.y = 0; } levelLook();
     M.top = Math.max(...Object.values(M.levels).map(l => l.top)); rig.radius = M.rad + 6; st.aim(M);
@@ -278,7 +287,7 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
     if (markers.changed) { markers.changed = false; pins.set(markers.order.filter(m => m.kind === 'place' && !m.mini && m.vis).map(m => m.world)); }
     if (!sel) for (const m of markers.order) if (m.kind === 'place' && !m.mini && m.vis) marks.add(m.world, 0, 3 * mz, line, show); // every leader stands on a point
     if (fast) { effect?.prepare?.(); if (!tw.has('out')) stored.cast(effect); }
-    marks.end(); pins.sync(up, sel ? 0 : show); markers.show = show;
+    marks.end(); pins.sync(up, sel ? 0 : show); markers.show = show; markers.coming = overlay < .05 && rig.fp < .1 && !sel && tw.has('overlay');
     if (foot) foot.mesh.visible = !sel && show > .02;
     if (flight) { ball.position.copy(ballPos); ball.material.depthTest = !(level === 'upper' && !standing && M.coveredAt(ballPos.x, ballPos.y, ballPos.z)); const d = rig.project(ballPos, tmp).z; ball.scale.setScalar(Math.max(.05, 4.6 * rig.px * Math.max(.1, d))); ball.material.uniforms.uCol.value.copy(sel.type === 'smoke' ? WHITE : COL[sel.type]); }
     return M ? markers.update(rig, sel ? Math.max(up, sel.type === 'smoke' ? 3.1 : sel.type === 'molotov' ? 1.1 : .9) * (1 - ease.soft(clamp((rig.cur.el / RAD - 72) / 16, 0, 1))) : up, now, yawOnScreen, reducedMotion) : false;
@@ -294,6 +303,7 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
     raf = 0; if (!alive || lost) return; const resting = !active && !tw.m.size && st.n >= st.frames && !flight;
     // on a tablet it also holds still while you scroll the page, which needs the graphics card itself then
     const page = fast && now < stored.calm; if (resting && st.split && (now - drawn < 30 || page)) { if (page) last = now; if (fast && stored.job && !stored.step()) { st.n = 0; wake(); return; } raf = requestAnimationFrame(tick); return; } const raw = last ? now - last : 16, dt = Math.min(raw, 50); last = now;
+    if (fast && now < stored.paged && M && st.n && !active && !tw.m.size && !flight) { last = now; raf = requestAnimationFrame(tick); return; } // nor does it refine its picture then
     if (!rig.W || rig.W < 2) return; if (!reducedMotion) st.light.uTime.value += dt / 1000;
     raf = 1; for (const f of fingers) f.step(dt); raf = 0; /* it may ask for this very frame, not for another */ let busy = active; active = false; if (tw.tick(dt, raw)) busy = true; if (rig.damp(dt)) busy = true;
     if (flight && sel) { flight.t += dt / 1000; selArc.head = flight.t / selArc.fly; selArc.at(Math.min(flight.t, selArc.fly), ballPos); st.shadowDirty = true; busy = true; if (flight.t >= selArc.fly) finish(); }

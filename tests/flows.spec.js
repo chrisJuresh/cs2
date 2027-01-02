@@ -1,5 +1,5 @@
 // Real clicks and taps: Back, keeping your place, search, floors, focus and bad links
-import { test, expect, open, to, settled, state, flatOnly, bare } from './page.js';
+import { test, expect, open, to, settled, state, flatOnly, bare, standstill } from './page.js';
 const press = async (page, sel) => { const e = page.locator(sel).first(); await e.evaluate(e => e.scrollIntoView({block:'center'})); await (page.viewportSize().width < 700 ? e.tap() : e.click()); };
 const back = async (page, focus) => expect.poll(async () => { const v = await state(page); return [v.focus, v.inView]; }).toEqual([focus, true]);
 const last = async page => (await state(page)).hash.split('/').pop();
@@ -14,7 +14,7 @@ test('the on-page Back returns to the row', async ({ page }) => {
 for (const kind of ['3D', 'flat']) test(`pressing the bare map steps out of a lineup, then out of its place (${kind})`, async ({ page }) => {
   if (kind === 'flat') await page.addInitScript(() => { const g = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (t, ...a) { return t === 'webgl2' ? null : g.call(this, t, ...a); }; });
   await open(page, 'mirage/t/lineups/catwalk-entrance/mirage-t-s296'); test.skip(kind === '3D' && await page.evaluate(() => flat), 'no 3D in this browser here');
-  const phone = page.viewportSize().width < 700, out = async () => { if (phone) await page.locator(kind === 'flat' ? '#flat' : '#scene').evaluate(e => e.scrollIntoView({block:'center', behavior:'instant'})); await page.waitForTimeout(1500); let p; await expect.poll(async () => !!(p = await bare(page))).toBe(true); await (phone ? page.touchscreen.tap(...p) : page.mouse.click(...p)); };
+  const phone = page.viewportSize().width < 700, out = async () => { if (phone) await page.locator(kind === 'flat' ? '#flat' : '#scene').evaluate(e => e.scrollIntoView({block:'center', behavior:'instant'})); await standstill(page, 1500); let p; await expect.poll(async () => !!(p = await bare(page))).toBe(true); await (phone ? page.touchscreen.tap(...p) : page.mouse.click(...p)); };
   await out(); await expect(page).toHaveURL(/lineups\/catwalk-entrance$/); if (phone) expect(await page.evaluate(() => scrollY), 'the map is in view').toBe(0); else await back(page, 'mirage-t-s296');
   await out(); await expect(page).toHaveURL(/lineups\/all$/); await out(); await page.waitForTimeout(500); await expect(page).toHaveURL(/lineups\/all$/);
   await page.goBack(); await page.goBack(); await expect(page).toHaveURL(/mirage-t-s296$/);
@@ -25,7 +25,7 @@ test('moving the map, or pressing the name of the lineup, does not close it', as
 });
 test('with a lineup open the rest is faint, and a press switches to it', async ({ page }) => {
   await open(page, 'mirage/t/lineups/stairs/mirage-t-s206'); test.skip(await page.evaluate(() => flat), 'no 3D in this browser here'); const phone = page.viewportSize().width < 700, press = p => phone ? page.touchscreen.tap(...p) : page.mouse.click(...p);
-  const look = async () => { if (phone) await page.locator('#scene').evaluate(e => e.scrollIntoView({block:'center', behavior:'instant'})); await page.waitForTimeout(1800); }; await look();
+  const look = async () => { if (phone) await page.locator('#scene').evaluate(e => e.scrollIntoView({block:'center', behavior:'instant'})); await standstill(page, 1800); }; await look();
   const faint = page.locator('.mk-place.faint').filter({visible:true}); await expect.poll(() => faint.count()).toBeGreaterThan(8); await expect.poll(() => faint.first().evaluate(e => +getComputedStyle(e).opacity)).toBeLessThan(.4);
   // most of the map still leads out, also for a finger
   const room = await page.evaluate(() => { const c = document.querySelector('#scene'), r = c.getBoundingClientRect(), finger = innerWidth < 700, all = [...document.querySelectorAll('.mk.faint')].filter(e => e.style.visibility === 'visible').map(e => e.getBoundingClientRect()); let n = 0, out = 0;
@@ -54,11 +54,16 @@ test('Back keeps the search, Forward and reload keep the lineup', async ({ page 
   await page.goBack(); await back(page, id); expect((await state(page)).q).toBe('flash'); expect(await page.locator('.row').count()).toBe(n);
   await page.goForward(); await expect(page).toHaveURL(new RegExp(id + '$')); await page.reload(); await settled(page); await expect(page).toHaveURL(new RegExp(id + '$'));
 });
-test('positions are listed best first', async ({ page }) => {
+test('positions are listed most used first', async ({ page }) => {
   await open(page, 'inferno/t/positions/all');
-  const scores = await page.evaluate(() => S().pos.map(p => p.score)); expect(scores.length).toBe(10); expect(scores.every(n => n > 0)).toBe(true); expect(scores).toEqual([...scores].sort((a, b) => b - a));
+  const used = await page.evaluate(() => S().pos.map(p => p.used)); expect(used.length).toBe(10); expect(used).toEqual([...used].sort((a, b) => b - a)); await expect(page.locator('[data-by=used]')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('.heads span')).toHaveText(['Used', 'Won']); const column = async n => (await page.locator(`.rank .v:nth-of-type(${n})`).allTextContents()).map(parseFloat); expect([await column(2), await column(3)]).toEqual(await page.evaluate(() => ['used', 'win'].map(k => S().pos.map(p => Math.round(p[k] * 100))))); // how many rounds it is used in, and how many of those are won
-  const at = name => page.evaluate(n => S().pos.findIndex(p => p.name === n), name); expect(await at('Top banana, entering B')).toBe(0); expect(await at('Half wall')).toBeGreaterThan(2); // common, but loses more rounds than average
+});
+test('positions can be ordered by rounds won, and few rounds count for less', async ({ page }) => {
+  await open(page, 'mirage/ct/positions/all'); const names = () => page.locator('.rank b').allTextContents(), used = await names(); await press(page, '[data-by=won]'); await expect(page.locator('[data-by=won]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.heads span')).toHaveText(['Won', 'Used']); await expect(page.locator('.held h2').first().locator('span')).toHaveText(['Won', 'Used']); await expect(page.locator('.sh')).toContainText('luck'); const won = await names(); expect(won).not.toEqual(used); expect([...won].sort()).toEqual([...used].sort());
+  const column = async n => (await page.locator(`.rank .v:nth-of-type(${n})`).allTextContents()).map(parseFloat); expect([await column(2), await column(3)]).toEqual(await page.evaluate(() => ['win', 'used'].map(k => ranking().map(i => Math.round(S().pos[i][k] * 100))))); const first = await column(2); expect(first[0]).toBeGreaterThan(first.at(-1) + 5);
+  const [few, many] = await page.evaluate(() => [{win:.8, ci:.4}, {win:.6, ci:.03}].map(q => lift(q, .5))); expect(few).toBeLessThan(many); // four rounds out of five prove less than 600 out of 1,000
 });
 test('positions can be ordered by kills', async ({ page }) => {
   await open(page, 'mirage/ct/positions/all'); const names = () => page.locator('.rank b').allTextContents(), best = await names();
@@ -67,7 +72,7 @@ test('positions can be ordered by kills', async ({ page }) => {
   await expect(page.locator('.heads span')).toHaveText(['Kills', 'Used']); await expect(page.locator('.held h2').first().locator('span')).toHaveText(['Kills', 'Used']); const nums = async s => (await page.locator(s).allTextContents()).map(parseFloat);
   expect(await nums('.rank .v:nth-of-type(3)')).toEqual(await page.evaluate(() => ranking().map(i => Math.round(S().pos[i].used * 100)))); const dots = await nums('.held:first-of-type li .v:nth-of-type(1)'); expect(dots.length).toBeGreaterThan(0); expect(dots).toEqual([...dots].sort((a, b) => b - a)); // the dots below follow the same order
   await press(page, '.ranks li:nth-child(2) .rank'); await expect(page.locator('h1')).toHaveText(kills[1]); await press(page, '[aria-label="Next position"]'); await expect(page.locator('h1')).toHaveText(kills[2]);
-  await press(page, '[data-pos]'); await press(page, '[data-by=best]'); expect(await names()).toEqual(best);
+  await press(page, '[data-pos]'); await press(page, '[data-by=used]'); expect(await names()).toEqual(best);
 });
 test('a bar shows how each number of a position compares with the typical one', async ({ page }) => {
   await open(page, 'mirage/t'); await press(page, '.rank'); await expect(page.locator('.stats')).toBeVisible();
@@ -89,7 +94,7 @@ test('the setup shows who covers what, for CTs only', async ({ page }) => {
   if (!await page.evaluate(() => flat)) { await expect(page.locator('.mk-join:not(.soft)')).toHaveCount(spots - areas); await expect(page.locator('.mk-position.ring').first()).toBeAttached(); }
   await press(page, '.jobs .rank[data-p="0"]'); await expect(page.locator('.why').first()).toContainText(/rarely (both|two at once)/); const other = page.locator('.why .link').first(), name = await other.textContent(); await press(page, '.why .link'); await expect(page.locator('h1')).toContainText(name);
   if (!await page.evaluate(() => flat)) await expect.poll(() => page.locator('.mk-position.dim').first().evaluate(e => +getComputedStyle(e).opacity)).toBeLessThan(.9);
-  await press(page, '[data-side=t]'); await expect(page.locator('.ranks .with').first()).toBeVisible(); await expect(page.locator('[data-by=setup]')).toHaveCount(0); await expect(page.locator('[data-by=best]')).toHaveAttribute('aria-pressed', 'true');
+  await press(page, '[data-side=t]'); await expect(page.locator('.ranks .with').first()).toBeVisible(); await expect(page.locator('[data-by=setup]')).toHaveCount(0); await expect(page.locator('[data-by=used]')).toHaveAttribute('aria-pressed', 'true');
 });
 test('player colours mark the five CTs, and can be turned off', async ({ page }) => {
   await open(page, 'mirage/ct/positions/all'); const has3D = !await page.evaluate(() => flat); await expect(page.locator('.five li')).toHaveCount(5); if (has3D) await expect(page.locator('.mk-position.painted')).toHaveCount(await page.evaluate(() => S().pos.length));
@@ -231,7 +236,7 @@ test('small places never cover each other or a label', async ({ page }) => {
     return R.flatMap((a, i) => R.slice(i + 1).filter(b => a.parts.some(p => b.parts.some(q => over(p, q)))).map(b => a.key + ' + ' + b.key)); }, m).toEqual([]); }
 });
 test('pressing a shape opens its own place, also where places crowd together', async ({ page }) => {
-  await page.setViewportSize({ width:390, height:844 }); await open(page, 'mirage/t/lineups/all'); test.skip(await page.evaluate(() => flat), 'no 3D in this browser here'); await expect.poll(async () => (await shapes(page)).length).toBeGreaterThan(15); await page.waitForTimeout(600);
+  await page.setViewportSize({ width:390, height:844 }); await open(page, 'mirage/t/lineups/all'); test.skip(await page.evaluate(() => flat), 'no 3D in this browser here'); await expect.poll(async () => (await shapes(page)).length).toBeGreaterThan(15); await standstill(page, 600);
   const wrong = await page.evaluate(() => { const out = [], real = go; let got; go = c => { got = c.place; };
     try { for (const e of [...document.querySelectorAll('.mk-place.mini')].filter(e => e.style.visibility === 'visible')) for (const p of e.querySelectorAll('path')) { const r = p.getBoundingClientRect(), x = (r.left + r.right) / 2, y = (r.top + r.bottom) / 2, hit = document.elementFromPoint(x, y)?.closest('.mk'); if (!hit) continue; got = null; hit.dispatchEvent(new MouseEvent('click', {bubbles:true, cancelable:true, detail:1, clientX:x, clientY:y})); if (got !== e.dataset.key) out.push(`${e.dataset.key} gave ${got}`); } } finally { go = real; }
     return out; });

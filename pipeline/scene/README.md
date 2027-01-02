@@ -44,6 +44,14 @@ Drawn as above, every pixel of every frame takes about sixty texture reads, most
 
 A change to the light in `MODEL_FS` shows up in both. A change to what is drawn on top needs a look at both: `create({fast: true})` and `create({fast: false})`. After a new model, run `../maquette/unfold.py` again.
 
+What a Galaxy Tab S6 Lite taught about staying smooth, measured on the tablet itself:
+
+- The first use of a shader stops the page for 20 to 60 ms, so `warm` and `ready` in `index.js` get all of them (and the map's pictures) done before the map shows. A new kind of thing in the scene belongs there too; `tests/flows-touch.spec.js` fails if a shader is made later.
+- The size of the canvas costs more than what is drawn into it. When frames come late `paceFast` makes the canvas itself smaller while the map moves, and remembers it for that size of map. At rest it is always full size.
+- While the page scrolls (`stored.paged`) the map does nothing, and it only gets a new name afterwards.
+- `--bg` and the other colours reach every element. Animating them restyles the whole page in every frame, so touch screens blend with a view transition instead (`setLook` in `app.js`).
+
+
 A value used in both halves of a shader needs the same precision in both (`uniform highp`, where the fragment half starts with `precision mediump float`). Graphics cards in computers let a difference pass, a Mali chip refuses the shader and the map is missing. `tests/strict.js` checks it. A device that refuses a shader anyway gets the live light for a day, and `?speed` shows why.
 
 `?speed` in the address of the page shows the frame rate on any device. `node test/bench.mjs mirage/t [--gpu] [--cpu=6] [--scene=file]` measures turning, zooming and resting at the size of a Galaxy Tab S6 Lite, by default on the processor alone, which is slower than any tablet but shows what each change saves.
