@@ -110,3 +110,16 @@ for (const map of MAPS) test(`the drawings of ${map} have the shape of its model
       const box = /viewBox="([^"]+)"/.exec(await (await fetch(`assets/lines/${st.map}${top ? '-top' : ''}.svg`)).text())[1].split(' ').map(Number); return [span(p.map(v => v.x), 1116) / span(p.map(v => v.y), 818), box[2] / box[3]]; }, view === 'top');
     expect(Math.abs(model / drawing - 1), `${view}: model ${model}, drawing ${drawing}. Run pipeline/scene/drawings.mjs`).toBeLessThan(.004); }
 });
+// "Turn to my side": your own spawn below, the enemy's above, half a turn for the other side and not a step further
+test('the map turns to your side, only when asked', async ({ page }) => {
+  await open(page, 'mirage/t'); test.skip(await page.evaluate(() => flat), 'no 3D in this browser here'); const turn = page.locator('[data-turning]'), deg = () => page.evaluate(() => Math.round(scene._.rig.cur.az * 180 / Math.PI)); await expect(turn).toHaveAttribute('aria-pressed', 'false');
+  const from = await deg(); await page.locator('[data-side=ct]').click(); await page.waitForTimeout(600); expect(await deg()).toBe(from); await page.locator('[data-side=t]').click(); await turn.click(); await expect(turn).toHaveAttribute('aria-pressed', 'true');
+  const rest = () => page.waitForFunction(() => { const r = scene._.rig; return !scene._.tw.has('cam') && Math.abs(r.cur.az - r.goal.az) < 1e-3; }, null, {timeout:30_000}), below = () => page.evaluate(() => { const at = s => { const v = scene._.M.toWorld(...D.maps['de_' + st.map].sides[s].pos.reduce((a, p) => [a[0] + p.x, a[1] + p.y, a[2] + p.z], [0, 0, 0]).map((x, i, a) => x / D.maps['de_' + st.map].sides[s].pos.length)); return v.clone().project(scene._.rig.cam).y; }; return at('t') - at('ct'); });
+  await rest(); expect(await below(), 'T below on the T side').toBeLessThan(0);
+  for (const s of ['ct', 't', 'ct']) { await page.evaluate(s => { const r = scene._.rig; window.way = 0; let was = r.cur.az; const see = () => { way += Math.abs(r.cur.az - was); was = r.cur.az; window.seeing = requestAnimationFrame(see); }; cancelAnimationFrame(window.seeing); see(); document.querySelector(`[data-side=${s}]`).click(); }, s); await rest(); await page.waitForTimeout(400); expect(await page.evaluate(() => Math.round(way * 180 / Math.PI)), 'degrees turned in all').toBe(180); const b = await below(); expect(s === 't' ? -b : b, s + ' below').toBeGreaterThan(0); }
+  await page.reload(); await open(page, 'mirage/t'); await expect(turn).toHaveAttribute('aria-pressed', 'true'); await turn.click(); await rest(); expect(((await deg() - from) % 360 + 360) % 360).toBe(0);
+});
+test('every map has its own sun, and CT has it as long before noon as T after', async ({ page }) => {
+  await open(page, 'nuke/t'); const all = await page.evaluate(() => Object.keys(DAY).map(m => ['t', 'ct'].map(s => lookFor(m, s, 'dark').sun))); expect(all.length).toBe(MAPS.length); for (const [t, ct] of all) { expect(ct[1]).toBeCloseTo(t[1], 6); expect(ct[0] - t[0]).toBeGreaterThan(70); } expect(new Set(all.map(String)).size).toBe(MAPS.length);
+  await page.goto('/#mirage/ct'); await page.waitForFunction("scene._.M?.id === 'mirage' && scene._.st.lit > .99", null, {timeout:60_000}); expect(await page.evaluate(() => [scene._.st.az, scene._.st.el])).toEqual(await page.evaluate(() => lookFor('mirage', 'ct', root.dataset.theme).sun));
+});

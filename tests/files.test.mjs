@@ -106,3 +106,7 @@ test('places held most of the time have a number, not only a dot', () => {
 test('no published file is too heavy', () => {
   const big = [...tracked].filter(f => !f.startsWith('pipeline/') && fs.existsSync(path.join(ROOT, f)) && fs.statSync(path.join(ROOT, f)).size > 5e6); assert.deepEqual(big, []);
 });
+test('the sun over every map can be read by the scripts that work out the light', () => { // pipeline/maquette/common.py takes this line as JSON
+  const day = JSON.parse(fs.readFileSync(path.join(ROOT, 'looks.js'), 'utf8').match(/const DAY = (\{.*\});/)[1]); assert.deepEqual(Object.keys(day).sort(), Object.keys(D.maps).map(m => m.slice(3)).sort());
+  for (const [m, d] of Object.entries(day)) assert.ok(d.time > 12 && d.time < 18 && d.noon > 20 && d.noon < 90 && Math.abs(d.turn) <= 180, m);
+});
