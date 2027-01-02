@@ -16,7 +16,7 @@
   document.querySelector('meta[name=theme-color]').content = {ct:{dark:'#14243a', light:'#cbdaea'}, t:{dark:'#2b1c1a', light:'#ecd2b6'}}[s][t];
   try { if (localStorage.getItem('sight') === 'reticle') document.documentElement.dataset.sight = 'reticle'; } catch {}
   const m = /^#(dust2|inferno|nuke|ancient|anubis|cache|overpass|train|vertigo)\b/.exec(location.hash), l = document.createElement('link');
-  window.FIRST = m ? m[1] : 'mirage'; l.rel = 'preload'; l.as = 'image'; l.fetchPriority = 'high'; l.href = `assets/lines/${FIRST}.svg`; document.head.append(l);
+  window.FIRST = m ? m[1] : 'mirage'; l.rel = 'preload'; l.as = 'image'; l.fetchPriority = 'high'; try { window.TURN = localStorage.getItem('turning') === 'on'; } catch {} l.href = `assets/outlines/${FIRST}${window.TURN ? '-' + document.documentElement.dataset.sun : ''}.svg`; document.head.append(l);
 }</script>
 <link rel="stylesheet" href="style.css">
 </head>
@@ -41,10 +41,10 @@
 <main id="slab" class="slab" tabindex="-1"></main>
 <script>{ // the first screen, before the data and the 3D arrive
   const h = location.hash.split('/'), e = document.getElementById('still'), m = FIRST;
-  // the three layers of a line drawing (pipeline/scene/drawings.mjs) in the colours of the page; they rise into place one after the other once the file is there
-  window.sketch = (map, top) => { const {sun, theme} = document.documentElement.dataset, src = `assets/lines/${map}${top ? '-top' : ''}.svg`, key = `${src}#${sun}-${theme}`; if (e.dataset.of === key) return; if (e.dataset.of?.split('#')[0] !== src) e.classList.remove('in'); e.dataset.of = key;
+  // the three layers of a line drawing (pipeline/scene/drawings.mjs) in the colours of the page; they appear one after the other once the file is there, always exactly where the model will be
+  window.sketch = (map, top, turn) => { const {sun, theme} = document.documentElement.dataset, src = `assets/outlines/${map}${top ? '-top' : ''}${turn ? '-' + sun : ''}.svg`, key = `${src}#${sun}-${theme}`; if (e.dataset.of === key) return; if (e.dataset.of?.split('#')[0] !== src) e.classList.remove('in'); e.dataset.of = key;
     const i = new Image(); i.onload = () => { if (e.dataset.of === key) { [...e.children].forEach((x, n) => x.style.backgroundImage = `url(${key}-${n})`); e.classList.add('in'); } }; i.src = src; };
-  sketch(m); e.classList.add('on');
+  sketch(m, false, window.TURN); e.classList.add('on');
   if (h.length < 5 && (!h[3] || h[3] === 'all')) document.getElementById('slab').innerHTML = `<div class="page"><header class="sh"><h1>${m === 'dust2' ? 'Dust II' : m[0].toUpperCase() + m.slice(1)}</h1></header></div>`;
 }</script>
 <dialog id="pic" aria-label="Picture"></dialog>

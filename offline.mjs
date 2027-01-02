@@ -12,7 +12,7 @@ export const bookOf = root => { const box = {window:{}}; vm.runInNewContext(fs.r
 export function files(root, book = bookOf(root)) {
   const maps = Object.keys(book.maps).map(k => k.replace('de_', '')), dir = d => fs.readdirSync(path.join(root, d)).filter(f => TYPES[path.extname(f)]).map(f => `${d}/${f}`);
   const of = f => maps.find(m => new RegExp(`/${m}[-.]`).test(f)) || 'page';
-  return [...PAGE.map(f => ['page', f]), ...['fonts', 'icons', 'assets', 'assets/lines'].flatMap(dir).map(f => [of(f), f]), ...maps.flatMap(m => ['', '-light', '-unfold'].map(e => [m, `models/${m}${e}.js`]))];
+  return [...PAGE.map(f => ['page', f]), ...['fonts', 'icons', 'assets', 'assets/outlines'].flatMap(dir).map(f => [of(f), f]), ...maps.flatMap(m => ['', '-light', '-unfold'].map(e => [m, `models/${m}${e}.js`]))];
 }
 
 /** `later` has other contents for some of them, for a test. */

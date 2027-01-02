@@ -9,6 +9,6 @@
   "rewrites": [{ "source": "/lighting", "destination": "/lighting.html" }],
   "headers": [
     { "source": "/fonts/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=2592000" }] },
-    { "source": "/assets/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=3600, stale-while-revalidate=2592000" }] }
+    { "source": "/assets/((?!outlines/).*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=3600, stale-while-revalidate=2592000" }] }
   ]
 }

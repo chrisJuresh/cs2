@@ -7,13 +7,18 @@ const tracked = new Set(execFileSync('git', ['ls-files', '-z', '-c', '-o', '--ex
 const box = {window:{}}; vm.runInNewContext(read('data.js'), box); const D = box.window.OPENING_BOOK, maps = Object.keys(D.maps).map(k => k.replace('de_', ''));
 const missing = list => list.filter(f => !tracked.has(f));
 
+const DRAWN = m => ['', '-t', '-ct'].flatMap(turn => ['', '-top'].map(view => `assets/outlines/${m}${view}${turn}.svg`)); // the drawings shown while a map loads
+test('a browser asks for newer drawings of the maps every time', () => { // one from before a map got another angle stood beside the new map
+  const kept = JSON.parse(read('vercel.json')).headers.filter(h => h.headers.some(x => /max-age=[1-9]/.test(x.value))).map(h => new RegExp(`^${h.source}$`));
+  const held = f => kept.some(r => r.test(f)); assert.ok(held('/assets/mirage-radar.png')); assert.ok(!held('/assets/outlines/mirage.svg'));
+});
 test('every file index.html, lighting.html and their styles name is there', () => {
   const html = [...(read('index.html') + read('lighting.html')).matchAll(/(?:src|href)="(?!#|https?:|data:|\.\/")([^"]+)"/g)].map(m => m[1]), css = [...(read('style.css') + read('lighting.css')).matchAll(/url\(["']?(?!data:|#)([^"')]+)/g)].map(m => m[1]);
   assert.ok(html.length > 3); assert.deepEqual(missing([...html, ...css]), []);
 });
 test('every map has its model, real light, loading pictures and radar', () => {
   assert.equal(maps.length, 10);
-  assert.deepEqual(missing(maps.flatMap(m => [`models/${m}.js`, `models/${m}-light.js`, `assets/lines/${m}.svg`, `assets/lines/${m}-top.svg`, `assets/${m}-radar.png`, ...(D.maps['de_' + m].ov.low != null ? [`assets/${m}-lower.png`] : [])])), []);
+  assert.deepEqual(missing(maps.flatMap(m => [`models/${m}.js`, `models/${m}-light.js`, ...DRAWN(m), `assets/${m}-radar.png`, ...(D.maps['de_' + m].ov.low != null ? [`assets/${m}-lower.png`] : [])])), []);
 });
 test('walls that stand back from the open area show the real wall, not plain backing', () => {
   for (const m of maps) { const t = read(`models/${m}.js`), b = Buffer.from(t.slice(t.indexOf('="') + 2, t.lastIndexOf('"')), 'base64'), g = JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)));
@@ -137,7 +142,7 @@ test('a saved map has everything the page asks for', () => {
   const kept = new Map(files(ROOT).map(([group, f]) => [f, group])); assert.deepEqual(missing([...kept.keys()]), []);
   const asked = [...read('index.html').matchAll(/(?:src|href)="(?!#|https?:|data:)([^"]+)"/g)].map(m => m[1]), css = [...read('style.css').matchAll(/url\(["']?(?!data:|#)([^"')]+)/g)].map(m => m[1]), icons = JSON.parse(read('manifest.webmanifest')).icons.map(i => i.src);
   for (const f of [...asked, ...css, ...icons]) assert.equal(kept.get(f), 'page', f + ': add it to PAGE in offline.mjs');
-  for (const m of maps) for (const f of [`models/${m}.js`, `models/${m}-light.js`, `models/${m}-unfold.js`, `assets/${m}-radar.png`, `assets/lines/${m}.svg`, `assets/lines/${m}-top.svg`]) assert.equal(kept.get(f), m, f);
+  for (const m of maps) for (const f of [`models/${m}.js`, `models/${m}-light.js`, `models/${m}-unfold.js`, `assets/${m}-radar.png`, ...DRAWN(m)]) assert.equal(kept.get(f), m, f);
   for (const l of listOf(ROOT).trim().split('\n')) assert.match(l, /^[0-9a-f]{64} \d+ \S+ [a-z0-9]+ \/\S*$/);
 });
 test('the pictures and clips have a list, with every lineup in it', async () => {

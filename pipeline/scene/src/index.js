@@ -80,8 +80,9 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
   let facing = null; // what should be at the bottom of the screen, as an angle like that of the camera; null: each map as it opens
   const QUARTER = Math.PI / 2, usual = () => M && OWN[M.id] || HOME, above = k => ({ ...TOP, az: Math.round(k.az / QUARTER) * QUARTER }); // from above a map stands square, on the side nearest to its usual one
   const turned = az => facing == null ? az : Math.round(facing / QUARTER) * QUARTER; // square to the map itself, not in quarters from its usual angle: a map that opens at a slant would stay slanted, with the spawn off to a corner
+  const opening = () => { const own = view === 'top' ? above(usual()) : usual(); return { ...own, az: turned(own.az) }; };
   function framing() {
-    const own = view === 'top' ? above(usual()) : usual(), F = turned(own.az), o = { ...own, az: F };
+    const o = opening(), F = o.az;
     if (!M) return null;
     if (sel) {
       const p = selArc.pts, a = p[0], b = p[p.length - 1], r = RADIUS[sel.type] * S, pts = [...p];
@@ -103,7 +104,8 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
   // How much of the sight line from the camera to a point is blocked by walls or the storey above: 0 to 6.
   function hidden(p, h, A, E) { let n = 0; for (let s = .2; s < 6; s += .2) { const f = M.topAt(p.x + Math.sin(A) * Math.cos(E) * s, p.z + Math.cos(A) * Math.cos(E) * s, level === 'lower'); if (f > p.y + h + Math.sin(E) * s) n++; } return Math.min(n, 6); }
   // framed for the room there will be, as the panel may still be changing width
-  function reframe(ms = 900, force = true) { const now = rig.pads; if (padGoal) rig.pads = padGoal; const p = framing(); rig.pads = now; if (!p) return; if (force) { moved = false; } else if (moved) { wake(); return; } rig.to(p, ms); state(); wake(); }
+  let hold = 0; const holding = () => Math.max(0, hold - performance.now()); // until then the line drawing of the map still shows, and the camera stays where it was drawn from
+  function reframe(ms = 900, force = true) { const now = rig.pads; if (padGoal) rig.pads = padGoal; const p = framing(); rig.pads = now; if (!p) return; if (force) { moved = false; } else if (moved) { wake(); return; } rig.to(p, ms, undefined, undefined, holding()); state(); wake(); }
   const limits = () => { const m = M || { half: { x: 20, z: 20 } }; return { minH: 1.8, maxH: (home ? home.h : 60) * 1.35, x: m.half.x, z: m.half.z }; };
   let home = null;
   function measureHome() { if (!M) return; const s = sel; sel = null; home = framing(); if (panes) st.panes.measureZoom(rig, framing); sel = s; }
@@ -123,10 +125,10 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
   function clearOverlay() { setMarkers([]); setNames([]); setThrows([]); drop(); hot = null; tw.stop('rest'); rest = 1; }
   // The opening view from as far away as its line drawing was made from: then the two cover each other exactly, whatever the shape of this window.
   function asDrawn() {
-    const k = view === 'top' ? above(usual()) : usual(), f = { ...k, fill: view === 'top' ? .97 : .985, level: 1 }, { W, H } = rig; rig.W = PICTURED.W; rig.H = PICTURED.H; const d = rig.fit(M.hull.upper, { ...f, pads: PICTURED.pads }).h / 2 / Math.tan(k.fov * RAD / 2); rig.W = W; rig.H = H;
+    const k = opening(), f = { ...k, fill: view === 'top' ? .97 : .985, level: 1 }, { W, H } = rig; rig.W = PICTURED.W; rig.H = PICTURED.H; const d = rig.fit(M.hull.upper, { ...f, pads: PICTURED.pads }).h / 2 / Math.tan(k.fov * RAD / 2); rig.W = W; rig.H = H;
     let p, fov = k.fov; for (let i = 0; i < 6; i++) { p = rig.fit(M.hull.upper, { ...f, fov }); fov = 2 * Math.atan(p.h / 2 / d) / RAD; } return p;
   }
-  // theme: gives the light of this map, which takes over while the old one is out. drawn: says, once the model is there, whether its line drawing is on the page. The light then comes up inside the lines, and the camera waits until they are gone.
+  // theme: gives the light of this map, which takes over while the old one is out. drawn: asked once the model is there, gives the milliseconds its line drawing takes to go, 0 without one. The light then comes up inside the lines, and the camera waits until they are gone.
   async function loadMap(id, o = {}) {
     if (id === mapId && (M && M.id === id || loading.has(id))) return loading.get(id);
     const my = ++token, first = !M; mapId = id; clearOverlay(); if (standing) leaveStand(0);
@@ -140,7 +142,8 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
     M.top = Math.max(...Object.values(M.levels).map(l => l.top)); rig.radius = M.rad + 6; st.aim(M);
     const g = st.groundMat.uniforms; contacts(); g.uLower.value = 0; g.uContact.value.set(0, 0, M.size, 0); g.uFloor.value.z = M.rad * 2.5;
     tw.stop('level'); moved = false; measureHome(); const p = home; tw.stop('cam');
-    if (p && !reducedMotion && o.drawn?.()) { rig.cur = asDrawn(); rig.to(p, facing == null ? 650 : 1400, ease.soft, null, 900); }
+    const wait = p && !reducedMotion && o.drawn?.() || 0; hold = performance.now() + wait;
+    if (wait) { rig.cur = asDrawn(); rig.to(p, 650, ease.soft, null, wait); }
     else if (p) { rig.cur = clone(p); if (!reducedMotion) { rig.cur.az -= (first ? 9 : 5) * RAD; rig.cur.el -= 3 * RAD; rig.cur.h *= 1.05; } rig.to(p, first ? 1700 : 1100, ease.out); }
     fade(0); lightUp(first ? 1250 : 850); overlay = 0; tw.run('overlay', 500, k => { overlay = k; }, { delay: first ? 750 : 420, fn: ease.soft });
     introDone = true; trim(); state(); wake();
@@ -203,7 +206,7 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
     if (!M || !L.path) return;
     if (sel && sel.id === L.id && selArc.map === M) { if (v) aimAt(L, v); return; }
     if (standing) leaveStand(600); drop(); setHot(null); sel = L; selArc = new Arc(L, env); selArc.map = M; fx.add(selArc.group); fxCast.add(selArc.cast); effect = new Effect(L, env); fx.add(effect.group); fxCast.add(effect.cast); aimAt(L, v || {}); turnTo(0);
-    reframe(1200); play(reducedMotion ? 0 : 650);
+    reframe(1200); play(reducedMotion ? 0 : 650 + holding());
   }
   function aimAt(L, v) { const e = v.eye || (L.stand ? [L.stand[0], L.stand[1], L.stand[2] + 64] : L.path.slice(0, 3)); rig.setLook(M.toWorld(...e), v.yaw ?? L.yaw ?? 0, v.pitch ?? L.pitch ?? 0); }
   function play(wait) {
