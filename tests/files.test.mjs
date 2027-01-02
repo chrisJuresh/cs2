@@ -129,6 +129,10 @@ test('places held most of the time have a number, not only a dot', () => { // nu
 test('no published file is too heavy', () => {
   const big = [...tracked].filter(f => !f.startsWith('pipeline/') && fs.existsSync(path.join(ROOT, f)) && fs.statSync(path.join(ROOT, f)).size > 5e6); assert.deepEqual(big, []);
 });
+test('the sun over every map can be read by the scripts that work out the light', () => { // pipeline/maquette/common.py takes this line as JSON
+  const day = JSON.parse(fs.readFileSync(path.join(ROOT, 'looks.js'), 'utf8').match(/const DAY = (\{.*\});/)[1]); assert.deepEqual(Object.keys(day).sort(), Object.keys(D.maps).map(m => m.slice(3)).sort());
+  for (const [m, d] of Object.entries(day)) assert.ok(d.time > 12 && d.time < 18 && d.noon > 20 && d.noon < 90 && Math.abs(d.turn) <= 180, m);
+});
 test('a saved map has everything the page asks for', () => {
   const kept = new Map(files(ROOT).map(([group, f]) => [f, group])); assert.deepEqual(missing([...kept.keys()]), []);
   const asked = [...read('index.html').matchAll(/(?:src|href)="(?!#|https?:|data:)([^"]+)"/g)].map(m => m[1]), css = [...read('style.css').matchAll(/url\(["']?(?!data:|#)([^"')]+)/g)].map(m => m[1]), icons = JSON.parse(read('manifest.webmanifest')).icons.map(i => i.src);
@@ -139,4 +143,8 @@ test('a saved map has everything the page asks for', () => {
 test('the pictures and clips have a list, with every lineup in it', async () => {
   const list = await mediaList(D.media), has = new Set(list.trim().split('\n').map(l => l.split(' ')[4])), lack = maps.flatMap(m => D.maps['de_' + m].lineups.flatMap(l => [`img/${m}/${l.id}.webp`, ...(l.clip ? [`clips/${m}/${l.id}.mp4`] : [])])).filter(f => !has.has(D.media + f));
   assert.deepEqual(lack, [], 'run python code/medialist.py for this version');
+});
+test('the way from the CT spawn to the T spawn is right on every map', () => { // "Turn to my side" goes by it
+  const say = JSON.parse(read('app.js').match(/const T_SPAWN = (\{.*?\});/)[1].replace(/(\w+):/g, '"$1":')), window = {}; new Function('window', read('models/players.js'))(window); const at = window.MAQUETTE_PLAYERS.players.at; assert.deepEqual(Object.keys(say).sort(), [...maps].sort());
+  for (const m of maps) { const [t, ct] = ['t', 'ct'].map(s => [0, 1].map(i => at[m][s].reduce((a, p) => a + p[i], 0) / at[m][s].length)), way = Math.atan2(t[0] - ct[0], ct[1] - t[1]) * 180 / Math.PI; assert.ok(Math.abs(((way - say[m] + 540) % 360) - 180) < 8, `${m}: ${Math.round(way)}, not ${say[m]}`); }
 });

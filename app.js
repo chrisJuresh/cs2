@@ -422,7 +422,7 @@ function drawChrome() {
 function drawTools() {
   const seg = (o, cur, k, name) => `<div class="seg" role="group" aria-label="${name}">${Object.entries(o).map(([v, n]) => `<button data-${k}="${v}" aria-pressed="${v === cur}">${n}</button>`).join('')}</div>`;
   $('#tools').innerHTML = `${st.id && !flat ? `<div class="seg act"><button data-replay>Replay throw</button></div>` : ''}
-  ${flat ? '' : seg({'3d':'3D', top:'Top down'}, st.cam, 'cam', 'Camera')}<div class="seg"><button data-callouts aria-pressed="${st.callouts}">Callouts</button></div>${M().ov.low != null ? seg({upper:'Upper', lower:'Lower'}, st.level, 'level', 'Floor') : ''}${flat && tried ? '<div class="seg"><button data-try3d>Try 3D again</button></div>' : ''}${flat && !flatHand ? '' : '<div class="seg zoom"><button data-zoom="1.35" aria-label="Zoom in">+</button><button data-zoom=".74" aria-label="Zoom out">−</button><button data-reset>Reset</button></div>'}`;
+  ${flat ? '' : seg({'3d':'3D', top:'Top down'}, st.cam, 'cam', 'Camera') + `<div class="seg"><button data-turning aria-pressed="${turning}" title="Your own spawn at the bottom of the map, the enemy's at the top" aria-label="Turn to my side">Turn<span> to my side</span></button></div>`}<div class="seg"><button data-callouts aria-pressed="${st.callouts}">Callouts</button></div>${M().ov.low != null ? seg({upper:'Upper', lower:'Lower'}, st.level, 'level', 'Floor') : ''}${flat && tried ? '<div class="seg"><button data-try3d>Try 3D again</button></div>' : ''}${flat && !flatHand ? '' : '<div class="seg zoom"><button data-zoom="1.35" aria-label="Zoom in">+</button><button data-zoom=".74" aria-label="Zoom out">−</button><button data-reset>Reset</button></div>'}`;
 }
 
 /* ---- the sight on the aim picture: a plain crosshair, or the reticle the game draws while you hold a grenade ---- */
@@ -442,8 +442,8 @@ function goFlat({why, keep}) {
   const old = scene; scene = null; flat = true; try { old?.dispose(); } catch (e) { console.error(e); }
   $('#labels').replaceChildren(); $('#wait').textContent = ''; showStill(null); drawTools(); drawMap(); toast('3D does not work here, so this is the flat map');
 }
-// THEMES, the light of each side, is in looks.js
-const root = document.documentElement, mode = () => root.dataset.theme === 'light' ? 'light' : 'dark', look = () => THEMES[root.dataset.sun][mode()];
+// THEMES, the light of each side, and DAY, the sun over each map, are in looks.js
+const root = document.documentElement, mode = () => root.dataset.theme === 'light' ? 'light' : 'dark', look = () => lookFor(st.map, root.dataset.sun, mode());
 // On a touch screen the page's colours don't turn one by one: that styles every word again in every frame, far too much for a tablet. There the browser blends a picture of the page into the next one.
 const COLOURS = 'bg panel lift lift-2 text mute rule strong on chip smoke molotov flash he glow glow-2 sun-x'.split(' ').map(n => '--' + n);
 // the page and the 3D turn together: slowly when the sun crosses the sky, quickly for the light switch
@@ -495,6 +495,10 @@ function showStill(id) {
 }
 // the model lights up inside its drawing, unless the view goes straight on to a throw
 const drawn = () => !st.id && ['on', 'in'].every(c => $('#still').classList.contains(c));
+// The map can turn with the side, by quarters: your own spawn at the bottom, the enemy's at the top. T_SPAWN is the way from the CT spawn to the T spawn, 0 down and 90 to the right on the usual map, from the spawn points in the map files.
+const T_SPAWN = {ancient:-1, anubis:3, cache:80, dust2:-18, inferno:-68, mirage:121, nuke:-82, overpass:12, train:-128, vertigo:-11};
+let turning = false; try { turning = localStorage.getItem('turning') === 'on'; } catch {}
+const facing = () => turning ? T_SPAWN[st.map] + (st.side === 't' ? 0 : 180) : null;
 async function drawMap() {
   if (flat && scene && loaded !== st.map) { flat = false; drawFlat(); drawTools(); } // one map failed to load: try again on the next
   if (flat || !scene) { if (!st.level) { st.level = autoFloor(); drawTools(); } return drawFlat(); }
@@ -502,12 +506,12 @@ async function drawMap() {
   if (loaded !== id) {
     loaded = id; $('#wait').textContent = `Setting up ${MAPS[id].name}`; showStill(id);
     scene.setMarkers([]); scene.setThrows([]); scene.setPads(pads()); scene.setView(st.cam);
-    try { await scene.loadMap(id, {ov:M().ov, name:MAPS[id].name, ground:look().ground, drawn}); }
+    scene.setFacing(facing(), 0); try { await scene.loadMap(id, {ov:M().ov, name:MAPS[id].name, ground:look().ground, theme:look, drawn}); }
     catch (e) { console.error(e); if (loaded === id && !flat) { flat = true; $('#wait').textContent = ''; showStill(null); drawTools(); drawMap(); } return; }
     if (loaded !== id || flat) return; $('#wait').textContent = ''; showStill(null);
   }
   if (!st.level) { st.level = autoFloor(); if (M().ov.low != null) drawTools(); }
-  scene.setPads(pads()); scene.setView(st.cam); scene.setLevel(st.level); scene.setMarkers([...markers(), ...you()]); scene.setNames(written()); scene.setThrows(throws());
+  scene.setPads(pads()); scene.setView(st.cam); scene.setFacing(facing()); scene.setLevel(st.level); scene.setMarkers([...markers(), ...you()]); scene.setNames(written()); scene.setThrows(throws());
   const l = st.id && LU(st.id); scene.select(l || null, l ? eyeOf(l) : undefined);
 }
 function setHot(id, over = null) { st.over = over; if (st.hot === id) return nameSpot(); st.hot = id; scene && !flat && scene.setHot(id); $$('.row').forEach(r => r.classList.toggle('hot', r.dataset.l === id)); $$('.nade').forEach(n => n.classList.toggle('hot', n.dataset.l === id)); nameSpot(); }
@@ -778,6 +782,7 @@ document.addEventListener('click', ev => {
   else if ((e = c('[data-cam]'))) { st.cam = e.dataset.cam; scene.setView(st.cam); drawTools(); $(`[data-cam="${st.cam}"]`).focus(); }
   else if ((e = c('[data-callouts]'))) { st.callouts = !st.callouts; try { localStorage.setItem('callouts', st.callouts ? 'on' : 'off'); } catch {} drawMap(); e.setAttribute('aria-pressed', st.callouts); }
   else if ((e = c('[data-level]'))) { st.level = e.dataset.level; if (!st.id && !st.place && !spotOpen()) st.want = st.level; drawMap(); drawTools(); $(`[data-level=${st.level}]`).focus(); }
+  else if (c('[data-turning]')) { turning = !turning; try { localStorage.setItem('turning', turning ? 'on' : 'off'); } catch {} scene.setFacing(facing()); drawTools(); $('[data-turning]').focus(); }
   else if ((e = c('[data-zoom]'))) flat ? flatZoom(+e.dataset.zoom) : scene.zoom(+e.dataset.zoom);
   else if (c('[data-try3d]')) { try { localStorage.removeItem(NO3D); } catch {} location.reload(); }
   else if (c('[data-reset]')) flat ? flatZoom(0) : scene.reset();
