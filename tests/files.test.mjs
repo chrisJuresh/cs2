@@ -37,6 +37,13 @@ test('a CT and a T stand on every spawn point of every map', () => {
   const b = {window:{}}; vm.runInNewContext(read('models/players.js'), b); const { who, at } = b.window.MAQUETTE_PLAYERS.players; assert.deepEqual(Object.keys(who).sort(), ['ct', 't']); for (const w of Object.values(who)) assert.ok([w.tex, w.ground].every(s => s.startsWith('data:image/webp')), 'no shade on the ground: run players.py and players.mjs'); assert.deepEqual(Object.keys(at).sort(), [...maps].sort());
   for (const m of maps) for (const s of ['ct', 't']) { const all = at[m][s]; assert.ok(all.length >= 5 && all.every(p => p.length === 4 && p.every(Number.isFinite)), `${m} ${s}`); all.forEach((p, i) => all.slice(0, i).forEach(q => assert.ok(Math.hypot(p[0] - q[0], p[1] - q[1]) > 30, `${m} ${s} has two players in one place`))); }
 });
+test('every map has its callouts, under everything a lineup starts from', () => {
+  const b = {window:{}}; vm.runInNewContext(read('callouts.js'), b); const C = b.window.CALLOUTS; assert.deepEqual(Object.keys(C).sort(), [...maps].sort());
+  for (const m of maps) { const c = C[m], g = []; for (let i = 0; i < c.runs.length; i += 2) for (let n = c.runs[i + 1]; n--;) g.push(c.runs[i]);
+    assert.equal(g.length % c.w, 0, m); assert.ok(c.names.length > 25 && c.names.every(n => /^[A-Z][\w -]*$/.test(n) && n.length < 22), m + ': ' + c.names.join()); assert.equal(new Set(c.spots.map(s => s[0])).size, c.names.length, m + ' has a name that is never written on the map');
+    for (const [n, a] of Object.entries(c.also)) assert.ok(c.names.includes(n) && !c.names.includes(a) && a.length < 22, `${m}: ${n} also ${a}`);
+    const bare = D.maps['de_' + m].lineups.filter(l => !c.kinds[g[(Math.floor(l.stand[1] / 32) - c.y) * c.w + Math.floor(l.stand[0] / 32) - c.x]]?.length); assert.deepEqual(Array.from(bare, l => l.id), [], m + ' has lineups on nameless ground: run pipeline/callouts.py'); }
+});
 test('lineups have what the page needs', () => {
   for (const m of maps) { const o = D.maps['de_' + m], ids = new Set(o.lineups.map(l => l.id)); assert.equal(ids.size, o.lineups.length, m + ' has a repeated id');
     for (const l of o.lineups) { assert.ok(['smoke', 'molotov', 'flash', 'he'].includes(l.type) && ['t', 'ct'].includes(l.side), l.id); for (const p of [l.stand, l.land]) assert.ok(p.length === 3 && p.every(Number.isFinite), l.id); assert.ok(l.path.length >= 6 && l.path.length % 3 === 0 && l.path.every(Number.isFinite), l.id + ' path'); }
@@ -102,7 +109,7 @@ test('no two spots show the same picture', () => { // a spot filmed under an old
 test('places held most of the time have a number, not only a dot', () => {
   const has = (m, name) => D.maps['de_' + m].sides.ct.pos.some(p => p.name === name); for (const [m, n] of [['ancient', 'Cave'], ['anubis', 'A main corner'], ['dust2', 'A cross'], ['dust2', 'Long corner']]) assert.ok(has(m, n), `${m} lost ${n}`); assert.ok(D.maps.de_ancient.sides.ct.pos.find(p => p.name === 'Cave').hold > .4);
   for (const [m, o] of Object.entries(D.maps)) for (const s of ['ct', 't']) for (const p of o.sides[s].pos.filter(p => p.c >= 200)) assert.ok(p.n >= 12 && p.name && p.role && typeof p.pics === 'boolean' && typeof p.clip === 'boolean' && [p.x, p.y, p.z, p.yaw].every(Number.isFinite), `${m} ${s} ${p.c}`);
-  for (const [m, o] of Object.entries(D.maps)) if (o.sides.ct.rounds >= 400) for (const h of o.sides.ct.holds) assert.ok(h.early < .36, `${m} ${h.name} is held in ${h.early} of rounds and is only a dot`);
+  for (const [m, o] of Object.entries(D.maps)) for (const [b, v] of [['full', o.sides.ct], ...Object.entries(o.sides.ct.buys)]) for (const h of v.holds) assert.ok(h.when !== 'early' || h.early < .3, `${m} ${b} ${h.name} is held in ${h.early} of rounds and is only a dot`);
 });
 test('no published file is too heavy', () => {
   const big = [...tracked].filter(f => !f.startsWith('pipeline/') && fs.existsSync(path.join(ROOT, f)) && fs.statSync(path.join(ROOT, f)).size > 5e6); assert.deepEqual(big, []);

@@ -22,6 +22,7 @@ The 3D map behind the page. `src/` is bundled with three.js into one classic scr
 | `players.js` | The CT and T on every spawn point, lit like the floor they stand on; hidden in first person |
 | `throws.js` | Arcs, marks, footprint, smoke, fire and bursts |
 | `markers.js` | The DOM buttons and how they avoid each other |
+| `names.js` | The callouts written on the map, when they are switched on |
 | `light.js` | For touch screens and slow computers: works the light of a map out once, on the device, and keeps it in a picture |
 | `volumes.js` | For the same devices: smoke and fire worked out once in 3D textures |
 | `shaders.js` | All GLSL, except the water, smoke and fire volumes |
@@ -70,6 +71,8 @@ As in the contract, plus:
 - `state` events also carry `level`.
 - `setLevel('upper')` shows the whole building, the lower storey in its true place under the upper one. `setLevel('lower')` lifts the upper storey off. The skirt of the upper storey is stretched down to the ground so it never floats; both views share the same ground.
 - `covered(x, y, z)` (game units) is true when a point of the lower storey is hidden under the upper one. It reads a height grid made at load. False on maps with one storey and until the model has loaded.
+- `setNames([{name, x, y, z}])` writes callouts on the map (game units), the most important first: one that would overlap a marker or an earlier name is left out until there is room.
+- `at(x, y)` is the point of the map, in game units, that shows at a pixel of the canvas: the first surface there. Null beside the map, in first person and until the model has loaded. `on('view', f)` tells when to ask again, as the map moves under a mouse that rests.
 - A selected landing that walls or the upper storey would hide is drawn through them, and the hidden part of its arc is dashed.
 - With a mouse, dragging turns the map. With fingers it works like a map app: one finger moves it, two pinch, twist and tilt (side by side, up or down), a double tap zooms in, a double tap held and slid zooms with one hand, a two-finger tap zooms out. The spot under the finger stays there. Labels let drags through. The top view never turns, so north stays up.
 - `Maquette.attachTouch(element, labels, cam, calm)` is the same gestures for something else; the page uses it for the flat radar.

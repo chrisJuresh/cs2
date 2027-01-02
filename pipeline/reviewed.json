@@ -1,0 +1,1172 @@
+{
+"de_ancient": [
+{
+"side": "ct",
+"at": [
+130,
+-468,
+182
+],
+"number": true,
+"name": "Cave, red room end",
+"role": "Holds the front of cave; the first enemy is usually coming up from red room.",
+"why": "Forward cave hold in its own room, waited in 43% of the time; differs from deeper cave."
+},
+{
+"side": "ct",
+"at": [
+438,
+201,
+154
+],
+"number": true,
+"name": "Cave, by the B doorway",
+"role": "Holds the room between cave and B; the first enemy is usually coming through cave.",
+"why": "Walled off from B pillar, set up in advance, and held in 40% of late rounds."
+},
+{
+"side": "ct",
+"at": [
+1327,
+705,
+130
+],
+"number": true,
+"name": "B long",
+"role": "Holds B from the long hall behind the site; the first enemy is usually coming onto the site.",
+"why": "Fallback and retake angle separate from the back of the site; 30% of late rounds."
+},
+{
+"side": "ct",
+"at": [
+1166,
+-249,
+116
+],
+"number": true,
+"name": "Top of B ramp",
+"role": "Holds the top of B ramp from the site; the first enemy is usually coming up the ramp.",
+"why": "Close angle on the main B entrance, nearly always set before contact."
+},
+{
+"side": "ct",
+"at": [
+-1315,
+457,
+87
+],
+"number": true,
+"name": "Donut A exit",
+"role": "Holds A from the donut exit; the first enemy is usually already on the site.",
+"why": "Looks over the site, while the donut number holds the inside; a real choice for the A player."
+},
+{
+"side": "ct",
+"at": [
+-273,
+-745,
+158
+],
+"number": false,
+"why": "Aggressive push on its own height; few wait here, but first contact is common at 10%."
+},
+{
+"side": "ct",
+"at": [
+-1008,
+1057,
+68
+],
+"number": true,
+"name": "CT entrance to A",
+"role": "Holds A from the CT side; the first enemy is usually on the site or coming out of A main.",
+"why": "Standard support and retake angle on A with no other number near it."
+},
+{
+"side": "ct",
+"at": [
+-1705,
+1119,
+62
+],
+"number": true,
+"name": "A site, by temple door",
+"role": "Anchors A by temple door; the first enemy is usually on the site or coming out of A main.",
+"why": "Main A anchor spot, 700 units from any other, used in 92% of matches."
+},
+{
+"side": "t",
+"at": [
+428,
+-505,
+182
+],
+"number": true,
+"name": "Cave, pushing to B",
+"role": "Gets ready to push through cave; the first enemy is usually a CT holding the far end.",
+"why": "The only T number for the cave route to B, and usually set before the fight."
+},
+{
+"side": "t",
+"at": [
+863,
+-159,
+131
+],
+"number": true,
+"name": "B site, watching short",
+"role": "Takes the front of B site; the first enemy is usually in B long or on the site.",
+"why": "Faces short and pillar while its neighbour faces long; a real step after taking the ramp."
+},
+{
+"side": "t",
+"at": [
+-1970,
+753,
+52
+],
+"number": false,
+"why": "One step past A main exit, same fight, rarely set up first and used in 8% of rounds."
+}
+],
+"de_anubis": [
+{
+"side": "ct",
+"at": [
+304,
+745,
+-30
+],
+"number": true,
+"name": "Mid doors",
+"role": "Holds mid doors above the water; the first enemy is usually on the bridge.",
+"why": "Main mid hold, half of it standing still; looks down into canal, unlike bridge exit or cubby"
+},
+{
+"side": "ct",
+"at": [
+1656,
+1086,
+-146
+],
+"number": true,
+"name": "Inside A main",
+"role": "Holds deep in A main; the first enemy is usually in canal or already in A main.",
+"why": "Set hold between the entrance peek and the site corner, with its own angle and fallback"
+},
+{
+"side": "ct",
+"at": [
+-845,
+1121,
+35
+],
+"number": false,
+"why": "Often passed through, but the real late hold and retake angle behind B, apart from the site spots"
+},
+{
+"side": "ct",
+"at": [
+1088,
+1526,
+-145
+],
+"number": true,
+"name": "A site steps",
+"role": "Holds A from the steps; the first enemy is usually on the site, in mid or on walkway.",
+"why": "Most used late A hold and the only one on this side of the site; links site and connector"
+},
+{
+"side": "ct",
+"at": [
+1611,
+1979,
+-70
+],
+"number": true,
+"name": "Fountain",
+"role": "Anchors A from fountain at the back; the first enemy is usually coming out of A main.",
+"why": "Classic deep A anchor with cover, far from every other A number"
+},
+{
+"side": "ct",
+"at": [
+-1519,
+678,
+71
+],
+"number": true,
+"name": "B site corner",
+"role": "Anchors B from the near corner; the first enemy is usually coming from B main or B connector.",
+"why": "Close anchor that catches Ts as they enter; different fight from the deeper B spots"
+},
+{
+"side": "t",
+"at": [
+-1852,
+246,
+58
+],
+"number": true,
+"name": "B main corner",
+"role": "Holds the corner outside B; the first enemy is usually on B site or at back of B.",
+"why": "Players stop here before a B hit and after the plant; wider view of the site than ledge or entrance"
+},
+{
+"side": "t",
+"at": [
+-862,
+324,
+-56
+],
+"number": true,
+"name": "B connector, B site end",
+"role": "Comes up B connector onto the site; the first enemy is usually on B site or at back of B.",
+"why": "Key second way into B, a clear step beyond the connector entrance with a new set of angles"
+},
+{
+"side": "t",
+"at": [
+235,
+347,
+-152
+],
+"number": true,
+"name": "Canal, below mid doors",
+"role": "Takes the water under mid; the first enemy is usually above at mid doors or in cubby.",
+"why": "Real step of a canal push, a level below mid doors and bridge, with enemies overhead"
+}
+],
+"de_cache": [
+{
+"side": "ct",
+"at": [
+234,
+1350,
+1688
+],
+"number": true,
+"name": "Forklift",
+"role": "Anchors A from forklift; the first enemy is usually coming through squeaky or on the site.",
+"why": "Standard A anchor spot, steady hold, well clear of the other A positions"
+},
+{
+"side": "ct",
+"at": [
+82,
+2111,
+1688
+],
+"number": true,
+"name": "A corner, by squeaky",
+"role": "Waits in the corner of A; the first enemy is usually on the site or coming out of A main.",
+"why": "True anchor spot, two thirds of it standing still; the closest answer to squeaky"
+},
+{
+"side": "ct",
+"at": [
+426,
+-568,
+1612
+],
+"number": true,
+"name": "B main, outside checkers",
+"role": "Holds up in B main next to checkers; the first enemy is usually already in B main.",
+"why": "Close to the checkers spot, but out in B main with a longer view; a patient hold, never run into"
+},
+{
+"side": "ct",
+"at": [
+-207,
+1238,
+1688
+],
+"number": true,
+"name": "Electrical box",
+"role": "Holds A from electrical box; the first enemy is usually in mid, at squeaky or on the site.",
+"why": "Known A spot between highway and site with many first contacts; neighbours are close"
+},
+{
+"side": "ct",
+"at": [
+-349,
+2192,
+1688
+],
+"number": true,
+"name": "Behind quad",
+"role": "Anchors A from behind quad; the first enemy is usually in A main or in mid.",
+"why": "Classic anchor behind cover, held still; plays differently from standing out in front of quad"
+},
+{
+"side": "ct",
+"at": [
+496,
+1676,
+1700
+],
+"number": true,
+"name": "A main doorway",
+"role": "Holds right at the mouth of A main; the first enemy is usually close, coming up A main.",
+"why": "Aggressive close hold on A main, far forward of the other A spots"
+},
+{
+"side": "ct",
+"at": [
+-478,
+-676,
+1796
+],
+"number": true,
+"name": "Heaven",
+"role": "Watches B from heaven; the first enemy is usually on the site or coming out of B main.",
+"why": "Essential B spot: high ground, clear view of the site, quick way to rotate"
+},
+{
+"side": "t",
+"at": [
+712,
+729,
+1700
+],
+"number": false,
+"why": "Mostly waiting, but it guards the start of A main, which no other number covers"
+},
+{
+"side": "t",
+"at": [
+765,
+-1308,
+1612
+],
+"number": true,
+"name": "Sunroom",
+"role": "Holds B main from sunroom; the first enemy is usually a CT pushing from checkers or the site.",
+"why": "Default B hold before and during the push; players are set here, unlike in the halls behind"
+},
+{
+"side": "t",
+"at": [
+449,
+1405,
+1688
+],
+"number": true,
+"name": "Forklift corner",
+"role": "Tucks in by forklift on A; the first enemy is usually by the truck or in A main.",
+"why": "Close to A main exit, but a spot to stop and hold on site rather than the doorway fight"
+},
+{
+"side": "t",
+"at": [
+600,
+-123,
+1721
+],
+"number": true,
+"name": "Mid, by the vents",
+"role": "Takes the boxes under vents; the first enemy is usually on highway, in checkers or in mid.",
+"why": "Raised spot for taking vents and mid control, well away from the garage angle"
+},
+{
+"side": "t",
+"at": [
+-27,
+-383,
+1612
+],
+"number": true,
+"name": "Checkers",
+"role": "Pushes into checkers; the first enemy is usually on B site.",
+"why": "Real step from B main towards mid and the back of B; new angles on every side"
+},
+{
+"side": "t",
+"at": [
+155,
+1852,
+1688
+],
+"number": false,
+"why": "Ts run across here after squeaky or A main; the fight is learned at those two exits"
+}
+],
+"de_dust2": [
+{
+"side": "ct",
+"at": [
+-708,
+2477,
+-82
+],
+"number": true,
+"name": "CT mid, back wall",
+"role": "Holds mid from the deep back corner; the first enemy is usually seen through mid doors.",
+"why": "Popular safer hold, deeper and closer to cover than the mid to B crossing, with an easy way back to B."
+},
+{
+"side": "ct",
+"at": [
+-201,
+2142,
+-126
+],
+"number": true,
+"name": "Spawn side of CT mid",
+"role": "Holds mid from the CT spawn side; the first enemy is usually coming through mid doors.",
+"why": "Opposite side of mid from the B spots, with retreat to spawn and A; played early and late."
+},
+{
+"side": "ct",
+"at": [
+922,
+2249,
+-9
+],
+"number": false,
+"why": "Rotation path under A between spawn and the cross; few wait here, though it is sometimes held late."
+},
+{
+"side": "ct",
+"at": [
+557,
+2399,
+127
+],
+"number": true,
+"name": "Short boost",
+"role": "Holds short from the site end; the first enemy is usually coming up the short stairs.",
+"why": "Core A hold against short in nearly every match, far from the ramp and the bottom of the stairs."
+},
+{
+"side": "ct",
+"at": [
+867,
+796,
+3
+],
+"number": false,
+"why": "Aggressive spot outside long doors after winning long; situational, seldom the first contact, pit is the better hold."
+},
+{
+"side": "ct",
+"at": [
+-1479,
+1842,
+0
+],
+"number": true,
+"name": "B car, doors side",
+"role": "Plays behind the car on B; the first enemy is usually coming out of B tunnels.",
+"why": "Classic B hold with cover and a side angle on tunnels that the boxes and back site do not give."
+},
+{
+"side": "ct",
+"at": [
+1292,
+634,
+-43
+],
+"number": true,
+"name": "Pit",
+"role": "Holds long from pit; the first enemy is usually coming out of long doors.",
+"why": "Well known long hold with its own cover and angle, far from long corner; worth learning though contact is rare."
+},
+{
+"side": "ct",
+"at": [
+-2183,
+2098,
+5
+],
+"number": true,
+"name": "Fence, B site",
+"role": "Hides by the fence near the tunnel exit; the first enemy is usually stepping out of tunnels.",
+"why": "Close off-angle that Ts must clear on every B hit; different fight from plat or the boxes."
+},
+{
+"side": "ct",
+"at": [
+-1389,
+2216,
+0
+],
+"number": true,
+"name": "B doors",
+"role": "Holds B from the doors; the first enemy is usually coming out of B tunnels.",
+"why": "Lets one player hold B and fall back to mid; among the most used B spots late in the round."
+},
+{
+"side": "t",
+"at": [
+-275,
+1335,
+-28
+],
+"number": true,
+"name": "Lower mid, by xbox",
+"role": "Holds by Xbox below catwalk; the first enemy is usually at mid doors or up on short.",
+"why": "Used in two thirds of rounds; the hub for going up short or through mid doors, and distinct from the doors."
+},
+{
+"side": "t",
+"at": [
+256,
+1500,
+1
+],
+"number": true,
+"name": "Bottom of short stairs",
+"role": "Gathers at the foot of short before the A hit; the first enemy is usually up on short.",
+"why": "The set-up step before climbing short, held very often late, and a different angle from the top."
+},
+{
+"side": "t",
+"at": [
+-219,
+828,
+2
+],
+"number": false,
+"why": "Run through on the way from top mid to Xbox; almost nobody waits here and it is the same lane as top mid."
+}
+],
+"de_inferno": [
+{
+"side": "ct",
+"at": [
+771,
+1924,
+136
+],
+"number": true,
+"name": "Top banana, hidden corner",
+"role": "Waits out of sight at top banana; the first enemy is usually coming round the corner.",
+"why": "Waiting 63% and nearly always already set; a hiding spot, unlike the open hold beside it."
+},
+{
+"side": "ct",
+"at": [
+1830,
+132,
+140
+],
+"number": true,
+"name": "A short, site end",
+"role": "Holds A by short; the first enemy is usually on the site, at top mid or in apps.",
+"why": "Deeper fallback on the opposite wall from short corner; held in 44% of late rounds."
+},
+{
+"side": "ct",
+"at": [
+1266,
+-88,
+260
+],
+"number": true,
+"name": "Apps, top of boiler stairs",
+"role": "Holds boiler above short; the first enemy is usually coming through apps.",
+"why": "Own room and height, waited in 61% of the time; the only number for holding apps from there."
+},
+{
+"side": "ct",
+"at": [
+1278,
+770,
+140
+],
+"number": true,
+"name": "Top mid, close corner",
+"role": "Waits tight beside the mid exit; the first enemy is usually walking up out of mid.",
+"why": "Early close angle across from the usual top mid hold, played in 31% of rounds."
+},
+{
+"side": "ct",
+"at": [
+2520,
+-87,
+98
+],
+"number": true,
+"name": "Pit",
+"role": "Holds A from pit; the first enemy is usually at top mid, on the site or in apps.",
+"why": "Classic A anchor spot, held in 41% of late rounds and far from every other number."
+},
+{
+"side": "t",
+"at": [
+87,
+780,
+80
+],
+"number": true,
+"name": "Bottom banana",
+"role": "Holds the foot of banana early; the first enemy is usually a CT pushing down banana.",
+"why": "Nearly every round starts here and a first fight happens in 1 of 10; well short of the logs."
+}
+],
+"de_mirage": [
+{
+"side": "ct",
+"at": [
+-588,
+-1040,
+-168
+],
+"number": true,
+"name": "Inside connector",
+"role": "Waits inside connector against the wall; the first enemy is usually in mid or in underpass.",
+"why": "Half of its contacts come while waiting; hidden close hold, unlike the long view from the top or the exposed bottom."
+},
+{
+"side": "ct",
+"at": [
+66,
+-1564,
+-170
+],
+"number": true,
+"name": "A ramp exit",
+"role": "Holds ramp up close by tetris; the first enemy is usually by palace or coming up A ramp.",
+"why": "The only close hold on ramp; a real choice with a flash or a teammate in palace, far from every other number."
+},
+{
+"side": "ct",
+"at": [
+-950,
+-634,
+-264
+],
+"number": false,
+"why": "Under window is open to all of mid; a short early play, almost never held late, not a spot to settle in."
+},
+{
+"side": "ct",
+"at": [
+-756,
+-1732,
+-178
+],
+"number": false,
+"why": "Open floor just outside jungle, mostly crossed on the move; nobody chooses to hold it over jungle itself."
+},
+{
+"side": "ct",
+"at": [
+-1242,
+282,
+-165
+],
+"number": true,
+"name": "B short exit",
+"role": "Anchors B from the end of short; the first enemy is usually in apartments or coming up short.",
+"why": "Steady B hold early and late in most matches; covers the site, while the other short spot looks into mid."
+},
+{
+"side": "t",
+"at": [
+370,
+-827,
+-163
+],
+"number": true,
+"name": "Top mid, far corner",
+"role": "Watches down mid from the far corner; the first enemy is usually on catwalk or in mid.",
+"why": "The patient top mid hold, 600 units from the entrance and with a different line down mid; also covers the boxes dot."
+},
+{
+"side": "t",
+"at": [
+-944,
+-655,
+-264
+],
+"number": true,
+"name": "Mid, under window",
+"role": "Stands below window after crossing mid; the first enemy is usually on catwalk or in connector.",
+"why": "Where a mid take regroups before connector, window or short; held often, especially late."
+},
+{
+"side": "t",
+"at": [
+-604,
+-363,
+-168
+],
+"number": true,
+"name": "Start of catwalk",
+"role": "Steps onto catwalk from mid; the first enemy is usually in underpass, on catwalk or towards A.",
+"why": "Key step of every B short split, with its own angles to clear; often the first contact."
+},
+{
+"side": "t",
+"at": [
+-713,
+-1232,
+-168
+],
+"number": true,
+"name": "Top connector, into A",
+"role": "Leads the connector push onto A; the first enemy is usually on the site or in jungle.",
+"why": "Final step before A, with new angles on jungle and stairs that bottom connector does not have."
+},
+{
+"side": "t",
+"at": [
+111,
+-564,
+-167
+],
+"number": false,
+"why": "Open ground in front of the boxes, crossed or swung from, hardly ever held; same fight as the top mid corner."
+},
+{
+"side": "t",
+"at": [
+-244,
+-1660,
+-168
+],
+"number": true,
+"name": "A site, past tetris",
+"role": "Enters the open site from ramp; the first enemy is usually on the site or by CT.",
+"why": "The entry fight itself: leaving tetris opens jungle, stairs and CT at once, so it needs its own plan."
+}
+],
+"de_nuke": [
+{
+"side": "ct",
+"at": [
+1482,
+-1643,
+-416
+],
+"number": true,
+"name": "CT red, garage side",
+"role": "Holds the yard from CT red; the first enemy is usually crossing from T red towards secret.",
+"why": "Classic outside cover, a different fight from garage and mini, played in over a quarter of rounds."
+},
+{
+"side": "ct",
+"at": [
+585,
+718,
+-480
+],
+"number": true,
+"name": "Ramp, in front of headshot",
+"role": "Holds ramp from down the slope; the first enemy is usually in trophy or control.",
+"why": "Deeper ramp hold with its own angle back up at big box, and the player is nearly always set there."
+},
+{
+"side": "ct",
+"at": [
+1372,
+-519,
+-86
+],
+"number": true,
+"name": "Catwalk by heaven",
+"role": "Watches the yard from above; the first enemy is usually crossing by T red or towards secret.",
+"why": "High view over outside, a separate job from rafters, held both early and late."
+},
+{
+"side": "ct",
+"at": [
+1440,
+-1247,
+-416
+],
+"number": false,
+"why": "Mostly a stop for utility on the way out; few first fights and rarely ready. CT red is the spot to learn."
+},
+{
+"side": "ct",
+"at": [
+245,
+-73,
+-416
+],
+"number": true,
+"name": "Control doorway",
+"role": "Holds control close up; the first enemy is usually in trophy or by vending.",
+"why": "Forward ramp hold that meets Ts before the ramp room, a real choice against sitting at big box."
+},
+{
+"side": "t",
+"at": [
+-338,
+-990,
+-416
+],
+"number": true,
+"name": "Lobby",
+"role": "Holds lobby and waits for the call; the first enemy is usually in lobby or at squeaky.",
+"why": "Base of every inside round; someone must be ready for a CT push, and contact here is usually ready."
+},
+{
+"side": "t",
+"at": [
+69,
+-386,
+-416
+],
+"number": true,
+"name": "Trophy door, watching ramp",
+"role": "Holds trophy before a ramp hit; the first enemy is usually on ramp or in control.",
+"why": "Needed step before control, held in nearly half of rounds, distinct from lobby and control."
+},
+{
+"side": "t",
+"at": [
+519,
+-2301,
+-416
+],
+"number": true,
+"name": "T red, silo side",
+"role": "Waits behind T red for the smokes; the first enemy is usually in the yard or at secret.",
+"why": "Main cover for an outside take; waiting behind it differs from fighting past it, though they are close."
+},
+{
+"side": "t",
+"at": [
+834,
+-1986,
+-416
+],
+"number": false,
+"why": "Open ground on the way from T red to mini, with the same fight as outside mini 270 units on."
+}
+],
+"de_overpass": [
+{
+"side": "ct",
+"at": [
+-2072,
+-1297,
+333
+],
+"number": true,
+"name": "Connector stairs",
+"role": "Holds the top of connector; the first enemy is usually coming up from below or in from park.",
+"why": "Deliberate forward hold, almost always set and waiting when the enemy shows."
+},
+{
+"side": "ct",
+"at": [
+-1878,
+-970,
+132
+],
+"number": true,
+"name": "Bottom of connector",
+"role": "Holds low connector near water; the first enemy is usually coming out of lower tunnels.",
+"why": "Less often played but meets the enemy first very often, and a level below the stairs hold."
+},
+{
+"side": "ct",
+"at": [
+-2560,
+939,
+525
+],
+"number": true,
+"name": "By the van, A site",
+"role": "Anchors A by the van; the first enemy is usually in upper or lower park.",
+"why": "The main late hold of A, which has no number on the site itself yet."
+},
+{
+"side": "ct",
+"at": [
+-3638,
+-268,
+548
+],
+"number": true,
+"name": "Long boost",
+"role": "Holds the top of A long; the first enemy is usually coming through upper park.",
+"why": "The only hold of upper park and long, far from every other number, and played ready."
+},
+{
+"side": "ct",
+"at": [
+-453,
+202,
+4
+],
+"number": true,
+"name": "Sewers",
+"role": "Holds monster from close by; the first enemy is usually coming out of monster into canal.",
+"why": "Low, close hold of monster, a different fight from pillar and from the wide angle."
+},
+{
+"side": "ct",
+"at": [
+-2482,
+-167,
+436
+],
+"number": true,
+"name": "Toilets, A site end",
+"role": "Falls back to the site end of toilets; the first enemy is usually coming from lower park.",
+"why": "Natural second line behind the toilets entrance, held in over a third of late rounds."
+},
+{
+"side": "t",
+"at": [
+-2314,
+-1253,
+436
+],
+"number": true,
+"name": "Top of connector",
+"role": "Holds park by connector before an A hit; the first enemy is usually a CT in lower park.",
+"why": "Key late setup that links park and connector, and keeps both A and B open."
+},
+{
+"side": "t",
+"at": [
+-1301,
+-644,
+16
+],
+"number": false,
+"why": "Low water just under B short, a step between the short tunnel exit and short itself."
+},
+{
+"side": "t",
+"at": [
+-1267,
+-973,
+6
+],
+"number": true,
+"name": "Short tunnel exit, at water",
+"role": "Comes out of short tunnel to take water; the first enemy is usually on walkway above.",
+"why": "First place walkway can see you on the way to B short, and often held early for water control."
+},
+{
+"side": "t",
+"at": [
+-2237,
+-508,
+390
+],
+"number": true,
+"name": "A short, by toilets",
+"role": "Pushes up A short; the first enemy is usually a CT in toilets or close to the A site.",
+"why": "Real last step before the A site, usually ready and not just run through."
+},
+{
+"side": "t",
+"at": [
+-751,
+16,
+68
+],
+"number": true,
+"name": "B pillar, facing heaven",
+"role": "Enters B from monster; the first enemy is usually on the site or at water.",
+"why": "The entry step after monster exit, with new angles to clear; on the move, but worth learning."
+},
+{
+"side": "t",
+"at": [
+-2597,
+-1678,
+479
+],
+"number": true,
+"name": "Lower park, fountain side",
+"role": "Takes park from the fountain corner; the first enemy is usually by toilets or on A short.",
+"why": "First contact in park, usually ready; the T side has no other number this far back in park."
+}
+],
+"de_train": [
+{
+"side": "ct",
+"at": [
+-242,
+630,
+-216
+],
+"number": true,
+"name": "T main ledge",
+"role": "Holds T main from close on the A side; the first enemy is usually stepping out of T main.",
+"why": "Close angle on the T main exit that no other number covers; held, and used in nearly every match."
+},
+{
+"side": "ct",
+"at": [
+-678,
+450,
+-216
+],
+"number": true,
+"name": "Pushed up in T main",
+"role": "Takes space inside T main; the first enemy is usually coming from outside T main.",
+"why": "A chosen forward hold, good at meeting Ts early; different fight from anything on the site."
+},
+{
+"side": "ct",
+"at": [
+-928,
+-1694,
+-154
+],
+"number": true,
+"name": "B halls, upper B end",
+"role": "Pushes into the end of B halls from upper B; the first enemy is usually walking down them.",
+"why": "The only CT spot on the upper B side; most first enemies come to a player already set there."
+},
+{
+"side": "ct",
+"at": [
+-864,
+-878,
+-154
+],
+"number": true,
+"name": "B halls, top of lower B",
+"role": "Pushes up the ramp from lower B; the first enemy is usually in B halls or by popdog stairs.",
+"why": "Forward B hold with a different view from the exit below; used less, but meets enemies often."
+},
+{
+"side": "ct",
+"at": [
+-197,
+-1378,
+-351
+],
+"number": true,
+"name": "Middle train, B site",
+"role": "Plays between the B trains; the first enemy is usually dropping from upper B or at lower B.",
+"why": "Real site hold late on, covers both B entrances from cover; fills the gap west of locomotive."
+},
+{
+"side": "t",
+"at": [
+967,
+1649,
+-216
+],
+"number": true,
+"name": "Pigeons, watching ivy",
+"role": "Holds the outside end of ivy; the first enemy is usually a CT pushing up from tunnels.",
+"why": "Standard lurk and anti-push hold, played in over a third of rounds and far from other numbers."
+},
+{
+"side": "t",
+"at": [
+1135,
+618,
+-212
+],
+"number": true,
+"name": "Ivy exit",
+"role": "Comes out of ivy towards A; the first enemy is usually holding tunnels close by.",
+"why": "Key contact step of every ivy push, answering the most played CT spot on the map."
+},
+{
+"side": "t",
+"at": [
+-706,
+-600,
+-59
+],
+"number": false,
+"why": "Ts are nearly always set when a CT shows; a flight away from popdog stairs, but mostly waiting."
+}
+],
+"de_vertigo": [
+{
+"side": "ct",
+"at": [
+-397,
+-248,
+11776
+],
+"number": true,
+"name": "A site, elevator side",
+"role": "Anchors the back of A near elevators; the first enemy is usually on the site or at A short.",
+"why": "Common late hold and retake step with cover behind; clearly apart from default box and elevators."
+},
+{
+"side": "ct",
+"at": [
+-1780,
+544,
+11776
+],
+"number": false,
+"why": "Same job as B CT entrance from a few steps away, both facing the stairs; little new to learn."
+},
+{
+"side": "ct",
+"at": [
+-1394,
+897,
+11776
+],
+"number": false,
+"why": "Spawn corner used while rotating or waiting to retake B; B entrance and connector teach the fight."
+},
+{
+"side": "ct",
+"at": [
+-1185,
+367,
+11776
+],
+"number": false,
+"why": "Mostly a rotation stop in spawn; elevators and B connector are the better places to hold mid."
+},
+{
+"side": "ct",
+"at": [
+-1936,
+387,
+11776
+],
+"number": true,
+"name": "Mid, B side",
+"role": "Holds mid from the far B side corner; the first enemy is usually coming up the ladder into mid.",
+"why": "The only CT spot inside mid itself, chosen early in a fifth of rounds to contest T mid control."
+},
+{
+"side": "ct",
+"at": [
+-850,
+-344,
+11776
+],
+"number": false,
+"why": "Halfway between elevators and A short, rarely where the first enemy shows; a shifting spot."
+},
+{
+"side": "t",
+"at": [
+-1127,
+-736,
+11776
+],
+"number": true,
+"name": "A short, sidewalk end",
+"role": "Steps from the sidewalk to A short; the first enemy is usually by elevators or on the site.",
+"why": "Separate route onto A with its own fight; used in a third of rounds and no T number covers it."
+},
+{
+"side": "t",
+"at": [
+-1530,
+-520,
+11776
+],
+"number": true,
+"name": "T mid, by the ladder",
+"role": "Holds the T side of mid near the ladder; the first enemy is usually a CT pushing into mid.",
+"why": "Standard mid control hold, far from the mid number; the T is almost always set when a CT shows."
+}
+]
+}
