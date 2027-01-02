@@ -1,5 +1,6 @@
 // window.Maquette: the 3D map behind the page. See README.md for the API.
 import { Color, CustomBlending, NoBlending, Group, HalfFloatType, Matrix4, Mesh, PlaneGeometry, ShaderMaterial, SphereGeometry, Vector3, WebGLRenderTarget } from 'three';
+import { sight } from './sight.js';
 import { RAD, S, Tweens, clamp, ease, lerp, wrap } from './util.js';
 import { DARK, Studio } from './studio.js';
 import { Rig, attachInput, clone } from './camera.js';
@@ -18,16 +19,18 @@ const PICTURED = { W: 1116, H: 818, pads: { left: 108, right: 108, top: 79.2, bo
 const base = (() => { const s = document.currentScript && document.currentScript.src; return s ? s.replace(/[^/]*([?#].*)?$/, '') : ''; })();
 
 const wasSlow = () => { try { return !!localStorage.getItem('slow'); } catch { return false; } };
-// A graphics card that refuses one of the shaders for stored light would show no map at all. It gets the other way, and another try a day later, when a newer version may suit it.
+// A graphics card that refuses one of the shaders for stored light would show no map at all, and one that gets the light wrong a black one. It gets the other way, and another try a day later, when a newer version may suit it.
 const REFUSED = 'stored-light-refused', refused = () => { try { const r = JSON.parse(localStorage.getItem(REFUSED)); return r && Date.now() - r.at < 864e5 ? r.why : ''; } catch { return ''; } };
-function refuse(why) { if (refused()) return; try { localStorage.setItem(REFUSED, JSON.stringify({ at: Date.now(), why })); } catch { return; } location.reload(); }
+// false when the browser keeps nothing: the page would load again and again
+function refuse(why) { if (!refused()) try { localStorage.setItem(REFUSED, JSON.stringify({ at: Date.now(), why })); } catch {} if (!refused()) return false; location.reload(); return true; }
 // fast: store the light and look it up (light.js). For anything you touch with a finger, and for a computer that was too slow for the other way last time.
 // panes: elements over the canvas that each show the map in a light of their own (panes.js).
 function create({ canvas, labels, reducedMotion = false, theme, models, standCentre, panes, fast = !panes && (matchMedia('(pointer: coarse)').matches || wasSlow()) && !refused() } = {}) {
   const test = document.createElement('canvas').getContext('webgl2'); if (!test) throw new Error('WebGL2 is unavailable');
   test.getExtension('WEBGL_lose_context')?.loseContext();
   const st = new Studio(canvas, fast), stored = st.stored, tw = new Tweens(wake), rig = new Rig(tw), R = st.R; tw.instant = reducedMotion; rig.freeCentre = standCentre === 'free'; if (theme) st.retheme(theme)(1); if (panes) st.panes = new Panes(st, panes);
-  if (fast) R.debug.onShaderError = (gl, p, v, f) => { const why = [gl.getProgramInfoLog(p), gl.getShaderInfoLog(v), gl.getShaderInfoLog(f)].filter(Boolean).join(' ').trim().slice(0, 300) || 'no reason given'; console.error('This graphics card refuses a shader: ' + why); if (!gl.isContextLost()) refuse(why); };
+  if (!panes) R.debug.onShaderError = (gl, p, v, f) => { const why = [gl.getProgramInfoLog(p), gl.getShaderInfoLog(v), gl.getShaderInfoLog(f)].filter(Boolean).join(' ').trim().slice(0, 300) || 'no reason given'; console.error('This graphics card refuses a shader: ' + why); if (!gl.isContextLost()) fail(why); };
+  if (fast) st.unlit = () => { if (R.getContext().isContextLost()) return; const why = 'the light came out black'; console.error('This graphics card stores no light: ' + why); fail(why); };
   const env = { fast, stored, finish: fast ? X.finish : f => f, renderer: R, u: st.u, defines: st.defines, aniso: st.aniso, white: st.white, pass: st.pass.bind(st), instDepth: st.instDepth, meshDepth: st.meshDepth, toWorld: (...a) => M.toWorld(...a), floorAt: (...a) => M.floorAt(...a), levelAt: (...a) => M.levelAt(...a) };
   const world = new Group(), fx = new Group(), fxCast = new Group(); st.scene.add(world, fx); st.casters.add(fxCast);
   const on = {}, cache = new Map(), loading = new Map();
@@ -40,6 +43,17 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
   const sky = new Mesh(new PlaneGeometry(2, 2), new ShaderMaterial({ vertexShader: X.FULL_VS, fragmentShader: env.finish(X.SKY_FS, false), ...PM, depthTest: false, depthWrite: false, uniforms: { uTop: st.u.top, uAir: st.light.uAir, uAirSun: st.light.uAirSun, uSun: st.light.uSun, uDisc: st.u.disc, uA: { value: 0 }, uInv: { value: new Matrix4() }, uEye: { value: new Vector3() } } })); sky.frustumCulled = false; sky.renderOrder = -1; st.scene.add(sky);
   const ballPos = new Vector3(), tmp = new Vector3();
 
+  // This way of drawing does not work on this device. Stored light makes way for live light; after that `blind` tells the page, which has a flat map. keep: whether the next visit may skip the attempt too.
+  let failed = false; function fail(why, keep = true) { if (failed || !alive || panes) return; failed = true; console.error('No 3D map: ' + why); if (!(keep && fast && refuse(why))) setTimeout(() => emit('blind', { why, keep })); }
+  // Looks at every map in each light as soon as it is at rest, and again once the finest light is in. One bad look can be a hiccup, two in a row are not. Away from the whole map a single plain wall may fill the view, so there only pitch black counts.
+  const seen = all => sight(canvas, rig.W, rig.H, (x, y) => { const p = surface(x, y); return !!p && M.topAt(p.x, p.z, level === 'lower') >= 0; }, all);
+  // How much the map adds to the picture: draws it once without the map, and then again with it, all before the page shows any of it. 0 when the map is not there.
+  function gap(v) { const o = M.all.filter(o => o.visible), draw = () => { st.n = 0; st.frame(rig, true); }; let u; for (const x of o) x.visible = false; try { draw(); u = seen(true); } finally { for (const x of o) x.visible = true; } draw(); return u && u.v.length === v.v.length ? u.v.reduce((a, b, i) => a + Math.abs(b - v.v[i]), 0) / u.v.length : 99; }
+  let looked = '', bad = 0; function look3() { if (!M || failed || stored?.job && !stored.job.shown || st.lit < .99 || st.n < 2 || st.n >= st.frames || R.getContext().isContextLost()) return; const key = M.id + lookOf(st.theme).key + !!stored?.job; if (looked === key) return;
+    const whole = !moved && !standing && view !== 'top', v = seen(whole), dark = v && v.mid < 2 && v.spread < 1.5, plain = v && !dark && whole && v.spread < PLAIN && gap(v) < 6;
+    if (!dark && !plain) { looked = key; bad = 0; } else if (++bad === 2) fail(dark ? 'the map came out black' : 'the map did not appear'); }
+  // A map that has all it needs, is not there yet and for half a minute got no further never will be. A slow device that still gets on with it has all the time it needs.
+  function patience() { let n = 0, was = ''; const t = setInterval(() => { if (!alive) clearInterval(t); else { const at = [stored.job?.key, stored.job?.at, R.info.programs?.length, R.info.memory.textures, R.info.memory.geometries].join(); if (at !== was) { was = at; n = 0; } if (!document.hidden && !lost && ++n > 60) { clearInterval(t); fail('the map never got ready', false); } } }, 500); return () => clearInterval(t); }
   function emit(e, v) { for (const f of on[e] || []) try { f(v); } catch (x) { console.error(x); } }
   function state() { const s = { standing, playing, moved, view, level }, k = JSON.stringify(s); if (k !== stateSig) { stateSig = k; emit('state', s); } }
   function wake() { active = true; if (!raf && alive && !lost) { last = 0; raf = requestAnimationFrame(tick); } }
@@ -120,7 +134,7 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
     // the light goes down on the old map while the new one is fetched
     const down = first || reducedMotion ? null : new Promise(r => { const a = st.lit; tw.run('light', 380, k => { st.setLight(a * (1 - k)); fade(1 - k); }, { fn: ease.soft, done: r }); });
     let m; try { m = await fetchModel(id); } catch (e) { if (my === token) { mapId = null; if (M) { mapId = M.id; lightUp(500); } throw e; } return; }
-    if (down) await Promise.race([down, pause(420)]); if (my !== token || !alive) return; if (o.theme) { tw.stop('theme'); tw.stop('relight'); st.retheme(o.theme())(1); goalLook = lookOf(st.theme); } if (fast) { warm(m.all); warm([...m.stores, ...m.casts, ...m.real], st.sh); await warmed; for (const x of new Set(m.all.map(o => o.material.uniforms?.tMap?.value))) if (x?.image && alive && !lost) { R.initTexture(x); await pause(0); } await ready(); if (my !== token || !alive) return; lower = inside = false; const ok = lightFor(m); wake(); if (!await ok || my !== token || !alive) return; stored.show(); }
+    if (down) await Promise.race([down, pause(420)]); if (my !== token || !alive) return; if (o.theme) { tw.stop('theme'); tw.stop('relight'); st.retheme(o.theme())(1); goalLook = lookOf(st.theme); } if (fast) { const there = patience(); try { warm(m.all); warm([...m.stores, ...m.casts, ...m.real], st.sh); await warmed; for (const x of new Set(m.all.map(o => o.material.uniforms?.tMap?.value))) if (x?.image && alive && !lost) { R.initTexture(x); await pause(0); } await ready(); if (my !== token || !alive) return; lower = inside = false; const ok = lightFor(m); wake(); if (!await ok || my !== token || !alive) return; stored.show(); } finally { there(); } }
     if (M) { world.remove(...M.all); st.casters.remove(...M.casts); st.reals.clear(); }
     M = m; world.add(...M.all); st.casters.add(...M.casts); if (M.real.length) st.reals.add(...M.real); level = 'upper'; for (const l of Object.values(M.levels)) { l.uLift.value = 0; l.uAlpha.value = 1; l.show = 1; if (l.uSkirt.value.x > 0) l.uSkirt.value.y = 0; } levelLook();
     M.top = Math.max(...Object.values(M.levels).map(l => l.top)); rig.radius = M.rad + 6; st.aim(M);
@@ -307,7 +321,8 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
     return raw => { if (raw > 1000) return; ms.push(raw); if (ms.length > 120) ms.shift(); const now = performance.now(); if (now - shown < 500 || ms.length < 20) return; shown = now; const s = [...ms].sort((a, b) => a - b), at = q => s[Math.floor(q * (s.length - 1))].toFixed(0);
       el.textContent = `${(1000 / (ms.reduce((a, b) => a + b) / ms.length)).toFixed(0)} frames a second while moving\nmiddle ${at(.5)} ms, slow ones ${at(.95)} ms\n${st.w} x ${st.h}, drawn at ${Math.round(st.scale * 100)}%\n${fast ? `stored light ${stored.size}${stored.busy ? ', still storing' : ''}` : `live light${refused() && `, because the card refused the stored one: ${refused()}`}`}\n${name}`; };
   })() : null;
-  function tick(now) {
+  function tick(now) { try { frame(now); } catch (e) { fail('drawing stopped: ' + e.message, false); throw e; } }
+  function frame(now) {
     raf = 0; if (!alive || lost) return; const resting = !active && !tw.m.size && st.n >= st.frames && !flight;
     // on a tablet it also holds still while you scroll the page, which needs the graphics card itself then
     const page = fast && now < stored.calm; if (resting && st.split && (now - drawn < 30 || page)) { if (page) last = now; if (fast && stored.job && !stored.step()) { st.n = 0; wake(); return; } raf = requestAnimationFrame(tick); return; } const raw = last ? now - last : 16, dt = Math.min(raw, 50); last = now;
@@ -319,7 +334,7 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
     if (busy) late = 0; else if (!st.n) { st.split = moves() && watched(); if (st.split) fx.traverse(o => o.layers.set(MOVES)); }
     else if (st.n >= st.frames && st.split) { if (raw > (fast ? 55 : 75) && raw < 1000) { if (++late === 8) tired++; } else late = Math.max(0, late - 1); }
     if (panes) st.panes.pace(raw); if (busy) emit('view', { az: rig.cur.az / RAD, el: rig.cur.el / RAD });
-    if (M || !introDone && !fast) st.frame(rig, !busy); drawn = now; const had = stored?.job, more = fast && !(busy && had?.shown) && stored.step(); if (had?.shown && !stored.job) { st.n = 0; active = true; } // the finer light is there: draw the view afresh
+    if (M || !introDone && !fast) st.frame(rig, !busy); if (!busy && !panes) look3(); drawn = now; const had = stored?.job, more = fast && !(busy && had?.shown) && stored.step(); if (had?.shown && !stored.job) { st.n = 0; active = true; } // the finer light is there: draw the view afresh
     if (busy || active || more || st.n < st.frames || st.split && watched()) { if (!raf) raf = requestAnimationFrame(tick); }
   }
   function resize() { const w = canvas.clientWidth, h = canvas.clientHeight; if (w < 2 || h < 2) return; const moved = panes && st.panes.measure(canvas), box = panes ? st.panes.list[0] : { w, h }, same = box.w === rig.W && box.h === rig.H && !moved; rig.W = box.w; rig.H = box.h; const changed = st.size(w, h); if (panes) st.panes.size(st.dpr); if (same && !changed) return; markers.rim(); measureHome(); if (M) reframe(0, false); wake(); }
@@ -347,7 +362,8 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
   }
   // Puts one pane in the light of a theme, or k of the way (0..1) from it to another. The sun turns from the direction of the first to that of the second as plain numbers, so 250 to 70 passes 160, and 250 to 430 passes 340.
   function light(i, a, b = a, k = 1) { st.panes.light(i, lookOf({ ...DARK, ...a }), lookOf({ ...DARK, ...b }), k); if (kept.size > 400) kept.clear(); st.n = 0; if (!raf && alive && !lost) { last = 0; raf = requestAnimationFrame(tick); } }
-  const lose = e => { e.preventDefault(); lost = true; cancelAnimationFrame(raf); raf = 0; }, back = () => { lost = false; if (panes) st.panes.shadows(); else st.makeShadow(); st.w = 0; panes ? resize() : st.size(rig.W, rig.H); stored?.free(); for (const m of cache.values()) survey(m, env); if (M) { contacts(); st.casters.add(...M.casts); } st.shadowDirty = true; if (fast && M) { M.waves?.forEach(w => w.rebake?.()); effect?.rebake?.(); lightFor().then(ok => { if (ok) { stored.show(); wake(); } }); } wake(); };
+  let gone = 0, losses = 0; // a browser may take the graphics card away, mostly while the page is out of sight, and gives it back after
+  const lose = e => { e.preventDefault(); lost = true; looked = ''; losses++; setTimeout(() => losses--, 60000); if (losses > 2) return fail('the graphics card kept stopping', false); clearInterval(gone); let n = 0; gone = setInterval(() => { if (!alive || !lost) clearInterval(gone); else if (!document.hidden && ++n > 12) { clearInterval(gone); fail('the graphics card stopped', false); } }, 500); cancelAnimationFrame(raf); raf = 0; }, back = () => { lost = false; if (panes) st.panes.shadows(); else st.makeShadow(); st.w = 0; panes ? resize() : st.size(rig.W, rig.H); stored?.free(); for (const m of cache.values()) survey(m, env); if (M) { contacts(); st.casters.add(...M.casts); } st.shadowDirty = true; if (fast && M) { M.waves?.forEach(w => w.rebake?.()); effect?.rebake?.(); lightFor().then(ok => { if (ok) { stored.show(); wake(); } }); } wake(); };
   canvas.addEventListener('webglcontextlost', lose); canvas.addEventListener('webglcontextrestored', back);
   const ro = new ResizeObserver(() => resize()); for (const e of [canvas, ...panes || []]) ro.observe(e); resize();
 
@@ -359,8 +375,9 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
     on(e, f) { (on[e] || (on[e] = [])).push(f); return () => { on[e] = on[e].filter(x => x !== f); }; },
     dispose() { if (!alive) return; alive = false; cancelAnimationFrame(raf); clearTimeout(markerTimer); for (const t of LOOKS) removeEventListener(t, look, { capture: t !== 'focus' }); document.removeEventListener('visibilitychange', stir); io.disconnect(); ro.disconnect(); for (const f of [...detach, ...fingers.map(f => f.detach)]) f(); canvas.removeEventListener('webglcontextlost', lose); canvas.removeEventListener('webglcontextrestored', back); markers.dispose(); names.dispose(); drop(); setThrows([]); for (const a of arcs) a.dispose(); if (foot) foot.dispose(); marks.dispose(); pins.dispose(); sky.geometry.dispose(); sky.material.dispose(); ball.geometry.dispose(); ball.material.dispose(); for (const m of cache.values()) m.dispose(); cache.clear(); st.dispose(); },
     get info() { return { frames: st.n, scale: st.scale, dpr: st.dpr, memory: { ...R.info.memory }, calls: R.info.render.calls, programs: R.info.programs?.length, pose: { az: rig.cur.az / RAD, el: rig.cur.el / RAD, h: rig.cur.h }, idle: !raf || !active && st.n >= st.frames && !stored?.busy, moving: st.split && !!raf }; },
-    _: { st, rig, tw, surface, beside: ([x, y]) => nearThrow({ x, y }, 99).d, get M() { return M; } },
+    _: { sight: seen, gap, st, rig, tw, surface, beside: ([x, y]) => nearThrow({ x, y }, 99).d, get M() { return M; } },
   };
 }
+const PLAIN = 36; // less spread than this (sight.js) is worth a closer look. Most maps that are there have 45 and more, a mere shadow 5 to 31
 const WHITE = new Color('#f4f2ee'), BLACK = new Color('#000000');
 window.Maquette = { create, attachTouch };

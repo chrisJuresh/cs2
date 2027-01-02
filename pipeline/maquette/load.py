@@ -38,6 +38,17 @@ def flat(X, N):
     """World position along the two axes a surface lies in, for materials projected on the world."""
     a = np.abs(N); z = (a[:, 2] >= a[:, 0]) & (a[:, 2] >= a[:, 1]); x = ~z & (a[:, 0] >= a[:, 1]); return np.c_[np.where(x, X[:, 1], X[:, 0]), np.where(z, X[:, 1], X[:, 2])].astype(np.float32) / 64
 
+def describe(a, g):
+    """What sort of surface a material of the exported map g is, its tint and its picture."""
+    v = a.get("extras", {}).get("vmat", {}); ip = v.get("IntParams", {}); sh = v.get("ShaderName", ""); p = a.get("pbrMetallicRoughness", {})
+    nm = a.get("name", ""); ovl = ip.get("F_OVERLAY") == 1 or bool(re.search("overlay|decal", nm, re.I)) or bool(re.search("static_overlay|projected_decal", sh))
+    blend = a.get("alphaMode") == "BLEND" or ip.get("F_TRANSLUCENT") == 1
+    kind = "skip" if SKIP.search(nm) or re.search("sky|tools|effects", sh) else "water" if "water" in sh else "solid" if "liquid" in sh else "overlay" if ovl else "glass" if "glass" in sh and blend else "blend" if blend else "foliage" if "foliage" in sh else "mask" if a.get("alphaMode") == "MASK" else "solid"
+    f = np.array(p.get("baseColorFactor", [1, 1, 1, 1])[:3], np.float32)
+    if f.max() < .002: f[:] = 1
+    t = p.get("baseColorTexture", {}).get("index"); img = g["images"][g["textures"][t]["source"]]["uri"] if t is not None else None
+    return dict(name=nm, shader=sh, kind=kind, f=f.tolist(), img=img)
+
 def surfaces(m, info=None, g=None):
     """The materials of a map, ready to be asked for colours."""
     info = info or json.load(open(f"{WORK}/mats_{m}.json")); g = g or Glb(glb_path(m)).g; z = np.load(f"{WORK}/tex_{m}.npz"); t = z["t"]; s = Surfaces(info, g["materials"], os.path.dirname(glb_path(m))); s.src.update({k: t[i] for i, k in enumerate(z["k"].tolist())}); return s
@@ -75,16 +86,7 @@ def main(m):
             l = np.array([ov["x"] + q[0, 0] * ov["s"], ov["y"] - q[1, 1] * ov["s"]]); h = np.array([ov["x"] + q[1, 0] * ov["s"], ov["y"] - q[0, 1] * ov["s"]])
             lo = l if lo is None else np.minimum(lo, l); hi = h if hi is None else np.maximum(hi, h)
     lo -= 250; hi += 250
-    info = []
-    for a in mats:
-        v = a.get("extras", {}).get("vmat", {}); ip = v.get("IntParams", {}); sh = v.get("ShaderName", ""); p = a.get("pbrMetallicRoughness", {})
-        nm = a.get("name", ""); ovl = ip.get("F_OVERLAY") == 1 or bool(re.search("overlay|decal", nm, re.I)) or bool(re.search("static_overlay|projected_decal", sh))
-        blend = a.get("alphaMode") == "BLEND" or ip.get("F_TRANSLUCENT") == 1
-        kind = "skip" if SKIP.search(nm) or re.search("sky|tools|effects", sh) else "water" if "water" in sh else "solid" if "liquid" in sh else "overlay" if ovl else "glass" if "glass" in sh and blend else "blend" if blend else "foliage" if "foliage" in sh else "mask" if a.get("alphaMode") == "MASK" else "solid"
-        f = np.array(p.get("baseColorFactor", [1, 1, 1, 1])[:3], np.float32)
-        if f.max() < .002: f[:] = 1
-        t = p.get("baseColorTexture", {}).get("index"); img = g["images"][g["textures"][t]["source"]]["uri"] if t is not None else None
-        info.append(dict(name=nm, shader=sh, kind=kind, f=f.tolist(), img=img))
+    info = [describe(a, g) for a in mats]
     # small averaged copies of every colour texture, premultiplied by alpha
     need = sorted({i["img"] for i in info if i["img"] and i["kind"] not in ("skip",)}); cache = f"{WORK}/tex_{m}.npz"
     if os.path.exists(cache): z = np.load(cache); t = z["t"]; T = {k: t[i] for i, k in enumerate(z["k"].tolist())}

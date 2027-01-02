@@ -422,7 +422,7 @@ function drawChrome() {
 function drawTools() {
   const seg = (o, cur, k, name) => `<div class="seg" role="group" aria-label="${name}">${Object.entries(o).map(([v, n]) => `<button data-${k}="${v}" aria-pressed="${v === cur}">${n}</button>`).join('')}</div>`;
   $('#tools').innerHTML = `${st.id && !flat ? `<div class="seg act"><button data-replay>Replay throw</button></div>` : ''}
-  ${flat ? '' : seg({'3d':'3D', top:'Top down'}, st.cam, 'cam', 'Camera') + `<div class="seg"><button data-turning aria-pressed="${turning}" title="Your own spawn at the bottom of the map, the enemy's at the top" aria-label="Turn to my side">Turn<span> to my side</span></button></div>`}<div class="seg"><button data-callouts aria-pressed="${st.callouts}">Callouts</button></div>${M().ov.low != null ? seg({upper:'Upper', lower:'Lower'}, st.level, 'level', 'Floor') : ''}${flat && !flatHand ? '' : '<div class="seg zoom"><button data-zoom="1.35" aria-label="Zoom in">+</button><button data-zoom=".74" aria-label="Zoom out">−</button><button data-reset>Reset</button></div>'}`;
+  ${flat ? '' : seg({'3d':'3D', top:'Top down'}, st.cam, 'cam', 'Camera') + `<div class="seg"><button data-turning aria-pressed="${turning}" title="Your own spawn at the bottom of the map, the enemy's at the top" aria-label="Turn to my side">Turn<span> to my side</span></button></div>`}<div class="seg"><button data-callouts aria-pressed="${st.callouts}">Callouts</button></div>${M().ov.low != null ? seg({upper:'Upper', lower:'Lower'}, st.level, 'level', 'Floor') : ''}${flat && tried ? '<div class="seg"><button data-try3d>Try 3D again</button></div>' : ''}${flat && !flatHand ? '' : '<div class="seg zoom"><button data-zoom="1.35" aria-label="Zoom in">+</button><button data-zoom=".74" aria-label="Zoom out">−</button><button data-reset>Reset</button></div>'}`;
 }
 
 /* ---- the sight on the aim picture: a plain crosshair, or the reticle the game draws while you hold a grenade ---- */
@@ -435,6 +435,13 @@ function setSight(k) {
 
 /* ---- the map ---- */
 let scene = null, flat = false, loaded = null;
+// A device whose 3D turned out not to work gets the flat map at once, for a day; then a newer version may suit it. `tried` is why.
+const NO3D = '3d-failed'; let tried = (() => { try { const r = JSON.parse(localStorage.getItem(NO3D)); return r && Date.now() - r.at < 864e5 ? r.why : ''; } catch { return ''; } })();
+function goFlat({why, keep}) {
+  tried = why; if (keep) try { localStorage.setItem(NO3D, JSON.stringify({at:Date.now(), why})); } catch {}
+  const old = scene; scene = null; flat = true; try { old?.dispose(); } catch (e) { console.error(e); }
+  $('#labels').replaceChildren(); $('#wait').textContent = ''; showStill(null); drawTools(); drawMap(); toast('3D does not work here, so this is the flat map');
+}
 // THEMES, the light of each side, and DAY, the sun over each map, are in looks.js
 const root = document.documentElement, mode = () => root.dataset.theme === 'light' ? 'light' : 'dark', look = () => lookFor(st.map, root.dataset.sun, mode());
 // On a touch screen the page's colours don't turn one by one: that styles every word again in every frame, far too much for a tablet. There the browser blends a picture of the page into the next one.
@@ -500,8 +507,8 @@ async function drawMap() {
     loaded = id; $('#wait').textContent = `Setting up ${MAPS[id].name}`; showStill(id);
     scene.setMarkers([]); scene.setThrows([]); scene.setPads(pads()); scene.setView(st.cam);
     scene.setFacing(facing(), 0); try { await scene.loadMap(id, {ov:M().ov, name:MAPS[id].name, ground:look().ground, theme:look, drawn}); }
-    catch (e) { console.error(e); if (loaded === id) { flat = true; $('#wait').textContent = ''; showStill(null); drawTools(); drawMap(); } return; }
-    if (loaded !== id) return; $('#wait').textContent = ''; showStill(null);
+    catch (e) { console.error(e); if (loaded === id && !flat) { flat = true; $('#wait').textContent = ''; showStill(null); drawTools(); drawMap(); } return; }
+    if (loaded !== id || flat) return; $('#wait').textContent = ''; showStill(null);
   }
   if (!st.level) { st.level = autoFloor(); if (M().ov.low != null) drawTools(); }
   scene.setPads(pads()); scene.setView(st.cam); scene.setFacing(facing()); scene.setLevel(st.level); scene.setMarkers([...markers(), ...you()]); scene.setNames(written()); scene.setThrows(throws());
@@ -777,6 +784,7 @@ document.addEventListener('click', ev => {
   else if ((e = c('[data-level]'))) { st.level = e.dataset.level; if (!st.id && !st.place && !spotOpen()) st.want = st.level; drawMap(); drawTools(); $(`[data-level=${st.level}]`).focus(); }
   else if (c('[data-turning]')) { turning = !turning; try { localStorage.setItem('turning', turning ? 'on' : 'off'); } catch {} scene.setFacing(facing()); drawTools(); $('[data-turning]').focus(); }
   else if ((e = c('[data-zoom]'))) flat ? flatZoom(+e.dataset.zoom) : scene.zoom(+e.dataset.zoom);
+  else if (c('[data-try3d]')) { try { localStorage.removeItem(NO3D); } catch {} location.reload(); }
   else if (c('[data-reset]')) flat ? flatZoom(0) : scene.reset();
   else if ((e = c('[data-theme-to]'))) { setLook(st.side, mode() === 'light' ? 'dark' : 'light'); e.textContent = other(); try { localStorage.setItem('theme', mode()); } catch {} }
   else if ((e = c('button[data-sight]'))) setSight(e.dataset.sight);
@@ -836,13 +844,14 @@ addEventListener('resize', refit); narrow.addEventListener('change', refit); // 
 
 /* ---- start ---- */
 try {
+  if (tried) throw Error(tried);
   scene = Maquette.create({canvas:$('#scene'), labels:$('#labels'), reducedMotion:still.matches, theme:look()});
   scene.on('pick', e => { if (!e) return;
     if (e.kind === 'place') openPlace(e.key);
     else if (e.kind === 'hold') go({hold:+e.key.slice(1), id:null, type:'all'});
     else if (e.kind === 'position') go({pos:+e.key, id:null, type:'all'});
     else go({id:e.key}); });
-  scene.on('miss', missed); scene.on('view', calloutAt.again);
+  scene.on('blind', goFlat); scene.on('miss', missed); scene.on('view', calloutAt.again);
   scene.on('hover', e => { setHot(e?.kind === 'throw' ? e.key : null); });
 } catch (e) { console.warn('3D is not available, showing the flat radar.', e); flat = true; showStill(null); }
 if (window.Maquette) flatTouch();

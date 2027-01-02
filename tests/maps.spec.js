@@ -38,6 +38,12 @@ test.describe('on a touch screen', () => {
     await open(page, 'mirage/t'); await expect.poll(() => page.evaluate("typeof scene !== 'undefined' && !!scene?._.M && !scene._.st.fast").catch(() => false), {timeout:90_000}).toBe(true);
     await page.waitForFunction('scene.info.frames > 2', null, {timeout:60_000}); expect(await page.evaluate("JSON.parse(localStorage.getItem('stored-light-refused')).why")).toContain('nonsense');
   });
+  // A OnePlus 13R stored no light at all, through a bug in its driver, and its maps were black
+  test('light that comes out black brings the other drawing', async ({ page }) => { test.setTimeout(120_000);
+    await page.addInitScript(() => { const P = WebGL2RenderingContext.prototype, s = P.shaderSource; P.shaderSource = function (x, t) { return s.call(this, x, t.replace('max(c * L * e, 1e-4)', 'vec3(1e-4)')); }; });
+    await open(page, 'mirage/t'); await expect.poll(() => page.evaluate("typeof scene !== 'undefined' && !!scene?._.M && !scene._.st.fast").catch(() => false), {timeout:90_000}).toBe(true);
+    await page.waitForFunction('scene.info.frames > 2', null, {timeout:60_000}); expect(await page.evaluate("JSON.parse(localStorage.getItem('stored-light-refused')).why")).toContain('black');
+  });
   // The glow is added to a finished picture here. It once came out green on grey walls: red against green 1.1, where a computer shows 1.6
   test('candlelight is warm with stored light', async ({ page }) => { test.setTimeout(120_000); await page.emulateMedia({reducedMotion:'reduce'}); await open(page, 'ancient/t'); await page.addStyleTag({content:'#labels,#tools{visibility:hidden}'});
     const look = async on => { await page.evaluate(on => { const R = scene._.rig, t = scene._.M.toWorld(-1630, -54, 108.7); for (const m of Object.values(scene._.M.levels).flatMap(l => l.meshes)) if (/vS2/.test(m.material.fragmentShader)) m.visible = on; R.cur = {t, az:Math.PI / 2, el:.8, h:1.5, fov:30}; R.goal = {...R.cur, t:t.clone(), h:on ? 1.5002 : 1.5001}; scene.zoom(1.0001); }, on);
@@ -45,6 +51,31 @@ test.describe('on a touch screen', () => {
     const [r, g, b] = await page.evaluate(async S => { const px = async s => { const i = new Image(); i.src = 'data:image/png;base64,' + s; await i.decode(); const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const x = c.getContext('2d'); x.drawImage(i, 0, 0); return x.getImageData(0, 0, c.width, c.height).data; };
       const [p, q] = await Promise.all(S.map(px)), a = [0, 0, 0]; for (let k = 0; k < p.length; k++) if (k % 4 < 3) a[k % 4] += q[k] - p[k]; return a; }, [await look(false), await look(true)]);
     expect(g).toBeGreaterThan(0); expect(r / g, 'red against green in the glow').toBeGreaterThan(1.3); expect(b / g, 'blue against green in the glow').toBeLessThan(.8);
+  });
+});
+// Whatever goes wrong with the 3D, there is a map: first the other way of drawing, then the flat one. Each of these breaks it for real, in the browser's own graphics functions
+test.describe('a map that cannot be drawn', () => {
+  const isFlat = page => expect.poll(() => page.evaluate("typeof flat !== 'undefined' && flat && !scene").catch(() => false), {timeout:120_000}).toBe(true);
+  const works = async page => { await expect(page.locator('#flat svg image')).toBeVisible(); await expect(page.locator('#scene')).toBeHidden(); expect(await page.locator('#flat .pin').count()).toBeGreaterThan(2); expect(await page.evaluate(() => { const i = new Image(); i.src = document.querySelector('#flat image').getAttribute('href'); return i.decode().then(() => i.naturalWidth); })).toBe(1024); };
+  const nothing = () => { if (sessionStorage.getItem('fine')) return; for (const k of ['drawElements', 'drawElementsInstanced']) WebGL2RenderingContext.prototype[k] = () => {}; };
+  const broken = () => { const P = WebGL2RenderingContext.prototype, s = P.shaderSource; P.shaderSource = function (x, t) { return s.call(this, x, t + '\nnot a shader'); }; };
+  for (const [name, options, what] of [['a computer that draws nothing', {}, nothing], ['a phone that draws nothing', {hasTouch:true, isMobile:true, viewport:{width:412, height:840}}, nothing], ['a computer that refuses the shaders', {}, broken], ['a phone that refuses the shaders', {hasTouch:true, isMobile:true, viewport:{width:412, height:840}}, broken]]) test.describe(name, () => { test.use(options);
+    test('gets the flat map', async ({ page }) => { test.setTimeout(180_000); await page.addInitScript(what); await open(page, 'mirage/t'); await isFlat(page); await works(page);
+      await page.evaluate("location.hash = 'nuke/ct'"); await expect(page.locator('#flat image')).toHaveAttribute('href', /nuke/); await works(page);
+      await page.evaluate("sessionStorage.setItem('fine', 1)"); await page.reload(); await isFlat(page); await works(page); // the next visit does not try again by itself
+      if (what === nothing) { await page.locator('[data-try3d]').click(); await expect.poll(() => page.evaluate("typeof scene !== 'undefined' && !!scene?._.M && scene.info.frames > 2").catch(() => false), {timeout:90_000}).toBe(true); await page.waitForTimeout(1500); expect(await page.evaluate('flat')).toBe(false); }
+    });
+  });
+  // the palest picture of a map there is: this one gets the closer look, and has to pass it
+  test('a pale map is not taken for a missing one', async ({ browser, baseURL }) => { test.setTimeout(180_000); const ctx = await browser.newContext({baseURL, colorScheme:'light', hasTouch:true, isMobile:true, viewport:{width:412, height:840}}), page = await ctx.newPage(); await page.addInitScript(() => localStorage.setItem('theme', 'light'));
+    await open(page, 'train/t'); await page.waitForFunction('scene?._.M && scene.info.frames > 5', null, {timeout:90_000}); await page.waitForTimeout(3000); expect(await page.evaluate("[flat, scene._.st.fast, localStorage.getItem('stored-light-refused'), document.documentElement.dataset.theme]")).toEqual([false, true, null, 'light']); await ctx.close();
+  });
+  test('a graphics card that stops brings the flat map, and one that comes back does not', async ({ page }) => { test.setTimeout(180_000); await open(page, 'mirage/t'); await page.waitForFunction('scene?._.M && scene.info.frames > 2', null, {timeout:60_000});
+    await page.evaluate("(() => { const x = window.x = scene._.st.R.getContext().getExtension('WEBGL_lose_context'); x.loseContext(); setTimeout(() => x.restoreContext(), 700); })()"); await page.waitForTimeout(1500); await page.waitForFunction('scene?.info.frames > 2', null, {timeout:60_000}); await page.waitForTimeout(6500); expect(await page.evaluate('flat')).toBe(false);
+    await page.evaluate('x.loseContext()'); await isFlat(page); await works(page); expect(await page.evaluate("localStorage.getItem('3d-failed')"), 'the next visit may try again').toBe(null);
+  });
+  test('a map that never gets ready brings the flat map', async ({ browser, baseURL }) => { test.setTimeout(180_000); const ctx = await browser.newContext({baseURL, hasTouch:true, isMobile:true, viewport:{width:412, height:840}}), page = await ctx.newPage(); await open(page, 'mirage/t'); await page.waitForFunction('scene?._.M', null, {timeout:60_000});
+    await page.evaluate("scene._.st.stored.want = () => new Promise(() => {}); location.hash = 'dust2/t'"); await isFlat(page); await works(page); await ctx.close();
   });
 });
 // Green algae floats on the water of Ancient's T spawn. It was missing once, and the evening light turned what green there was amber: green against red .68 then, .82 with the algae and its own colour kept
