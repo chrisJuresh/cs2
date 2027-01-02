@@ -5,8 +5,10 @@ import { COMMON, GROW, INDIRECT } from './shaders.js';
 import { NOISE, brush, noise, paint } from './volumes.js';
 
 const N2 = `float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hash13(vec3(i, 7.)), hash13(vec3(i + vec2(1, 0), 7.)), f.x), mix(hash13(vec3(i + vec2(0, 1), 7.)), hash13(vec3(i + 1., 7.)), f.x), f.y); }`;
-// Light on what lies in or on the water, with half of its own tint taken out: under a red evening sun green algae would turn amber, and the eye still knows it is green.
-const PLAIN = `vec3 plain(vec3 l){ return mix(l, vec3(dot(l, vec3(.2126, .7152, .0722))), .5); }`;
+// Light on what lies in or on the water, with most of its own tint taken out: under a red evening sun green algae would turn amber, and the eye still knows it is green.
+const PLAIN = `vec3 plain(vec3 l){ return mix(l, vec3(dot(l, vec3(.2126, .7152, .0722))), .75); }
+// How much of the bed shows: algae floats over it, told by its yellow green, so the net of light below stays hidden there.
+float bare(vec3 c){ return smoothstep(.44, .62, c.b / max(c.g, 1e-3)); }`;
 const WAVES = /* glsl */`
 ${N2}
 // Small waves from several sides, bent by slow noise so they never line up. xy: slope, z: height, w: how much of them was too
@@ -42,7 +44,7 @@ void main(){
   if (real > .5) { room = indirect(vec3(vW.x, vW.y - uLift, vW.z), vec3(0., 1., 0.)); fill = room; }
 #endif
   // light gathered by the crests plays over the bed
-  float net = web(p + n.xz * .4) * (1. - smoothstep(.06, .2, px)); vec3 body = c * plain(uSunCol * nl * sh * (.9 + .6 * net) + fill * (1.12 + .3 * net * open));
+  float net = web(p + n.xz * .4) * (1. - smoothstep(.06, .2, px)) * bare(c); vec3 body = c * plain(uSunCol * nl * sh * (.9 + .6 * net) + fill * (1.12 + .3 * net * open));
   float lit = (1. - vC.r) * min(1., uLamp.g * 1.6); body += c * lit * (1.25 + .5 * net); // lamps under the water (vertex colour 0)
   vec3 R = reflect(-V, n); R.y = abs(R.y);
   float s = max(dot(R, uSun), 0.), F = .035 + .62 * pow(1. - nv, 3.);
@@ -99,7 +101,7 @@ void main(){
   float gone = clamp((log2(max(px, 1e-4)) + 5.4) / 3.5, 0., 1.); gone = gone * gone * (3. - 2. * gone); // how many of the small waves are too small to see here
   vec3 c = pow(max(texture2D(tMap, vUv + n.xz * .0035).rgb, 0.), vec3(uLiftC.x)) * uLiftC.y;
   float sky = texture2D(tSky, (p - uSkyAt.xy) / uSkyAt.z).r, open = sky < .9 ? smoothstep(.02, .42, sky * 1.275) : 1.;
-  vec3 body = c * (plain(sun * (.9 + .6 * net) + fill * (1.12 + .3 * net * open)) + vC.r * min(1., uLamp.g * 1.6) * (1.25 + .5 * net)), R = reflect(-V, n); R.y = abs(R.y); // vC.r: lamps under the water
+  net *= bare(c); vec3 body = c * (plain(sun * (.9 + .6 * net) + fill * (1.12 + .3 * net * open)) + vC.r * min(1., uLamp.g * 1.6) * (1.25 + .5 * net)), R = reflect(-V, n); R.y = abs(R.y); // vC.r: lamps under the water
   float s = max(dot(R, uSun), 0.), F = 1. - nv; F = .035 + .62 * F * F * F;
   vec3 low = ambient(normalize(vec3(R.x, .3, R.z))) * 1.5, mirror = mix(fill * .8, mix(low, uSkyCol * .7, smoothstep(.45, 1., R.y)) + uSunCol * .25 * s * s * s, open);
   float s2 = s * s, s4 = s2 * s2, s8 = s4 * s4, glint = pow(s, mix(420., 90., gone)) * mix(1.7, .35, gone) + s8 * s8 * s8 * s8 * s8 * .12;
