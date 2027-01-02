@@ -6,8 +6,8 @@ const tracked = new Set(execFileSync('git', ['ls-files', '-z', '-c', '-o', '--ex
 const box = {window:{}}; vm.runInNewContext(read('data.js'), box); const D = box.window.OPENING_BOOK, maps = Object.keys(D.maps).map(k => k.replace('de_', ''));
 const missing = list => list.filter(f => !tracked.has(f));
 
-test('every file index.html and style.css name is there', () => {
-  const html = [...read('index.html').matchAll(/(?:src|href)="(?!#|https?:|data:|\.\/")([^"]+)"/g)].map(m => m[1]), css = [...read('style.css').matchAll(/url\(["']?(?!data:|#)([^"')]+)/g)].map(m => m[1]);
+test('every file index.html, lighting.html and their styles name is there', () => {
+  const html = [...(read('index.html') + read('lighting.html')).matchAll(/(?:src|href)="(?!#|https?:|data:|\.\/")([^"]+)"/g)].map(m => m[1]), css = [...(read('style.css') + read('lighting.css')).matchAll(/url\(["']?(?!data:|#)([^"')]+)/g)].map(m => m[1]);
   assert.ok(html.length > 3); assert.deepEqual(missing([...html, ...css]), []);
 });
 test('every map has its model, real light, loading pictures and radar', () => {
@@ -25,6 +25,9 @@ test('every map has its light worked out: sky, bounced light on each level, lamp
     assert.ok(l.bounce && l.bounce.range.length === 4 && l.bounce.range.every(v => Number.isFinite(v) && v >= 0), m + ' has no bounced light: run bounce.py after light.py');
     for (const k of levels) { const v = l.bounce.levels[k]; assert.ok(v && v.up.startsWith('data:image/webp') && v.side.startsWith('data:image/webp') && v.floor[1] >= v.floor[0], `${m} ${k}`); }
     assert.ok(l.glow && (m === 'dust2' || levels.some(k => l.glow[k]?.halo?.length)), m + ' has no shining lamps: run glow.py after light.py'); }        // Dust2's few lamps all hang above the cut or under the floor
+});
+test('every map has its shade for a sun from anywhere', () => { // for lighting.html
+  for (const m of maps) { const b = {window:{}}; vm.runInNewContext(read(`models/${m}-suns.js`), b); const { parts } = b.window.MAQUETTE_SUNS[m]; assert.deepEqual(parts.map(p => p.when).join(), D.maps['de_' + m].ov.low != null ? 'all,lifted' : 'all', m + ': run light.py --every'); }
 });
 test('every map is laid out flat for tablets, from the model it has now', () => {
   for (const m of maps) { const b = {window:{}}; vm.runInNewContext(read(`models/${m}-unfold.js`), b); const u = b.window.MAQUETTE_UNFOLD?.[m]; assert.ok(u, m + ': run pipeline/maquette/unfold.py'); assert.equal(u.of, createHash('sha256').update(read(`models/${m}.js`).replace(/\r/g, '')).digest('hex').slice(0, 16), m + ' has a new model, so its light has nowhere to go on a tablet: run pipeline/maquette/unfold.py ' + m); }

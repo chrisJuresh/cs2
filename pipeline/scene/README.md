@@ -15,6 +15,7 @@ The 3D map behind the page. `src/` is bundled with three.js into one classic scr
 | --- | --- |
 | `index.js` | The public API, map changes, selection, the frame loop |
 | `studio.js` | Theme, key light and shadow map, ground, the frame pipeline |
+| `panes.js` | The same map several times on one canvas, each with its own sun (`lighting.html`) |
 | `model.js`, `glb.js` | Reads a map model, learns floor heights and outline, sets up its materials |
 | `camera.js` | Camera poses, framing inside the free area, mouse, wheel and key input |
 | `touch.js` | Fingers and pens: move, pinch, twist, tilt, glide, double tap |
@@ -61,7 +62,8 @@ A value used in both halves of a shader needs the same precision in both (`unifo
 
 As in the contract, plus:
 
-- `create({theme, models, standCentre, fast})` and `setTheme(theme, ms)`, which moves the light there over `ms`; when the new sun is on the other side of the map it crosses the sky. Theme: `ground, line, shadow, shadowOpacity, exposure, key, fill`, and optionally `room` (the light under a roof), `rim, wall, deck` (plaster colours) `pool` (strength of the light on the floor) and `power` (strength of the sun against the sky). For a low sun: `sun` (`[direction, height]` in degrees, 0 is south, 90 east, 180 north), `glow` (light from the bright horizon around it), `far` (colour of the floor away from it), and for first person `top`, `air` and `airSun` (the sky overhead, at the horizon, and toward the sun). The four looks of the page are `THEMES` in `app.js`.
+- `create({theme, models, standCentre, fast})` and `setTheme(theme, ms)`, which moves the light there over `ms`; when the new sun is on the other side of the map it crosses the sky. Theme: `ground, line, shadow, shadowOpacity, exposure, key, fill`, and optionally `room` (the light under a roof), `rim, wall, deck` (plaster colours) `pool` (strength of the light on the floor) and `power` (strength of the sun against the sky). For a low sun: `sun` (`[direction, height]` in degrees, 0 is south, 90 east, 180 north), `glow` (light from the bright horizon around it), `far` (colour of the floor away from it), and for first person `top`, `air` and `airSun` (the sky overhead, at the horizon, and toward the sun). The four looks of the page are `THEMES` in `looks.js`.
+- `create({panes: [element, …]})` shows the map once in each element, which must lie over the canvas, with one camera for all. It always uses the live light, and `models/<map>-suns.js` for shade from any direction. `light(i, theme)` lights one of them, `light(i, a, b, k)` with a moment between two themes. A `view` event tells the camera's `{az, el}`. The light that reaches rooms after a bounce is still worked out for the two suns in `bounce.py`, mixed by how far east or west the sun stands.
 - `standCentre: 'free'` puts the first-person view in the middle of the free area; by default it is the middle of the canvas.
 - `name` and `ground` in `loadMap` are accepted and ignored.
 - A marker with `minor: true` is a dot from the start; its name shows on hover or focus.

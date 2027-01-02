@@ -2,6 +2,7 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "git": { "deploymentEnabled": { "**": false, "main": true } },
   "redirects": [{ "source": "/live", "destination": "https://cs2-live.chrisj.uk/", "permanent": false }],
+  "rewrites": [{ "source": "/lighting", "destination": "/lighting.html" }],
   "headers": [
     { "source": "/fonts/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=2592000" }] },
     { "source": "/assets/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=3600, stale-while-revalidate=2592000" }] }

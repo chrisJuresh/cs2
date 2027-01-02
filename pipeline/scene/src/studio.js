@@ -6,9 +6,16 @@ import { PM } from './throws.js';
 import { Light } from './light.js';
 import { RAD, lerp } from './util.js';
 
-const U = value => ({ value }), halton = (i, b) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b); } return r; };
+const U = value => ({ value });
+export const halton = (i, b) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b); } return r; };
 export const FRAMES = 20;
 export const DARK = { ground: '#101112', line: '#f1efeb', shadow: '#000000', shadowOpacity: .6, exposure: 1, key: '#fff0dc', fill: '#b9bfc9' };
+
+// The light part of the way from one look to another. From one side of the map to the other the sun crosses the sky, no brighter on the floor at its highest than at either end.
+export function between(a, b, k) {
+  const o = { dark: (k < .5 ? a : b).dark, c: {}, n: {} }, noon = Math.min(Math.min(1, Math.abs(b.n.az - a.n.az) / 180) * 30, Math.max(0, 88 - Math.max(a.n.el, b.n.el)));
+  for (const i in b.c) o.c[i] = a.c[i].clone().lerp(b.c[i], k); for (const i in b.n) o.n[i] = lerp(a.n[i], b.n[i], k); const low = o.n.el; o.n.el += Math.sin(Math.PI * k) * noon; o.c.key.multiplyScalar(Math.sin(low * RAD) / Math.sin(o.n.el * RAD)); return o;
+}
 
 export class Studio {
   constructor(canvas, fast = false) {
@@ -39,7 +46,7 @@ export class Studio {
   }
   size(W, H) {
     const cap = 5.2e6; let d = Math.min(window.devicePixelRatio || 1, 2); d = Math.min(d, Math.sqrt(cap / (W * H))); const w = Math.max(2, Math.round(W * d)), h = Math.max(2, Math.round(H * d));
-    this.dpr = d; if (w === this.w && h === this.h) return false; this.w = w; this.h = h; this.R.setSize(w, h, false);
+    this.dpr = d; if (w === this.w && h === this.h) return false; this.w = w; this.h = h; this.R.setSize(w, h, false); if (this.panes) return true;
     if (this.fast) { this.acc && this.acc.dispose(); this.grab && this.grab.dispose(); this.acc = this.grab = null; this.zoomed = 1; this.ease(); return true; }
     this.rt && this.rt.dispose(); this.acc && this.acc.dispose(); this.top && this.top.dispose(); this.top = null;
     const o = { type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter, generateMipmaps: false };
@@ -52,10 +59,10 @@ export class Studio {
         caps: C(d.rim ?? (dark ? '#bdb7ad' : '#dedbd5')), walls: C(d.wall ?? (dark ? '#4a4c4f' : '#b4b5b4')), decks: C(d.deck ?? (dark ? '#292c30' : '#c4c5c4')), top: C(d.top ?? ground), air, airSun: C(d.airSun ?? air) },
       n: { shade: d.shadowOpacity, pool: d.pool ?? (dark ? .135 : .4), low: dark ? .12 : .6, lamp: (d.lamp ?? .75) * d.exposure, az: d.sun?.[0] ?? -126, el: d.sun?.[1] ?? 41, disc: d.airSun ? 1 : 0 } };
   }
-  // Returns a function of 0..1 that moves the light from what it is now to the new theme. From one side of the map to the other the sun crosses the sky, no brighter on the floor at its highest than at either end.
+  // Returns a function of 0..1 that moves the light from what it is now to the new theme.
   retheme(t) {
-    const d = this.theme = { ...DARK, ...this.theme, ...t }, b = this.resolve(d), a = this.look || b, o = { dark: b.dark, c: {}, n: {} }, noon = Math.min(1, Math.abs(b.n.az - a.n.az) / 180) * 30; for (const k in b.c) o.c[k] = new Color();
-    return k => { o.dark = (k < .5 ? a : b).dark; for (const i in b.c) o.c[i].copy(a.c[i]).lerp(b.c[i], k); for (const i in b.n) o.n[i] = lerp(a.n[i], b.n[i], k); const low = o.n.el; o.n.el += Math.sin(Math.PI * k) * noon; o.c.key.multiplyScalar(Math.sin(low * RAD) / Math.sin(o.n.el * RAD)); this.look = k < 1 ? { dark: o.dark, c: Object.fromEntries(Object.entries(o.c).map(([i, v]) => [i, v.clone()])), n: { ...o.n } } : b; this.apply(o); };
+    const d = this.theme = { ...DARK, ...this.theme, ...t }, b = this.resolve(d), a = this.look || b;
+    return k => { const o = between(a, b, k); this.look = k < 1 ? { dark: o.dark, c: Object.fromEntries(Object.entries(o.c).map(([i, v]) => [i, v.clone()])), n: { ...o.n } } : b; this.apply(o); };
   }
   apply({ dark, c, n }) {
     const L = this.light, u = this.u, f = this.groundMat.uniforms; this.dark = dark; this.low0 = u.low.value = n.low;
@@ -113,7 +120,7 @@ export class Studio {
   movingFast(rig) { const R = this.R; this.u.vp.value.multiplyMatrices(rig.cam.projectionMatrix, rig.cam.matrixWorldInverse); R.setRenderTarget(null); R.setViewport(0, 0, this.w, this.h); R.clearDepth(); rig.cam.layers.mask = 6; R.render(this.scene, rig.cam); }
   // still: refine the picture a little more each frame (edges, soft shadows); otherwise draw a single frame.
   frame(rig, still) {
-    if (this.fast) return this.frameFast(rig, still);
+    if (this.panes) return this.panes.frame(rig, still); if (this.fast) return this.frameFast(rig, still);
     if (this.shadowDirty) this.shadow();
     if (still && this.n >= FRAMES) return this.split && this.moving(rig);
     if (still) { this.n++; const i = this.n; this.light.uFrame.value = i % 64; rig.jx = (halton(i, 2) - .5) / this.dpr; rig.jy = (halton(i, 3) - .5) / this.dpr; } else { this.n = 0; this.light.uFrame.value = 0; rig.jx = rig.jy = 0; }
@@ -130,7 +137,7 @@ export class Studio {
   out(tex, target, k = 1, top = null) { this.pass(X.OUT_FS, { tSrc: tex, tTop: top || this.white, uTop: top ? 1 : 0, uSeed: 0, uK: k }, target); }
   // Slow machines draw at a lower resolution while things move; the resting picture is always full quality.
   pace(dt) {
-    if (this.fast) return this.paceFast(dt);
+    if (this.panes) return; if (this.fast) return this.paceFast(dt);
     if (dt > 27) this.slow++; else this.slow = Math.max(0, this.slow - 1); if (this.slow > 10 && this.scale > .5) { this.scale = Math.max(.5, this.scale - .17); this.slow = 0; if (this.scale <= .5) try { localStorage.setItem('slow', 1); } catch {} } // next time this computer looks the light up too (index.js)
   }
   // Here other work can hold frames up for a moment (a map that loads, light being stored), so that doesn't count, and a sharper picture gets another chance, twice at most.
@@ -144,5 +151,5 @@ export class Studio {
   // least: a canvas of less than about 1100 x 750 isn't what makes a tablet slow (measured upright), so it is never made smaller than that
   ease() { const q = Math.sqrt(8e5 / (this.w * this.h)); this.least = q > .9 ? 1 : Math.max(.5, q); try { this.scale = Math.min(1, Math.max(this.least, JSON.parse(localStorage.getItem('moving-scale') || '{}')[this.w + 'x' + this.h] || 1)); } catch { this.scale = 1; } this.seen = 0; this.raised = 0; }
   keep() { try { const o = JSON.parse(localStorage.getItem('moving-scale') || '{}'), n = { ...o, [this.w + 'x' + this.h]: +this.scale.toFixed(2) }; localStorage.setItem('moving-scale', JSON.stringify(Object.fromEntries(Object.entries(n).slice(-8)))); } catch {} }
-  dispose() { this.stored?.dispose(); this.grab?.dispose(); for (const m of this.mats.values()) m.dispose(); this.sh.depthTexture.dispose(); this.sh.dispose(); this.white.dispose(); this.rt && this.rt.dispose(); this.acc && this.acc.dispose(); this.top && this.top.dispose(); this.groundMat.dispose(); this.ground.geometry.dispose(); this.quad.geometry.dispose(); this.instDepth.dispose(); this.meshDepth.dispose(); this.R.dispose(); }
+  dispose() { this.panes?.dispose(); this.stored?.dispose(); this.grab?.dispose(); for (const m of this.mats.values()) m.dispose(); this.sh.depthTexture.dispose(); this.sh.dispose(); this.white.dispose(); this.rt && this.rt.dispose(); this.acc && this.acc.dispose(); this.top && this.top.dispose(); this.groundMat.dispose(); this.ground.geometry.dispose(); this.quad.geometry.dispose(); this.instDepth.dispose(); this.meshDepth.dispose(); this.R.dispose(); }
 }

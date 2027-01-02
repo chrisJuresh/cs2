@@ -48,7 +48,7 @@ jobs:
         include:
           - { name: 'Every page (1 of 2)', install: chromium, run: 'sweep look --project=chromium --shard=1/2' }
           - { name: 'Every page (2 of 2)', install: chromium, run: 'sweep look --project=chromium --shard=2/2' }
-          - { name: '3D maps', install: chromium, run: 'maps live --project=chromium' }
+          - { name: '3D maps', install: chromium, run: 'maps live lighting --project=chromium' }
           - { name: 'Clicks in Chrome', install: chromium, run: 'flows --project=chromium' }
           - { name: 'Taps on a phone (1 of 2)', install: chromium, run: 'flows live --project=phone --shard=1/2' }
           - { name: 'Taps on a phone (2 of 2)', install: chromium, run: 'flows live --project=phone --shard=2/2' }
