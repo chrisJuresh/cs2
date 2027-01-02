@@ -6,7 +6,7 @@
 //   begin(x, y, kind)          take hold of the map at a pixel
 //   hold(x, y, zoom, turn, tilt)  put the held spot under that pixel; the rest counts from the moment of begin.
 //                              False when nothing moved, 'gone' when something else took the camera
-//   zoomTo(x, y, factor), tap(p), turns() (false where twist and tilt mean nothing), wake()
+//   zoomTo(x, y, factor), tap(p), miss() (a tap that hit nothing and did not become a double tap), turns() (false where twist and tilt mean nothing), wake()
 import { clamp, wrap } from './util.js';
 
 const SLOP = 9, TAP = 280, NEAR = 42;   // px a resting finger may wander, ms and px between the taps of a double tap
@@ -17,7 +17,7 @@ const WINDOW = 100, GLIDE = 325, GLIDE2 = 130, FASTEST = 4; // ms of history beh
 // calm: no glide, for people who asked for less motion
 export function attachTouch(canvas, labels, cam, calm) {
   const ac = new AbortController(), o = { signal: ac.signal }, pts = new Map(), roots = [canvas, labels].filter(Boolean);
-  let g = null, dirty = false, glide = null, lastTap = null, swallow = false, duo = null, left = null;
+  let g = null, dirty = false, glide = null, lastTap = null, swallow = false, duo = null, left = null, alone = 0, used = 0;
   for (const r of roots) { r.style.touchAction = 'none'; r.style.userSelect = r.style.webkitUserSelect = 'none'; r.style.webkitTouchCallout = 'none'; }
   const at = e => { const r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
   const two = () => { const [a, b] = [...pts.values()]; return { a, b, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.max(12, Math.hypot(a.x - b.x, a.y - b.y)), t: Math.atan2(b.y - a.y, b.x - a.x) }; };
@@ -65,7 +65,7 @@ export function attachTouch(canvas, labels, cam, calm) {
   function letGo(v, x, y) { if (calm || !v || Math.hypot(v.x, v.y) < .06 && Math.abs(v.z) < 4e-4 && Math.abs(v.r) < 4e-4) return; cam.begin(x, y, 'glide'); glide = { v, x, y, z: 0, r: 0 }; cam.wake(); }
 
   function down(e) {
-    swallow = false; if (e.pointerType === 'mouse') return; if (e.isPrimary) pts.clear(); // a first finger means no other is down, whatever was lost on the way
+    clearTimeout(alone); swallow = false; if (e.pointerType === 'mouse') return; if (e.isPrimary) pts.clear(); // a first finger means no other is down, whatever was lost on the way
     if (pts.size > 1) return; read(); const p = at(e), now = e.timeStamp; left = null;
     const moving = glide && Math.hypot(glide.v.x, glide.v.y) > .05; glide = null; pts.set(e.pointerId, p);
     if (pts.size === 2) { duo = duo && now - duo.t < 160 && !g?.on ? { t: duo.t, ok: true } : null; claim(); restart(); return; }
@@ -84,8 +84,8 @@ export function attachTouch(canvas, labels, cam, calm) {
     if (left) { if (now - left.t < 120) letGo(left.v, left.x, left.y); left = null; return; }
     if (was.rest) return; // the last finger of a pinch is not a tap
     if (was.slide) { cam.zoomTo(p.x, p.y, 2); return; }
-    if (!bare(e)) return; if (!was.stopped && cam.tap(p)) { swallow = true; return; } // what it opened may now lie under the finger, and the click that follows would close it
-    lastTap = { t: now, x: p.x, y: p.y };
+    if (!bare(e)) return; if (!was.stopped && cam.tap(p)) { swallow = true; used = performance.now(); return; } // what it opened may now lie under the finger, and the click that follows would close it
+    lastTap = { t: now, x: p.x, y: p.y }; if (!was.stopped) alone = setTimeout(() => cam.miss?.(), TAP);
   }
   for (const r of roots) {
     r.addEventListener('pointerdown', down, o); r.addEventListener('pointermove', move, o); r.addEventListener('pointerup', up, o); r.addEventListener('pointercancel', up, o);
@@ -94,7 +94,10 @@ export function attachTouch(canvas, labels, cam, calm) {
   }
   // a drag that began on a label must not open it; a key press or the next tap still does
   for (const r of roots) r.addEventListener('click', e => { if (swallow && e.detail) { e.preventDefault(); e.stopImmediatePropagation(); } swallow = false; }, { ...o, capture: true });
-  document.addEventListener('visibilitychange', () => { if (document.hidden) { pts.clear(); restart(); glide = lastTap = duo = left = null; } }, o);
+  // what a tap opened can also scroll the page, and then its click lands on something outside the map
+  document.addEventListener('pointerdown', () => { used = 0; }, { ...o, capture: true });
+  document.addEventListener('click', e => { if (used && e.detail && performance.now() - used < 400) { e.preventDefault(); e.stopImmediatePropagation(); swallow = false; } used = 0; }, { ...o, capture: true });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { clearTimeout(alone); pts.clear(); restart(); glide = lastTap = duo = left = null; } }, o);
   return {
     // Once per drawn frame, so both fingers are read together.
     step(dt) {
@@ -102,6 +105,6 @@ export function attachTouch(canvas, labels, cam, calm) {
       q.x += v.x * GLIDE * (1 - a); q.y += v.y * GLIDE * (1 - a); q.z += v.z * GLIDE2 * (1 - b); q.r += v.r * GLIDE2 * (1 - b); v.x *= a; v.y *= a; v.z *= b; v.r *= b;
       if (cam.hold(q.x, q.y, Math.exp(q.z), q.r, 0) !== true || Math.hypot(v.x, v.y) < .012 && Math.abs(v.z) < 1e-4 && Math.abs(v.r) < 1e-4) glide = null; else cam.wake();
     },
-    detach: () => ac.abort(),
+    detach: () => { clearTimeout(alone); ac.abort(); },
   };
 }

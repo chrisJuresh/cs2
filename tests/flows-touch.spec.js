@@ -11,6 +11,7 @@ async function hand(page, map = '#scene') {
   const mix = (a, b, k) => a.map((p, i) => p.map((v, j) => v + (b[i][j] - v) * k));
   return {
     w:box.width, h:box.height, send, rest, async look() { return box = await where(); },
+    async twice(p) { await Promise.all([send('touchStart', [p]), send('touchEnd', []), send('touchStart', [p]), send('touchEnd', [])]); }, // without waiting for an answer in between, which can take longer than a double tap may
     async go(from, to, {steps = 6, hold = 0, lift = true} = {}) { await send('touchStart', from); for (let i = 1; i <= steps; i++) await send('touchMove', mix(from, to, i / steps)); if (hold) { rest(hold); await drawn(page); } if (lift) await send('touchEnd', []); },
     async tap(...p) { await send('touchStart', p); await send('touchEnd', []); },
   };
@@ -83,8 +84,13 @@ test('the end of a pinch never opens the place under the last finger', async ({ 
 });
 test('a double tap zooms in on the spot, a two-finger tap zooms out', async ({ page }) => {
   const f = await ready(page, 'mirage/ct/positions/1'), was = await pose(page), e = await empty(page), p = await spot(page, ...e), hash = page.url();
-  await f.tap(e); await f.tap(e); await expect.poll(async () => +(was.h / (await pose(page)).h).toFixed(1)).toBeGreaterThan(1.7); await rest(page); near(await seen(page, p), e, 2);
-  const mid = await pose(page); f.rest(400); await f.tap([f.w * .4, f.h * .4], [f.w * .6, f.h * .4]); await expect.poll(async () => (await pose(page)).h / mid.h).toBeGreaterThan(1.5); expect(page.url()).toBe(hash);
+  await f.twice(e); await expect.poll(async () => +(was.h / (await pose(page)).h).toFixed(1)).toBeGreaterThan(1.7); await rest(page); near(await seen(page, p), e, 2);
+  const mid = await pose(page); f.rest(400); await f.tap([f.w * .4, f.h * .4], [f.w * .6, f.h * .4]); await expect.poll(async () => (await pose(page)).h / mid.h).toBeGreaterThan(1.5); await page.waitForTimeout(400); expect(page.url()).toBe(hash);
+});
+test('moving, pinching and double tapping the map keep a lineup open, one tap closes it', async ({ page }) => {
+  const f = await ready(page, 'mirage/t/lineups/catwalk-entrance/mirage-t-s296'); await page.locator('#scene').evaluate(e => e.scrollIntoView({block:'center', behavior:'instant'})); await f.look(); const c = [f.w * .5, f.h * .4], stays = async what => { await page.waitForTimeout(450); expect(page.url(), what).toMatch(/mirage-t-s296$/); };
+  await page.waitForTimeout(700); await f.go([c], [[c[0] + 50, c[1] + 30]], {hold:120}); await stays('a drag'); f.rest(500); await f.go([[c[0] - 30, c[1]], [c[0] + 30, c[1]]], [[c[0] - 50, c[1]], [c[0] + 50, c[1]]], {hold:200}); await stays('a pinch');
+  f.rest(500); await f.twice(await empty(page)); await stays('a double tap'); f.rest(500); await rest(page); await f.tap(await empty(page)); await expect(page).toHaveURL(/lineups\/catwalk-entrance$/);
 });
 test('double tap, hold and slide zooms with one hand', async ({ page }) => {
   const f = await ready(page, 'mirage/ct/positions/1'), was = await pose(page), e = await empty(page);
