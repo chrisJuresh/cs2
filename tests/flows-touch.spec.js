@@ -21,7 +21,8 @@ const ready = async (page, hash = 'mirage/t/lineups/all', cam) => {
   if (cam) await page.locator(`[data-cam="${cam}"]`).tap();
   await rest(page); return hand(page);
 };
-const rest = page => expect.poll(() => page.evaluate(() => !scene._.tw.has('cam') && !scene._.tw.has('pads') && scene._.M != null), {intervals:[100]}).toBe(true);
+// nothing moves, and the names and throws have faded in: until they are half there a tap beside them counts for nothing
+const rest = page => expect.poll(() => page.evaluate(() => !['cam', 'pads', 'overlay'].some(k => scene._.tw.has(k)) && scene._.M != null), {intervals:[100], timeout:30_000}).toBe(true);
 // the page has read the last touch and drawn it
 const drawn = page => page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
 const pose = page => page.evaluate(() => { const c = scene._.rig.cur; return {az:c.az * 180 / Math.PI, el:c.el * 180 / Math.PI, h:c.h, x:c.t.x, z:c.t.z}; });
@@ -180,7 +181,7 @@ test('the other side brings its own colours, and nothing of the blend stays behi
   await expect(page.locator('#sides [aria-pressed=true]')).toHaveText(/CT/); await expect.poll(() => page.evaluate(() => scene._.M?.id + ' ' + st.side)).toBe('mirage ct');
 });
 test('a slow tablet turns a smaller picture and rests on a sharp one', async ({ page }) => {
-  const f = await ready(page), width = () => page.evaluate(() => document.querySelector('#scene').width), full = await width(); await page.evaluate(() => { const s = scene._.st; s.paceFast = () => {}; s.scale = .66; });
-  await f.go([[120, 120]], [[240, 125]], {steps:8, lift:false}); expect(await width()).toBe(Math.round(full * .66)); await f.send('touchEnd', []); await expect.poll(width, {timeout:30_000}).toBe(full);
+  const f = await ready(page), width = () => page.evaluate(() => document.querySelector('#scene').width), full = await width(); await page.evaluate(() => { const s = scene._.st, c = document.querySelector('#scene'); s.paceFast = () => {}; s.scale = .66; window.__widths = []; new MutationObserver(() => window.__widths.push(c.width)).observe(c, {attributes:true, attributeFilter:['width']}); });
+  await f.go([[120, 120]], [[240, 125]], {steps:8, hold:200}); await expect.poll(() => page.evaluate('__widths'), 'while it moves').toContain(Math.round(full * .66)); await expect.poll(width, {timeout:30_000}).toBe(full);
   await page.waitForFunction('scene._.st.n >= scene._.st.frames', null, {timeout:60_000}); expect(await page.evaluate(() => document.querySelector('#scene').style.transform)).toBe('');
 });
