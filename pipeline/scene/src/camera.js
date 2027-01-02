@@ -116,6 +116,7 @@ export function attachInput(canvas, labels, h) {
     down = { ...p, x0: p.x, y0: p.y, moved: false, pan: e.button === 2 || e.button === 1 || e.shiftKey };
     if (e.button === 1) e.preventDefault();
   }, o);
+  canvas.addEventListener('mousedown', e => { if (down) down.again = e.detail > 1; }, o); // the browser knows a double click, however late a busy page hears of it
   canvas.addEventListener('pointermove', e => {
     if (e.pointerType === 'touch' || e.pointerType === 'pen' && e.buttons) return; const p = at(e); if (!down || e.pointerType !== 'mouse') { h.hover(p); return; }
     const dx = p.x - down.x, dy = p.y - down.y; down.x = p.x; down.y = p.y;
@@ -124,7 +125,7 @@ export function attachInput(canvas, labels, h) {
     down.pan ? h.pan(dx, dy) : h.orbit(dx, dy);
   }, o);
   const up = e => {
-    if (e.pointerType !== 'mouse') return; if (down && !down.moved && e.type === 'pointerup' && !down.pan) h.click(at(e));
+    if (e.pointerType !== 'mouse') return; if (down && !down.moved && e.type === 'pointerup' && !down.pan) h.click(at(e), down.again);
     down = null;
   };
   canvas.addEventListener('pointerup', up, o); canvas.addEventListener('pointercancel', up, o);

@@ -225,6 +225,10 @@ dialog .seg { display:flex; gap:2px; } dialog .seg button { min-height:44px; pad
 /* the points fade out with the map, under the panel and the buttons, and don't vanish at an edge */
 @media (min-width:900px) { #labels { -webkit-mask:linear-gradient(transparent 20px, #000 84px, #000 calc(100% - 130px), transparent calc(100% - 62px)), linear-gradient(270deg, transparent var(--slab), #000 calc(var(--slab) + 60px)); -webkit-mask-composite:source-in; mask:linear-gradient(transparent 20px, #000 84px, #000 calc(100% - 130px), transparent calc(100% - 62px)), linear-gradient(270deg, transparent var(--slab), #000 calc(var(--slab) + 60px)); mask-composite:intersect; } }
 @media (max-width:899px) { #labels { -webkit-mask:linear-gradient(#000 calc(100% - 44px), transparent); mask:linear-gradient(#000 calc(100% - 44px), transparent); } }
+/* with a lineup open, what else you could open is only hinted at, and the room to press around it is smaller, so that a press beside it still leaves the lineup */
+.mk.faint { box-shadow:none; transition:background .2s, color .2s, opacity .25s; } .mk.faint:not(:focus-visible) { opacity:.3; } .mk.faint .mk-one b { visibility:hidden; } .mk.faint.mini::after { inset:-3px; }
+@media (hover:hover) { .mk.faint:hover { opacity:1; } .nade.faint:hover { opacity:1; } .nade.faint:hover .arc { visibility:visible; } .pin.faint:hover { opacity:1; } }
+.nade.faint, .pin.faint { opacity:.35; } .nade.faint .arc { visibility:hidden; pointer-events:none; } .pin.faint:focus-visible { opacity:1; } .pin.faint[data-place] circle { fill:var(--strong); }
 .mk-leash { background:var(--strong); opacity:.8; }
 @media (hover:none) { .find kbd { display:none; } }
 @media (pointer:coarse) { .tools .seg button { min-height:44px; min-width:44px; } } /* a fingertip, not a pointer */
