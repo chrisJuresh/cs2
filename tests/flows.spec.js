@@ -160,6 +160,9 @@ test('lineups are counted for the buy in view', async ({ page }) => {
 for (const [what, links] of [['by their place in an old list', [['mirage/ct/positions/3', 6], ['dust2/t/positions/1', 5], ['mirage/ct/2', 3], ['nuke/ct/positions/c7', 205]]], ['by a number the spot had before', [['nuke/ct/positions/c10', 208], ['nuke/ct/positions/c102', 208], ['ancient/ct/positions/c103', 209], ['overpass/t/positions/c106', 202]]]]) test(`old position links still open the spot they were made for, ${what}`, async ({ page }) => {
   for (const [link, c] of links) { await open(page, link); expect(await page.evaluate(() => P()?.c), link).toBe(c); await expect(page).toHaveURL(new RegExp(`positions/c${c}$`)); }
 });
+test('a lineup linked under a spot that is gone still opens', async ({ page }) => {
+  await open(page, 'mirage/ct/positions/all'); const id = await page.evaluate(() => lineups('mirage').find(l => l.side === 'ct').id); await to(page, 'mirage/ct/eco/positions/99/' + id); expect(await page.evaluate(() => [st.view, st.id])).toEqual(['lineups', id]); // a lineup under a spot that is gone
+});
 test('a place or a search can move to another buy', async ({ page }) => {
   const key = (await open(page, 'mirage/t/lineups/all'), await page.evaluate(() => places().find(g => inBuy('pistol', () => places().some(x => x.key === g.key))).key)); await to(page, 'mirage/t/lineups/' + key);
   await expect(page.locator('.sh p')).toContainText('full buys'); await press(page, '[data-buy=pistol]'); await expect(page).toHaveURL(new RegExp('mirage/t/pistol/lineups/' + key + '$')); await expect(page.locator('.sh p')).toContainText('pistol rounds');
