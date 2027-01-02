@@ -41,7 +41,7 @@ function build() {
   $('#set-go').innerHTML = `<div class="play"><button class="plain" data-play></button><input type="range" id="at" min="0" max="1000" aria-label="How far from T to CT"></div>
     <div class="row">${seg('length', LENGTHS.map(l => [String(l), `${l} s`]), ui.length, 'How long it takes')}${seg('back', {true:'There and back', false:'T to CT only'}, ui.back, 'What repeats')}</div>
     <div class="row"><span>Sun passes</span>${seg('way', {south:'South', north:'North'}, '', 'Which way the sun goes')}</div>`;
-  $('#both').innerHTML = `<button class="switch" role="switch" data-link><i></i>Keep the sides opposite</button>${seg('how', {across:'Straight across', mirror:'East and west swapped'}, '', 'What opposite means')}<span class="hint">Drag a sun, or a map to turn it.</span>
+  $('#both').innerHTML = `<button class="switch" role="switch" data-link><i></i>Keep the sides opposite</button>${seg('how', {across:'Straight across', mirror:'East and west swapped'}, '', 'What opposite means')}<span class="hint"></span>
     <div class="end"><button class="plain" data-set="game"></button><button class="plain" data-set="site">As on the site now</button><button class="plain" data-copy>Copy all maps</button></div>`;
   $('[data-length="1.4"]').title = 'As fast as on the site';
 }
@@ -55,16 +55,30 @@ function draw() {
   $('[data-link]').setAttribute('aria-checked', !!n.link); $('[aria-label="What opposite means"]').hidden = !n.link;
   for (const b of document.querySelectorAll('[data-map]')) for (const s in SIDES) { const a = all[b.dataset.map][s][0] * RAD, c = b.querySelector('.' + s); c.setAttribute('cx', 8 + 7 * Math.sin(a)); c.setAttribute('cy', 8 - 7 * Math.cos(a)); }
   const g = $('[data-set=game]'); g.textContent = `Direction from the game, ${word(m.sun[0])}`; g.title = m.off ? 'The game has this sun switched off on Train' : `In the game the sun on ${m.name} is ${m.sun[1]}° high. Your height stays as it is.`;
+  $('.hint').textContent = ui.cam === 'top' ? 'Nearer the middle is higher.' : 'Drag a sun, or a map to turn it.';
   $('#view').innerHTML = (FLOORS.includes(ui.map) ? seg('level', {upper:'Upper', lower:'Lower'}, ui.level, 'Floor') : '') + seg('cam', {'3d':'3D', top:'Top down'}, ui.cam, 'Camera') + `<button class="plain" data-reset>Reset view</button>` + seg('mode', {dark:'Dark', light:'Light'}, ui.mode, 'Page');
 }
 const playing = () => { $('[data-play]').textContent = go.on ? 'Pause' : 'Play'; };
 
-/* ---- the sun over each map: on the ring it stands on the horizon, in the middle right overhead ---- */
+/* ---- the sun over each map, on a dome that stands on the ground: round the ring for its direction, up the dome for its height ---- */
 const view = {az:11, el:47};
-function ring(p) { const W = p.map.clientWidth, H = p.map.clientHeight, flat = Math.max(.3, Math.sin(view.el * RAD)), r = Math.min(W / 2 - 24, (H / 2 - 24) / flat); return {cx:W / 2, cy:H / 2 + 6, rx:r, ry:r * flat}; }
-function place(s, a, el) { const p = sides[s], o = ring(p), t = (a - view.az) * RAD, r = Math.cos(el * RAD); p.sun.style.transform = `translate(${o.cx + o.rx * r * Math.sin(t)}px, ${o.cy + o.ry * r * Math.cos(t)}px)`; const l = p.sky.querySelector('line'); if (l) { l.setAttribute('x1', o.cx + o.rx * r * Math.sin(t)); l.setAttribute('y1', o.cy + o.ry * r * Math.cos(t)); } }
+function dome(p) { const W = p.map.clientWidth, H = p.map.clientHeight, v = clamp(view.el, 5, 90) * RAD; return {cx:W / 2, cy:H / 2 + 6, r:Math.max(1, Math.min(W / 2 - 24, H / 2 - 12)), up:Math.cos(v), flat:Math.sin(v)}; }
+// A place on the dome, or k of the way out to it: where it is on the page, and how far it is towards you (the near half is above 0). up stands in for the real height.
+function spot(o, a, el, k = 1, up = Math.sin(el * RAD) * k) { const t = (a - view.az) * RAD, c = Math.cos(el * RAD) * k, f = c * Math.cos(t); return {x:o.cx + o.r * c * Math.sin(t), y:o.cy + o.r * (f * o.flat - up * o.up), near:f * o.up + up * o.flat}; }
+// The other way round: the place on the dome under a point of the page. Most points have one on the near half and one on the far half, so a drag starts on the half the sun is on, and past the edge of the dome it goes over to the other.
+function under(o, px, py, near) {
+  let x = (px - o.cx) / o.r, y = (o.cy - py) / o.r; const r = Math.hypot(x, y); if (r > 1) { const k = Math.max(0, 2 - r) / r; x *= k; y *= k; near = !near; }
+  const d = Math.sqrt(Math.max(0, 1 - x * x - y * y)) * (near ? 1 : -1), z = y * o.up + d * o.flat, low = Math.sin(LOW * RAD), f = z < low ? (low * o.up - y) / o.flat : d * o.up - y * o.flat; // lower than the sun may go, it follows the ground
+  return {a:view.az + Math.atan2(x, f) / RAD, el:Math.asin(clamp(z, low, 1)) / RAD};
+}
+const line = (...q) => 'M' + q.map(p => p.x.toFixed(1) + ' ' + p.y.toFixed(1)).join('L');
+function place(s, a, el) {
+  const p = sides[s], o = dome(p), at = spot(o, a, el), foot = spot(o, a, 0), below = spot(o, a, el, 1, 0), arc = (from, to) => line(...Array.from({length:25}, (_, i) => spot(o, a, from + (to - from) * i / 24)));
+  p.sun.style.transform = `translate(${at.x}px, ${at.y}px)`; const g = p.sky.children; if (!g.length) return;
+  g[1].setAttribute('d', arc(0, 180)); g[2].setAttribute('d', arc(0, el)); g[3].setAttribute('d', line(at, below) + line({x:o.cx, y:o.cy}, foot)); g[4].setAttribute('cx', below.x); g[4].setAttribute('cy', below.y);
+}
 function rings() {
-  for (const p of Object.values(sides)) { const o = ring(p), n = (180 - view.az) * RAD, x = o.cx + o.rx * Math.sin(n), y = o.cy + o.ry * Math.cos(n); p.sky.innerHTML = `<ellipse cx="${o.cx}" cy="${o.cy}" rx="${Math.max(0, o.rx)}" ry="${Math.max(0, o.ry)}"/><line x2="${o.cx}" y2="${o.cy}"/><text x="${x}" y="${y}" stroke="var(--bg)" stroke-width="5" paint-order="stroke">N</text>`; }
+  for (const p of Object.values(sides)) { const o = dome(p), n = spot(o, 180, 0); p.sky.innerHTML = `<ellipse cx="${o.cx}" cy="${o.cy}" rx="${o.r}" ry="${o.r * o.flat}"/><path class="over"/><path class="up"/><path class="drop"/><circle r="3"/><text x="${n.x}" y="${n.y}" stroke="var(--bg)" stroke-width="5" paint-order="stroke">N</text>`; }
   suns();
 }
 function suns() { for (const s in SIDES) place(s, az(now()[s][0]), now()[s][1]); moment(); }
@@ -119,8 +133,8 @@ document.addEventListener('input', ev => {
 document.addEventListener('focusout', ev => { if (ev.target.type === 'number') setTimeout(draw); });
 for (const s in SIDES) {
   const p = sides[s]; let held = null;
-  p.sun.addEventListener('pointerdown', e => { if (e.button) return; e.preventDefault(); p.sun.setPointerCapture(e.pointerId); const r = p.sun.getBoundingClientRect(); held = {x:e.clientX - r.left - r.width / 2, y:e.clientY - r.top - r.height / 2}; p.sun.classList.add('held'); });
-  p.sun.addEventListener('pointermove', e => { if (!held) return; const b = p.map.getBoundingClientRect(), o = ring(p), u = (e.clientX - held.x - b.left - o.cx) / o.rx, v = (e.clientY - held.y - b.top - o.cy) / o.ry, r = Math.hypot(u, v); changed(s, r < .02 ? now()[s][0] : 180 - view.az - Math.atan2(u, v) / RAD, Math.acos(Math.min(1, r)) / RAD); });
+  p.sun.addEventListener('pointerdown', e => { if (e.button) return; e.preventDefault(); p.sun.setPointerCapture(e.pointerId); const r = p.sun.getBoundingClientRect(); held = {x:e.clientX - r.left - r.width / 2, y:e.clientY - r.top - r.height / 2, near:spot(dome(p), az(now()[s][0]), now()[s][1]).near > 0}; p.sun.classList.add('held'); });
+  p.sun.addEventListener('pointermove', e => { if (!held) return; const b = p.map.getBoundingClientRect(), to = under(dome(p), e.clientX - held.x - b.left, e.clientY - held.y - b.top, held.near); changed(s, 180 - to.a, to.el); });
   for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) p.sun.addEventListener(t, () => { held = null; p.sun.classList.remove('held'); });
 }
 addEventListener('hashchange', () => { const m = location.hash.slice(1); if (MAPS[m] && m !== ui.map) open(m); });
