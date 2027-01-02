@@ -53,7 +53,8 @@
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 <script src="data.js"></script>
 <script>{ // the list has what it needs: now the model, the largest part, can come while the 3D starts up
-  for (const end of ['', '-light', ...(matchMedia('(pointer:coarse)').matches ? ['-unfold'] : [])]) { const l = document.createElement('link'); l.rel = 'preload'; l.as = 'script'; l.href = `models/${FIRST}${end}.js`; document.head.append(l); }
+  let sunny = null; try { sunny = localStorage.getItem('sunny'); } catch {}
+  for (const end of ['', '-light', ...(matchMedia('(pointer:coarse)').matches && !sunny ? ['-unfold'] : [])]) { const l = document.createElement('link'); l.rel = 'preload'; l.as = 'script'; l.href = `models/${FIRST}${end}.js`; document.head.append(l); }
 }</script>
 <script src="spots.js"></script>
 <script src="callouts.js"></script>

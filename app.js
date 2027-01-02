@@ -449,9 +449,10 @@ const COLOURS = 'bg panel lift lift-2 text mute rule strong on chip smoke moloto
 // the page and the 3D turn together: slowly when the sun crosses the sky, quickly for the light switch
 function setLook(side, m = mode()) {
   if (root.dataset.sun === side && mode() === m) return;
-  const blend = finger.matches && !still.matches && !!loaded && !document.hidden && !!document.startViewTransition, ms = root.dataset.sun === side ? 500 : blend ? 700 : 1400; root.style.setProperty('--turn', (finger.matches ? 0 : ms) + 'ms');
+  const blend = finger.matches && !still.matches && !!loaded && !document.hidden && !!document.startViewTransition, ms = root.dataset.sun === side ? 500 : blend && !scene?.sunny ? 700 : 1400; root.style.setProperty('--turn', (finger.matches ? 0 : ms) + 'ms');
   if (blend) { const was = getComputedStyle(root); COLOURS.map(c => [c, was.getPropertyValue(c)]).forEach(([c, v]) => root.style.setProperty(c, v)); root.style.setProperty('--blend', ms + 'ms'); } root.style.setProperty('--quick', '0s'); clearTimeout(setLook.t); setLook.t = setTimeout(() => root.style.removeProperty('--quick'), ms + 50); root.dataset.sun = side; root.dataset.theme = m; $('meta[name=theme-color]').content = look().ground;
-  if (blend) { const v = document.startViewTransition(() => COLOURS.forEach(c => root.style.removeProperty(c))); for (const p of [v.ready, v.finished, v.updateCallbackDone]) p.catch(() => {}); }
+  // the map is left out of that picture (data-blend in style.css): it turns meanwhile, and its old self would stay on the page beside it
+  if (blend) { root.dataset.blend = ''; root.toggleAttribute('data-sunny', !!scene?.sunny); const v = setLook.v = document.startViewTransition(() => COLOURS.forEach(c => root.style.removeProperty(c))), end = () => { if (setLook.v === v) delete root.dataset.blend; }; for (const p of [v.ready, v.updateCallbackDone]) p.catch(() => {}); v.finished.then(end, end); }
   if (scene && !flat) scene.setTheme(look(), ms);
   outline();
 }
@@ -786,7 +787,7 @@ document.addEventListener('click', ev => {
   else if ((e = c('[data-level]'))) { st.level = e.dataset.level; if (!st.id && !st.place && !spotOpen()) st.want = st.level; drawMap(); drawTools(); $(`[data-level=${st.level}]`).focus(); }
   else if (c('[data-turning]')) { turning = !turning; try { localStorage.setItem('turning', turning ? 'on' : 'off'); } catch {} scene.setFacing(facing()); outline(); drawTools(); $('[data-turning]').focus(); }
   else if ((e = c('[data-zoom]'))) flat ? flatZoom(+e.dataset.zoom) : scene.zoom(+e.dataset.zoom);
-  else if (c('[data-try3d]')) { try { localStorage.removeItem(NO3D); } catch {} location.reload(); }
+  else if (c('[data-try3d]')) { try { for (const k of [NO3D, 'stored-light-refused', 'live-light-refused']) localStorage.removeItem(k); } catch {} location.reload(); }
   else if (c('[data-reset]')) flat ? flatZoom(0) : scene.reset();
   else if ((e = c('[data-theme-to]'))) { setLook(st.side, mode() === 'light' ? 'dark' : 'light'); e.textContent = other(); try { localStorage.setItem('theme', mode()); } catch {} }
   else if ((e = c('button[data-sight]'))) setSight(e.dataset.sight);
@@ -847,13 +848,13 @@ addEventListener('resize', refit); narrow.addEventListener('change', refit); // 
 /* ---- start ---- */
 try {
   if (tried) throw Error(tried);
-  scene = Maquette.create({canvas:$('#scene'), labels:$('#labels'), reducedMotion:still.matches, theme:look()});
+  scene = Maquette.create({canvas:$('#scene'), labels:$('#labels'), reducedMotion:still.matches, theme:look()}); try { scene.sunny ? localStorage.setItem('sunny', 1) : localStorage.removeItem('sunny'); } catch {} // index.html then leaves out a file only stored light needs
   scene.on('pick', e => { if (!e) return;
     if (e.kind === 'place') openPlace(e.key);
     else if (e.kind === 'hold') go({hold:+e.key.slice(1), id:null, type:'all'});
     else if (e.kind === 'position') go({pos:+e.key, id:null, type:'all'});
     else go({id:e.key}); });
-  scene.on('blind', goFlat); scene.on('miss', missed); scene.on('view', calloutAt.again);
+  scene.expect(() => lookFor(st.map, root.dataset.sun === 't' ? 'ct' : 't', mode())); scene.on('blind', goFlat); scene.on('miss', missed); scene.on('view', calloutAt.again);
   scene.on('hover', e => { setHot(e?.kind === 'throw' ? e.key : null); });
 } catch (e) { console.warn('3D is not available, showing the flat radar.', e); flat = true; showStill(null); }
 if (window.Maquette) flatTouch();

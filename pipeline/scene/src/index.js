@@ -18,18 +18,22 @@ const HOME = { az: 0, el: 53 * RAD, fov: 23 }, OWN = Object.fromEntries(Object.e
 const PICTURED = { W: 1116, H: 818, pads: { left: 108, right: 108, top: 79.2, bottom: 79.2 } }; // the window the line drawings were made in, see drawings.mjs
 const base = (() => { const s = document.currentScript && document.currentScript.src; return s ? s.replace(/[^/]*([?#].*)?$/, '') : ''; })();
 
-const wasSlow = () => { try { return !!localStorage.getItem('slow'); } catch { return false; } };
+// too slow for live light (studio.js): for three days, as it may only have been busy
+const wasSlow = () => { try { return Date.now() - +localStorage.getItem('slow') < 2592e5; } catch { return false; } };
 // A graphics card that refuses one of the shaders for stored light would show no map at all, and one that gets the light wrong a black one. It gets the other way, and another try a day later, when a newer version may suit it.
-const REFUSED = 'stored-light-refused', refused = () => { try { const r = JSON.parse(localStorage.getItem(REFUSED)); return r && Date.now() - r.at < 864e5 ? r.why : ''; } catch { return ''; } };
+const NOWHY = 'no reason given', REFUSED = 'stored-light-refused', LIVE = 'live-light-refused', refused = (way = REFUSED) => { try { const r = JSON.parse(localStorage.getItem(way)); return r && Date.now() - r.at < 864e5 ? r.why : ''; } catch { return ''; } };
 // false when the browser keeps nothing: the page would load again and again
-function refuse(why) { if (!refused()) try { localStorage.setItem(REFUSED, JSON.stringify({ at: Date.now(), why })); } catch {} if (!refused()) return false; location.reload(); return true; }
-// fast: store the light and look it up (light.js). For anything you touch with a finger, and for a computer that was too slow for the other way last time.
+function refuse(why, ms = 864e5, way = REFUSED) { if (!refused(way)) try { localStorage.setItem(way, JSON.stringify({ at: Date.now() - 864e5 + ms, why })); } catch {} if (!refused(way)) return false; location.reload(); return true; }
+// Phones that draw the light live at full speed, as a computer does, so the sun and every shadow move when you change sides. Only chips it was measured on, and newer ones of the same kind.
+const STRONG = /Adreno[^0-9]*(7[4-9]\d|8\d\d)\b/;
+const strong = () => { try { const g = document.createElement('canvas').getContext('webgl2'), x = g.getExtension('WEBGL_debug_renderer_info'), n = g.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : g.RENDERER); g.getExtension('WEBGL_lose_context')?.loseContext(); return STRONG.test(n); } catch { return false; } };
+// fast: store the light and look it up (light.js). For anything you touch with a finger but those, and for whatever was too slow for the other way last time.
 // panes: elements over the canvas that each show the map in a light of their own (panes.js).
-function create({ canvas, labels, reducedMotion = false, theme, models, standCentre, panes, fast = !panes && (matchMedia('(pointer: coarse)').matches || wasSlow()) && !refused() } = {}) {
+function create({ canvas, labels, reducedMotion = false, theme, models, standCentre, panes, fast = !panes && (wasSlow() || !!refused(LIVE) || matchMedia('(pointer: coarse)').matches && !strong()) && !refused() } = {}) {
   const test = document.createElement('canvas').getContext('webgl2'); if (!test) throw new Error('WebGL2 is unavailable');
   test.getExtension('WEBGL_lose_context')?.loseContext();
   const st = new Studio(canvas, fast), stored = st.stored, tw = new Tweens(wake), rig = new Rig(tw), R = st.R; tw.instant = reducedMotion; rig.freeCentre = standCentre === 'free'; if (theme) st.retheme(theme)(1); if (panes) st.panes = new Panes(st, panes);
-  if (!panes) R.debug.onShaderError = (gl, p, v, f) => { const why = [gl.getProgramInfoLog(p), gl.getShaderInfoLog(v), gl.getShaderInfoLog(f)].filter(Boolean).join(' ').trim().slice(0, 300) || 'no reason given'; console.error('This graphics card refuses a shader: ' + why); if (!gl.isContextLost()) fail(why); };
+  if (!panes) R.debug.onShaderError = (gl, p, v, f) => { const why = [gl.getProgramInfoLog(p), gl.getShaderInfoLog(v), gl.getShaderInfoLog(f)].filter(Boolean).join(' ').trim().slice(0, 300) || NOWHY; console.error('This graphics card refuses a shader: ' + why); if (!gl.isContextLost()) fail(why); };
   if (fast) st.unlit = () => { if (R.getContext().isContextLost()) return; const why = 'the light came out black'; console.error('This graphics card stores no light: ' + why); fail(why); };
   const env = { fast, stored, finish: fast ? X.finish : f => f, renderer: R, u: st.u, defines: st.defines, aniso: st.aniso, white: st.white, pass: st.pass.bind(st), instDepth: st.instDepth, meshDepth: st.meshDepth, toWorld: (...a) => M.toWorld(...a), floorAt: (...a) => M.floorAt(...a), levelAt: (...a) => M.levelAt(...a) };
   const world = new Group(), fx = new Group(), fxCast = new Group(); st.scene.add(world, fx); st.casters.add(fxCast);
@@ -43,8 +47,10 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
   const sky = new Mesh(new PlaneGeometry(2, 2), new ShaderMaterial({ vertexShader: X.FULL_VS, fragmentShader: env.finish(X.SKY_FS, false), ...PM, depthTest: false, depthWrite: false, uniforms: { uTop: st.u.top, uAir: st.light.uAir, uAirSun: st.light.uAirSun, uSun: st.light.uSun, uDisc: st.u.disc, uA: { value: 0 }, uInv: { value: new Matrix4() }, uEye: { value: new Vector3() } } })); sky.frustumCulled = false; sky.renderOrder = -1; st.scene.add(sky);
   const ballPos = new Vector3(), tmp = new Vector3();
 
-  // This way of drawing does not work on this device. Stored light makes way for live light; after that `blind` tells the page, which has a flat map. keep: whether the next visit may skip the attempt too.
-  let failed = false; function fail(why, keep = true) { if (failed || !alive || panes) return; failed = true; console.error('No 3D map: ' + why); if (!(keep && fast && refuse(why))) setTimeout(() => emit('blind', { why, keep })); }
+  // This way of drawing does not work on this device. Each way makes room for the other; when both have failed `blind` tells the page, which has a flat map. keep: whether the next visit may skip the attempt too.
+  // A page nobody looks at may get no graphics card at all (a tablet with its screen off), which says nothing about the card: it starts afresh once somebody does. A shader refused for no reason at all can be a hiccup too, so that counts for ten minutes only.
+  let failed = false; function fail(why, keep = true) { if (failed || !alive || panes) return; failed = true; console.error('No 3D map: ' + why); if (document.hidden) return document.addEventListener('visibilitychange', () => location.reload(), { once: true });
+    const odd = why === NOWHY; if (!(keep && !refused() && !refused(LIVE) && refuse(why, odd ? 6e5 : undefined, fast ? REFUSED : LIVE))) setTimeout(() => emit('blind', { why, keep })); }
   // Looks at every map in each light as soon as it is at rest, and again once the finest light is in. One bad look can be a hiccup, two in a row are not. Away from the whole map a single plain wall may fill the view, so there only pitch black counts.
   const seen = all => sight(canvas, rig.W, rig.H, (x, y) => { const p = surface(x, y); return !!p && M.topAt(p.x, p.z, level === 'lower') >= 0; }, all);
   // How much the map adds to the picture: draws it once without the map, and then again with it, all before the page shows any of it. 0 when the map is not there.
@@ -145,7 +151,7 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
     const wait = p && !reducedMotion && o.drawn?.() || 0; hold = performance.now() + wait;
     if (wait) { rig.cur = asDrawn(); rig.to(p, 650, ease.soft, null, wait); }
     else if (p) { rig.cur = clone(p); if (!reducedMotion) { rig.cur.az -= (first ? 9 : 5) * RAD; rig.cur.el -= 3 * RAD; rig.cur.h *= 1.05; } rig.to(p, first ? 1700 : 1100, ease.out); }
-    fade(0); lightUp(first ? 1250 : 850); overlay = 0; tw.run('overlay', 500, k => { overlay = k; }, { delay: first ? 750 : 420, fn: ease.soft });
+    fade(0); lightUp(first ? 1250 : 850); clearTimeout(aheadTimer); aheadTimer = setTimeout(lookAhead, 1800); overlay = 0; tw.run('overlay', 500, k => { overlay = k; }, { delay: first ? 750 : 420, fn: ease.soft });
     introDone = true; trim(); state(); wake();
   }
   function contacts() { const g = st.groundMat.uniforms; g.tContact.value = M.contact.texture; g.tContact2.value = (M.contact2 || M.contact).texture; }
@@ -171,9 +177,11 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
   /* ---- stored light ---- */
   const kept = new Map(), lookOf = t => { const k = JSON.stringify(t); if (!kept.has(k)) kept.set(k, Object.assign(st.resolve(t), { key: ++looks })); return kept.get(k); }; // the same look is the same object, so its light can be found again
   let lower = false, inside = false, goalLook = lookOf(st.theme); // what the light is stored for: with the upper storey lifted off or not, and for standing in the map
-  function lightFor(m = M) { const key = [m.id, goalLook.key, lower, inside].join(); return stored.want({ key, M: m, look: goalLook, lower, inside }); }
+  function lightFor(m = M) { const key = [m.id, goalLook.key, lower, inside].join(); return stored.want({ key, M: m, look: goalLook, lower, inside, rush: m !== M }); }
+  // next: gives the theme that is likely to be asked for next on this map. Its light is made once everything else is done.
+  let next = null, aheadTimer = 0; function expect(f) { next = f; } function lookAhead() { if (!fast || !next || !M || standing || M.id !== mapId) return; const look = lookOf({ ...st.theme, ...next() }), k = l => [M.id, l.key, lower, inside].join(); if (stored.on?.key === k(goalLook)) stored.ahead({ key: k(look), M, look, lower, inside, back: { M, look: goalLook, lower, inside } }); }
   // Stores the light for what is asked now, then fades it in beside run, which gets 0..1.
-  function relight(ms, run) { const my = ++lightTurn; lightFor().then(ok => { if (!ok || my !== lightTurn || !alive) return; tw.run('relight', ms, k => { stored.show(k); run && run(k); effect?.relight?.(); }, { fn: ease.soft }); }); wake(); }
+  function relight(ms, run) { const my = ++lightTurn; lightFor().then(ok => { if (!ok || my !== lightTurn || !alive) return; tw.run('relight', ms, k => { stored.show(k); run && run(k); effect?.relight?.(); }, { fn: ease.soft, done: lookAhead }); }); wake(); }
 
   /* ---- throws ---- */
   function setThrows(list) {
@@ -326,10 +334,11 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
   })() : null;
   function tick(now) { try { frame(now); } catch (e) { fail('drawing stopped: ' + e.message, false); throw e; } }
   function frame(now) {
-    raf = 0; if (!alive || lost) return; const resting = !active && !tw.m.size && st.n >= st.frames && !flight;
+    raf = 0; if (!alive || lost) return; const quiet = !active && !tw.m.size && !flight, resting = quiet && st.n >= st.frames; if (fast && stored.job) stored.job.still = quiet;
     // on a tablet it also holds still while you scroll the page, which needs the graphics card itself then
-    const page = fast && now < stored.calm; if (resting && st.split && (now - drawn < 30 || page)) { if (page) last = now; if (fast && stored.job && !stored.step()) { st.n = 0; wake(); return; } raf = requestAnimationFrame(tick); return; } const raw = last ? now - last : 16, dt = Math.min(raw, 50); last = now;
+    const page = fast && now < stored.calm; if (resting && st.split && (now - drawn < 30 || page)) { if (page) last = now; if (fast && stored.job) { const had = stored.job; if (!stored.step()) { if (!had.ahead) st.n = 0; lookAhead(); wake(); return; } } raf = requestAnimationFrame(tick); return; } const raw = last ? now - last : 16, dt = Math.min(raw, 50); last = now;
     if (fast && now < stored.paged && M && st.n && !active && !tw.m.size && !flight) { last = now; raf = requestAnimationFrame(tick); return; } // nor does it refine its picture then
+    if (fast && quiet && M && st.n && stored.job && !stored.job.shown) { last = now; stored.step(); raf = requestAnimationFrame(tick); return; } // somebody waits for the other side: all the graphics card can do goes there, and the picture is refined in the new light
     if (!rig.W || rig.W < 2) return; if (!reducedMotion) st.light.uTime.value += dt / 1000;
     raf = 1; for (const f of fingers) f.step(dt); raf = 0; /* it may ask for this very frame, not for another */ let busy = active; active = false; if (tw.tick(dt, raw)) busy = true; if (rig.damp(dt)) busy = true;
     if (flight && sel) { flight.t += dt / 1000; selArc.head = flight.t / selArc.fly; selArc.at(Math.min(flight.t, selArc.fly), ballPos); st.shadowDirty = true; busy = true; if (flight.t >= selArc.fly) finish(); }
@@ -337,7 +346,7 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
     if (busy) late = 0; else if (!st.n) { st.split = moves() && watched(); if (st.split) fx.traverse(o => o.layers.set(MOVES)); }
     else if (st.n >= st.frames && st.split) { if (raw > (fast ? 55 : 75) && raw < 1000) { if (++late === 8) tired++; } else late = Math.max(0, late - 1); }
     if (panes) st.panes.pace(raw); if (busy) emit('view', { az: rig.cur.az / RAD, el: rig.cur.el / RAD });
-    if (M || !introDone && !fast) st.frame(rig, !busy); if (!busy && !panes) look3(); drawn = now; const had = stored?.job, more = fast && !(busy && had?.shown) && stored.step(); if (had?.shown && !stored.job) { st.n = 0; active = true; } // the finer light is there: draw the view afresh
+    if (M || !introDone && !fast) st.frame(rig, !busy); if (!busy && !panes) look3(); drawn = now; const had = stored?.job, more = fast && !(busy && had?.shown) && stored.step(); if (had?.shown && !stored.job) { if (!had.ahead) { st.n = 0; active = true; } lookAhead(); } // the finer light is there: draw the view afresh
     if (busy || active || more || st.n < st.frames || st.split && watched()) { if (!raf) raf = requestAnimationFrame(tick); }
   }
   function resize() { const w = canvas.clientWidth, h = canvas.clientHeight; if (w < 2 || h < 2) return; const moved = panes && st.panes.measure(canvas), box = panes ? st.panes.list[0] : { w, h }, same = box.w === rig.W && box.h === rig.H && !moved; rig.W = box.w; rig.H = box.h; const changed = st.size(w, h); if (panes) st.panes.size(st.dpr); if (same && !changed) return; markers.rim(); measureHome(); if (M) reframe(0, false); wake(); }
@@ -371,12 +380,13 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
   const ro = new ResizeObserver(() => resize()); for (const e of [canvas, ...panes || []]) ro.observe(e); resize();
 
   return {
-    loadMap, setPads, setView, setFacing, setLevel, setMarkers, setNames, setThrows, setHot, select, replay, stand, zoom: f => zoom(f), setTheme, light, resize, snapshot,
+    loadMap, expect, setPads, setView, setFacing, setLevel, setMarkers, setNames, setThrows, setHot, select, replay, stand, zoom: f => zoom(f), setTheme, light, resize, snapshot,
     covered: (x, y, z) => { if (!M || M.id !== mapId || !M.hasLower) return false; const p = M.toWorld(x, y, z, tmp); return M.coveredAt(p.x, p.y, p.z); },
     at(x, y) { if (!M || M.id !== mapId || rig.fp > 0) return null; const p = surface(x, y); return p && M.topAt(p.x, p.z, level === 'lower') >= 0 ? fromWorld(p) : null; },
     reset() { if (standing) { const v = lastAim(); aimAt(sel, v); wake(); return; } reframe(1000); },
     on(e, f) { (on[e] || (on[e] = [])).push(f); return () => { on[e] = on[e].filter(x => x !== f); }; },
-    dispose() { if (!alive) return; alive = false; cancelAnimationFrame(raf); clearTimeout(markerTimer); for (const t of LOOKS) removeEventListener(t, look, { capture: t !== 'focus' }); document.removeEventListener('visibilitychange', stir); io.disconnect(); ro.disconnect(); for (const f of [...detach, ...fingers.map(f => f.detach)]) f(); canvas.removeEventListener('webglcontextlost', lose); canvas.removeEventListener('webglcontextrestored', back); markers.dispose(); names.dispose(); drop(); setThrows([]); for (const a of arcs) a.dispose(); if (foot) foot.dispose(); marks.dispose(); pins.dispose(); sky.geometry.dispose(); sky.material.dispose(); ball.geometry.dispose(); ball.material.dispose(); for (const m of cache.values()) m.dispose(); cache.clear(); st.dispose(); },
+    dispose() { if (!alive) return; alive = false; cancelAnimationFrame(raf); clearTimeout(markerTimer); clearTimeout(aheadTimer); for (const t of LOOKS) removeEventListener(t, look, { capture: t !== 'focus' }); document.removeEventListener('visibilitychange', stir); io.disconnect(); ro.disconnect(); for (const f of [...detach, ...fingers.map(f => f.detach)]) f(); canvas.removeEventListener('webglcontextlost', lose); canvas.removeEventListener('webglcontextrestored', back); markers.dispose(); names.dispose(); drop(); setThrows([]); for (const a of arcs) a.dispose(); if (foot) foot.dispose(); marks.dispose(); pins.dispose(); sky.geometry.dispose(); sky.material.dispose(); ball.geometry.dispose(); ball.material.dispose(); for (const m of cache.values()) m.dispose(); cache.clear(); st.dispose(); },
+    get sunny() { return !fast; }, // the sun moves from one side to the other, and is not faded
     get info() { return { frames: st.n, scale: st.scale, dpr: st.dpr, memory: { ...R.info.memory }, calls: R.info.render.calls, programs: R.info.programs?.length, pose: { az: rig.cur.az / RAD, el: rig.cur.el / RAD, h: rig.cur.h }, idle: !raf || !active && st.n >= st.frames && !stored?.busy, moving: st.split && !!raf }; },
     _: { sight: seen, gap, st, rig, tw, surface, beside: ([x, y]) => nearThrow({ x, y }, 99).d, get M() { return M; } },
   };

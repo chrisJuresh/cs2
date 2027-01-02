@@ -41,6 +41,10 @@
 /* on a touch screen: the page in its old colours fades away over the page in its new ones (setLook in app.js) */
 ::view-transition { pointer-events:none; } ::view-transition-group(root), ::view-transition-old(root) { animation-duration:var(--blend, .5s); } ::view-transition-image-pair(root) { isolation:auto; }
 ::view-transition-old(root) { z-index:1; mix-blend-mode:normal; animation-name:fade-old; animation-timing-function:var(--sweep); animation-fill-mode:both; } ::view-transition-new(root) { mix-blend-mode:normal; animation:none; } @keyframes fade-old { to { opacity:0; } }
+/* the map is always shown as it is now; what lies over it then needs a picture of its own, or the map would cover it. Only a strong phone (data-sunny) also fades the glow around the map: on a tablet that costs a third of the frames */
+:root[data-blend] #stage { view-transition-name:map; } :root[data-blend][data-sunny] #stage { transition:--bg var(--blend) var(--sweep), --glow var(--blend) var(--sweep), --glow-2 var(--blend) var(--sweep), --sun-x var(--blend) var(--sweep); } :root[data-blend] #tools { view-transition-name:tools; } ::view-transition-old(map) { display:none; } ::view-transition-new(map) { animation:none; mix-blend-mode:normal; } ::view-transition-group(map), ::view-transition-group(tools), ::view-transition-group(top), ::view-transition-group(tray), ::view-transition-group(slab) { animation:none; }
+::view-transition-old(tools), ::view-transition-old(top), ::view-transition-old(tray), ::view-transition-old(slab) { z-index:1; mix-blend-mode:normal; animation:var(--blend, .5s) var(--sweep) both fade-old; } ::view-transition-new(tools), ::view-transition-new(top), ::view-transition-new(tray), ::view-transition-new(slab) { mix-blend-mode:normal; animation:none; }
+@media (min-width:900px) { :root[data-blend] .top { view-transition-name:top; } :root[data-blend] #tray { view-transition-name:tray; } :root[data-blend] #slab { view-transition-name:slab; } }
 * { box-sizing:border-box; }
 [hidden] { display:none !important; }
 html { background:var(--bg); }
