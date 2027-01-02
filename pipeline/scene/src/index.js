@@ -47,11 +47,13 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
   let failed = false; function fail(why, keep = true) { if (failed || !alive || panes) return; failed = true; console.error('No 3D map: ' + why); if (!(keep && fast && refuse(why))) setTimeout(() => emit('blind', { why, keep })); }
   // Looks at every map in each light as soon as it is at rest, and again once the finest light is in. One bad look can be a hiccup, two in a row are not. Away from the whole map a single plain wall may fill the view, so there only pitch black counts.
   const seen = all => sight(canvas, rig.W, rig.H, (x, y) => { const p = surface(x, y); return !!p && M.topAt(p.x, p.z, level === 'lower') >= 0; }, all);
+  // How much the map adds to the picture: draws it once without the map, and then again with it, all before the page shows any of it. 0 when the map is not there.
+  function gap(v) { const o = M.all.filter(o => o.visible), draw = () => { st.n = 0; st.frame(rig, true); }; let u; for (const x of o) x.visible = false; try { draw(); u = seen(true); } finally { for (const x of o) x.visible = true; } draw(); return u && u.v.length === v.v.length ? u.v.reduce((a, b, i) => a + Math.abs(b - v.v[i]), 0) / u.v.length : 99; }
   let looked = '', bad = 0; function look3() { if (!M || failed || stored?.job && !stored.job.shown || st.lit < .99 || st.n < 2 || st.n >= st.frames || R.getContext().isContextLost()) return; const key = M.id + lookOf(st.theme).key + !!stored?.job; if (looked === key) return;
-    const whole = !moved && !standing && view !== 'top', v = seen(whole), dark = v && v.mid < 2 && v.spread < 1.5, plain = v && whole && v.spread < (v.any ? 18 : PLAIN);
+    const whole = !moved && !standing && view !== 'top', v = seen(whole), dark = v && v.mid < 2 && v.spread < 1.5, plain = v && !dark && whole && v.spread < PLAIN && gap(v) < 6;
     if (!dark && !plain) { looked = key; bad = 0; } else if (++bad === 2) fail(dark ? 'the map came out black' : 'the map did not appear'); }
-  // A map that has all it needs and still is not there after half a minute of looking at the page never will be.
-  function patience() { let n = 0; const t = setInterval(() => { if (!alive) clearInterval(t); else if (!document.hidden && !lost && ++n > 60) { clearInterval(t); fail('the map never got ready', false); } }, 500); return () => clearInterval(t); }
+  // A map that has all it needs, is not there yet and for half a minute got no further never will be. A slow device that still gets on with it has all the time it needs.
+  function patience() { let n = 0, was = ''; const t = setInterval(() => { if (!alive) clearInterval(t); else { const at = [stored.job?.key, stored.job?.at, R.info.programs?.length, R.info.memory.textures, R.info.memory.geometries].join(); if (at !== was) { was = at; n = 0; } if (!document.hidden && !lost && ++n > 60) { clearInterval(t); fail('the map never got ready', false); } } }, 500); return () => clearInterval(t); }
   function emit(e, v) { for (const f of on[e] || []) try { f(v); } catch (x) { console.error(x); } }
   function state() { const s = { standing, playing, moved, view, level }, k = JSON.stringify(s); if (k !== stateSig) { stateSig = k; emit('state', s); } }
   function wake() { active = true; if (!raf && alive && !lost) { last = 0; raf = requestAnimationFrame(tick); } }
@@ -368,9 +370,9 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
     on(e, f) { (on[e] || (on[e] = [])).push(f); return () => { on[e] = on[e].filter(x => x !== f); }; },
     dispose() { if (!alive) return; alive = false; cancelAnimationFrame(raf); clearTimeout(markerTimer); for (const t of LOOKS) removeEventListener(t, look, { capture: t !== 'focus' }); document.removeEventListener('visibilitychange', stir); io.disconnect(); ro.disconnect(); for (const f of [...detach, ...fingers.map(f => f.detach)]) f(); canvas.removeEventListener('webglcontextlost', lose); canvas.removeEventListener('webglcontextrestored', back); markers.dispose(); names.dispose(); drop(); setThrows([]); for (const a of arcs) a.dispose(); if (foot) foot.dispose(); marks.dispose(); pins.dispose(); sky.geometry.dispose(); sky.material.dispose(); ball.geometry.dispose(); ball.material.dispose(); for (const m of cache.values()) m.dispose(); cache.clear(); st.dispose(); },
     get info() { return { frames: st.n, scale: st.scale, dpr: st.dpr, memory: { ...R.info.memory }, calls: R.info.render.calls, programs: R.info.programs?.length, pose: { az: rig.cur.az / RAD, el: rig.cur.el / RAD, h: rig.cur.h }, idle: !raf || !active && st.n >= st.frames && !stored?.busy, moving: st.split && !!raf }; },
-    _: { sight: seen, whole: () => sight(canvas, rig.W, rig.H, () => true), st, rig, tw, surface, beside: ([x, y]) => nearThrow({ x, y }, 99).d, get M() { return M; } },
+    _: { sight: seen, gap, st, rig, tw, surface, beside: ([x, y]) => nearThrow({ x, y }, 99).d, get M() { return M; } },
   };
 }
-const PLAIN = 24; // what sight.js calls spread: 48 and more on every map that is there, 14 and less where only its shadow is. Of the whole picture, which is mostly ground, 22 and 16
+const PLAIN = 36; // less spread than this (sight.js) is worth a closer look. Most maps that are there have 45 and more, a mere shadow 5 to 31
 const WHITE = new Color('#f4f2ee'), BLACK = new Color('#000000');
 window.Maquette = { create, attachTouch };

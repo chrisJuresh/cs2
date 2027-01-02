@@ -66,6 +66,10 @@ test.describe('a map that cannot be drawn', () => {
       if (what === nothing) { await page.locator('[data-try3d]').click(); await expect.poll(() => page.evaluate("typeof scene !== 'undefined' && !!scene?._.M && scene.info.frames > 2").catch(() => false), {timeout:90_000}).toBe(true); await page.waitForTimeout(1500); expect(await page.evaluate('flat')).toBe(false); }
     });
   });
+  // the palest picture of a map there is: this one gets the closer look, and has to pass it
+  test('a pale map is not taken for a missing one', async ({ browser, baseURL }) => { test.setTimeout(180_000); const ctx = await browser.newContext({baseURL, colorScheme:'light', hasTouch:true, isMobile:true, viewport:{width:412, height:840}}), page = await ctx.newPage(); await page.addInitScript(() => localStorage.setItem('theme', 'light'));
+    await open(page, 'train/t'); await page.waitForFunction('scene?._.M && scene.info.frames > 5', null, {timeout:90_000}); await page.waitForTimeout(3000); expect(await page.evaluate("[flat, scene._.st.fast, localStorage.getItem('stored-light-refused'), document.documentElement.dataset.theme]")).toEqual([false, true, null, 'light']); await ctx.close();
+  });
   test('a graphics card that stops brings the flat map, and one that comes back does not', async ({ page }) => { test.setTimeout(180_000); await open(page, 'mirage/t'); await page.waitForFunction('scene?._.M && scene.info.frames > 2', null, {timeout:60_000});
     await page.evaluate("(() => { const x = window.x = scene._.st.R.getContext().getExtension('WEBGL_lose_context'); x.loseContext(); setTimeout(() => x.restoreContext(), 700); })()"); await page.waitForTimeout(1500); await page.waitForFunction('scene?.info.frames > 2', null, {timeout:60_000}); await page.waitForTimeout(6500); expect(await page.evaluate('flat')).toBe(false);
     await page.evaluate('x.loseContext()'); await isFlat(page); await works(page); expect(await page.evaluate("localStorage.getItem('3d-failed')"), 'the next visit may try again').toBe(null);
