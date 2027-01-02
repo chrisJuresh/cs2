@@ -14,5 +14,10 @@ export const settled = page => expect(page.locator('#wait')).toHaveText('', {tim
 export async function open(page, hash = 'mirage/t') { await page.goto('/#' + hash); await expect(page.locator('html')).toHaveClass(/ready/); await settled(page); }
 export async function to(page, hash) { await page.evaluate(h => { location.hash = h; }, hash); await settled(page); }
 export const state = page => page.evaluate(() => { const a = document.activeElement, r = a.getBoundingClientRect(); return {hash:location.hash, q:st.q, focus:a.dataset.l || a.dataset.place || a.dataset.p || a.tagName, inView:r.top >= 0 && r.bottom <= innerHeight, h1:document.querySelector('h1')?.innerText}; });
+// a point of the map, 3D or flat, with no name, number or throw near it
+export const bare = page => page.evaluate(() => {
+  const c = document.querySelector(flat ? '#flat' : '#scene'), r = c.getBoundingClientRect(), near = [...document.querySelectorAll('.mk, #flat .pin, #flat .nade')].filter(e => e.style.visibility !== 'hidden').map(e => e.getBoundingClientRect());
+  for (let y = r.top + 40; y < Math.min(r.bottom, innerHeight) - 90; y += 8) for (let x = r.left + 30; x < r.right - 30; x += 8) { const e = document.elementFromPoint(x, y); if (e && c.contains(e) && near.every(b => Math.hypot(Math.max(b.left - x, 0, x - b.right), Math.max(b.top - y, 0, y - b.bottom)) > 30) && (flat || scene._.beside([x - r.left, y - r.top]) > 30)) return [x, y]; }
+});
 // the flat radar instead of the 3D, for tests that are about the rest of the page
 export const flatOnly = page => page.route('**/scene.js', r => r.fulfill({contentType:'text/javascript', body:''}));

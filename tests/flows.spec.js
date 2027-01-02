@@ -1,5 +1,5 @@
 // Real clicks and taps: Back, keeping your place, search, floors, focus and bad links
-import { test, expect, open, to, settled, state, flatOnly } from './page.js';
+import { test, expect, open, to, settled, state, flatOnly, bare } from './page.js';
 const press = async (page, sel) => { const e = page.locator(sel).first(); await e.evaluate(e => e.scrollIntoView({block:'center'})); await (page.viewportSize().width < 700 ? e.tap() : e.click()); };
 const back = async (page, focus) => expect.poll(async () => { const v = await state(page); return [v.focus, v.inView]; }).toEqual([focus, true]);
 const last = async page => (await state(page)).hash.split('/').pop();
@@ -10,6 +10,43 @@ test('Back returns to the place you opened', async ({ page }) => {
 });
 test('the on-page Back returns to the row', async ({ page }) => {
   await open(page, 'mirage/t/lineups/all'); await press(page, '.group:nth-child(6) .row'); await expect(page).toHaveURL(/-t-/); const id = await last(page); await press(page, '[data-close]'); await back(page, id);
+});
+for (const kind of ['3D', 'flat']) test(`pressing the bare map steps out of a lineup, then out of its place (${kind})`, async ({ page }) => {
+  if (kind === 'flat') await page.addInitScript(() => { const g = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (t, ...a) { return t === 'webgl2' ? null : g.call(this, t, ...a); }; });
+  await open(page, 'mirage/t/lineups/catwalk-entrance/mirage-t-s296'); test.skip(kind === '3D' && await page.evaluate(() => flat), 'no 3D in this browser here');
+  const phone = page.viewportSize().width < 700, out = async () => { if (phone) await page.locator(kind === 'flat' ? '#flat' : '#scene').evaluate(e => e.scrollIntoView({block:'center', behavior:'instant'})); await page.waitForTimeout(1500); let p; await expect.poll(async () => !!(p = await bare(page))).toBe(true); await (phone ? page.touchscreen.tap(...p) : page.mouse.click(...p)); };
+  await out(); await expect(page).toHaveURL(/lineups\/catwalk-entrance$/); if (phone) expect(await page.evaluate(() => scrollY), 'the map is in view').toBe(0); else await back(page, 'mirage-t-s296');
+  await out(); await expect(page).toHaveURL(/lineups\/all$/); await out(); await page.waitForTimeout(500); await expect(page).toHaveURL(/lineups\/all$/);
+  await page.goBack(); await page.goBack(); await expect(page).toHaveURL(/mirage-t-s296$/);
+});
+test('moving the map, or pressing the name of the lineup, does not close it', async ({ page }) => {
+  await open(page, 'mirage/t/lineups/catwalk-entrance/mirage-t-s296'); test.skip(page.viewportSize().width < 700 || await page.evaluate(() => flat), 'for a mouse on the 3D map'); await page.waitForTimeout(1500);
+  const [x, y] = await bare(page); await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + 60, y + 30, {steps:4}); await page.mouse.up(); await page.mouse.click(x, y, {button:'right'}); await page.waitForTimeout(800); await page.locator('.mk-place.active').click(); await page.waitForTimeout(400); await expect(page).toHaveURL(/mirage-t-s296$/);
+});
+test('with a lineup open the rest is faint, and a press switches to it', async ({ page }) => {
+  await open(page, 'mirage/t/lineups/stairs/mirage-t-s206'); test.skip(await page.evaluate(() => flat), 'no 3D in this browser here'); const phone = page.viewportSize().width < 700, press = p => phone ? page.touchscreen.tap(...p) : page.mouse.click(...p);
+  const look = async () => { if (phone) await page.locator('#scene').evaluate(e => e.scrollIntoView({block:'center', behavior:'instant'})); await page.waitForTimeout(1800); }; await look();
+  const faint = page.locator('.mk-place.faint').filter({visible:true}); await expect.poll(() => faint.count()).toBeGreaterThan(8); await expect.poll(() => faint.first().evaluate(e => +getComputedStyle(e).opacity)).toBeLessThan(.4);
+  // most of the map still leads out, also for a finger
+  const room = await page.evaluate(() => { const c = document.querySelector('#scene'), r = c.getBoundingClientRect(), finger = innerWidth < 700, all = [...document.querySelectorAll('.mk.faint')].filter(e => e.style.visibility === 'visible').map(e => e.getBoundingClientRect()); let n = 0, out = 0;
+    for (let y = r.top + 5; y < Math.min(r.bottom, innerHeight); y += 7) for (let x = 5; x < r.right; x += 7) { if (document.elementFromPoint(x, y)?.closest('#scene, .mk') == null) continue; n++; const d = finger ? 12 : 9; if (document.elementFromPoint(x, y) === c && scene._.beside([x - r.left, y - r.top]) > d && (!finger || all.every(b => Math.hypot(Math.max(b.left - x, 0, x - b.right), Math.max(b.top - y, 0, y - b.bottom)) > d))) out++; } return out / n; });
+  expect(room, 'share of the map that leads out').toBeGreaterThan(.6);
+  // another lineup for the same place: a point
+  const at = () => page.evaluate(() => { const c = document.querySelector('#scene'), r = c.getBoundingClientRect(), all = [...document.querySelectorAll('.mk')].filter(e => e.style.visibility === 'visible').map(e => e.getBoundingClientRect()); for (let y = r.top + 20; y < Math.min(r.bottom, innerHeight) - 90; y += 5) for (let x = r.left + 20; x < r.right - 20; x += 5) if (scene._.beside([x - r.left, y - r.top]) < 4 && document.elementFromPoint(x, y) === c && all.every(b => Math.hypot(Math.max(b.left - x, 0, x - b.right), Math.max(b.top - y, 0, y - b.bottom)) > 15)) return [x, y]; });
+  let p; await expect.poll(async () => !!(p = await at())).toBe(true); await press(p); await expect(page).toHaveURL(/stairs\/mirage-t-(?!s206)[^/]+$/); await page.waitForTimeout(500); await expect(page.locator('#pic'), 'the same tap opens nothing else').not.toHaveAttribute('open');
+  // another place: its only lineup, or its list. The one with the most room around it
+  await look(); const to = await page.evaluate(() => { const c = document.querySelector('#scene').getBoundingClientRect(), all = [...document.querySelectorAll('.mk-place.faint')].filter(e => e.style.visibility === 'visible').map(e => [e, e.getBoundingClientRect()]).map(([e, r]) => [e, r.left + r.width / 2, r.top + r.height / 2]); const gap = ([e, x, y]) => Math.min(scene._.beside([x - c.left, y - c.top]), ...all.map(([o, u, v]) => o === e ? 99 : Math.hypot(u - x, v - y))), q = all.filter(([e, x, y]) => x > 20 && x < c.right - 20 && e.contains(document.elementFromPoint(x, y))).sort((a, b) => gap(b) - gap(a))[0]; return {key:q[0].dataset.key, p:[q[1], q[2]], only:(l => l.length === 1 ? l[0].id : null)(places().find(g => g.key === q[0].dataset.key).ls)}; });
+  await press(to.p); await expect(page).toHaveURL(new RegExp(to.key + (to.only ? '/' + to.only : '') + '$'));
+});
+test('the flat map has the faint spots too', async ({ page }) => {
+  await page.addInitScript(() => { const g = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (t, ...a) { return t === 'webgl2' ? null : g.call(this, t, ...a); }; });
+  await open(page, 'mirage/t/lineups/stairs/mirage-t-s206'); await expect(page.locator('#flat .pin.faint').first()).toBeAttached(); const n = page.locator('#flat .nade.faint').last(), id = await n.getAttribute('data-l'); await n.dispatchEvent('click'); await expect(page).toHaveURL(new RegExp(id + '$'));
+  const k = page.locator('#flat .pin.faint').first(), key = await k.getAttribute('data-place'); await k.dispatchEvent('click'); await expect(page).toHaveURL(new RegExp('lineups/' + key));
+});
+test('a double click on the map opens a place or steps out once, not twice', async ({ page }) => {
+  await open(page, 'mirage/t/lineups/catwalk-entrance/mirage-t-s296'); test.skip(page.viewportSize().width < 700, 'a double tap zooms'); await page.waitForTimeout(1500);
+  await page.evaluate(() => document.querySelector('#scene').addEventListener('pointerup', () => { const t = performance.now(); while (performance.now() - t < 700); })); // also on a page so busy that it hears of the second click much later
+  await page.mouse.dblclick(...await bare(page)); await page.waitForTimeout(600); await expect(page).toHaveURL(/lineups\/catwalk-entrance$/);
 });
 test('Back keeps the search, Forward and reload keep the lineup', async ({ page }) => {
   await open(page, 'mirage/t/lineups/all'); await page.locator('#q').fill('flash'); await expect.poll(async () => (await state(page)).q).toBe('flash'); await page.waitForTimeout(400); const n = await page.locator('.row').count();
@@ -28,6 +65,20 @@ test('positions can be ordered by kills', async ({ page }) => {
   const n = (await page.locator('.rank .v:nth-of-type(2)').allTextContents()).map(parseFloat), kills = await names(); expect(n.length).toBe(await page.evaluate(() => D.maps.de_mirage.sides.ct.pos.length)); expect(n).toEqual([...n].sort((a, b) => b - a)); expect(kills).not.toEqual(best); expect([...kills].sort()).toEqual([...best].sort());
   await press(page, '.ranks li:nth-child(2) .rank'); await expect(page.locator('h1')).toHaveText(kills[1]); await press(page, '[aria-label="Next position"]'); await expect(page.locator('h1')).toHaveText(kills[2]);
   await press(page, '[data-pos]'); await press(page, '[data-by=best]'); expect(await names()).toEqual(best);
+});
+test('a bar shows how each number of a position compares with the typical one', async ({ page }) => {
+  await open(page, 'mirage/t'); await press(page, '.rank'); await expect(page.locator('.stats')).toBeVisible();
+  const line = await page.locator('.stats .vs').evaluateAll(es => es.map(e => { const r = e.getBoundingClientRect(); return Math.round(r.left + r.width / 2); })); expect(line.length).toBeGreaterThan(5); expect(new Set(line).size).toBe(1); // one typical line down the whole list
+  // side, colour and length follow the numbers, on every position of every map and buy
+  expect(await page.evaluate(() => { const bad = []; for (const map of Object.keys(MAPS)) for (const side of ['t', 'ct']) for (const buy of Object.keys(BUYS)) { Object.assign(st, {map, side, buy}); for (const p of S().pos) { const e = document.createElement('div'); e.innerHTML = factsHTML(p); for (const v of e.querySelectorAll('.vs')) { const dd = v.parentNode, name = dd.previousSibling.textContent, here = parseFloat(dd.lastChild.textContent), typical = parseFloat(v.title.split(', ')[1]), c = v.classList, w = parseFloat(v.style.getPropertyValue('--w'));
+    if (!(w >= 0 && w <= 50) || !/Clock/.test(name) && here !== typical && here > typical !== c.contains('up') || c.contains('good') && !c.contains('up') || c.contains('bad') && !c.contains('down') || c.contains('luck') !== v.title.startsWith('Close') || /^(Earlier|Later)/.test(v.title) && v.title.startsWith('Earlier') !== c.contains('up')) bad.push([map, side, buy, p.c, name, v.title, w]); } if (/NaN|undefined|Infinity/.test(e.innerHTML)) bad.push([map, side, buy, p.c]); }
+    for (const [of, name] of [[p => p.surv, 'Survive the round'], [p => p.kd, 'Kills per death']]) { const ps = S().pos, width = p => { const e = document.createElement('div'); e.innerHTML = factsHTML(p); return parseFloat([...e.querySelectorAll('dt')].find(d => d.textContent === name).nextSibling.firstChild.style.getPropertyValue('--w')); }; for (const pick of [Math.min, Math.max]) { const end = ps.find(p => of(p) === pick(...ps.map(of))); if (width(end) !== 50) bad.push([map, side, buy, end.c, name, 'is at an end, so its half is full', width(end)]); } } } return bad; })).toEqual([]);
+});
+test('the numbers of a lineup have the same bars, against others of its kind', async ({ page }) => {
+  await open(page, 'mirage/t/lineups/all'); await press(page, '.row'); await expect(page.locator('.strip .vs').first()).toBeAttached(); expect(await page.locator('.strip .vs').count()).toBeGreaterThan(2);
+  if (page.viewportSize().width >= 1100) for (const width of [1280, 1366, 1440, 1536, 1920]) { await page.setViewportSize({width, height:900}); expect(await page.locator('.strip .facts').evaluate(e => e.lastElementChild.offsetTop - e.firstElementChild.offsetTop), `one line at ${width}, none cut off`).toBe(0); }
+  expect(await page.evaluate(() => { const bad = []; for (const map of Object.keys(MAPS)) for (const buy of Object.keys(BUYS)) { Object.assign(st, {map, buy, view:'lineups', pos:null}); for (const l of lineups()) { st.side = l.side; const e = document.createElement('div'); e.innerHTML = lineupFacts(l); if (/NaN|undefined|Infinity/.test(e.innerHTML)) bad.push([l.id, buy, e.textContent]);
+    for (const v of e.querySelectorAll('.good, .bad')) if (parseFloat(v.parentNode.lastChild.textContent) > parseFloat(v.title.split(', ')[1]) !== v.classList.contains('good') && parseFloat(v.parentNode.lastChild.textContent) !== parseFloat(v.title.split(', ')[1])) bad.push([l.id, buy, v.title]); } } return bad.slice(0, 5); })).toEqual([]);
 });
 test('the setup shows who covers what, for CTs only', async ({ page }) => {
   await open(page, 'mirage/ct/positions/all'); await press(page, '[data-by=setup]'); const [spots, areas] = await page.evaluate(() => { const ps = D.maps.de_mirage.sides.ct.pos, g = ps.map(p => [p.c, ...p.either].sort((a, b) => a - b).join()); return [ps.length, new Set(g).size]; }); await expect(page.locator('.jobs li')).toHaveCount(areas); await expect(page.locator('.jobs .rank')).toHaveCount(spots);
@@ -50,7 +101,9 @@ test('held spots are quiet dots, and the list names them on the map', async ({ p
 test('a held spot shows the view usually held from it', async ({ page }) => {
   await open(page, 'mirage/ct/positions/all'); const i = await page.evaluate(() => S().holds.findIndex(h => h.views?.length)); expect(i).toBeGreaterThan(-1); const row = page.locator(`#slab [data-hold="${i}"]`), phone = await page.evaluate(() => narrow.matches), box = page.locator(phone ? '.heldtop' : '.heldshot');
   await row.click(); const shots = box.locator('.shot'); await expect(shots).toHaveCount(await page.evaluate(i => S().holds[i].views.length, i)); await expect(shots.first()).toBeInViewport(); await expect(box.locator('.cap').first()).toContainText(/% of the time/); await expect(shots.first().locator('img')).toHaveAttribute('src', /hold-ct-(early|late)-.+-view\.webp$/);
-  await shots.first().click(); await expect(page.locator('#pic')).toBeVisible(); await page.keyboard.press('Escape'); await row.click(); await expect(page.locator('.heldshot')).toHaveCount(0); await expect(page.locator('.heldtop')).toBeEmpty();
+  const cross = s => s.evaluate(e => { const c = getComputedStyle(e, '::after'); return c.content !== 'none' && c.backgroundImage.includes('gradient') && c.width; });
+  await page.evaluate(() => { document.documentElement.dataset.sight = 'reticle'; }); expect(await cross(shots.first())).toBe('15px'); // a gun's crosshair, even when lineups show the grenade reticle
+  await shots.first().click(); await expect(page.locator('#pic')).toBeVisible(); expect(await cross(page.locator('#pic .shot'))).toBe('23px'); await page.keyboard.press('Escape'); await row.click(); await expect(page.locator('.heldshot')).toHaveCount(0); await expect(page.locator('.heldtop')).toBeEmpty();
 });
 test('the flat map has the held spots too, and a key press names one', async ({ page }) => {
   await flatOnly(page); await open(page, 'mirage/ct/positions/all'); const dots = page.locator('.pin.dot'); await expect(dots).toHaveCount(await page.evaluate(() => S().holds.length));
@@ -150,7 +203,7 @@ test('a small place shows a shape for each type of grenade, and a count when the
   await press(page, '[data-type=smoke]'); await expect.poll(async () => { const {got, want} = await look(); return JSON.stringify(got) === JSON.stringify(want) && Object.values(got).every(v => /^smoke\d*$/.test(v)); }).toBe(true);
 });
 // where the shapes and counts of every small place really are
-const shapes = page => page.evaluate(() => { const o = document.querySelector('#labels').getBoundingClientRect(); return [...document.querySelectorAll('.mk-place')].filter(e => e.style.visibility === 'visible').map(e => { const mini = e.matches('.mini'), m = mini && new DOMMatrix(e.style.transform.replace(/ translate\(-50%.*/, ''));
+const shapes = page => page.evaluate(() => { const o = document.querySelector('#labels').getBoundingClientRect(); return [...document.querySelectorAll('.mk-place')].filter(e => e.style.visibility === 'visible').map(e => { const mini = e.matches('.mini'), m = mini && new DOMMatrix(e.parentNode.style.transform.replace(/ translate\(-50%.*/, ''));
   return {key:e.dataset.key, mini, spot:mini ? [m.e + o.left, m.f + o.top] : null, parts:(mini ? [...e.querySelectorAll('path, .mk-one b')] : [e]).map(q => { const r = q.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }), marks:[...e.querySelectorAll('.mk-one')].map(q => { const r = q.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; })}; }); });
 test('a small place is centred on its spot, and small on a phone', async ({ page }) => {
   await page.setViewportSize({ width:390, height:844 }); await open(page, 'mirage/t/lineups/all'); test.skip(await page.evaluate(() => flat), 'no 3D in this browser here');

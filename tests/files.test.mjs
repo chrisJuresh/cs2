@@ -1,4 +1,5 @@
 // What can be checked without a browser: node --test files.test.mjs
+import { createHash } from 'node:crypto';
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import path from 'node:path'; import vm from 'node:vm'; import { execFileSync } from 'node:child_process';
 const ROOT = path.resolve(import.meta.dirname, '..'), read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
 const tracked = new Set(execFileSync('git', ['ls-files', '-z', '-c', '-o', '--exclude-standard'], {cwd:ROOT, encoding:'utf8', maxBuffer:1 << 26}).split('\0').filter(Boolean)); // exact capitals, as on the server
@@ -11,7 +12,7 @@ test('every file index.html and style.css name is there', () => {
 });
 test('every map has its model, real light, loading pictures and radar', () => {
   assert.equal(maps.length, 10);
-  assert.deepEqual(missing(maps.flatMap(m => [`models/${m}.js`, `models/${m}-light.js`, ...['ct-dark', 'ct-light', 't-dark', 't-light'].map(k => `assets/still/${m}-${k}.webp`), `assets/${m}-radar.png`, ...(D.maps['de_' + m].ov.low != null ? [`assets/${m}-lower.png`] : [])])), []);
+  assert.deepEqual(missing(maps.flatMap(m => [`models/${m}.js`, `models/${m}-light.js`, `assets/lines/${m}.svg`, `assets/lines/${m}-top.svg`, `assets/${m}-radar.png`, ...(D.maps['de_' + m].ov.low != null ? [`assets/${m}-lower.png`] : [])])), []);
 });
 test('walls that stand back from the open area show the real wall, not plain backing', () => {
   for (const m of maps) { const t = read(`models/${m}.js`), b = Buffer.from(t.slice(t.indexOf('="') + 2, t.lastIndexOf('"')), 'base64'), g = JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)));
@@ -24,6 +25,9 @@ test('every map has its light worked out: sky, bounced light on each level, lamp
     assert.ok(l.bounce && l.bounce.range.length === 4 && l.bounce.range.every(v => Number.isFinite(v) && v >= 0), m + ' has no bounced light: run bounce.py after light.py');
     for (const k of levels) { const v = l.bounce.levels[k]; assert.ok(v && v.up.startsWith('data:image/webp') && v.side.startsWith('data:image/webp') && v.floor[1] >= v.floor[0], `${m} ${k}`); }
     assert.ok(l.glow && (m === 'dust2' || levels.some(k => l.glow[k]?.halo?.length)), m + ' has no shining lamps: run glow.py after light.py'); }        // Dust2's few lamps all hang above the cut or under the floor
+});
+test('every map is laid out flat for tablets, from the model it has now', () => {
+  for (const m of maps) { const b = {window:{}}; vm.runInNewContext(read(`models/${m}-unfold.js`), b); const u = b.window.MAQUETTE_UNFOLD?.[m]; assert.ok(u, m + ': run pipeline/maquette/unfold.py'); assert.equal(u.of, createHash('sha256').update(read(`models/${m}.js`).replace(/\r/g, '')).digest('hex').slice(0, 16), m + ' has a new model, so its light has nowhere to go on a tablet: run pipeline/maquette/unfold.py ' + m); }
 });
 test('a CT and a T stand on every spawn point of every map', () => {
   const b = {window:{}}; vm.runInNewContext(read('models/players.js'), b); const { who, at } = b.window.MAQUETTE_PLAYERS.players; assert.deepEqual(Object.keys(who).sort(), ['ct', 't']); for (const w of Object.values(who)) assert.ok([w.tex, w.ground].every(s => s.startsWith('data:image/webp')), 'no shade on the ground: run players.py and players.mjs'); assert.deepEqual(Object.keys(at).sort(), [...maps].sort());

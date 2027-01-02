@@ -11,6 +11,26 @@ for (const map of MAPS) test(`${map} in 3D`, async ({ page }) => {
     for (let k = 4; k < d.length; k += 4) if (Math.abs(d[k] - d[k - 4]) > 12) n++; return n / (d.length / 4); }, shot.toString('base64'));
   expect(share, 'share of the picture with detail in it').toBeGreaterThan(.02);
 });
+// Tablets and phones look the light up instead of working it out in every frame (pipeline/scene/README.md, the fast path). It has to look the same.
+test.describe('on a touch screen', () => {
+  const soft = !!(process.env.CI || process.env.SOFT); // without a graphics card every pixel counts twice over here, so fewer of them
+  test.use({hasTouch:true, isMobile:true, viewport:soft ? {width:800, height:420} : {width:1000, height:640}});
+  for (const map of MAPS) test(`${map} with stored light`, async ({ page }) => { test.setTimeout(180_000);
+    const warned = []; page.on('console', m => /THREE|WebGL|GL_/.test(m.text()) && m.type() === 'error' && warned.push(m.text().slice(0, 300)));
+    await open(page, map + '/t'); await expect(page.locator('#flat')).toBeHidden();
+    expect(await page.evaluate('!!scene._.st.stored?.on && scene._.st.fast'), 'the stored light is on show').toBe(true);
+    await page.addStyleTag({content:'#labels,#tools,#still,.top,.tray{display:none!important}'}); const clip = soft ? {x:20, y:70, width:440, height:300} : {x:40, y:80, width:540, height:430};
+    await page.waitForFunction('scene.info.idle', null, {timeout:60_000}); const look = async () => (await page.screenshot({clip})).toString('base64'), fast = await look();
+    // the same view with the live light, in a second scene on top
+    await page.evaluate(async m => { const c = scene._.st.R.domElement.cloneNode(), l = document.createElement('div'); c.id = 'live'; c.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;z-index:0'; document.querySelector('#scene').after(c);
+      const live = Maquette.create({canvas:c, labels:l, theme:scene._.st.theme, reducedMotion:true, fast:false}); live.setPads({...scene._.rig.pads}); await live.loadMap(m); Object.assign(live._.rig.cur, scene._.rig.cur, {t:scene._.rig.cur.t.clone()}); Object.assign(live._.rig.goal, scene._.rig.goal, {t:scene._.rig.goal.t.clone()}); document.querySelector('#scene').style.visibility = 'hidden'; window.live = live; }, map);
+    await page.waitForFunction('live.info.frames > 2 && live.info.idle', null, {timeout:60_000}); const real = await look(); if (process.env.KEEP) { const fs = await import('node:fs'); fs.writeFileSync(process.env.KEEP + map + '-a.png', Buffer.from(fast, 'base64')); fs.writeFileSync(process.env.KEEP + map + '-b.png', Buffer.from(real, 'base64')); }
+    const off = await page.evaluate(async ([a, b]) => { // mean difference of blocks of 8 pixels: edges may differ by a hair, areas may not
+      const px = async s => { const i = new Image(); i.src = 'data:image/png;base64,' + s; await i.decode(); const c = document.createElement('canvas'); c.width = i.width / 8 | 0; c.height = i.height / 8 | 0; const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(i, 0, 0, c.width, c.height); return g.getImageData(0, 0, c.width, c.height).data; };
+      const p = await px(a), q = await px(b); let n = 0; for (let k = 0; k < p.length; k++) n += Math.abs(p[k] - q[k]); return n / (p.length * .75); }, [fast, real]);
+    expect(off, 'difference from the live light, of 255').toBeLessThan(6); expect(warned).toEqual([]);
+  });
+});
 // A CT and a T stand on every spawn point, and step aside for the view from a lineup that starts there
 test('players stand on the spawns, but not in the way of a lineup', async ({ page }) => {
   await open(page, 'mirage/t'); const seen = () => page.evaluate('scene._.M.players.filter(o => o.visible).length'); await expect.poll(seen).toBeGreaterThan(1);
@@ -43,4 +63,23 @@ for (const map of ['anubis', 'train', 'overpass']) test(`${map} moves at rest an
 test('nothing moves for people who asked for less motion', async ({ page }) => {
   await page.setViewportSize({width:480, height:520}); await page.emulateMedia({reducedMotion:'reduce'}); await open(page, 'anubis/ct'); await nudge(page); await expect.poll(() => page.evaluate('scene.info.idle && scene.info.frames'), {timeout:60_000}).toBe(20);
   expect(await page.evaluate('scene.info.moving')).toBe(false); expect(await clock(page)).toBe(0);
+});
+// While a model is on its way its line drawing stands in, exactly where the model will be, and then makes room for it
+const layers = page => page.evaluate(() => { const e = document.querySelector('#still'), s = document.querySelector('#stage').getBoundingClientRect(), p = pads(), i = e.children[0]; // where the drawing is against where the model will be
+  return {off:Math.max(...[i.offsetLeft - p.left, i.offsetTop - p.top, s.width - i.offsetLeft - i.offsetWidth - p.right, s.height - i.offsetTop - i.offsetHeight - p.bottom].map(Math.abs)) < 1, of:[...e.children].map(i => /lines\/(.*?)"?\)/.exec(i.style.backgroundImage)?.[1])}; });
+const of = (map, look) => ({off:true, of:[0, 1, 2].map(n => `${map}.svg#${look}-${n}`)});
+for (const [width, height] of [[1280, 720], [390, 844]]) test(`a line drawing stands in while a model loads at ${width} px`, async ({ page }) => {
+  await page.setViewportSize({width, height}); let go; const held = new Promise(r => { go = r; }), still = page.locator('#still'); await page.route(/models\/(nuke|cache)/, async r => { await held; await r.continue(); });
+  await page.goto('/#nuke/t', {waitUntil:'commit'}); await expect(page.locator('#wait')).toHaveText('Setting up Nuke'); await expect(still).toHaveClass(/\bon\b.*\bin\b/); expect(await layers(page)).toEqual(of('nuke', 't-dark'));
+  await page.click('#sides [data-side=ct]'); await expect.poll(() => layers(page)).toEqual(of('nuke', 'ct-dark'));
+  await page.click('[data-cam=top]'); await page.click('#tray [data-m=cache]'); await expect.poll(() => layers(page)).toEqual(of('cache-top', 'ct-dark'));
+  go(); await expect(page.locator('#wait')).toHaveText('', {timeout:60_000}); await expect(still).not.toHaveClass(/\bon\b/); await expect(still).toHaveCSS('opacity', '0'); await expect(page.locator('.mk').first()).toBeAttached();
+});
+// the drawing is fitted to the same outline as the model: made from another shape or view, its lines would stand beside the walls
+for (const map of MAPS) test(`the drawings of ${map} have the shape of its model`, async ({ page }) => {
+  await open(page, map + '/t'); for (const view of ['3d', 'top']) { await page.evaluate(v => { scene.setView(v); }, view); await page.waitForTimeout(1300);
+    const [model, drawing] = await page.evaluate(async top => { const {rig, M} = scene._; rig.W = 1116; rig.H = 818; rig.pads = {left:108, right:108, top:79.2, bottom:79.2}; const c = rig.cur, k = rig.fit(M.hull.upper, {az:c.az, el:c.el, fov:top ? 4 : 23, fill:1, level:1}), keep = rig.cur; rig.cur = k; rig.jx = rig.jy = 0; rig.update();
+      const p = M.hull.upper.map(v => v.clone().project(rig.cam)), span = (a, n) => (Math.max(...a) - Math.min(...a)) * n / 2; rig.cur = keep; scene.resize();
+      const box = /viewBox="([^"]+)"/.exec(await (await fetch(`assets/lines/${st.map}${top ? '-top' : ''}.svg`)).text())[1].split(' ').map(Number); return [span(p.map(v => v.x), 1116) / span(p.map(v => v.y), 818), box[2] / box[3]]; }, view === 'top');
+    expect(Math.abs(model / drawing - 1), `${view}: model ${model}, drawing ${drawing}. Run pipeline/scene/drawings.mjs`).toBeLessThan(.004); }
 });

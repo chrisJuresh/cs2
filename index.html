@@ -5,30 +5,30 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="description" content="Counter-Strike 2 maps as 3D models, with the positions and grenade lineups pros use most.">
 <meta name="theme-color" content="#2b1c1a">
-<title>Opening Book: CS2 positions and lineups</title>
+<title>CS2 Guide: positions and lineups</title>
 <link rel="icon" href="assets/smokegrenade.svg">
 <link rel="preload" href="fonts/zalando-sans.woff2" as="font" type="font/woff2" crossorigin>
-<script>{ // CT is a sunrise and T a sunset, each dark or light as you chose, and a picture of the model to show until the 3D is ready
+<script>{ // CT is a sunrise and T a sunset, each dark or light as you chose, and a drawing of the map to show until the 3D is ready
   let t = 'dark'; try { if (localStorage.getItem('theme') === 'light') t = 'light'; } catch {} 
   const h = location.hash.split('/'), own = h.length > 3 && /-(t|ct)-/.exec(h[h.length - 1]), s = own ? own[1] : h[1] === 'ct' ? 'ct' : 't', r = document.documentElement.dataset; r.theme = t; r.sun = s; if (self !== top) r.framed = '';
   document.querySelector('meta[name=theme-color]').content = {ct:{dark:'#14243a', light:'#cbdaea'}, t:{dark:'#2b1c1a', light:'#ecd2b6'}}[s][t];
   try { if (localStorage.getItem('sight') === 'reticle') document.documentElement.dataset.sight = 'reticle'; } catch {}
   const m = /^#(dust2|inferno|nuke|ancient|anubis|cache|overpass|train|vertigo)\b/.exec(location.hash), l = document.createElement('link');
-  window.STILL = {map:m ? m[1] : 'mirage', src:`assets/still/${m ? m[1] : 'mirage'}-${s}-${t}.webp`}; l.rel = 'preload'; l.as = 'image'; l.fetchPriority = 'high'; l.href = STILL.src; document.head.append(l);
+  window.FIRST = m ? m[1] : 'mirage'; l.rel = 'preload'; l.as = 'image'; l.fetchPriority = 'high'; l.href = `assets/lines/${FIRST}.svg`; document.head.append(l);
 }</script>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <a class="skip" href="#slab">Skip to the list</a>
 <header class="top">
-  <a class="mark" href="#" aria-label="Opening Book, back to the start">Opening Book</a>
+  <a class="mark" href="#" aria-label="CS2 Guide, back to the start">CS2 Guide</a>
   <p class="about">Throws and positions from pro CS2 matches</p>
   <div id="views" class="seg" role="group" aria-label="What to show"></div>
   <div id="sides" class="seg" role="group" aria-label="Side"></div>
 </header>
 <section class="stage" id="stage" aria-label="Map">
   <canvas id="scene" aria-hidden="true"></canvas>
-  <div id="still" class="still"><i></i></div>
+  <div id="still" class="still"><i></i><i></i><i></i></div>
   <div id="flat" hidden></div>
   <div id="labels"></div>
   <p id="wait" class="wait" role="status"></p>
@@ -37,13 +37,20 @@
 <nav id="tray" class="tray" aria-label="Maps"></nav>
 <main id="slab" class="slab" tabindex="-1"></main>
 <script>{ // the first screen, before the data and the 3D arrive
-  const h = location.hash.split('/'), e = document.getElementById('still'), m = STILL.map; e.firstElementChild.style.backgroundImage = `url(${STILL.src})`; e.classList.add('on');
+  const h = location.hash.split('/'), e = document.getElementById('still'), m = FIRST;
+  // the three layers of a line drawing (pipeline/scene/drawings.mjs) in the colours of the page; they rise into place one after the other once the file is there
+  window.sketch = (map, top) => { const {sun, theme} = document.documentElement.dataset, src = `assets/lines/${map}${top ? '-top' : ''}.svg`, key = `${src}#${sun}-${theme}`; if (e.dataset.of === key) return; if (e.dataset.of?.split('#')[0] !== src) e.classList.remove('in'); e.dataset.of = key;
+    const i = new Image(); i.onload = () => { if (e.dataset.of === key) { [...e.children].forEach((x, n) => x.style.backgroundImage = `url(${key}-${n})`); e.classList.add('in'); } }; i.src = src; };
+  sketch(m); e.classList.add('on');
   if (h.length < 5 && (!h[3] || h[3] === 'all')) document.getElementById('slab').innerHTML = `<div class="page"><header class="sh"><h1>${m === 'dust2' ? 'Dust II' : m[0].toUpperCase() + m.slice(1)}</h1></header></div>`;
 }</script>
 <dialog id="pic" aria-label="Picture"></dialog>
 <dialog id="about" aria-labelledby="about-title"></dialog>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 <script src="data.js"></script>
+<script>{ // the list has what it needs: now the model, the largest part, can come while the 3D starts up
+  for (const end of ['', '-light', ...(matchMedia('(pointer:coarse)').matches ? ['-unfold'] : [])]) { const l = document.createElement('link'); l.rel = 'preload'; l.as = 'script'; l.href = `models/${FIRST}${end}.js`; document.head.append(l); }
+}</script>
 <script src="spots.js"></script>
 <script src="scene.js"></script>
 <script src="app.js"></script>
