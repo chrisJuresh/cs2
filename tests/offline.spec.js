@@ -9,7 +9,7 @@ test('nothing is kept until somebody asks for it', async ({ page }) => {
 });
 test('a saved map opens with no connection, with its clips, and goes again', async ({ page, context }) => {
   await open(page, 'mirage/t'); await save(page, 'Mirage'); await expect(row(page, 'Nuke').getByRole('button')).toHaveText('Save');
-  await context.setOffline(true); await page.reload(); await settled(page); await expect(page.locator('h1')).toHaveText('Mirage'); expect(await page.evaluate(() => scene._.M.id)).toBe('mirage');
+  await context.setOffline(true); await page.reload(); await settled(page); await expect(page.locator('h1')).toHaveText('Mirage'); expect(await page.evaluate(async () => [flat || scene._.M.id === 'mirage', (await fetch('/models/mirage.js')).ok])).toEqual([true, true]); // flat where the browser draws no 3D
   expect(await page.evaluate(async () => { const r = await fetch(`http://localhost:${location.port}/media/clips/mirage/made-up.mp4`, {headers:{range:'bytes=2-4'}}); return [r.status, r.headers.get('content-range'), r.headers.get('content-type'), await r.text()]; })).toEqual([206, 'bytes 2-4/6', 'video/mp4', '345']); // as a clip is asked for
   await menu(page); await context.setOffline(false); await row(page, 'Mirage').getByRole('button', {name:'Remove'}).click(); await expect(row(page, 'Mirage').getByRole('button')).toHaveText('Save'); await expect.poll(() => held(page)).toEqual({workers:0, stores:[], files:0});
 });
