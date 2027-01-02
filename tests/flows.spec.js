@@ -45,7 +45,8 @@ test('the flat map has the faint spots too', async ({ page }) => {
 });
 test('a double click on the map opens a place or steps out once, not twice', async ({ page }) => {
   await open(page, 'mirage/t/lineups/catwalk-entrance/mirage-t-s296'); test.skip(page.viewportSize().width < 700, 'a double tap zooms'); await page.waitForTimeout(1500);
-  await page.mouse.dblclick(...await bare(page)); await page.waitForTimeout(300); await expect(page).toHaveURL(/lineups\/catwalk-entrance$/);
+  await page.evaluate(() => document.querySelector('#scene').addEventListener('pointerup', () => { const t = performance.now(); while (performance.now() - t < 700); })); // also on a page so busy that it hears of the second click much later
+  await page.mouse.dblclick(...await bare(page)); await page.waitForTimeout(600); await expect(page).toHaveURL(/lineups\/catwalk-entrance$/);
 });
 test('Back keeps the search, Forward and reload keep the lineup', async ({ page }) => {
   await open(page, 'mirage/t/lineups/all'); await page.locator('#q').fill('flash'); await expect.poll(async () => (await state(page)).q).toBe('flash'); await page.waitForTimeout(400); const n = await page.locator('.row').count();

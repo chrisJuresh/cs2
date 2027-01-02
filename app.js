@@ -462,7 +462,7 @@ function flatTouch() {
   };
   flatHand = Maquette.attachTouch(box, null, cam, still.matches);
 }
-{ let mouse = false; const box = $('#flat'); box.addEventListener('pointerdown', e => { mouse = e.pointerType === 'mouse'; }); box.addEventListener('click', e => { if (mouse && !e.target.closest('.pin,.nade')) missed('mouse'); }); } // a finger's tap comes through miss
+{ let mouse = false; const box = $('#flat'); box.addEventListener('pointerdown', e => { mouse = e.pointerType === 'mouse'; }); box.addEventListener('click', e => { if (mouse && e.detail < 2 && !e.target.closest('.pin,.nade')) missed('mouse'); }); } // a finger's tap comes through miss
 
 /* ---- state and address ---- */
 // the order of each list when links still said "position 3"

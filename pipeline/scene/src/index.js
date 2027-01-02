@@ -188,7 +188,7 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
   const miss = how => { if (M && !standing) emit('miss', how); }; // a click or tap on the bare map
   const detach = attachInput(canvas, labels, {
     hover(p) { const id = p && pickThrow(p, 8); if ((id || null) !== hovered) { hovered = id || null; canvas.style.cursor = hovered ? 'pointer' : ''; emit('hover', hovered ? { kind: 'throw', key: hovered } : null); } },
-    click(p) { const id = pickThrow(p, 9); if (id) emit('pick', { kind: 'throw', key: id }); else miss('mouse'); },
+    click(p, again) { const id = pickThrow(p, 9); if (id) emit('pick', { kind: 'throw', key: id }); else if (!again) miss('mouse'); },
     orbit(dx, dy) {
       if (!M) return;
       if (standing) { const l = rig.lookGoal, k = l.fov * RAD / rig.H; l.yaw += dx * k; l.pitch = clamp(l.pitch - dy * k, -85 * RAD, 85 * RAD); wake(); return; }
