@@ -19,8 +19,9 @@ const SIDES = {t:'T', ct:'CT'};
 const BUYS = {full:'Full buy', half:'Half buy', eco:'Eco', pistol:'Pistol'}, BUYIN = {full:'full buys', half:'half buys', eco:'ecos', pistol:'pistol rounds'};
 const FULL = 'demos' in D.totals; // the larger data set: every repeated lineup, first-contact positions, clips
 
-const st = {map:'mirage', side:'t', view:'positions', pos:null, place:null, id:null, type:'all', q:'', spawn:false, level:'upper', want:'upper', cam:'3d', by:'best', buy:'full', hot:null, over:null};
-const M = () => D.maps['de_' + st.map], S = () => M().sides[st.side].on[st.buy], P = () => S().pos[st.pos], LU = id => all(st.map).find(l => l.id === id);
+const st = {map:'mirage', side:'t', view:'positions', pos:null, hold:null, place:null, id:null, type:'all', q:'', spawn:false, level:'upper', want:'upper', cam:'3d', by:'best', buy:'full', hot:null, over:null};
+const M = () => D.maps['de_' + st.map], S = () => M().sides[st.side].on[st.buy], P = () => st.hold != null ? held()[st.hold] : S().pos[st.pos], spotOpen = () => st.pos != null || st.hold != null, // a numbered position, or one of the quiet dots
+   LU = id => all(st.map).find(l => l.id === id);
 
 /* Best positions first: rounds won 50%, kills per death 30%, how often pros use it 20%. Each part runs from 0 to 1, with average at .5 for the first two.
    Win rates from few rounds are mostly luck, so they are pulled toward the side's average: a gap of 4 points is taken as typical for a real one. */
@@ -77,7 +78,7 @@ const onFloor = (x, y, z) => flat || M().ov.low == null || (st.level === 'lower'
 // the floor to open on: the lower one only when everything chosen is down there and some of it is hidden from above
 function autoFloor() {
   if (M().ov.low == null) return 'upper';
-  const l = st.id && LU(st.id), p = !l && st.view === 'positions' && st.pos != null ? P() : null, g = !l && !p && st.place ? places().find(o => o.key === st.place) : null;
+  const l = st.id && LU(st.id), p = !l && st.view === 'positions' && spotOpen() ? P() : null, g = !l && !p && st.place ? places().find(o => o.key === st.place) : null;
   const pts = l ? [l.stand, l.land] : p ? [[p.x, p.y, p.z]] : g ? [[g.x, g.y, g.z]] : [];
   if (flat && pts.length) return isLow(pts[pts.length - 1][2]) ? 'lower' : 'upper';
   return !pts.length ? st.want : pts.every(q => isLow(q[2])) && pts.some(q => under(...q)) ? 'lower' : 'upper';
@@ -134,7 +135,7 @@ const elsewhere = () => !st.q ? [] : [
   ...Object.keys(MAPS).flatMap(m => Object.keys(SIDES).map(s => ({b:st.buy, m, s, n:find(m, s).length}))).filter(x => x.n).sort((a, b) => (b.m === st.map) - (a.m === st.map) || b.n - a.n)].slice(0, 5);
 /* lineups on show: a position's own, a place's, or everything that matches */
 function shown() {
-  if (st.view === 'positions') return st.pos == null ? [] : P().lineups.map(q => LU(q.id)).filter(l => st.type === 'all' || l.type === st.type);
+  if (st.view === 'positions') return !spotOpen() ? [] : P().lineups.map(q => LU(q.id)).filter(l => st.type === 'all' || l.type === st.type);
   const f = matches(); return st.place ? f.filter(l => slug(l.place) === st.place) : f;
 }
 function places(ls = matches()) {
@@ -176,9 +177,9 @@ const used = l => FULL && count(l) ? `Thrown in ${plural(count(l), 'round')}` : 
 
 const buyTabs = (has = () => true, why = 'Not one of the most used spots on this buy') => FULL && S() ? `<div class="buys" role="group" aria-label="What your team bought">${Object.entries(BUYS).map(([b, n]) => `<button data-buy="${b}" aria-pressed="${b === st.buy}" ${has(b) ? '' : `disabled title="${why}"`}>${n}</button>`).join('')}</div>` : '';
 function setBuy(buy) { // an open spot or place stays open where the other buy has it too
-  const c = st.pos != null ? P().c : null, pos = c == null ? -1 : M().sides[st.side].on[buy].pos.findIndex(p => p.c === c);
+  const c = st.pos != null ? P().c : null, pos = c == null ? -1 : M().sides[st.side].on[buy].pos.findIndex(p => p.c === c), hold = st.hold != null ? sameHold(P(), buy) : -1;
   const was = st.buy; st.buy = buy; const ls = lineups().filter(l => l.side === st.side), none = {...(st.type !== 'all' && !ls.some(l => l.type === st.type) && {type:'all'}), ...(st.spawn && !ls.some(l => l.spawn) && {spawn:false})}; st.buy = was; // a filter this buy has nothing for would leave an empty page
-  go({buy, pos:pos < 0 ? null : pos, id:null, ...none}, {focus:false}); if (st.place && !places().some(g => g.key === st.place)) go({place:null}, {push:false, focus:false}); $(`[data-buy=${st.buy}]`)?.focus({preventScroll:true});
+  go({buy, pos:pos < 0 ? null : pos, hold:hold < 0 ? null : hold, id:null, ...none}, {focus:false}); if (st.place && !places().some(g => g.key === st.place)) go({place:null}, {push:false, focus:false}); $(`[data-buy=${st.buy}]`)?.focus({preventScroll:true});
 }
 function lineupsHTML() {
   const g = st.place && places().find(o => o.key === st.place);
@@ -219,21 +220,28 @@ const ABOUT = {
 const GUNS = {rifle:'rifle', awp:'AWP', 'cheap rifle':'Galil, FAMAS or Scout', smg:'SMG', shotgun:'shotgun', lmg:'machine gun', pistol:'pistol only'};
 // guns worth a word: not the rifle everyone has on a full buy, nor the pistol everyone has on a pistol round
 const guns = p => (p.guns || []).filter(g => g[1] >= .1).slice(0, 3);
+const cell = (v, what) => `<span class="v">${v}<span class="vh"> ${what}</span></span>`, usedWon = (share, win, of = 'rounds') => cell(pct(share), `of ${of} used`) + cell(pct(win), 'of those won');
 function positionsHTML() {
-  const s = S(), by = order(), kills = by === 'kills', setup = by === 'setup', no = ranking(), name = i => `${no.indexOf(i) + 1} ${low1(s.pos[i].name.split(',')[0])}`, cell = (v, before, after) => `<span class="v"><span class="vh">${before} </span>${v}<span class="vh"> ${after}</span></span>`;
+  const s = S(), least = Math.min(...s.pos.map(p => p.n), ...held().map(h => h.of)), by = order(), kills = by === 'kills', setup = by === 'setup', no = ranking(), name = i => `${no.indexOf(i) + 1} ${low1(s.pos[i].name.split(',')[0])}`;
   if (!s.pos.length) return `<header class="sh"><h1 tabindex="-1">${MAPS[st.map].name}</h1>${buyTabs()}<p>Too few ${BUYIN[st.buy]} on ${MAPS[st.map].name} have full recordings to say where pros stand on the ${SIDES[st.side]} side. ${lineups().some(l => l.side === st.side) ? 'The lineups come from more games, so those are there.' : ''}</p></header>`;
-  return `<div class="heldtop">${held1()}</div><header class="sh"><h1 tabindex="-1">${MAPS[st.map].name}</h1>${buyTabs()}<p>${FULL ? 'Where pros stand when the first enemy comes into view' : 'Where pros stand 20 seconds into a round'} on the ${SIDES[st.side]} side in ${BUYIN[st.buy]}. ${setup ? 'Each row is an area to cover.' : kills ? 'Most kills per round first, counted from that moment on.' : 'Best first, by rounds won, kills and use.'}</p></header>
+  return `<header class="sh"><h1 tabindex="-1">${MAPS[st.map].name}</h1>${buyTabs()}<p>${FULL ? 'Where pros stand when the first enemy comes into view' : 'Where pros stand 20 seconds into a round'} on the ${SIDES[st.side]} side in ${BUYIN[st.buy]}. ${setup ? 'Each row is an area to cover.' : kills ? 'Most kills per round first, counted from that moment on.' : 'Best first, by rounds won, kills and use.'}</p></header>
   <div class="types by" role="group" aria-label="Order positions by">${Object.entries({best:'Best overall', kills:'Kills', ...(planned() && {setup:'Setup'})}).map(([k, n]) => `<button data-by="${k}" aria-pressed="${by === k}">${n}</button>`).join('')}</div>
   ${key()}
   ${five() ? `<div class="types by" role="group" aria-label="Player colours">${Object.entries({on:'Player colours', off:'No colours'}).map(([k, n]) => `<button data-paint="${k}" aria-pressed="${paint === k}">${n}</button>`).join('')}</div>${paint === 'off' ? '' : `<ul class="five">${five()}</ul><p class="fine">One colour is one of the five CTs: the spots they move between, or pick from round to round. Two colours on a spot means two players share it.</p>`}` : ''}
-  ${setup ? setupHTML() : `<p class="heads" aria-hidden="true">${kills ? '<span>Per round</span><span>Total</span>' : '<span>Score</span><span>Won</span>'}</p>
-  <ol class="ranks">${ranking().map((i, k) => { const p = s.pos[i]; return `<li><button class="rank" data-p="${i}"><span class="n">${k + 1}</span><b>${esc(p.name)}${badge(p) ? ` <i class="with ${p.solo ? 'solo' : ''}">${badge(p)}</i>` : ''}</b>${kills ? cell(perRound(p).toFixed(2), '', 'kills per round') + cell(num(p.kills), '', 'kills in total') : cell(Math.round(p.score), 'Score', '') + cell(pct(p.win), '', 'of rounds won')}<span class="role">${esc(p.role)}${either(p).length ? ` <em>Usually here or ${either(p).map(name).join(' or ')}, ${rarely(p)}.</em>` : ''}</span></button></li>`; }).join('')}</ol>`}
-  <p class="fine">${SIDES[st.side]} sides win ${pct(s.base)} of these ${FULL && s.rounds ? num(s.rounds) + ' ' : ''}rounds.</p>${ABOUT[st.buy] ? `<p class="fine">${ABOUT[st.buy]}${s.pos.some(p => p.n < 40) ? ' Spots here rest on as few as ' + Math.min(...s.pos.map(p => p.n)) + ' rounds, so take the win rates as a hint.' : ''}</p>` : ''}
+  ${setup ? setupHTML() : `<p class="heads" aria-hidden="true">${kills ? '<span>Per round</span><span>Total</span>' : '<span>Used</span><span>Won</span>'}</p>
+  <ol class="ranks">${ranking().map((i, k) => { const p = s.pos[i]; return `<li><button class="rank" data-p="${i}"><span class="n">${k + 1}</span><b>${esc(p.name)}${badge(p) ? ` <i class="with ${p.solo ? 'solo' : ''}">${badge(p)}</i>` : ''}</b>${kills ? cell(perRound(p).toFixed(2), 'kills per round') + cell(num(p.kills), 'kills in total') : usedWon(p.pick, p.win)}<span class="role">${esc(p.role)}${either(p).length ? ` <em>Usually here or ${either(p).map(name).join(' or ')}, ${rarely(p)}.</em>` : ''}</span></button></li>`; }).join('')}</ol>`}
+  <p class="fine">${SIDES[st.side]} sides win ${pct(s.base)} of these ${FULL && s.rounds ? num(s.rounds) + ' ' : ''}rounds.${setup || kills ? '' : ' Used is the share of them where a player here meets the first enemy, and won is how many of those the team wins.'}</p>${ABOUT[st.buy] ? `<p class="fine">${ABOUT[st.buy]}${least < 40 ? ` Spots here rest on as few as ${least} rounds, so take the win rates as a hint.` : ''}</p>` : ''}
   ${heldHTML()}`;
 }
-// quieter dots for spots without a number: held early or later by CTs, and by Ts after the plant. The list names them, and a press shows which one it is
-const HELD = {ct:{early:['Also held early', 'Spots CTs hold in the first 40 seconds, where the first enemy rarely shows up.'], late:['Later in the round', 'Where CTs go and hold after 40 seconds, before the bomb is planted.']}, t:{wait:['Before the plant', 'Where Ts wait for three seconds or more, often without an enemy in view.'], A:['After planting A', 'Where Ts hold while CTs try to retake.'], B:['After planting B', 'Where Ts hold while CTs try to retake.']}};
-const held = () => S().holds || [], heldKey = i => [st.map, st.side, i].join(); let holding = null;
+// quieter dots for spots without a number: held early or later by CTs, and by Ts after the plant. The list names them, and each opens with its own numbers
+const HELD = {ct:{early:['Also held early', 'Spots CTs hold in the first 40 seconds, where the first enemy rarely shows up.'], late:['Later in the round', 'Where CTs go and hold after 40 seconds, before the bomb is planted. Counts only rounds that get that far.']}, t:{wait:['Before the plant', 'Where Ts wait for three seconds or more, often without an enemy in view.'], A:['After planting A', 'Where Ts hold while CTs try to retake. Counts only rounds with a plant on A.'], B:['After planting B', 'Where Ts hold while CTs try to retake. Counts only rounds with a plant on B.']}};
+// the same for one of them: what it is, the rounds it counts, and what its bars compare with
+const HELD1 = {early:['CTs hold this spot in the first 40 seconds. The first enemy rarely shows up here.', 'of all rounds'], late:['CTs go here and hold after 40 seconds, before the bomb is planted.', 'of rounds that last over 40 seconds'], wait:['Ts wait here before the plant, often without an enemy in view.', 'of all rounds'], A:['Ts hold this spot after planting A, while CTs try to retake.', 'of rounds with a plant on A'], B:['Ts hold this spot after planting B, while CTs try to retake.', 'of rounds with a plant on B']};
+const held = () => S()?.holds || [], holdKey = h => `h-${h.when}-${h.x}_${h.y}`;
+// the same spot on another buy, or after a recount moved it a little
+const sameHold = (h, buy, side = M().sides[st.side]) => { const far = side.on[buy].holds?.map((o, i) => [Math.hypot(o.x - h.x, o.y - h.y, h.z == null ? 0 : o.z - h.z), i]).filter(([d, i]) => d < 150 && side.on[buy].holds[i].when === h.when) || []; return far.length ? far.sort((a, b) => a[0] - b[0])[0][1] : -1; };
+// in the order of the list
+const heldIn = w => held().map((h, i) => [h, i]).filter(([h]) => h.when === w).sort(([a], [b]) => heldShare(b) - heldShare(a)), heldOrder = () => Object.keys(HELD[st.side]).flatMap(w => heldIn(w).map(([, i]) => i));
 const FIRM = w => w === 'early' || w === 'wait'; // the rest come later in a round, and are drawn fainter
 const heldShare = h => st.side === 't' ? h.share : h.when === 'early' ? h.early : h.late;
 const upWords = up => up.map(k => k === 'smoke' ? 'smoke' : 'fire').join(' and '); // what is usually burning or smoking in view, so the pictures have it too
@@ -242,9 +250,8 @@ function holdShot(i) {
   const h = held()[i], vs = h?.views || [], fs = vs.map((_, k) => file(`hold-${h.pic || `${st.side}-${h.when}-${h.x}_${h.y}`}-view${k ? k + 1 : ''}`)), caps = vs.map((_, k) => k ? 'The other usual view' : 'The usual view');
   return vs.map((v, k) => { const o = [k, ...fs.keys()].filter((x, n, a) => a.indexOf(x) === n); return `<button class="shot big sight" data-pic="${o.map(x => fs[x]).join('|')}" data-cap="${o.map(x => caps[x]).join('|')}" aria-label="Enlarge ${low1(caps[k])} from ${esc(h.name)}"><img loading="lazy" src="${fs[k]}" alt="${caps[k]} from ${esc(h.name)}"></button><p class="cap">${caps[k]}, ${pct(v.share)} of the time${v.smoke ? '. A smoke is nearly always up here' : ''}</p>`; }).join('');
 }
-const held1 = () => { const i = held().findIndex((_, i) => holding === heldKey(i)); return i < 0 ? '' : `<h2>${esc(held()[i].name)}</h2>${holdShot(i) || '<p class="cap">There is no picture of this spot yet. The map shows where it is.</p>'}`; };
 function heldHTML() {
-  return Object.entries(HELD[st.side]).map(([w, [title, text]]) => { const hs = held().map((h, i) => [h, i]).filter(([h]) => h.when === w).sort(([a], [b]) => heldShare(b) - heldShare(a)); return hs.length ? `<section class="held"><h2><i class="k-dot ${FIRM(w) ? '' : 'soft'}"></i>${title}<span>${w === 'A' || w === 'B' ? 'Plants' : 'Rounds'}</span></h2><p class="cap">${text}</p><ul>${hs.map(([h, i]) => `<li><button data-hold="${i}" aria-pressed="${holding === heldKey(i)}"><b>${esc(h.name)}</b><span class="v">${pct(heldShare(h))}</span></button>${holding === heldKey(i) ? `<div class="heldshot">${holdShot(i)}</div>` : ''}</li>`).join('')}</ul></section>` : ''; }).join('');
+  return Object.entries(HELD[st.side]).map(([w, [title, text]]) => { const hs = heldIn(w); return hs.length ? `<section class="held"><h2><i class="k-dot ${FIRM(w) ? '' : 'soft'}"></i>${title}<span aria-hidden="true">Used</span><span aria-hidden="true">Won</span></h2><p class="cap">${text}</p><ul>${hs.map(([h, i]) => `<li><button data-hold="${i}"><b>${esc(h.name)}</b>${usedWon(heldShare(h), h.win, w === 'A' || w === 'B' ? 'plants' : 'rounds')}</button></li>`).join('')}</ul></section>` : ''; }).join('');
 }
 // what the marks on the map mean
 // the spots that are one CT's, by colour. A spot two players share shows both, each as large as its share
@@ -279,17 +286,19 @@ const medianError = (t25, t75, n) => (t75 - t25) / 1.35 * 1.25 / Math.sqrt(n);
 const TYP = '<p class="typ" aria-hidden="true"><span><i>lowest</i><i>typical</i><i>highest</i></span></p>', fact = (name, value, bar = '') => `<div><dt>${name}</dt><dd>${bar}<span>${value}</span></dd></div>`;
 // the typical position is the average of the numbered ones on the same side and buy, with kills, deaths and fights pooled so busy spots count for more
 const WITH = {rifle:'a rifle', awp:'an AWP', 'cheap rifle':'a Galil, FAMAS or Scout', smg:'an SMG', shotgun:'a shotgun', lmg:'a machine gun', pistol:'only a pistol'};
+const wonFight = q => q.fk ?? q.ok, fights = q => wonFight(q) + (q.fd ?? q.od), diedAt = q => q.kd ? q.kills / q.kd : 0, withGun = g => q => (q.guns || []).find(x => x[0] === g)?.[1] ?? .025; // guns under 5% are not in the data, so they count as half of that
 function factsHTML(p) {
   const ps = S().pos, sum = (f, o = ps) => o.reduce((a, q) => a + f(q), 0), each = f => sum(q => f(q) * q.n_player) / sum(q => q.n_player), two = v => v.toFixed(2), early = p.hold && st.buy === 'full';
-  const won = q => q.fk ?? q.ok, duels = q => won(q) + (q.fd ?? q.od), deaths = q => q.kd ? q.kills / q.kd : 0, met = q => -(q.t25 + q.t75) / 2, gun = g => q => (q.guns || []).find(x => x[0] === g)?.[1] ?? .025; // guns under 5% are not in the data, so they count as half of that
+  const won = wonFight, duels = fights, deaths = diedAt, met = q => -(q.t25 + q.t75) / 2, gun = withGun;
   const bar = (of, t, error, words, show, among = ps) => versus(of, t, error, words, show(t), among, p, show), part = v => v === .025 ? 'under 5%' : pct(v);
   const surv = each(q => q.surv), duel = sum(won) / sum(duels), kpr = sum(q => q.kills) / sum(q => q.n_player), kd = sum(q => q.kills) / sum(deaths), pick = sum(q => q.pick) / ps.length, rate = q => won(q) / duels(q);
   // in the order that matters for winning: the round, what to bring, the fights, then staying alive. The rest is background
   return `${TYP}<dl class="facts stats">${fact('Rounds won', `${pct(p.win)} <small>${pm(p.ci)}</small>`, bar(q => q.win, S().base, p.ci / 1.96, BETTER, pct))}${st.buy === 'pistol' ? '' : guns(p).map(([g, v]) => { const t = each(gun(g)); return fact(`With ${WITH[g]}`, pct(v), bar(gun(g), t, margin(t, p.n_player), MORE, part)); }).join('')}${duels(p) >= 20 ? fact(FULL ? 'Win the first fight' : 'Win the opening duel', pct(rate(p)), bar(rate, duel, margin(duel, duels(p)), BETTER, pct, ps.filter(q => duels(q) >= 20))) : ''}${fact('Kills per round', two(perRound(p)), bar(perRound, kpr, Math.sqrt(kpr / p.n_player), BETTER, two))}${fact('Kills per death', two(p.kd), bar(q => q.kd, kd, p.kills && p.kd ? p.kd * Math.sqrt(1 / p.kills + 1 / deaths(p)) : Infinity, BETTER, two))}${fact('Survive the round', pct(p.surv), bar(q => q.surv, surv, margin(surv, p.n_player), BETTER, pct))}${p.sees ? fact('Clock at first enemy', span(p.t25, p.t75), versus(met, each(met), medianError(p.t25, p.t75, p.n), CLOCK, span(each(q => q.t25), each(q => q.t75)), ps, p)) : ''}${early ? fact('Rounds held early', pct(p.hold)) : ''}${fact(early ? 'Rounds with contact' : 'Rounds used in', pct(p.pick), bar(q => q.pick, pick, margin(pick, p.n / p.pick), MORE, pct))}${fact('Rounds in the sample', num(p.n))}</dl>`;
 }
+const throwsA = (p, k) => p.lineups.some(q => LU(q.id).type === k);
 function positionHTML() {
-  const p = P(), id = p.pic || `pos-${st.side}-${p.c}`, has = k => p.lineups.some(q => LU(q.id).type === k), o = ranking(), next = d => o[(o.indexOf(st.pos) + d + o.length) % o.length];
-  if (st.type !== 'all' && !has(st.type)) st.type = 'all';
+  const p = P(), id = p.pic || `pos-${st.side}-${p.c}`, o = ranking(), next = d => o[(o.indexOf(st.pos) + d + o.length) % o.length];
+  if (st.type !== 'all' && !throwsA(p, st.type)) st.type = 'all';
   return `<nav class="step"><button class="back" data-pos="">All positions</button><span><button data-p="${next(-1)}" aria-label="Previous position">Previous</button><button data-p="${next(1)}" aria-label="Next position">Next</button></span></nav>
   <header class="sh"><h1 tabindex="-1">${esc(p.name)}</h1><p>${esc(p.role)}</p><p class="lead"><b>${pct(p.win)}</b> ${pm(p.ci)} of rounds won from here. The ${SIDES[st.side]} side average is ${pct(S().base)}.${p.n < 40 ? ` That is from only ${num(p.n)} rounds, so take it as a hint.` : ''}</p>${withHTML(p)}${buyTabs(b => M().sides[st.side].on[b].pos.some(q => q.c === p.c))}</header>
   ${p.pics === false ? '<p class="cap">There is no picture of this spot yet. The map shows where it is and which way to look.</p>' : `<button class="shot big sight" data-pic="${file(id + '-view')}|${file(id + '-stand')}" data-cap="Your view|Where to stand" aria-label="Enlarge the view from ${esc(p.name)}">${p.clip ? `<video muted loop playsinline autoplay poster="${file(id + '-view')}" src="${clip(id + '-view')}"></video>` : `<img src="${file(id + '-view')}" alt="View from ${esc(p.name)}">`}</button>
@@ -297,7 +306,28 @@ function positionHTML() {
   <button class="shot big" data-pic="${file(id + '-stand')}|${file(id + '-view')}" data-cap="Where to stand|Your view" aria-label="Enlarge where to stand"><img src="${file(id + '-stand')}" alt="Where to stand at ${esc(p.name)}"></button>
   <p class="cap">The most common spot</p>`}
   ${factsHTML(p)}
-  <section class="group"><h2>What they throw<span>${p.lineups.length}</span></h2>${p.lineups.length ? '<p class="cap">Grenades these players use during the round, some thrown before they get here.</p>' + typeBar(has) + `<ul>${shown().map(l => { const q = p.lineups.find(x => x.id === l.id); return row(l, l.place, `From ${low1(l.from)}, in ${pct(q.share)} of rounds`); }).join('')}</ul>` : '<p class="none">Too few repeated throws from here to recommend one.</p>'}</section>`;
+  ${throwsHTML(p)}`;
+}
+function throwsHTML(p) {
+  return `<section class="group"><h2>What they throw<span>${p.lineups.length}</span></h2>${p.lineups.length ? '<p class="cap">Grenades these players use during the round, some thrown before they get here.</p>' + typeBar(k => throwsA(p, k)) + `<ul>${shown().map(l => { const q = p.lineups.find(x => x.id === l.id); return row(l, l.place, `From ${low1(l.from)}, in ${pct(q.share)} of rounds`); }).join('')}</ul>` : '<p class="none">Too few repeated throws from here to recommend one.</p>'}</section>`;
+}
+// One of the quiet dots. It has no first enemy to count from, so its numbers start when a player settles there
+function holdHTML() {
+  const h = P(), o = heldOrder(), next = d => o[(o.indexOf(st.hold) + d + o.length) % o.length], [text, of] = HELD1[h.when], few = h.of < 40 ? ` That is from only ${num(h.of)} rounds, so take it as a hint.` : '';
+  if (st.type !== 'all' && !throwsA(h, st.type)) st.type = 'all';
+  return `<nav class="step"><button class="back" data-pos="">All positions</button>${o.length > 1 ? `<span><button data-hold="${next(-1)}" aria-label="Previous spot">Previous</button><button data-hold="${next(1)}" aria-label="Next spot">Next</button></span>` : ''}</nav>
+  <header class="sh"><h1 tabindex="-1">${esc(h.name)}</h1><p>${text}</p><p class="lead"><b>${pct(h.win)}</b> ${pm(h.ci)} of rounds won from here. The ${SIDES[st.side]} side wins ${pct(h.base)} ${of}.${few}</p>${buyTabs(b => sameHold(h, b) >= 0)}</header>
+  ${holdShot(st.hold) || '<p class="cap">There is no picture of this spot yet. The map shows where it is.</p>'}
+  ${holdFacts(h)}
+  ${throwsHTML(h)}`;
+}
+function holdFacts(h) {
+  // spots held early are like the numbered ones. The rest start later, with fewer players left, so they compare with each other
+  const firm = FIRM(h.when), ps = firm ? S().pos : held().filter(q => q.when === h.when), among = firm ? [...ps, h] : ps, bars = ps.length >= 3, sum = f => ps.reduce((a, q) => a + f(q), 0), each = f => sum(q => f(q) * q.n_player) / sum(q => q.n_player), two = v => v.toFixed(2);
+  const bar = (of, t, error, words, show) => bars ? versus(of, t, error, words, show(t), among, h, show) : '', part = v => v === .025 ? 'under 5%' : pct(v), n = h.n_player;
+  const surv = each(q => q.surv), kpr = sum(q => q.kills) / sum(q => q.n_player), kd = sum(q => q.kills) / sum(diedAt), after = h.when === 'A' || h.when === 'B';
+  return `${bars ? TYP : ''}<dl class="facts stats">${fact('Rounds won', `${pct(h.win)} <small>${pm(h.ci)}</small>`, bar(q => q.win, h.base, h.ci / 1.96, BETTER, pct))}${st.buy === 'pistol' ? '' : guns(h).map(([g, v]) => { const t = each(withGun(g)); return fact(`With ${WITH[g]}`, pct(v), bar(withGun(g), t, margin(t, n), MORE, part)); }).join('')}${fights(h) >= 20 ? fact('Win the fights here', pct(wonFight(h) / fights(h))) : ''}${fact('Kills per round', two(perRound(h)), bar(perRound, kpr, Math.sqrt(kpr / n), BETTER, two))}${fact('Kills per death', two(h.kd), bar(q => q.kd, kd, h.kills && h.kd ? h.kd * Math.sqrt(1 / h.kills + 1 / diedAt(h)) : Infinity, BETTER, two))}${fact('Survive the round', pct(h.surv), bar(q => q.surv, surv, margin(surv, n), BETTER, pct))}${after ? fact('Seconds after the plant', `${Math.round(h.t25)}–${Math.round(h.t75)}`) : fact('Clock when they settle', span(h.t25, h.t75))}${fact(after ? 'Plants used in' : 'Rounds used in', pct(heldShare(h)))}${fact('Rounds in the sample', num(h.of))}</dl>
+  <p class="cap">Kills and survival count from the moment a player settles here.${bars ? ` The bars compare this spot with ${firm ? 'the numbered positions' : `the others ${h.when === 'late' ? 'held later in the round' : `held after planting ${h.when}`}`}.` : ''}</p>`;
 }
 
 const LOCAL = location.protocol === 'http:' && location.hostname === 'localhost' && !!window.SPOTS;
@@ -341,8 +371,8 @@ const other = () => mode() === 'light' ? 'Dark mode' : 'Light mode';
 const foot = () => `<footer class="foot"><button data-about>Where the numbers come from</button>${self === top ? `<button data-theme-to>${other()}</button><a href="/live">Tablet</a>` : ''}</footer>`;
 function drawSlab() {
   const l = st.id && LU(st.id);
-  slab.dataset.page = l ? 'lineup' : st.view === 'positions' && st.pos != null ? 'position' : st.view;
-  slab.innerHTML = `<div class="page">${l ? lineupHTML(l) : (st.view === 'lineups' ? lineupsHTML() : st.pos == null ? positionsHTML() : positionHTML()) + foot()}</div>`;
+  slab.dataset.page = l ? 'lineup' : st.view === 'positions' && spotOpen() ? 'position' : st.view;
+  slab.innerHTML = `<div class="page">${l ? lineupHTML(l) : (st.view === 'lineups' ? lineupsHTML() : st.hold != null ? holdHTML() : st.pos == null ? positionsHTML() : positionHTML()) + foot()}</div>`;
   fit();
 }
 // The three steps of a throw are always on screen together, pictures and words, in the column where the list was: the map keeps all its room.
@@ -424,7 +454,7 @@ function you() {
 }
 function markers() {
   const at = nameSpot.at = nameSpot.next = spot(); // only the place you opened or are looking at carries its name, so the map stays clear; the rest show which grenades they have
-  const lines = st.view === 'positions' ? joins() : [], faint = st.view === 'positions' ? ties().filter((l, i, all) => !all.slice(0, i).some(k => k[0] === l[1] && k[1] === l[0])) : []; if (st.view === 'positions') return st.id ? ranking().map((i, k) => ({key:String(i), kind:'position', x:S().pos[i].x, y:S().pos[i].y, z:S().pos[i].z, label:S().pos[i].name, n:k + 1, faint:true})).filter(m => onFloor(m.x, m.y, m.z)) : ranking().map((i, k) => [S().pos[i], i, k + 1]).map(([p, i, n]) => ({key:String(i), kind:'position', x:p.x, y:p.y, z:p.z, label:p.name, n, yaw:p.yaw ?? undefined, active:i === st.pos, dim:st.pos != null && i !== st.pos && !either(P()).includes(i) && !ties().some(([a, b]) => a === i && b === st.pos || b === i && a === st.pos), badge:badge(p) || undefined, ring:p.held >= COVERED, paint:painted(p), joins:lines.filter(j => j[0] === i).map(j => String(j[1])), ties:faint.filter(j => j[0] === i).map(j => String(j[1]))})).concat(st.pos != null ? [] : held().map((h, i) => ({key:'h' + i, kind:'hold', x:h.x, y:h.y, z:h.z, label:h.name, minor:true, soft:!FIRM(h.when), active:holding === heldKey(i)}))).filter(m => onFloor(m.x, m.y, m.z));
+  const lines = st.view === 'positions' ? joins() : [], faint = st.view === 'positions' ? ties().filter((l, i, all) => !all.slice(0, i).some(k => k[0] === l[1] && k[1] === l[0])) : []; if (st.view === 'positions') return st.id ? ranking().map((i, k) => ({key:String(i), kind:'position', x:S().pos[i].x, y:S().pos[i].y, z:S().pos[i].z, label:S().pos[i].name, n:k + 1, faint:true})).filter(m => onFloor(m.x, m.y, m.z)) : ranking().map((i, k) => [S().pos[i], i, k + 1]).map(([p, i, n]) => ({key:String(i), kind:'position', x:p.x, y:p.y, z:p.z, label:p.name, n, yaw:p.yaw ?? undefined, active:i === st.pos, dim:spotOpen() && i !== st.pos && !either(P()).includes(i) && !ties().some(([a, b]) => a === i && b === st.pos || b === i && a === st.pos), badge:badge(p) || undefined, ring:p.held >= COVERED, paint:painted(p), joins:lines.filter(j => j[0] === i).map(j => String(j[1])), ties:faint.filter(j => j[0] === i).map(j => String(j[1]))})).concat(st.pos != null ? [] : held().map((h, i) => ({key:'h' + i, kind:'hold', x:h.x, y:h.y, z:h.z, label:h.name, minor:true, soft:!FIRM(h.when), active:st.hold === i}))).filter(m => onFloor(m.x, m.y, m.z));
   const own = st.id && LU(st.id), lead = own ? [{key:slug(own.place), kind:'place', x:own.land[0], y:own.land[1], z:own.land[2], label:own.place, active:true}] : []; // with a lineup open the other places are still there to press, only very faint
   const gs = places().filter(g => g.key !== lead[0]?.key); if (st.place) gs.sort((a, b) => (b.key === st.place) - (a.key === st.place));
   return lead.concat(gs.map(g => ({key:g.key, kind:'place', faint:!!own, x:g.x, y:g.y, z:g.z, label:g.name, n:g.ls.length, kinds:Object.keys(TYPES).map(t => [t, g.ls.filter(l => l.type === t).length]).filter(k => k[1]), active:g.key === st.place, dim:!own && !!st.place && g.key !== st.place, look:g.key === at, minor:!!own || g.key !== st.place && g.key !== at})).filter(m => onFloor(m.x, m.y, m.z)));
@@ -471,12 +501,10 @@ function drawFlat() {
   const path = l => { let s = ''; for (let i = 0; i < l.path.length; i += 3) s += (i ? 'L' : 'M') + px(l.path[i], l.path[i + 1]).map(v => v.toFixed(1)).join(' '); return s; };
   const R = {smoke:144, molotov:110, flash:50, he:60};
   const pad = pads(); box.style.inset = `${pad.top}px ${pad.right}px ${pad.bottom}px ${pad.left}px`;
-  const dot = document.activeElement?.closest?.('.pin.dot')?.dataset.hold; // drawing it anew must not lose the keyboard's place
   box.innerHTML = `<svg viewBox="${flatBox()}" role="group" aria-label="${MAPS[st.map].name} radar"><image href="assets/${st.map}-${lowr ? 'lower' : 'radar'}.png" width="1024" height="1024"/>
   ${throws().map(l => { const [x, y] = px(l.land[0], l.land[1]); if (st.id && l.id !== st.id) { const o = LU(st.id), far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), [u, v] = far(l.land, o.land) > far(l.path, o.path) ? [x, y] : px(l.path[0], l.path[1]); return `<g class="nade faint ${l.type}" data-l="${l.id}"><path class="arc" d="${path(l)}"/><circle cx="${u}" cy="${v}" r="7"/></g>`; } return `<g class="nade ${l.type}" data-l="${l.id}"><path class="hit" d="${path(l)}"/><path class="arc" d="${path(l)}"/><circle cx="${x}" cy="${y}" r="${st.id ? R[l.type] / o.s : 8}"/></g>`; }).join('')}
   ${['ties', 'joins'].flatMap(how => markers().flatMap((m, _, all) => (m[how] || []).map(k => all.find(o => o.key === k)).filter(Boolean).map(o => { const [x, y] = px(m.x, m.y), [u, v] = px(o.x, o.y); return `<path class="join ${how === 'ties' ? 'soft' : ''}" d="M${x} ${y}L${u} ${v}"/>`; }))).join('')}
   ${markers().filter((m, i) => i < 20 || m.faint || m.kind === 'hold').map(m => { const [x, y] = px(m.x, m.y); if (m.kind === 'hold') return `<g class="pin dot ${m.soft ? 'soft' : ''} ${m.active ? 'on' : ''}" data-hold="${m.key.slice(1)}" tabindex="0" role="button" aria-label="${esc(m.label)}" transform="translate(${x} ${y})"><circle r="7"/>${m.active ? `<text y="-18">${esc(m.label)}</text>` : ''}</g>`; return `<g class="pin ${m.active ? 'on' : ''} ${m.faint ? 'faint' : ''} ${m.ring ? 'ring' : ''} ${isLow(m.z) !== lowr && o.low != null ? 'away' : ''}" ${m.kind === 'place' ? `data-place="${m.key}"` : `data-p="${m.key}"`} tabindex="0" role="button" aria-label="${esc(m.label)}${m.badge ? ', ' + m.badge : ''}" transform="translate(${x} ${y})"><circle r="${m.faint && m.kind === 'place' ? 8 : 17}"/><text>${m.faint && m.kind === 'place' ? '' : m.n ?? ''}</text>${m.badge ? `<text class="pin-with" x="19" y="-14">${m.badge}</text>` : ''}</g>`; }).join('')}${you().map(m => { const [x, y] = px(m.x, m.y); return `<path class="you" d="${m.yaw == null ? 'M-9 0a9 9 0 1 0 18 0a9 9 0 1 0-18 0z' : 'M20 0L-13 14L-6 0L-13-14z'}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${-(m.yaw ?? 0)})"/>`; }).join('')}</svg>`;
-  if (dot != null) box.querySelector(`.pin[data-hold="${dot}"]`)?.focus({preventScroll:true});
 }
 // The flat map moves under the fingers like the 3D one: x, y is the radar point in the middle, k how far it is zoomed in
 const fv = {map:null}; let flatHand = null;
@@ -504,9 +532,9 @@ function flatTouch() {
 // the order of each list when links still said "position 3"
 const WAS = {ancient:{ct:[6,11,4,2,0,8,7,1,5,3],t:[4,10,3,0,2,8,1,6,5,7]},anubis:{ct:[0,3,12,1,2,7,6,4,8,5],t:[6,2,10,1,0,8,5,4,3,9]},cache:{ct:[0,2,5,6,3,1,10,7,8,4],t:[1,2,0,7,6,8,5,4,12,3]},dust2:{ct:[2,5,0,7,4,1,3,9,8,6],t:[5,0,6,1,3,10,4,2,9,7]},inferno:{ct:[1,4,5,0,9,3,7,2,10,6],t:[3,5,9,8,0,7,1,6,2,4]},mirage:{ct:[2,3,6,0,1,5,4,7,10,9],t:[1,3,0,2,4,11,8,9,6,5]},nuke:{ct:[0,7,10,3,4,5,6,1,2,8],t:[4,10,9,2,0,6,3,5,1,7]},overpass:{ct:[4,0,6,3,5,1,7,8,9,2],t:[5,7,8,3,1,6,0,2,4,9]},train:{ct:[2,5,3,0,4,8,1,6,7,9],t:[4,13,1,2,0,6,7,5,3,8]},vertigo:{ct:[3,1,4,2,0],t:[2,4,1,0,3]}};
 const filter = () => ({type:st.type, q:st.q, spawn:st.spawn}); // kept with the history entry, so Back returns to the same search
-function address() { return `#${st.map}/${st.side}/${st.buy === 'full' ? '' : st.buy + '/'}${st.view === 'positions' ? 'positions/' + (st.pos == null ? 'all' : 'c' + P().c) : 'lineups/' + (st.place || 'all')}${st.id ? '/' + st.id : ''}`; }
+function address() { return `#${st.map}/${st.side}/${st.buy === 'full' ? '' : st.buy + '/'}${st.view === 'positions' ? 'positions/' + (st.hold != null ? holdKey(P()) : st.pos == null ? 'all' : 'c' + P().c) : 'lineups/' + (st.place || 'all')}${st.id ? '/' + st.id : ''}`; }
 // inside another page: say where you are and when you touch the map, and take dark or light from that page
-const tell = (touched = false) => { if (self !== top) parent.postMessage({book:1, at:address(), open:!!st.id || st.pos != null, touched}, '*'); };
+const tell = (touched = false) => { if (self !== top) parent.postMessage({book:1, at:address(), open:!!st.id || spotOpen(), touched}, '*'); };
 if (self !== top) {
   addEventListener('message', e => {
     if (e.source !== parent) return; const {theme, sky, me:at} = e.data || {}, n = v => Number.isFinite(v) ? v : null; if (['dark', 'light'].includes(theme)) setLook(st.side, theme);
@@ -525,28 +553,34 @@ function stayOn(row) {
 // On a touch screen the page answers a tap first and the map follows right after: both at once kept a tablet busy for a quarter of a second
 const soon = f => { cancelAnimationFrame(soon.f); clearTimeout(soon.t); soon.f = requestAnimationFrame(() => { soon.t = setTimeout(f); }); };
 function go(change, {push = true, focus = true, onMap = false} = {}) { // onMap: a phone shows the map, not the list
+  if (change.pos != null && !('hold' in change)) change = {...change, hold:null}; else if (change.hold != null) change = {...change, pos:null};
   const before = {...st}; Object.assign(st, change, {hot:null, over:null});
   if (st.id && !LU(st.id)) st.id = null;
   if (before.map !== st.map) st.want = 'upper'; // want: the floor you chose yourself, which you come back to
-  if (['map', 'side', 'buy', 'view', 'id', 'place', 'pos'].some(k => before[k] !== st[k])) st.level = null; // drawMap picks the floor once the model is there
+  if (['map', 'side', 'buy', 'view', 'id', 'place', 'pos', 'hold'].some(k => before[k] !== st[k])) st.level = null; // drawMap picks the floor once the model is there
   if (push && address() !== location.hash) history.pushState(filter(), '', address()); else history.replaceState(filter(), '');
   const l = st.id && LU(st.id);
   document.title = `${l ? l.name : `${MAPS[st.map].name} ${SIDES[st.side]} ${st.view}${st.buy === 'full' ? '' : ' on ' + BUYIN[st.buy]}`}: CS2 Guide`;
-  const samePage = before.map === st.map && before.side === st.side && before.buy === st.buy && before.view === st.view && before.id === st.id && before.pos === st.pos;
+  const samePage = before.map === st.map && before.side === st.side && before.buy === st.buy && before.view === st.view && before.id === st.id && before.pos === st.pos && before.hold === st.hold;
   setLook(st.side); root.toggleAttribute('data-lineup', !!l); drawChrome(); drawSlab(); finger.matches && scene && !flat && loaded ? soon(drawMap) : drawMap(); tell();
   const samePlace = samePage && before.place === st.place;
-  if (!samePlace) { go.at = performance.now(); slab.scrollTop = 0; if (l || onMap && narrow.matches) scrollTo({top:0, behavior:'instant'}); else if (push && narrow.matches && (st.id || st.place || st.pos != null)) { glide = performance.now(); slab.scrollIntoView({behavior:still.matches ? 'auto' : 'smooth', block:'start'}); } }
+  if (!samePlace) { go.at = performance.now(); slab.scrollTop = 0; if (l || onMap && narrow.matches) scrollTo({top:0, behavior:'instant'}); else if (push && narrow.matches && (st.id || st.place || spotOpen())) { glide = performance.now(); slab.scrollIntoView({behavior:still.matches ? 'auto' : 'smooth', block:'start'}); } }
   if (!focus || samePlace) return;
-  const back = before.id && !st.id && $(`.row[data-l="${before.id}"]`) || (before.pos != null && st.pos == null && !st.id && $(`.rank[data-p="${before.pos}"]`)) || (before.place && !st.place && !st.id && $(`.group h2 [data-place="${before.place}"]`));
+  const back = before.id && !st.id && $(`.row[data-l="${before.id}"]`) || (before.pos != null && !spotOpen() && !st.id && $(`.rank[data-p="${before.pos}"]`)) || (before.hold != null && !spotOpen() && !st.id && $(`#slab [data-hold="${before.hold}"]`)) || (before.place && !st.place && !st.id && $(`.group h2 [data-place="${before.place}"]`));
   if (back) { back.focus({preventScroll:true}); back.scrollIntoView({block:'center'}); if (performance.now() - glide < 1500) stayOn(back); }
-  else if (st.id || st.place || st.pos != null) slab.querySelector('h1')?.focus({preventScroll:true});
+  else if (st.id || st.place || spotOpen()) slab.querySelector('h1')?.focus({preventScroll:true});
 }
 function read(ev) {
   let h = location.hash.slice(1); try { h = decodeURIComponent(h); } catch {}
-  const a = h.split('/'), buy = a[2] !== 'full' && BUYS[a[2]] ? a.splice(2, 1)[0] : 'full', n = {buy, map:'mirage', side:'t', view:a[2] === 'lineups' || a[3] ? 'lineups' : 'positions', pos:null, place:null, id:null, type:'all', q:'', spawn:false, ...(ev?.state || history.state || {})};
+  const a = h.split('/'), buy = a[2] !== 'full' && BUYS[a[2]] ? a.splice(2, 1)[0] : 'full', n = {buy, map:'mirage', side:'t', view:a[2] === 'lineups' || a[3] ? 'lineups' : 'positions', pos:null, hold:null, place:null, id:null, type:'all', q:'', spawn:false, ...(ev?.state || history.state || {})};
   if (MAPS[a[0]]) n.map = a[0]; if (SIDES[a[1]]) n.side = a[1];
   const last = a[a.length - 1], own = a.length > 3 && last.match(/-(t|ct)-/); if (own) n.side = own[1]; // a lineup belongs to one side
-  if (a[2] === 'positions' || /^\d+$/.test(a[2])) { // a spot by its own number, c6. Older links have its place in the list as it was then
+  const spot = a[2] === 'positions' && a[3]?.match(/^h-([a-zA-Z]+)-(-?\d+)_(-?\d+)$/);
+  if (spot) { // one of the quiet dots, by the part of the round and its place
+    const h = {when:spot[1], x:+spot[2], y:+spot[3]}, side = D.maps['de_' + n.map].sides[n.side]; if (sameHold(h, n.buy, side) < 0) n.buy = Object.keys(BUYS).find(b => sameHold(h, b, side) >= 0) || n.buy; // it is only held on another buy now
+    const i = sameHold(h, n.buy, side); n.view = 'positions'; if (i >= 0) n.hold = i; else if (own) n.view = 'lineups';
+  }
+  else if (a[2] === 'positions' || /^\d+$/.test(a[2])) { // a spot by its own number, c6. Older links have its place in the list as it was then
     const k = a[2] === 'positions' ? a[3] : a[2], c = /^c\d+$/.test(k) ? +k.slice(1) : WAS[n.map]?.[n.side]?.[k - 1], on = D.maps['de_' + n.map].sides[n.side].on, at = b => { const ps = on[b].pos, i = ps.findIndex(p => p.c === c); return i < 0 ? ps.findIndex(p => p.pic === `pos-${n.side}-${c}`) : i; }; // a spot that got another number still has the picture of its old one
     if (c != null && at(n.buy) < 0) n.buy = Object.keys(BUYS).find(b => on[b].pos.length && at(b) >= 0) || n.buy; // it only matters on another buy now
     const i = c == null ? -1 : at(n.buy);
@@ -581,7 +615,7 @@ pic.addEventListener('close', () => { pic.innerHTML = ''; if (history.state?.pic
     if (y > 70 && y > Math.abs(x)) return leavePic(); pic.style.translate = ''; if (n > 1 && Math.abs(x) > 50 && Math.abs(x) > Math.abs(y)) openPic(pic.list, pic.caps, (pic.at + (x < 0 ? 1 : n - 1)) % n); });
   pic.addEventListener('pointercancel', drop); }
 function openAbout() {
-  const order = '<p>Best first. The score out of 100 is half rounds won (pulled toward average when the sample is small), 30% kills per death and 20% how often pros use the spot. Scores a few points apart are close to a tie.</p><p>Kills orders them by how many kills a player gets per round from that first moment on.</p><p>The bars show where a position sits among the numbered positions on that side, on the same map and buy. The left end is the lowest of them, the right end the highest, and the line in the middle is the average. A full half means none is further out on that side. Green is better than average and red is worse; white is neither. A faint bar is a gap small enough to be luck. The clock counts down as in the game, so right is earlier in the round. A lineup is compared the same way with the others of its kind on that map, side and buy.</p><p>Joined CT spots are both held in under a tenth of the moments either one is, and the same players switch between them. How often an area is covered comes from every player\'s place 15, 20 and 30 seconds into the round. Whether doubling up loses rounds is too close to call, so nothing here says it does. For Ts, together means within about 17 metres when the first enemy appears, and solo spots are the ones clearly played alone more than usual.</p><p>Player colours split every full buy round into five jobs, by where each CT spends the round until it is decided. Spots one player switches between get one colour, even far apart. Two team mates who trade places keep two. Real teams differ, so read it as the usual split, and as a rough one on Vertigo, Overpass and Train, which have fewer rounds.</p><p>The small dots are spots pros hold for at least three seconds that are not close to a numbered one, in full buys. Early is 8 to 40 seconds into the round, and later is from then until the plant. The share counts rounds that got that far. After a plant it counts the plants early enough for the recording to show what came next.</p><p>The dashed lines: a CT moves there from another part of the map while several Ts are near it and the round is still open. Moves during the setup, after the plant, near the end or to save are not counted. Players also move out of habit, so a line is only drawn when it happens clearly more often than it would with the Ts somewhere else. For Ts they join spots that different players fill at the same moment more often than chance.</p>';
+  const order = '<p>Used is the share of rounds where a player at the spot meets the first enemy. Won is how many of those rounds the team wins.</p><p>Best first. The order is half rounds won (pulled toward average when the sample is small), 30% kills per death and 20% how often pros use the spot. Neighbours in the list are often close to a tie.</p><p>Kills orders them by how many kills a player gets per round from that first moment on.</p><p>The bars show where a position sits among the numbered positions on that side, on the same map and buy. The left end is the lowest of them, the right end the highest, and the line in the middle is the average. A full half means none is further out on that side. Green is better than average and red is worse; white is neither. A faint bar is a gap small enough to be luck. The clock counts down as in the game, so right is earlier in the round. A lineup is compared the same way with the others of its kind on that map, side and buy.</p><p>Joined CT spots are both held in under a tenth of the moments either one is, and the same players switch between them. How often an area is covered comes from every player\'s place 15, 20 and 30 seconds into the round. Whether doubling up loses rounds is too close to call, so nothing here says it does. For Ts, together means within about 17 metres when the first enemy appears, and solo spots are the ones clearly played alone more than usual.</p><p>Player colours split every full buy round into five jobs, by where each CT spends the round until it is decided. Spots one player switches between get one colour, even far apart. Two team mates who trade places keep two. Real teams differ, so read it as the usual split, and as a rough one on Vertigo, Overpass and Train, which have fewer rounds.</p><p>The small dots are spots pros hold for at least three seconds that are not close to a numbered one, in full buys. Early is 8 to 40 seconds into the round, and later is from then until the plant. The share counts rounds that got that far. After a plant it counts the plants early enough for the recording to show what came next. These shares count everyone who holds the spot, so they run higher than those of the numbered ones, which count only first enemies. Their kills, deaths and survival count from the moment a player settles there until the round ends. Win the fights here counts only kills and deaths on the spot itself.</p><p>The dashed lines: a CT moves there from another part of the map while several Ts are near it and the round is still open. Moves during the setup, after the plant, near the end or to save are not counted. Players also move out of habit, so a line is only drawn when it happens clearly more often than it would with the Ts somewhere else. For Ts they join spots that different players fill at the same moment more often than chance.</p>';
   const t = D.totals, sec = (h, p) => `<section><h3>${h}</h3>${p}</section>`;
   about.innerHTML = `<header><h2 id="about-title" tabindex="-1">Where the numbers come from</h2><button class="btn" data-x>Close</button></header><p class="fact"><b>${num(t.games)}</b> professional games</p><div class="cols">
   ${sec('The games', `<p>${FULL ? `Positions come from the full recordings of ${num(t.demos)} games, every one we could find at this level: top events, plus other matches with a ranked team. Smaller events are left out, because their players stand in other places. ` : 'From the CS2 S-Tier Demos data set. '}Most maps use games from the Austin Major in June 2025 to the Singapore Major in December 2026. Anubis starts in January 2026 and Cache in July 2026, when they returned. Overpass stops in June 2026, Train covers 2025, and Vertigo 2023 and 2024, so those three may have changed since. The aim shown for a lineup can come from an older match, such as the 2024 and 2025 Majors.</p><p>On ${MAPS[st.map].name}: ${num(M().games)} games from ${M().events} events, ${esc(M().first)} to ${esc(M().last)}.</p>`)}
@@ -614,7 +648,7 @@ async function play(id) {
 }
 
 /* ---- input ---- */
-const FRESH = {pos:null, place:null, id:null, type:'all', q:'', spawn:false};
+const FRESH = {pos:null, hold:null, place:null, id:null, type:'all', q:'', spawn:false};
 // from the map: with a lineup open, another place opens its only lineup, or its list when there are more
 function openPlace(k) {
   if (!st.id) return go({place:k === st.place ? null : k}, {focus:false}); if (k === slug(LU(st.id).place)) return;
@@ -622,7 +656,7 @@ function openPlace(k) {
 }
 const closeLineup = () => go({id:null});
 // one step out: from a lineup to the list it came from, from a place or position to the whole map
-function stepOut(how) { if (st.id) go({id:null}, how); else if (st.place) go({place:null}, how); else if (st.pos != null) go({pos:null}, how); }
+function stepOut(how) { if (st.id) go({id:null}, how); else if (st.place) go({place:null}, how); else if (spotOpen()) go({pos:null, hold:null}, how); }
 // A click on the bare map steps out too, but not the second half of a double click that just opened or closed something. A tap is told later, once it can't become a double tap.
 // On a phone you keep looking at the map: it is below the steps of a lineup, and at the top everywhere else
 function missed(by) { if (performance.now() - (go.at ?? 0) > (by === 'touch' ? 650 : 400)) stepOut({onMap:true, focus:!narrow.matches}); }
@@ -635,7 +669,7 @@ document.addEventListener('click', ev => {
   else if ((e = c('[data-side]'))) go({...FRESH, side:e.dataset.side}, {focus:false}), $(`[data-side=${st.side}]`).focus();
   else if ((e = c('[data-view]'))) go({...FRESH, view:e.dataset.view}, {focus:false}), $(`[data-view=${st.view}]`).focus();
   else if ((e = c('[data-cam]'))) { st.cam = e.dataset.cam; scene.setView(st.cam); drawTools(); $(`[data-cam="${st.cam}"]`).focus(); }
-  else if ((e = c('[data-level]'))) { st.level = e.dataset.level; if (!st.id && !st.place && st.pos == null) st.want = st.level; drawMap(); drawTools(); $(`[data-level=${st.level}]`).focus(); }
+  else if ((e = c('[data-level]'))) { st.level = e.dataset.level; if (!st.id && !st.place && !spotOpen()) st.want = st.level; drawMap(); drawTools(); $(`[data-level=${st.level}]`).focus(); }
   else if ((e = c('[data-zoom]'))) flat ? flatZoom(+e.dataset.zoom) : scene.zoom(+e.dataset.zoom);
   else if (c('[data-reset]')) flat ? flatZoom(0) : scene.reset();
   else if ((e = c('[data-theme-to]'))) { setLook(st.side, mode() === 'light' ? 'dark' : 'light'); e.textContent = other(); try { localStorage.setItem('theme', mode()); } catch {} }
@@ -655,11 +689,11 @@ document.addEventListener('click', ev => {
   else if (c('[data-about]')) openAbout();
   else if (c('[data-copy]')) copy();
   else if (c('[data-play]')) play(st.id);
-  else if ((e = c('[data-pos]'))) go({pos:null, id:null, type:'all'});
+  else if ((e = c('[data-pos]'))) go({pos:null, hold:null, id:null, type:'all'});
   else if ((e = c('[data-buy]'))) setBuy(e.dataset.buy);
   else if ((e = c('[data-paint]'))) { paint = e.dataset.paint; drawSlab(); drawMap(); $(`[data-paint=${paint}]`).focus({preventScroll:true}); }
   else if ((e = c('[data-by]'))) { st.by = e.dataset.by; drawSlab(); drawMap(); $(`[data-by=${st.by}]`).focus({preventScroll:true}); }
-  else if ((e = c('[data-hold]'))) hold(+e.dataset.hold, e.matches('.pin'));
+  else if ((e = c('[data-hold]'))) go({hold:+e.dataset.hold, id:null, type:'all'});
   else if ((e = c('[data-p]'))) go({pos:+e.dataset.p, id:null, type:'all'});
   else if (st.id && (e = c('#flat [data-place]'))) openPlace(e.dataset.place);
   else if ((e = c('[data-place]'))) { const k = e.dataset.place || null; go({place:k === st.place ? null : k, id:null}); }
@@ -687,13 +721,6 @@ document.addEventListener('keydown', ev => {
   else if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.closest?.('.pin')) { ev.preventDefault(); ev.target.closest('.pin').dispatchEvent(new MouseEvent('click', {bubbles:true})); }
 });
 addEventListener('popstate', ev => { const was = pic.open || pic.leaving; pic.leaving = false; if (pic.open) pic.close(); if (!was) read(ev); });
-// names one of the quiet dots on the map, or lets go of it. From the map the list follows; from the list a phone scrolls back up to the map
-function hold(i, follow) {
-  const k = heldKey(i); holding = holding === k ? null : k; slab.querySelectorAll('.heldshot').forEach(e => e.remove()); drawMap();
-  slab.querySelectorAll('[data-hold]').forEach(b => { const on = holding === heldKey(+b.dataset.hold); b.setAttribute('aria-pressed', on); if (on) b.insertAdjacentHTML('afterend', `<div class="heldshot">${holdShot(i)}</div>`); }); const top = slab.querySelector('.heldtop'); if (top) top.innerHTML = held1(); // a phone shows the picture right below the map
-  if (holding && !narrow.matches) slab.querySelector(`[data-hold="${i}"]`)?.parentNode.scrollIntoView({block:'nearest', behavior:still.matches ? 'auto' : 'smooth'});
-  if (!follow && holding && narrow.matches) scrollTo({top:0, behavior:still.matches ? 'auto' : 'smooth'});
-}
 const refit = () => { fit(); if (flat) return drawFlat(); scene?.resize(); scene?.setPads(pads()); if ($('#still').classList.contains('on')) showStill(st.map); };
 addEventListener('resize', refit); narrow.addEventListener('change', refit); // Safari says the page became narrow or wide only after the resize
 
@@ -702,7 +729,7 @@ try {
   scene = Maquette.create({canvas:$('#scene'), labels:$('#labels'), reducedMotion:still.matches, theme:look()});
   scene.on('pick', e => { if (!e) return;
     if (e.kind === 'place') openPlace(e.key);
-    else if (e.kind === 'hold') hold(+e.key.slice(1), true);
+    else if (e.kind === 'hold') go({hold:+e.key.slice(1), id:null, type:'all'});
     else if (e.kind === 'position') go({pos:+e.key, id:null, type:'all'});
     else go({id:e.key}); });
   scene.on('miss', missed);

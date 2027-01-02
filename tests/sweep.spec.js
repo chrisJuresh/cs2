@@ -23,6 +23,7 @@ for (const map of MAPS) for (const width of [1440, 360]) test(`${map} at ${width
       for (const l of ls) { go({...FRESH, view:'lineups', id:l.id}, o); look(l.id); }
       go({...FRESH, view:'positions'}, o); look('positions');
       S().pos.forEach((x, i) => { go({...FRESH, view:'positions', pos:i}, o); look('position ' + i); });
+      (S().holds || []).forEach((x, i) => { go({...FRESH, view:'positions', hold:i}, o); look('held spot ' + i); });
     }
     return {n, bad:[...bad], files:[...files]};
   });
