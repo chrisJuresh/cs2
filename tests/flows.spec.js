@@ -101,7 +101,9 @@ test('held spots are quiet dots, and the list names them on the map', async ({ p
 test('a held spot shows the view usually held from it', async ({ page }) => {
   await open(page, 'mirage/ct/positions/all'); const i = await page.evaluate(() => S().holds.findIndex(h => h.views?.length)); expect(i).toBeGreaterThan(-1); const row = page.locator(`#slab [data-hold="${i}"]`), phone = await page.evaluate(() => narrow.matches), box = page.locator(phone ? '.heldtop' : '.heldshot');
   await row.click(); const shots = box.locator('.shot'); await expect(shots).toHaveCount(await page.evaluate(i => S().holds[i].views.length, i)); await expect(shots.first()).toBeInViewport(); await expect(box.locator('.cap').first()).toContainText(/% of the time/); await expect(shots.first().locator('img')).toHaveAttribute('src', /hold-ct-(early|late)-.+-view\.webp$/);
-  await shots.first().click(); await expect(page.locator('#pic')).toBeVisible(); await page.keyboard.press('Escape'); await row.click(); await expect(page.locator('.heldshot')).toHaveCount(0); await expect(page.locator('.heldtop')).toBeEmpty();
+  const cross = s => s.evaluate(e => { const c = getComputedStyle(e, '::after'); return c.content !== 'none' && c.backgroundImage.includes('gradient') && c.width; });
+  await page.evaluate(() => { document.documentElement.dataset.sight = 'reticle'; }); expect(await cross(shots.first())).toBe('15px'); // a gun's crosshair, even when lineups show the grenade reticle
+  await shots.first().click(); await expect(page.locator('#pic')).toBeVisible(); expect(await cross(page.locator('#pic .shot'))).toBe('23px'); await page.keyboard.press('Escape'); await row.click(); await expect(page.locator('.heldshot')).toHaveCount(0); await expect(page.locator('.heldtop')).toBeEmpty();
 });
 test('the flat map has the held spots too, and a key press names one', async ({ page }) => {
   await flatOnly(page); await open(page, 'mirage/ct/positions/all'); const dots = page.locator('.pin.dot'); await expect(dots).toHaveCount(await page.evaluate(() => S().holds.length));

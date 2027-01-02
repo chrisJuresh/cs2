@@ -77,7 +77,7 @@ h1:focus, h2:focus, main:focus { outline:none; }
 .tools .seg button[aria-pressed=true] { background:var(--lift-2); color:var(--text); }
 .tools .zoom { margin-left:auto; } .tools .act button { color:var(--text); } .tools .act button:hover { background:var(--lift); }
 /* a fine sight: four short strokes around an open centre, so it never hides the pixel you aim at */
-#found .group:first-child li:first-child .aim::after, .big.aim::after, #pic .aim::after { content:""; position:absolute; left:50%; top:50%; width:15px; height:15px; margin:-7.5px 0 0 -7.5px; pointer-events:none; --c:#fff;
+#found .group:first-child li:first-child .aim::after, .big:is(.aim, .sight)::after, #pic :is(.aim, .sight)::after { content:""; position:absolute; left:50%; top:50%; width:15px; height:15px; margin:-7.5px 0 0 -7.5px; pointer-events:none; --c:#fff;
   background:linear-gradient(var(--c) 0 0) 50% 0/1px 6px, linear-gradient(var(--c) 0 0) 50% 100%/1px 6px, linear-gradient(var(--c) 0 0) 0 50%/6px 1px, linear-gradient(var(--c) 0 0) 100% 50%/6px 1px; background-repeat:no-repeat; filter:drop-shadow(0 0 .5px #000) drop-shadow(0 0 1px rgb(0 0 0 / .9)); }
 
 .mk { position:absolute; left:0; top:0; display:flex; align-items:center; gap:7px; min-height:26px; padding:0 9px; border-radius:7px; background:var(--chip); color:var(--text); font:500 13px/1 var(--font); white-space:nowrap; transition:background .2s, color .2s; }
@@ -152,7 +152,7 @@ h1:focus, h2:focus, main:focus { outline:none; }
 /* ---- dialogs ---- */
 dialog { border:0; padding:0; color:var(--text); background:var(--panel); border-radius:16px; max-width:none; max-height:none; } dialog::backdrop { background:rgb(10 14 20 / .74); }
 #pic { width:min(100vw - 48px, (100dvh - 128px) * 16 / 9); overflow:hidden; } #pic .shot { border-radius:0; } #pic .shot img { aspect-ratio:auto; width:100%; max-height:calc(100dvh - 128px); object-fit:contain; } #pic .bar { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:12px; flex-wrap:wrap; } #pic .bar p { flex:1 1 260px; text-align:center; text-wrap:balance; }
-#pic .aim::after { width:23px; height:23px; margin:-11.5px 0 0 -11.5px; background-size:1px 9px, 1px 9px, 9px 1px, 9px 1px; }
+#pic :is(.aim, .sight)::after { width:23px; height:23px; margin:-11.5px 0 0 -11.5px; background-size:1px 9px, 1px 9px, 9px 1px, 9px 1px; }
 /* the game's own lineup reticle, drawn by pipeline/reticle_svg.py: its ticks are 10 degrees apart, as in a match */
 [data-sight=reticle] .big.aim::after, [data-sight=reticle] #pic .aim::after { inset:0; width:auto; height:auto; margin:0; background:url(assets/reticle.svg) center/100% 100% no-repeat; filter:none; }
 dialog .seg { display:flex; gap:2px; } dialog .seg button { min-height:44px; padding:0 16px; border-radius:9px; color:var(--mute); } dialog .seg button[aria-pressed=true] { background:var(--lift-2); color:var(--text); }
