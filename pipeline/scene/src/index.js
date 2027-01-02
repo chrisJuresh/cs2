@@ -18,7 +18,7 @@ const PICTURED = { W: 1116, H: 818, pads: { left: 108, right: 108, top: 79.2, bo
 const base = (() => { const s = document.currentScript && document.currentScript.src; return s ? s.replace(/[^/]*([?#].*)?$/, '') : ''; })();
 
 const wasSlow = () => { try { return !!localStorage.getItem('slow'); } catch { return false; } };
-// A graphics card that refuses one of the shaders for stored light would show no map at all. It gets the other way, and another try a day later, when a newer version may suit it.
+// A graphics card that refuses one of the shaders for stored light would show no map at all, and one that gets the light wrong a black one. It gets the other way, and another try a day later, when a newer version may suit it.
 const REFUSED = 'stored-light-refused', refused = () => { try { const r = JSON.parse(localStorage.getItem(REFUSED)); return r && Date.now() - r.at < 864e5 ? r.why : ''; } catch { return ''; } };
 function refuse(why) { if (refused()) return; try { localStorage.setItem(REFUSED, JSON.stringify({ at: Date.now(), why })); } catch { return; } location.reload(); }
 // fast: store the light and look it up (light.js). For anything you touch with a finger, and for a computer that was too slow for the other way last time.
@@ -28,6 +28,7 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
   test.getExtension('WEBGL_lose_context')?.loseContext();
   const st = new Studio(canvas, fast), stored = st.stored, tw = new Tweens(wake), rig = new Rig(tw), R = st.R; tw.instant = reducedMotion; rig.freeCentre = standCentre === 'free'; if (theme) st.retheme(theme)(1); if (panes) st.panes = new Panes(st, panes);
   if (fast) R.debug.onShaderError = (gl, p, v, f) => { const why = [gl.getProgramInfoLog(p), gl.getShaderInfoLog(v), gl.getShaderInfoLog(f)].filter(Boolean).join(' ').trim().slice(0, 300) || 'no reason given'; console.error('This graphics card refuses a shader: ' + why); if (!gl.isContextLost()) refuse(why); };
+  if (fast) st.unlit = () => { if (R.getContext().isContextLost()) return; const why = 'the light came out black'; console.error('This graphics card stores no light: ' + why); refuse(why); };
   const env = { fast, stored, finish: fast ? X.finish : f => f, renderer: R, u: st.u, defines: st.defines, aniso: st.aniso, white: st.white, pass: st.pass.bind(st), instDepth: st.instDepth, meshDepth: st.meshDepth, toWorld: (...a) => M.toWorld(...a), floorAt: (...a) => M.floorAt(...a), levelAt: (...a) => M.levelAt(...a) };
   const world = new Group(), fx = new Group(), fxCast = new Group(); st.scene.add(world, fx); st.casters.add(fxCast);
   const on = {}, cache = new Map(), loading = new Map();

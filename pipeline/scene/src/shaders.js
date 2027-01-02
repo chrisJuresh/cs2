@@ -195,7 +195,8 @@ void main(){
 #endif
   vec3 L = uSunCol * nl * sh * mix(ao, 1., .6) + fill * ao;
 #ifdef STORE
-  c *= 1. + uRim * rim; gl_FragColor = vec4(max(c * L, 1e-4), c.r * nl * sh * mix(ao, 1., .6)); // a: the part that is straight from the sun, so a smoke can still shade it
+  float e = 1. + uRim * rim; gl_FragColor = vec4(max(c * L * e, 1e-4), c.r * e * nl * sh * mix(ao, 1., .6)); // a: the part that is straight from the sun, so a smoke can still shade it
+  // never c *= 1. + uRim * rim: an Adreno 750 (OnePlus 13R) then makes everything 0, and the map is black
 #else
   gl_FragColor = vec4(air(c * L * (1. + uRim * rim), vW, cameraPosition), 1.) * uAlpha;
 #endif
