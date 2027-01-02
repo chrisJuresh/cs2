@@ -1,6 +1,7 @@
 """The numbers behind every small dot, as buys.py counts them for a numbered position: rounds won, kills, survival, guns and grenades.
 holds.py calls it. A numbered position counts from the first enemy on; a dot has none, so it counts from the moment the player starts to hold it until the round ends.
 fk, fd: kills by a player while on the dot, and deaths on it. t25, t75: when they get there, in seconds into the round, or after the plant for the dots of a site.
+mates: how often a T who waits there before the plant is alone, with one teammate, or with two or more, once he has been there for three seconds.
 What they throw is matched to the lineups of data/site3.json, or of the site itself with SITE=<data.js>."""
 import os, json, glob, math
 from common import *
@@ -18,6 +19,7 @@ def add(dots,b,sd,B,meta,win):
     for c,h in enumerate(dots):
         w=h.pop('_who'); ok=h.pop('_of'); start=h.pop('_from',None); first={}
         for r,p,f in w.tolist(): first[r,p]=min(f,first.get((r,p),999))
+        if h['when']=='wait' and (v:=mates([near((B[r,f+6,5:,:3],B[r,f+6,5:,3]>0),p) for (r,p),f in first.items()])): h['mates']=v
         R=np.unique(w[:,0]); base=float((win[ok]==sd).mean()); h.update(win=float((win[R]==sd).mean()),base=base,of=len(R),ci=1.96*math.sqrt(base*(1-base)/len(R)))
         rows+=[(c,r,p+o,meta[r]['map_uid'],meta[r]['real_round'],meta[r]['key'],meta[r]['rn'],str(meta[r]['ids'][p+o]),f/2,(f-(start[r] if start is not None else 0))/2) for (r,p),f in sorted(first.items())]
     d=pl.DataFrame(rows,schema=dict(c=pl.Int64,r=pl.Int64,j=pl.Int64,map_uid=SL.schema['map_uid'],real_round=SL.schema['real_round'],key=pl.String,rn=pl.Int32,steamid=pl.String,t=pl.Float64,at=pl.Float64),orient='row')

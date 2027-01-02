@@ -96,6 +96,11 @@ test('the setup shows who covers what, for CTs only', async ({ page }) => {
   if (!await page.evaluate(() => flat)) await expect.poll(() => page.locator('.mk-position.dim').first().evaluate(e => +getComputedStyle(e).opacity)).toBeLessThan(.9);
   await press(page, '[data-side=t]'); await expect(page.locator('.ranks .rank').first()).toBeVisible(); await expect(page.locator('[data-by=setup]')).toHaveCount(0); await expect(page.locator('[data-by=used]')).toHaveAttribute('aria-pressed', 'true');
 });
+test('a T spot says whether it is played alone, as a pair or together', async ({ page }) => {
+  await open(page, 'mirage/t/positions/all'); const i = await page.evaluate(() => S().pos.findIndex(p => crowd(p)?.[0] === 'alone')); expect(i).toBeGreaterThan(-1);
+  await expect(page.locator(`.ranks .rank[data-p="${i}"] .role`)).toContainText('Often alone'); await expect(page.locator('.key')).toContainText('Often alone');
+  await press(page, `.ranks .rank[data-p="${i}"]`); await expect(page.locator('.why').first()).toContainText(/alone \d+% of the time, with one teammate \d+%, and with two or more \d+%/);
+});
 test('player colours mark the five CTs, and can be turned off', async ({ page }) => {
   await open(page, 'mirage/ct/positions/all'); const has3D = !await page.evaluate(() => flat); await expect(page.locator('.five li')).toHaveCount(5); if (has3D) await expect(page.locator('.mk-position.painted')).toHaveCount(await page.evaluate(() => S().pos.length));
   await press(page, '[data-paint=off]'); await expect(page.locator('.five')).toHaveCount(0); await expect(page.locator('.mk-position.painted')).toHaveCount(0); await press(page, '[data-paint=on]'); await expect(page.locator('.five li')).toHaveCount(5);
@@ -352,6 +357,7 @@ test('a spot often held with an AWP has a small rifle on its circle, clear of th
     expect(all.length).toBeGreaterThan(0); for (const o of all) { expect(o.right).toBeGreaterThan(3); expect(o.down).toBeGreaterThan(3); expect(o.middle, 'more on the circle than off it').toBeLessThan(1.1); expect(o.gap, 'the number stays clear').toBeGreaterThan(0); far.push(o.middle); }
   }
   expect(Math.max(...far) - Math.min(...far), 'the same distance from the middle for every number').toBeLessThan(.02);
+  await page.waitForFunction(() => [...document.querySelectorAll('.painted:not(.mini) .mk-gun')].every(e => e.closest('.mk').querySelector('.mk-paint').style.background.includes('--p'))); // a ring of several colours is painted a frame after its number
   const off = await page.evaluate(() => [...document.querySelectorAll('.painted:not(.mini) .mk-gun')].flatMap(e => { // the rifle has the ring's colour at every angle it covers
     const ring = e.closest('.mk').querySelector('.mk-paint').style.background, from = +(ring.match(/from ([-\d.]+)deg/)?.[1] ?? 0), arcs = [...ring.matchAll(/var\(--p(-?\d)\) ([\d.]+)deg ([\d.]+)deg/g)].map(x => [x[1], +x[2], +x[3]]), one = ring.match(/--p(-?\d)/)[1], cut = e.querySelector('.cut'), s = getComputedStyle(e), at = new DOMMatrix(getComputedStyle(cut).transform);
     const bad = [], y = 14 - parseFloat(s.getPropertyValue('--o')) * Math.SQRT2 * 88 / parseFloat(s.getPropertyValue('--w')); if (Math.abs(at.e - 44) > .2 || Math.abs(at.f - y) > .2) bad.push(`middle ${at.e} ${at.f}, not 44 ${y}`);

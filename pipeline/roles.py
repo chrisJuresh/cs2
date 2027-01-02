@@ -41,7 +41,7 @@ if __name__=='__main__':
     A=rounds(); S=json.load(open('data/buys.json')); O=json.load(open('data/positions2.json')); os.makedirs('data/roles',exist_ok=True)
     over={(u,r):max(0,int((min(p or e,e)-f)/32)) for u,r,p,e,f in A.select('map_uid','real_round','bomb_plant','end','freeze_end').iter_rows()}
     for m in sys.argv[1:] or sorted(S):
-        meta=json.load(open(f'data/contact/{m}.json')); B,dec=load(m,meta,over); cs=[p['c'] for p in S[m]['ct']['buys']['full']['pos']]; where={p['c']:p for p in O[f'{m}|ct']['pos']+S[m]['ct']['extra']}; pos=[where[c] for c in cs]; N2=json.load(open(f'data/names2/{m[3:]}.json',encoding='utf8'))['positions']
+        meta=meta_('contact',m); B,dec=load(m,meta,over); cs=[p['c'] for p in S[m]['ct']['buys']['full']['pos']]; where={p['c']:p for p in O[f'{m}|ct']['pos']+S[m]['ct']['extra']}; pos=[where[c] for c in cs]; N2=json.load(open(f'data/names2/{m[3:]}.json',encoding='utf8'))['positions']
         T=times(B,dec,pos); ix={}; game=np.array([[ix.setdefault((a['map_uid'],s),len(ix)) for s in a['ids'][:5]] for a in meta]); F=sorted((fit(T/np.maximum(1,T.sum(2,keepdims=True)),game,s) for s in range(STARTS)),key=lambda f:-f[0]); who=F[0][1]; J=np.stack([(T*(who==j)[:,:,None]).sum((0,1)) for j in range(5)])
         same=[]; 
         for f in F[1:4]: c=np.array([[((who==i)&(f[1]==j)).sum() for j in range(5)] for i in range(5)]); a,b=lsa(-c); same.append(c[a,b].sum()/who.size)
