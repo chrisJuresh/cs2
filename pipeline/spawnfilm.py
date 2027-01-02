@@ -19,11 +19,11 @@ if __name__=='__main__':
         for k,r,w in [(None,l,W[i])]+[(k,dict(l,**a['rec']),dict(a['rel'],run=a['run'])) for k,a in enumerate(ALT.get(i,[]))]:
             run=w.get('run') or {}
             if run.get('keys') not in KEY: continue
-            a=math.radians(run['yaw']+KEY[run['keys']]); u=(math.cos(a),math.sin(a)); v=(w['x0']-s[0],w['y0']-s[1]); D=v[0]*u[0]+v[1]*u[1]; side_=abs(v[0]*u[1]-v[1]*u[0])
+            a=math.radians(r['yaw']+KEY[run['keys']]); u=(math.cos(a),math.sin(a)); v=(w['x0']-s[0],w['y0']-s[1]); D=v[0]*u[0]+v[1]*u[1]; y=math.radians(r['yaw']); h=15*math.cos(math.radians(r['pitch'])); side_=abs((v[0]-h*math.cos(y))*u[1]-(v[1]-h*math.sin(y))*u[0])          # the grenade starts a little in front of the eyes, which is off the line of a sideways run
             if side_<6 and D>10: opts.append((k!=best.get(i,{}).get('alt'),side_>2,k is not None,len(opts),k,r,run,u,D))          # the throw that is known to land first
         st=best.get(i,{}).get('doors') or 'shut'; good=False; at=C.spot(c,[s[0],s[1],s[2]]) or [s[0],s[1],s[2]]; print(time.strftime('%X'),i,'spawn',P[i]['spawn'],len(opts),'throws to try',flush=True)
         for *_,k,r,run,u,D in sorted(opts,key=lambda o:o[:4])[:4]:
-            sp=run['speed']; t=need(D,sp); seen=[]
+            sp=run['speed']; t=need(D-(20 if run['keys']=='forward' else 0),sp); seen=[]
             for n in range(5):
                 x=dict(pitch=r['pitch'],yaw=r['yaw'],keys=[run['keys']],btn=r['btn'],walk=r['move']=='walk',jump=r['jump'],duck=r['crouch'],ladder=False,airrun=False,wall=False,fire=False,hold=.05 if r['jump'] else 0,T=round(t,3),start=at,ground=None,doors=st,fly=r['fly'],land=r['land'],miss='-')
                 C.swing(c,dict(l,**r),st); N=len(log); F.film(c,l,x,cams.get(i),PR.get(i),log)
