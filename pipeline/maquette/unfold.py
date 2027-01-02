@@ -20,7 +20,7 @@ SIDE, DOWN, WET = .8, .35, .5                   # density of walls, undersides a
 
 def load(m):
     """All triangles of a map: corners in model steps, part, source vertex, and a group that charts never cross (level, kind of surface). Falling water keeps no light."""
-    b = f"{WORK}/unfold_{m}"; meta = json.load(open(b + ".in.json")); raw = open(b + ".in.bin", "rb").read(); o = 0; Q, K, V, G = [], [], [], []
+    b = f"{WORK}/unfold_{m}"; meta = json.load(open(b + ".in.json"))["parts"]; raw = open(b + ".in.bin", "rb").read(); o = 0; Q, K, V, G = [], [], [], []
     for k, p in enumerate(meta):
         q = np.frombuffer(raw, np.uint16, p["nv"] * 3, o).reshape(-1, 3); o += p["nv"] * 6; ix = np.frombuffer(raw, np.uint32, p["ni"], o).reshape(-1, 3); o += p["ni"] * 4
         kind = p["path"][1]
@@ -298,7 +298,7 @@ def ranked(W, H, st, tri):
 def run(m, d=0.):
     t0 = time.time(); say = lambda *a: print(f"   {m} {time.time() - t0:.0f}s", *a, flush=True)
     subprocess.run(["node", "unfold.mjs", "dump", m, f"{WORK}/unfold_{m}"], cwd=HERE, check=True)
-    meta, Q, K, V, G, q = load(m); k = G % 4 == 3; KV = [np.r_[a[~k], a[k]] for a in (K, V)]; leaf = leaflets(V[k], K[k]); Q, K, V, G = (a[~k] for a in (Q, K, V, G)); P = Q * q; N = np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]); A = np.linalg.norm(N, axis=1); N /= A[:, None]; A /= 2; order = np.argsort(-A)
+    meta, Q, K, V, G, q = load(m); of = json.load(open(f"{WORK}/unfold_{m}.in.json"))["of"]; k = G % 4 == 3; KV = [np.r_[a[~k], a[k]] for a in (K, V)]; leaf = leaflets(V[k], K[k]); Q, K, V, G = (a[~k] for a in (Q, K, V, G)); P = Q * q; N = np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]); A = np.linalg.norm(N, axis=1); N /= A[:, None]; A /= 2; order = np.argsort(-A)
     at, nb = neighbours(P, Q, G); say("triangles", len(Q), "pairs", len(nb) // 2)
     down = N[:, 1]; d = d or np.sqrt(.7 * SIZE * SIZE / (A * np.where(G % 4 == 2, WET, np.where(down > .5, 1, np.where(down < -.5, DOWN, SIDE))) ** 2).sum()); high = 2 * A / np.linalg.norm(P - np.roll(P, 1, 1), axis=2).max(1) * d; bend = np.cos(np.radians(np.where(high < THIN, LOOSE, TURN)))
     lab = np.full(len(Q), -1); nc = grow(lab, 0, at, nb, N, A, P.min(1), P.max(1), order, bend, WIDE); say("charts", nc)
@@ -331,9 +331,10 @@ def run(m, d=0.):
         if up and r is None: break
         best = r or best
         if not up and r: break
-    write(m, meta, *KV, *best); say("written")
+    write(m, meta, *KV, *best, of); say("written")
 
-def write(m, meta, K, V, lab, UV, d):
+def write(m, meta, K, V, lab, UV, d, of):
+    """of: which model the layout belongs to, see unfold.mjs."""
     b = f"{WORK}/unfold_{m}"; parts, chunks = [], []
     for k in range(len(meta)):
         if not (K == k).any(): parts.append(None); continue
@@ -342,7 +343,7 @@ def write(m, meta, K, V, lab, UV, d):
         parts.append({"nv": len(f), "ni": len(v)}); chunks += [v[f].astype(np.uint32), uv[f].astype(np.uint16), ix.astype(np.uint32), c[f].astype(np.uint32)]
     with open(b + ".out.bin", "wb") as f:
         for a in chunks: f.write(a.tobytes())
-    json.dump({"map": m, "size": SIZE, "density": round(d, 2), "parts": parts}, open(b + ".out.json", "w")); subprocess.run(["node", "unfold.mjs", "pack", m, b], cwd=HERE, check=True)
+    json.dump({"map": m, "size": SIZE, "density": round(d, 2), "of": of, "parts": parts}, open(b + ".out.json", "w")); subprocess.run(["node", "unfold.mjs", "pack", m, b], cwd=HERE, check=True)
 
 @njit(cache=True)
 def painted(UV, lab, own, near):
@@ -377,7 +378,7 @@ def closest(near):
 
 def finished(m):
     """The finished file, read through the viewer's own code. Per triangle: part, source corners, places in the atlas, chart, corners in space; and whether all triangles are there and turn the same way."""
-    b = f"{WORK}/unfold_{m}"; [subprocess.run(["node", "unfold.mjs", j, m, b], cwd=HERE, check=True) for j in ("dump", "check")]; meta, Q, K, V, G, q = load(m); back = json.load(open(b + ".back.json")); raw, src = open(b + ".back.bin", "rb").read(), open(b + ".in.bin", "rb").read(); charts = np.fromfile(b + ".charts.bin", np.uint32).astype(np.int64); o = base = so = 0; KK, R, UV, lab, P, same = [], [], [], [], [], True
+    b = f"{WORK}/unfold_{m}"; [subprocess.run(["node", "unfold.mjs", j, m, b], cwd=HERE, check=True) for j in ("dump", "check")]; meta, Q, K, V, G, q = load(m); back = json.load(open(b + ".back.json")); of = json.load(open(b + ".in.json"))["of"]; raw, src = open(b + ".back.bin", "rb").read(), open(b + ".in.bin", "rb").read(); charts = np.fromfile(b + ".charts.bin", np.uint32).astype(np.int64); o = base = so = 0; KK, R, UV, lab, P, same = [], [], [], [], [], True
     assert len(charts) == sum(p["nv"] for p in back["parts"] if p), f"{m}: the charts in {WORK} belong to another file, run it in full"
     # the same triangles, turning the same way, whichever corner comes first
     rot = lambda t: np.sort(np.take_along_axis(t, (np.argmin(t, 1)[:, None] + np.arange(3)) % 3, 1).astype(np.int64) @ np.array([1 << 40, 1 << 20, 1]))
@@ -386,7 +387,7 @@ def finished(m):
         if p is None: same &= w["path"][1] == "falls"; continue
         f = np.frombuffer(raw, np.uint32, p["nv"], o).astype(np.int64); o += p["nv"] * 4; uv = np.frombuffer(raw, np.uint16, p["nv"] * 2, o).reshape(-1, 2).astype(np.int64); o += p["nv"] * 4; i = np.frombuffer(raw, np.uint32, p["ni"], o).reshape(-1, 3); o += p["ni"] * 4
         same &= bool(np.array_equal(rot(f[i]), rot(V[K == k]))); KK.append(np.full(len(i), k)); R.append(f[i]); UV.append(uv[i]); lab.append(charts[base + i[:, 0]]); P.append(at[f[i]] * q); base += p["nv"]
-    return (meta, back, *map(np.concatenate, (KK, R, UV, lab, P)), same, base)
+    return (meta, back, *map(np.concatenate, (KK, R, UV, lab, P)), same, base, of)
 
 @njit(cache=True)
 def dimmed(UV, lab, own, far=2):
@@ -394,6 +395,7 @@ def dimmed(UV, lab, own, far=2):
     bad = np.zeros(len(UV), np.bool_); one = np.zeros(1, np.int64)
     for t in range(len(UV)):
         p = UV[t]; lo = np.array([p[:, 0].min() // SUB, p[:, 1].min() // SUB]); w = (p[:, 0].max() + SUB - 1) // SUB - lo[0]; h = (p[:, 1].max() + SUB - 1) // SUB - lo[1]; M = touched(one, (p - lo * SUB).reshape(1, 3, 2), max(w, 1), max(h, 1))
+        if not M.any(): M[0, 0] = 1        # a line along the edge of a texel
         for y in range(M.shape[0]):
             for x in range(M.shape[1]):
                 if M[y, x] and not bad[t] and own[y + lo[1], x + lo[0]] != lab[t]: bad[t] = not (own[max(0, y + lo[1] - far):y + lo[1] + far + 1, max(0, x + lo[0] - far):x + lo[0] + far + 1] == lab[t]).any()
@@ -411,6 +413,14 @@ def moved(U, V, lab, near):
         if not ok: continue
         U[t] = p
         for y, x in zip(*np.nonzero(M)): near[y + y0, x + x0] = lab[t]
+
+@njit(cache=True)
+def within(p, near, c):
+    """Whether a triangle touches only texels its chart already touches."""
+    x0 = p[:, 0].min() // SUB; y0 = p[:, 1].min() // SUB; M = touched(np.zeros(1, np.int64), (p - np.array([x0, y0]) * SUB).reshape(1, 3, 2), max(1, (p[:, 0].max() + SUB - 1) // SUB - x0), max(1, (p[:, 1].max() + SUB - 1) // SUB - y0))
+    for y, x in zip(*np.nonzero(M)):
+        if near[y + y0, x + x0] != c: return False
+    return True
 
 def tucked(UV, lab, near):
     """Thin triangles that are a chart of their own, moved by part of a texel so that their long side runs just beside a row of middles: the tips then catch light almost to the end."""
@@ -435,9 +445,9 @@ def spaced(P, UV, t, x):
 
 def mend(m):
     """Thin triangles with a spot too far from any light of their own chart. Those of some width get a free place of their own; the rest become a line without area through lit texels of the surface beside them, so they cover nothing but take its light along their length."""
-    t0 = time.time(); meta, back, K, V, UV, lab, P, same, _ = finished(m); d = back["density"]; N = np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]); A = np.linalg.norm(N, axis=1); N /= A[:, None]; side = np.linalg.norm(np.roll(P, -1, 1) - P, axis=2); longest = side.argmax(1); L = side.max(1); H = A / L
+    t0 = time.time(); meta, back, K, V, UV, lab, P, same, _, of = finished(m); assert same and back.get("of", of) == of, f"{m}: made for another model, run it in full"; d = back["density"]; N = np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]); A = np.linalg.norm(N, axis=1); N /= A[:, None]; side = np.linalg.norm(np.roll(P, -1, 1) - P, axis=2); longest = side.argmax(1); L = side.max(1); H = A / L
     kind = np.array([{"caps": 1, "decks": 1, "water": 2, "leaves": 3}.get(p["path"][1], 0) + 4 * (p["path"][0] == "lower") for p in meta])[K]; count = [0, 0, 0]; off = []; own = np.full((SIZE, SIZE), -1, np.int32); near = own.copy(); painted(UV, lab, own, near); UV = tucked(UV, lab, near); flat = np.zeros(len(P), bool)
-    for turn in range(10):
+    for turn in range(40):
         own[:] = near[:] = -1; painted(UV, lab, own, near); bad = np.flatnonzero(dimmed(UV, lab, own)); print(f"   {m} {time.time() - t0:.0f}s without light of their own: {len(bad)}", flush=True)
         if not len(bad): break
         # lit texels with lit ones of the same chart all around them (any lit one in charts too thin to have such), and where they are in space
@@ -463,21 +473,23 @@ def mend(m):
                 B = np.stack([P[s, 1] - P[s, 0], P[s, 2] - P[s, 0]], 1); J = np.stack([UV[s, 1] - UV[s, 0], UV[s, 2] - UV[s, 0]], 1) @ np.linalg.pinv(B); ends = []
                 for p in (a, b):
                     go = J @ (p - P[t].mean(0)); far = np.hypot(*go); go *= min(1, np.linalg.norm(p - P[t].mean(0)) * d * SUB / max(far, 1e-9)); k = max(1, int(np.ceil(np.hypot(*go) / 8))); w = np.rint(here + go * np.arange(k + 1)[:, None] / k).astype(int); lit = (w >= 0).all(1) & (w < SIZE * SUB).all(1); q = np.clip(w // SUB, 0, SIZE - 1); lit &= deep[q[:, 1], q[:, 0]] & (c[q[:, 1], q[:, 0]] == lab[s]); ends.append(w[k if lit.all() else max(0, np.argmin(lit) - 1)])
-                v = np.trunc((ends[1] - ends[0]) / 8).astype(int); UV[t, o] = [ends[0], ends[0] + 8 * v, ends[0] + int(round(f * 8)) * v]; lab[t] = lab[s]; count[1 if v.any() else 2] += 1
-    print(f"   {m} {time.time() - t0:.0f}s own place {count[0]} line {count[1]} point {count[2]}; their light comes from", *(f"{v:.1f}" for v in np.quantile([o[0] for o in off] or [0], [.5, .95, 1])), "units away (half, 95%, all), turned more than 60 degrees", sum(o[1] < .5 for o in off), flush=True); _, lab = np.unique(lab, return_inverse=True); write(m, meta, K, V, lab, UV, d)
+                v = np.trunc((ends[1] - ends[0]) / 8).astype(int); line = lambda v: np.array([ends[0], ends[0] + 8 * v, ends[0] + int(round(f * 8)) * v])
+                while v.any() and not within(line(v), near, lab[s]): v = np.trunc(v * .75).astype(int)
+                UV[t, o] = line(v) if v.any() else here; lab[t] = lab[s]; count[1 if v.any() else 2] += 1
+    print(f"   {m} {time.time() - t0:.0f}s own place {count[0]} line {count[1]} point {count[2]}; their light comes from", *(f"{v:.1f}" for v in np.quantile([o[0] for o in off] or [0], [.5, .95, 1])), "units away (half, 95%, all), turned more than 60 degrees", sum(o[1] < .5 for o in off), flush=True); _, lab = np.unique(lab, return_inverse=True); write(m, meta, K, V, lab, UV, d, of)
 
 def check(m):
     """Measures the finished file."""
     from PIL import Image
     import gzip
-    meta, back, K, R, UV, lab, P, same, base = finished(m); N = np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]); A = np.linalg.norm(N, axis=1) / 2; up = N[:, 1] / 2 / A
+    meta, back, K, R, UV, lab, P, same, base, of = finished(m); N = np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]); A = np.linalg.norm(N, axis=1) / 2; up = N[:, 1] / 2 / A
     own = np.full((SIZE, SIZE), -1, np.int32); near = own.copy(); inner, between, none = painted(UV, lab, own, near); gap = closest(near); a, b = UV[:, 1] - UV[:, 0], UV[:, 2] - UV[:, 0]; E = np.abs(a[:, 0] * b[:, 1] - a[:, 1] * b[:, 0]) / 2 / SUB ** 2; dens = lambda k: float(np.sqrt(E[k].sum() / A[k].sum())) if k.any() else 0
     kind = np.array([p["path"][1] for p in meta])[K]; wet = kind == "water"; leaf = kind == "leaves"; tree = np.zeros(lab.max() + 2, bool); tree[lab[leaf]] = True; tree = tree[own]; s = open(f"{HERE}/../../models/{m}-unfold.js", "rb").read()
     dim = dimmed(UV, lab, own)
     # no triangle may be larger than it is in space, give or take the widening of thin charts: one that is joins corners of different charts
     size = (UV.max(1) - UV.min(1)).max(1) / SUB; most = np.maximum(np.linalg.norm(P - np.roll(P, 1, 1), axis=2).max(1) * back["density"], 8) + 1; most[leaf] = 2; wide = (size > most).sum()
-    r = {"map": m, "same": same, "charts": int(len(np.unique(lab))), "between": int(between), "inner": int(inner), "gap": int(gap), "none": int(none), "wide": int(wide), "dark": int(dim.sum()), "used": round(float((own >= 0).mean() * 100), 1), "touched": round(float((near >= 0).mean() * 100), 1), "floors": round(dens((up > .5) & ~wet & ~leaf), 1), "walls": round(dens((np.abs(up) <= .5) & ~leaf), 1), "under": round(dens((up < -.5) & ~leaf), 1), "water": round(dens(wet), 1), "leaves": int(len(np.unique(lab[leaf]))), "leaf%": round(float(tree.mean() * 100), 2), "raw": len(s) // 1024, "gz": len(gzip.compress(s, 9)) // 1024, "nv": base}
-    col = np.random.default_rng(3).integers(70, 256, (lab.max() + 2, 3)).astype(np.uint8); col[-1] = 20; Image.fromarray(col[own]).resize((2048, 2048), Image.BOX).save(f"{REVIEW}/unfold_{m}.png"); print(json.dumps(r), "" if same and not (between or none or wide or dim.any()) and gap >= GAP else "   FAULT", flush=True); return r
+    r = {"map": m, "same": same, "of": back.get("of") == of, "charts": int(len(np.unique(lab))), "between": int(between), "inner": int(inner), "gap": int(gap), "none": int(none), "wide": int(wide), "dark": int(dim.sum()), "used": round(float((own >= 0).mean() * 100), 1), "touched": round(float((near >= 0).mean() * 100), 1), "floors": round(dens((up > .5) & ~wet & ~leaf), 1), "walls": round(dens((np.abs(up) <= .5) & ~leaf), 1), "under": round(dens((up < -.5) & ~leaf), 1), "water": round(dens(wet), 1), "leaves": int(len(np.unique(lab[leaf]))), "leaf%": round(float(tree.mean() * 100), 2), "raw": len(s) // 1024, "gz": len(gzip.compress(s, 9)) // 1024, "nv": base}
+    col = np.random.default_rng(3).integers(70, 256, (lab.max() + 2, 3)).astype(np.uint8); col[-1] = 20; Image.fromarray(col[own]).resize((2048, 2048), Image.BOX).save(f"{REVIEW}/unfold_{m}.png"); print(json.dumps(r), "" if same and r["of"] and not (between or none or wide or dim.any()) and gap >= GAP else "   FAULT", flush=True); return r
 
 def both(m): run(m); mend(m); return check(m)
 def mended(m): mend(m); return check(m)
@@ -489,4 +501,4 @@ if __name__ == "__main__":
         with ProcessPoolExecutor(jobs) as p: rows = list(p.map(job, maps))
     else: rows = [job(m) for m in maps]
     print("\n" + " ".join(f"{k:>8}" for k in rows[0])); [print(" ".join(f"{str(v):>8}" for v in r.values())) for r in rows]
-    sys.exit(any(not r["same"] or r["between"] or r["none"] or r["wide"] or r["dark"] or r["gap"] < GAP for r in rows))
+    sys.exit(any(not r["same"] or not r["of"] or r["between"] or r["none"] or r["wide"] or r["dark"] or r["gap"] < GAP for r in rows))
