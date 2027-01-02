@@ -66,7 +66,8 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
   }
   // How much of the sight line from the camera to a point is blocked by walls or the storey above: 0 to 6.
   function hidden(p, h, A, E) { let n = 0; for (let s = .2; s < 6; s += .2) { const f = M.topAt(p.x + Math.sin(A) * Math.cos(E) * s, p.z + Math.cos(A) * Math.cos(E) * s, level === 'lower'); if (f > p.y + h + Math.sin(E) * s) n++; } return Math.min(n, 6); }
-  function reframe(ms = 900, force = true) { const p = framing(); if (!p) return; if (force) { moved = false; } else if (moved) { wake(); return; } rig.to(p, ms); state(); wake(); }
+  // framed for the room there will be, as the panel may still be changing width
+  function reframe(ms = 900, force = true) { const now = rig.pads; if (padGoal) rig.pads = padGoal; const p = framing(); rig.pads = now; if (!p) return; if (force) { moved = false; } else if (moved) { wake(); return; } rig.to(p, ms); state(); wake(); }
   const limits = () => { const m = M || { half: { x: 20, z: 20 } }; return { minH: 1.8, maxH: (home ? home.h : 60) * 1.35, x: m.half.x, z: m.half.z }; };
   let home = null;
   function measureHome() { if (!M) return; const s = sel; sel = null; home = framing(); sel = s; }
@@ -103,7 +104,7 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
     M.top = Math.max(...Object.values(M.levels).map(l => l.top)); rig.radius = M.rad + 6; st.aim(M);
     const g = st.groundMat.uniforms; contacts(); g.uLower.value = 0; g.uContact.value.set(0, 0, M.size, 0); g.uFloor.value.z = M.rad * 2.5;
     tw.stop('level'); moved = false; measureHome(); const p = home; tw.stop('cam');
-    if (p && !reducedMotion && o.drawn?.()) { rig.cur = asDrawn(); rig.to(p, 900, ease.soft, null, 1300); }
+    if (p && !reducedMotion && o.drawn?.()) { rig.cur = asDrawn(); rig.to(p, 650, ease.soft, null, 900); }
     else if (p) { rig.cur = clone(p); if (!reducedMotion) { rig.cur.az -= (first ? 9 : 5) * RAD; rig.cur.el -= 3 * RAD; rig.cur.h *= 1.05; } rig.to(p, first ? 1700 : 1100, ease.out); }
     fade(0); lightUp(first ? 1250 : 850); overlay = 0; tw.run('overlay', 500, k => { overlay = k; }, { delay: first ? 750 : 420, fn: ease.soft });
     introDone = true; trim(); state(); wake();
