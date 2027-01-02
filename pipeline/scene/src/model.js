@@ -40,7 +40,7 @@ export async function buildModel(id, b64, env, light) {
     if (kind === 'sway') { g.computeBoundingBox(); mat.uniforms.uFoot.value = g.boundingBox.clone().applyMatrix4(m.matrix).min.y + off.y; }
     if (kind === 'walls') { g.computeBoundingBox(); L.foot = Math.min(L.foot, g.boundingBox.clone().applyMatrix4(m.matrix).min.y + off.y); }
     // where both storeys share an outline, the upper one wins cleanly
-    if (name === 'lower') for (const x of [mat, pre]) { x.polygonOffset = true; x.polygonOffsetFactor = 1; x.polygonOffsetUnits = 2; }
+    if (name === 'lower') for (const x of [mat, pre]) { x.polygonOffset = true; x.polygonOffsetFactor = 0; x.polygonOffsetUnits = 4; }
     const mk = (mt, list, order) => { const o = new Mesh(g, mt); o.matrixAutoUpdate = false; o.matrix.copy(m.matrix).premultiply(move); o.matrixWorldNeedsUpdate = true; o.frustumCulled = false; o.renderOrder = order; list.push(o); return o; };
     if (kind === 'falls') { mat.side = 2; mk(mat, L.meshes, name === 'lower' ? 2 : 4).layers.set(MOVES); continue; } // water one sees through casts no shade
     const shown = mk(mat, L.meshes, name === 'lower' ? 2 : 4); if (/^(water|leaves|sway)$/.test(kind)) shown.layers.set(MOVES); else mk(pre, L.meshes, 0).layers.set(HIDES); mk(pre, L.pre, name === 'lower' ? 1 : 3).visible = false; mk(dep, L.casts, 0).airy = kind === 'leaves' || kind === 'sway';

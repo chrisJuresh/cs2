@@ -9,6 +9,8 @@ The 3D map behind the page. `src/` is bundled with three.js into one classic scr
 
 `node test/shots.mjs <prefix> "open <query> 1440x900[@2]" "js;;name" ...` runs a list of steps in headless Chrome and saves each picture to F:/cs2-data/maquette/scene-review.
 
+`node test/flicker.mjs [map ...]` (after `node build.mjs test/scene.js`) looks for surfaces that flicker while a map moves and saves the worst views, with the flickering parts marked, to the same folder.
+
 | File | What it does |
 | --- | --- |
 | `index.js` | The public API, map changes, selection, the frame loop |

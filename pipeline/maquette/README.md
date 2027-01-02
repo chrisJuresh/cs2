@@ -11,7 +11,7 @@ Turns the exported CS2 maps into roofless scale models, one `models/<map>.js` pe
 
     PY tracks.py mirage              # once per map: walked cells from the player tracks
     PY load.py mirage                # once per map: world.glb to a triangle soup with its colours (run again if material.py changes)
-    sh run.sh mirage nuke            # plan, cut, finish, review pictures
+    sh run.sh mirage nuke            # plan, cut, paint the walls, finish, review pictures
     PY light.py mirage nuke          # what was cut off, for shade: models/<map>-light.js
     PY glow.py mirage nuke           # lamps that look switched on, added to the same file
     PY moves.py train overpass       # rain, steam, mist, drips and dust where the game has them, added to the same file
@@ -38,6 +38,8 @@ usual place.
 | `cut.py`, `clip.py` | Clips the real map along the plan, drops ceilings, wires, leaves and hidden faces, builds the walls, bakes the top-down colour |
 | `paint.py` | The top-down picture from the full materials, with decals in their own blend modes, low plants on the floor and the bed seen through water |
 | `leaves.py` | Ivy, hanging plants and bushes as small folded leaves with the colour of the game's pictures, and falling water. Walls are cut low, so what grows on one comes down with its top |
+| `facing.py` | The cut keeps real wall faces only close to the edge of the open area. Where the wall stands further back one sees the flat backing, so it gets the colours of the real wall behind it, as a picture (`detail_3`), with the signs and stains on it. It reaches down to the floor of a pool or pit. The outside of an upper storey gets it too where it looks over the storey below, if most of it has a real wall behind it |
+| `apart.py` | Used by `finish.py`. Two faces in the same place flicker while the map moves, so every such face is moved a hair out of the other's plane. Painted backing that shares a plane with the cut steps back a hair. `node test/flicker.mjs` in `../scene` measures what is left |
 | `finish.py`, `simplify.mjs`, `pack.mjs` | Grades colour, simplifies (the loose stones that make up a floor always stay), repairs holes in floors, bakes shade, compresses, writes the model |
 | `light.py`, `light.mjs` | Packs what was cut off as invisible shadow casters, and a picture of how much sky each spot sees in the whole map. Run it again after a cut, or if the sun in `THEMES` (`app.js`) moves outside the angles in `suns()` |
 | `windows.py` | Finds real windows in the walls, and stretches where the map has only a railing, a ledge or a drop, so that `cut.py` leaves them open or low. `PY windows.py <map>` lists them |
@@ -51,7 +53,7 @@ usual place.
 ## Order
 
 `light.py` writes the light file from scratch, so run `glow.py`, `moves.py` and `bounce.py` after it. A new cut needs all three again; a change of
-colour alone needs only `finish.py`. The finished light uses 510 rays a spot, in three parts that can run side by side (about 1 GB each):
+colour alone needs only `facing.py` and `finish.py`. The finished light uses 510 rays a spot, in three parts that can run side by side (about 1 GB each):
 
     PY bounce.py mirage --rays 170 --part 0      # and --part 1, --part 2
     PY bounce.py mirage --parts 3                # averages the parts and packs them
@@ -65,5 +67,6 @@ Top nodes `upper` and, for nuke, train and vertigo, `lower`. Under each:
 - `water`: flat sheets over the baked picture, which already holds the bed seen through the water. The viewer adds ripples, sky and sun (`pipeline/scene/src/water.js`). Only where a map has water.
 - `leaves`: plants on and along the walls. They cast shade but never count as a floor.
 - `falls`: falling water; the vertex colour says how high in the fall and how much water. The viewer draws the streaks. On maps with `lit` in `config.py` (Nuke's pool) the vertex colour of `water` is 0 and it shines by itself.
-- `walls`: plaster sides, plus coloured backing behind the real wall faces.
+- `detail_3`: the backing where it shows, with its own picture of the real wall behind it, shade in alpha.
+- `walls`: plaster sides, plus the backing that stays hidden behind real wall faces.
 - `caps`: pale wall rims. `decks`: the sunken tops between rooms.
