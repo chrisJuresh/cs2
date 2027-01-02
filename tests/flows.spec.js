@@ -96,6 +96,11 @@ test('the setup shows who covers what, for CTs only', async ({ page }) => {
   if (!await page.evaluate(() => flat)) await expect.poll(() => page.locator('.mk-position.dim').first().evaluate(e => +getComputedStyle(e).opacity)).toBeLessThan(.9);
   await press(page, '[data-side=t]'); await expect(page.locator('.ranks .rank').first()).toBeVisible(); await expect(page.locator('[data-by=setup]')).toHaveCount(0); await expect(page.locator('[data-by=used]')).toHaveAttribute('aria-pressed', 'true');
 });
+test('a T spot says whether it is played alone, as a pair or together', async ({ page }) => {
+  await open(page, 'mirage/t/positions/all'); const i = await page.evaluate(() => S().pos.findIndex(p => crowd(p)?.[0] === 'alone')); expect(i).toBeGreaterThan(-1);
+  await expect(page.locator(`.ranks .rank[data-p="${i}"] .role`)).toContainText('Often alone'); await expect(page.locator('.key')).toContainText('Often alone');
+  await press(page, `.ranks .rank[data-p="${i}"]`); await expect(page.locator('.why').first()).toContainText(/alone \d+% of the time, with one teammate \d+%, and with two or more \d+%/);
+});
 test('player colours mark the five CTs, and can be turned off', async ({ page }) => {
   await open(page, 'mirage/ct/positions/all'); const has3D = !await page.evaluate(() => flat); await expect(page.locator('.five li')).toHaveCount(5); if (has3D) await expect(page.locator('.mk-position.painted')).toHaveCount(await page.evaluate(() => S().pos.length));
   await press(page, '[data-paint=off]'); await expect(page.locator('.five')).toHaveCount(0); await expect(page.locator('.mk-position.painted')).toHaveCount(0); await press(page, '[data-paint=on]'); await expect(page.locator('.five li')).toHaveCount(5);
