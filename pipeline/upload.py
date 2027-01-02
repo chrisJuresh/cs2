@@ -14,7 +14,8 @@ missing = [w for w in want if not (site / w).exists()]
 if missing: sys.exit(f'{len(missing)} files are missing, first: {missing[:5]}')
 # the copies with the hidden marks (fingerprint.py), and nothing without them
 shown = site / 'marked'; has = json.loads((shown / 'state.json').read_text()) if (shown / 'state.json').exists() else {}; at = lambda w: [(site / w).stat().st_mtime_ns, (site / w).stat().st_size]
-bare = [w for w in want if w not in has or has[w]['of'] != at(w) or not (shown / w).exists()]
+now = int(re.search(r'^VERSION = (\d+)', pathlib.Path(__file__).with_name('fingerprint.py').read_text('utf8'), re.M)[1])          # marked with today's settings, not older ones
+bare = [w for w in want if w not in has or has[w]['v'] != now or has[w]['of'] != at(w) or not (shown / w).exists()]
 if bare: sys.exit(f'{len(bare)} files are not marked yet, first: {bare[:5]}\nRun: ~/Desktop/landing/private/venv/Scripts/python.exe code/fingerprint.py mark {site}')
 state = pathlib.Path('data') / f'uploaded_{ver}.json'
 done = json.loads(state.read_text()) if state.exists() else {}
