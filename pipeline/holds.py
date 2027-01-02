@@ -22,7 +22,11 @@ def spots(P,h,total,low,most,taken):     # the places held in the most rounds, o
             s=len(np.unique(r[z])); best=(s,m,z) if best is None or s>best[0] else best
         s,m,z=best
         if s<max(low*total,LEAST_): break
-        c=np.round(X[z]/40).astype(int); u,i,n=np.unique(c,axis=0,return_inverse=True,return_counts=True); q=X[z][i.ravel()==n.argmax()]; q=q[np.linalg.norm(q-np.median(q,axis=0),axis=1).argmin()]      # where they stand most, a place someone really stood
+        Y=X[z]; free=np.stack([np.linalg.norm(Y-t,axis=1) for t in taken]).min(0)>APART if taken else np.ones(len(Y),bool); need=max(low*total,LEAST_); around=lambda q:len(np.unique(r[np.linalg.norm(X-q,axis=1)<=R_]))>=need
+        def most_(Y): c=np.round(Y/40).astype(int); u,i,n=np.unique(c,axis=0,return_inverse=True,return_counts=True); q=Y[i.ravel()==n.argmax()]; return q[np.linalg.norm(q-np.median(q,axis=0),axis=1).argmin()]      # where they stand most, a place someone really stood
+        q=most_(Y)
+        if not free[np.linalg.norm(Y-q,axis=1).argmin()] and free.any() and around(p2:=most_(Y[free])): q=p2      # too close to another spot: the next best place in it that is not
+        if not around(q): q=Y[np.linalg.norm(Y-m,axis=1).argmin()]      # that place alone is too rare: the middle of all of them
         far=all(np.linalg.norm(q-t)>APART for t in taken)
         if far: out.append(dict(at=q/W,rounds=np.unique(r[z]),t=float(np.median(f[z])))); taken.append(q)
         keep=np.linalg.norm(X-q,axis=1)>(APART-R_/2 if far else R_/2); X,r,f=X[keep],r[keep],f[keep]
@@ -66,7 +70,7 @@ if __name__=='__main__':
             for b,sd in itertools.product(bs,('ct','t')):
                 keep=np.array([i for i,k in enumerate(key) if b=='full' or KB.get((*k,sd))==b],int); o=dict(rounds=len(keep),later=0,holds=[])
                 if len(keep)>=ROUNDS:
-                    listed=[[p[q] for q in 'xyz'] for c in S[m][sd]['buys'][b]['pos'] for p in O[f'{m}|{sd}']['pos']+S[m][sd]['extra'] if p['c']==c['c']]
+                    listed=[at for c in S[m][sd]['buys'][b]['pos'] for p in O[f'{m}|{sd}']['pos']+S[m][sd]['extra'] if p['c']==c['c'] for at in [[p[q] for q in 'xyz']]+([p['at']] if p.get('at') else [])]      # where its picture is taken, and the middle of the spot
                     o['holds'],o['later']=count(B[keep],dec[keep],[key[i] for i in keep],win[keep],sd,listed,plant,end,place)
                 if b=='full': out[sd]=same(o['holds'],was[sd]); out['rounds'],out['later']=o['rounds'],o['later']
                 else: out['buys'].setdefault(b,{})[sd]=dict(o,holds=same(o['holds'],out[sd]))      # the same place as on a full buy is the same dot

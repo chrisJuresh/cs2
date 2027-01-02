@@ -8,7 +8,9 @@ def held(W,h,bare,label):      # the name written for a spot in the same part of
     at=[h[q] for q in 'xyz']; w=min((w for w in W if w['when']==h['when']),key=lambda w:math.dist(w['at'],at),default=None); 
     if w and math.dist(w['at'],at)<150: return w['name']
     bare.append(f"{label} dot {h['when']} {h['place']} {[round(v) for v in at]}"); return Z(h['place']).capitalize()
+def totals(maps): return dict(games=sum(M['games'] for M in maps.values()),demos=sum(max(s['demos'] for s in M['sides'].values()) for M in maps.values()))
 def join(maps,out=None):
+    from usecount import recount; recount(maps)
     K='data/capture/pos_pick.json'; PICK=json.load(open(K)) if os.path.exists(K) else {}          # the real example a picture shows, when the first one hides the enemy
     B=json.load(open('data/buys.json')); T=json.load(open('data/together_buys.json')); TF=json.load(open('data/together.json')); P=json.load(open('data/positions2.json')); bare=[]
     read=lambda f: json.load(open(f)) if os.path.exists(f) else {}
@@ -66,4 +68,4 @@ def dump(D):
 if __name__=='__main__':
     import sys
     f=sys.argv[1].rstrip('/\\')+'/data.js'; s=open(f,encoding='utf8').read(); D=json.loads(s[s.index('=')+1:].rstrip().rstrip(';')); assert dump(D).replace('\r','')==s.replace('\r',''),'data.js would change by reading it'
-    bare=join(D['maps']); D['totals']['demos']=sum(max(s['demos'] for s in M['sides'].values()) for M in D['maps'].values()); s2=dump(D); open(f,'w',encoding='utf8',newline='\n').write(s2); print('KB',len(s)//1024,'to',len(s2)//1024,'without a name:',bare)
+    bare=join(D['maps']); D['totals'].update(totals(D['maps'])); s2=dump(D); open(f,'w',encoding='utf8',newline='\n').write(s2); print('KB',len(s)//1024,'to',len(s2)//1024,'without a name:',bare)

@@ -69,7 +69,7 @@ def t(B,over,pos,match):
         if not ok or far<GAP or both.sum()<max(LEAST,.1*R): continue
         walk=(stood[...,a]&stood[...,b]).any(1)[both].mean()
         if walk<=WALK and np.mean([fits(x)[0] for x in D])>=KEEP: out.append([pos[a]['c'],pos[b]['c'],round(float(both.mean()),3),round(float(share),3),round(float(lift),1),round(float(walk),2)])
-    return sorted(out,key=lambda l:(-l[2],l[0],l[1]))[:TOP]
+    return sorted([l for l in out if l[2]>=.01],key=lambda l:(-l[2],l[0],l[1]))[:TOP]
 if __name__=='__main__':
     from buys import classes
     S=json.load(open('data/buys.json')); O=json.load(open('data/positions2.json')); T=json.load(open('data/together.json')); TB=json.load(open('data/together_buys.json')); maps=sys.argv[1:] or sorted(S); A=rounds(); os.makedirs('data/links',exist_ok=True)
