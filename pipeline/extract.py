@@ -9,7 +9,7 @@ def one(args):
         g=pl.read_parquet(io.BytesIO(gb)).drop_nulls(['X','Y','Z','thrower_steamid'])
         g=g.with_columns(type=pl.col('grenade_type').replace_strict(T,default=None)).drop_nulls('type').sort('entity_id','tick')
         t=pl.read_parquet(io.BytesIO(tb),columns=['tick','steamid','X','Y','Z','pitch','yaw','side','health'])
-        fr=pl.read_parquet(io.BytesIO(rb)).select('round_num','freeze_end')
+        fr=pl.read_parquet(io.BytesIO(rb)).select('round_num','freeze_end').drop_nulls()
         ids=t['steamid'].unique().to_list(); P={s:t.filter(pl.col('steamid')==s).unique('tick').sort('tick') for s in ids}
         P={s:(d['tick'].to_numpy(),d.select('X','Y','Z','pitch','yaw').to_numpy(),d['side'].to_list()) for s,d in P.items()}
         fz=dict(fr.iter_rows()); out=[]

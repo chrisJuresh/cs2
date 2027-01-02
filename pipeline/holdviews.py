@@ -48,15 +48,30 @@ def one(h,B,V,SM,H,off,far=None,no=()):
         out.append(dict(rounds=int(len(np.unique(r[k]))),share=round(share,3),me=[round(float(v),2) for v in (*X[e],*A[e])],w=[round(float(v),5) for v in w[k]],r=[int(v) for v in r[k]],smokes=[dict(at=[round(float(v),1) for v in c],on=[num[int(j)] for j in g]) for c,g in C_]))
     return dict(rounds=R,waiting=round(waiting,2),views=out)
 if __name__=='__main__':
-    ERA['de_overpass']=(45,57); os.makedirs('data/holdviews',exist_ok=True); A=rounds(); over={(u,r):max(0,int((min(p or e,e)-f)/32)) for u,r,p,e,f in A.select('map_uid','real_round','bomb_plant','end','freeze_end').iter_rows()}
+    os.makedirs('data/holdviews',exist_ok=True); A=rounds(); over={(u,r):max(0,int((min(p or e,e)-f)/32)) for u,r,p,e,f in A.select('map_uid','real_round','bomb_plant','end','freeze_end').iter_rows()}
     E=pl.read_parquet(C+'events.parquet'); plant={(u,r):(t,s) for u,r,t,s in E.filter(pl.col('type')=='plant').select('map_uid','real_round','time','site').iter_rows()}; end={(u,r):t for u,r,t in E.filter(pl.col('type')=='end').select('map_uid','real_round','time').iter_rows()}
+    from buys import classes
+    KB={(u,r,s):b for u,r,s,b in classes(A).select('map_uid','real_round','side','buy').iter_rows()}; STAGE=os.environ.get('STAGE','')      # rays or views: one half, where node runs somewhere else
+    NO=json.load(open('data/holdviews/blocked.json')) if os.path.exists('data/holdviews/blocked.json') else {}
     for m in sys.argv[1:] or sorted(os.path.basename(f)[:-5] for f in glob.glob('data/holds/*.json')):
-        S=json.load(open(f'data/holds/{m}.json')); meta=json.load(open(f'data/contact/{m}.json')); B,dec=load(m,meta,over); V,SM=views(m,meta,len(meta)); K=[(a['map_uid'],a['real_round']) for a in meta]; jobs=[]; hs=np.arange(N); up=B[...,3]>0; und=hs[None]<dec[:,None]; out={}
-        H=dict(early=holds(B[:,:,:5],up[:,:,:5]&(und&(hs>=16)&(hs<80))[:,:,None]),late=holds(B[:,:,:5],up[:,:,:5]&(und&(hs>=80))[:,:,None]))
-        for site in 'AB':
-            on_=np.array([plant.get(k,(999,''))[1]==site and plant[k][0]<=103 for k in K]); pt=np.array([plant.get(k,(999,''))[0] for k in K])*2; et=np.array([end.get(k,999) for k in K])*2; H[site]=holds(B[:,:,5:],up[:,:,5:]&(up[:,:,:5].any(2)&(hs>=pt[:,None]+6)&(hs<et[:,None]))[:,:,None]&on_[:,None,None])
-        for sd in('ct','t'):
-            for h in S[sd]: k=f"{sd}-{h['when']}-{round(h['x'])}_{round(h['y'])}"; jobs.append((k,h,H[h['when']],0 if sd=='ct' else 5))
-        NO=json.load(open('data/holdviews/blocked.json')) if os.path.exists('data/holdviews/blocked.json') else {}; P=[one(h,B,V,SM,H_,off) for _,h,H_,off in jobs]; np.concatenate(P).tofile(f'data/holdviews/{m}.rays'); subprocess.run(['node','reach.mjs',m[3:]],cwd='render',check=True); far=np.fromfile(f'data/holdviews/{m}.reach',np.float32); at=0
-        for (k,h,H_,off),q in zip(jobs,P): out[k]=one(h,B,V,SM,H_,off,far[at:at+len(q)],NO.get(f'{m[3:]}|{k}',())); at+=len(q)
+        S=json.load(open(f'data/holds/{m}.json')); out={}; had=set(); rays=[]; far=np.fromfile(f'data/holdviews/{m}.reach',np.float32) if STAGE=='views' else None; at=0
+        for d,bs in(('contact',['full']),('contact_rest',['half','eco','pistol'])):
+            L=[(b,sd,h) for b in bs for sd in('ct','t') for h in (S[sd] if b=='full' else S.get('buys',{}).get(b,{}).get(sd,{}).get('holds',[])) if (k:=f"{sd}-{h['when']}-{round(h['x'])}_{round(h['y'])}") not in had and not had.add(k)]      # a dot that several buys share is seen on the first of them
+            if not L: continue
+            meta=json.load(open(f'data/{d}/{m}.json')); B,dec=load(m,meta,over); V,SM=views(m,meta,len(meta)); K=[(a['map_uid'],a['real_round']) for a in meta]; hs=np.arange(N); up=B[...,3]>0; und=hs[None]<dec[:,None]; jobs=[]; H={}
+            def held_(sd,w):
+                if (sd,w) in H: return H[sd,w]
+                D,u=(B[:,:,:5],up[:,:,:5]) if sd=='ct' else (B[:,:,5:],up[:,:,5:])
+                if w in 'AB':
+                    on_=np.array([plant.get(k,(999,''))[1]==w and plant[k][0]<=103 for k in K]); pt=np.array([plant.get(k,(999,''))[0] for k in K])*2; et=np.array([end.get(k,999) for k in K])*2; z=(up[:,:,:5].any(2)&(hs>=pt[:,None]+6)&(hs<et[:,None]))&on_[:,None]
+                else: z=und&{'early':(hs>=16)&(hs<80),'late':hs>=80,'wait':hs>=16}[w]
+                H[sd,w]=holds(D,u&z[:,:,None]); return H[sd,w]
+            for b,sd,h in L:
+                G=held_(sd,h['when']); mine=G if b=='full' else G&np.array([KB.get((*k,sd))==b for k in K])[:,None,None]; jobs.append((f"{sd}-{h['when']}-{round(h['x'])}_{round(h['y'])}",h,mine,0 if sd=='ct' else 5))
+            if STAGE!='views': P=[one(h,B,V,SM,H_,off) for _,h,H_,off in jobs]; rays+=P
+            if STAGE=='rays': continue
+            if STAGE=='': np.concatenate(P).tofile(f'data/holdviews/{m}.rays'); subprocess.run(['node','reach.mjs',m[3:]],cwd='render',check=True); far=np.fromfile(f'data/holdviews/{m}.reach',np.float32); at=0
+            for k,h,H_,off in jobs: q=len(one(h,B,V,SM,H_,off)); out[k]=one(h,B,V,SM,H_,off,far[at:at+q],NO.get(f'{m[3:]}|{k}',())); at+=q
+            del B,V
+        if STAGE=='rays': np.concatenate(rays).tofile(f'data/holdviews/{m}.rays'); print(m,sum(map(len,rays)),'rays',flush=True); continue
         json.dump(out,open(f'data/holdviews/{m}_raw.json','w')); print(m,len(out),'dots','mostly waiting:',[k for k,v in out.items() if v['waiting']>.6],sum(len(v['views']) for v in out.values()),'views',flush=True)
