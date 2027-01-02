@@ -56,7 +56,7 @@ test('Back keeps the search, Forward and reload keep the lineup', async ({ page 
 });
 test('positions are listed best first', async ({ page }) => {
   await open(page, 'inferno/t/positions/all');
-  const scores = await page.evaluate(() => S().pos.map(p => p.score)); expect(scores.length).toBe(10); expect(scores.every(n => n > 0)).toBe(true); expect(scores).toEqual([...scores].sort((a, b) => b - a));
+  const scores = await page.evaluate(() => S().pos.map(p => p.score)); expect(scores.length).toBe(11); expect(scores.every(n => n > 0)).toBe(true); expect(scores).toEqual([...scores].sort((a, b) => b - a));
   await expect(page.locator('.heads span')).toHaveText(['Used', 'Won']); const column = async n => (await page.locator(`.rank .v:nth-of-type(${n})`).allTextContents()).map(parseFloat); expect([await column(2), await column(3)]).toEqual(await page.evaluate(() => ['used', 'win'].map(k => S().pos.map(p => Math.round(p[k] * 100))))); // how many rounds it is used in, and how many of those are won
   const at = name => page.evaluate(n => S().pos.findIndex(p => p.name === n), name); expect(await at('Top banana, entering B')).toBe(0); expect(await at('Half wall')).toBeGreaterThan(2); // common, but loses more rounds than average
 });
@@ -103,7 +103,7 @@ test('held spots are quiet dots, and the list says how often each is used and wo
 });
 test('a held spot opens with its own numbers, like a position', async ({ page }) => {
   await open(page, 'mirage/ct/positions/all'); const rows = page.locator('#slab [data-hold]'), has3D = !await page.evaluate(() => flat), names = await rows.locator('b').allTextContents(); await press(page, '#slab .held li:nth-child(2) [data-hold]');
-  await expect(page).toHaveURL(/positions\/h-early--?\d+_-?\d+$/); await expect(page.locator('h1')).toHaveText(names[1]); await expect(page.locator(has3D ? '.mk-hold.active .mk-label' : '.pin.dot.on text')).toHaveText(names[1]);
+  await expect(page).toHaveURL(/positions\/h-(early|late)--?\d+_-?\d+$/); await expect(page.locator('h1')).toHaveText(names[1]); await expect(page.locator(has3D ? '.mk-hold.active .mk-label' : '.pin.dot.on text')).toHaveText(names[1]);
   for (const t of ['Rounds won', 'Kills per round', 'Kills per death', 'Survive the round', 'Rounds used in']) await expect(page.locator('.stats')).toContainText(t); await expect(page.locator('.group .row').first()).toBeVisible();
   const at = page.url(); await page.reload(); await settled(page); await expect(page.locator('h1')).toHaveText(names[1]); expect(page.url()).toBe(at); // the address leads back to it
   await press(page, '[aria-label="Next spot"]'); await expect(page.locator('h1')).toHaveText(names[2]); for (const n of [1, 0]) { await press(page, '[aria-label="Previous spot"]'); await expect(page.locator('h1')).toHaveText(names[n]); }
@@ -157,7 +157,7 @@ test('lineups are counted for the buy in view', async ({ page }) => {
   await press(page, '[data-side=ct]'); await expect(page).toHaveURL(/mirage\/ct\/pistol\/lineups\/all$/); await to(page, 'mirage/t/eco/lineups/all/' + a); expect(await page.evaluate(() => [st.id, st.buy])).toEqual([a, 'eco']); await expect(page.locator('.facts')).toContainText('full buys');
 });
 test('old position links still open the spot they were made for', async ({ page }) => {
-  for (const [link, c] of [['mirage/ct/positions/3', 6], ['dust2/t/positions/1', 5], ['mirage/ct/2', 3], ['nuke/ct/positions/c7', 205], ['nuke/ct/positions/c10', 102]]) { await open(page, link); expect(await page.evaluate(() => P()?.c), link).toBe(c); await expect(page).toHaveURL(new RegExp(`positions/c${c}$`)); } // the last two were given another number
+  for (const [link, c] of [['mirage/ct/positions/3', 6], ['dust2/t/positions/1', 5], ['mirage/ct/2', 3], ['nuke/ct/positions/c7', 205], ['nuke/ct/positions/c10', 208], ['nuke/ct/positions/c102', 208], ['ancient/ct/positions/c103', 209], ['overpass/t/positions/c106', 202]]) { await open(page, link); expect(await page.evaluate(() => P()?.c), link).toBe(c); await expect(page).toHaveURL(new RegExp(`positions/c${c}$`)); } // the last five were given another number
   const id = await page.evaluate(() => lineups('mirage').find(l => l.side === 'ct').id); await to(page, 'mirage/ct/eco/positions/99/' + id); expect(await page.evaluate(() => [st.view, st.id])).toEqual(['lineups', id]); // a lineup under a spot that is gone
 });
 test('a place or a search can move to another buy', async ({ page }) => {

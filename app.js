@@ -566,7 +566,7 @@ function read(ev) {
     const i = sameHold(h, n.buy, side); n.view = 'positions'; if (i >= 0) n.hold = i; else if (own) n.view = 'lineups';
   }
   else if (a[2] === 'positions' || /^\d+$/.test(a[2])) { // a spot by its own number, c6. Older links have its place in the list as it was then
-    const k = a[2] === 'positions' ? a[3] : a[2], c = /^c\d+$/.test(k) ? +k.slice(1) : WAS[n.map]?.[n.side]?.[k - 1], on = D.maps['de_' + n.map].sides[n.side].on, at = b => { const ps = on[b].pos, i = ps.findIndex(p => p.c === c); return i < 0 ? ps.findIndex(p => p.pic === `pos-${n.side}-${c}`) : i; }; // a spot that got another number still has the picture of its old one
+    const k = a[2] === 'positions' ? a[3] : a[2], c = /^c\d+$/.test(k) ? +k.slice(1) : WAS[n.map]?.[n.side]?.[k - 1], on = D.maps['de_' + n.map].sides[n.side].on, at = b => { const ps = on[b].pos, i = ps.findIndex(p => p.c === c); return i < 0 ? ps.findIndex(p => p.was?.includes(c)) : i; }; // a spot that got another number knows its old ones
     if (c != null && at(n.buy) < 0) n.buy = Object.keys(BUYS).find(b => on[b].pos.length && at(b) >= 0) || n.buy; // it only matters on another buy now
     const i = c == null ? -1 : at(n.buy);
     n.view = 'positions'; if (i >= 0) n.pos = i; else if (own) n.view = 'lineups';
