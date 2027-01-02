@@ -56,7 +56,7 @@ To correct a callout, edit `data/names2/<map>.json` (copies are in `names2/` her
 **Doors and glass.** Some throws only land with a door open or a window broken, and the video has to make that obvious.
 
 - `doorfind.py` reads every door and window from the map files and lists the lineups that fly close to one. `doorcheck.py` throws those with the door shut, open, swung each way and gone. With `GLASS=1` it throws twice in a fresh round, first at the whole pane and then through the hole. `doorids.py` lists what has not been checked.
-- `doorintro.py` decides what each one needs and films the door opening from the side you throw from. `doorcut.py` puts that in front of the clip with a caption, and keeps a small label on the rest. Run it after `recut.py`.
+- `doorintro.py` decides what each one needs and films the door opening from the side you throw from. `doorcut.py` puts that in front of the clip with a caption, and keeps a small label on the rest. Run it after `recut.py`. `results.py` picks a take filmed with the door in that same position, so the throw and the landing match the caption. If a recording lost seconds partway, `gapsync.py` shows which stretches still line up with its log.
 - `publish.py` writes the same need on the page.
 
 **Fire that is already burning.** `late.py` films smokes that land in a fire: it lights the fire as the smoke comes down, or repeats the throw until it lands right.

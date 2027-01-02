@@ -9,7 +9,7 @@ def match(tag,fps=60,lo=-.7,hi=1.0):
     if len(A)<6: A=np.array(sorted({c for e in json.load(open(f'data/capture/{tag}_log.json')) for c in e.get('cuts',[])}))          # a few takes only: every jump counts
     c0=clock(tag); d=[0]; last=None; ss=0; K=f'data/capture/{tag}_clap.json'
     if os.path.exists(K):          # the clapperboard at the start settles it: nine hard jumps at uneven moments
-        F=frames(f'data/capture/{tag}.mkv',fps=fps,ss=0,n=25).astype(np.int16); r=score([0]+list(np.abs(np.diff(F,axis=0)).mean((1,2))),np.array(json.load(open(K))),c0,fps,-5,6); print(tag,'clapperboard: %.1f times the next best, %.0f%% of %d seen'%(r[2],r[3]*100,r[4]),flush=True)
+        F=frames(f'data/capture/{tag}.mkv',fps=fps,ss=0,n=25).astype(np.int16); r=score([0]+list(np.abs(np.diff(F,axis=0)).mean((1,2))),np.array(json.load(open(K))),c0,fps,-5,16); print(tag,'clapperboard: %.1f times the next best, %.0f%% of %d seen'%(r[2],r[3]*100,r[4]),flush=True)
         if r[3]>=.75 and r[2]>1.6: return r[0],r[1],99.,r[3],r[4]
     while True:          # two minutes at a time, to keep memory low
         F=frames(f'data/capture/{tag}.mkv',fps=fps,ss=ss,n=120).astype(np.int16)

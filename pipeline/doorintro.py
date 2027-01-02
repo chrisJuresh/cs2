@@ -5,10 +5,11 @@ import sys; sys.path.insert(0,'code')
 import json,math,os,time
 def needs(s,t):
     """what has to be done first, from doorcheck.py's throws in every state: None, 'shut', 'open', 'away' or 'toward'. Ones that land in an odd mix of states just bounce unluckily now and then, so they say nothing"""
-    lim=60 if t in('smoke','molotov') else 100; good={k for k,d in s.items() if d is not None and d<=lim}; op=good-{'shut'}
-    if 'toward' not in s: return None if 'shut' in good or not op else 'open'          # only tried shut and open
-    if 'shut' in good: return 'shut' if not op else None
-    return 'open' if {'away','toward'}<=op else 'away' if {'away','gone'}<=op else 'toward' if {'toward','gone'}<=op else None
+    lim=60 if t in('smoke','molotov') else 100; ok={k:d is not None and d<=lim for k,d in s.items()}; op=[k for k in('open','away','toward') if ok.get(k)]
+    if ok.get('shut'): return 'shut' if len(s)>2 and not op and not ok.get('gone') else None
+    if 'toward' not in s: return 'open' if op else None          # only tried shut and open
+    if not ok.get('gone',True) or not op: return None          # lands in one odd state only, or never
+    return 'toward' if not ok.get('away') else 'open' if ok.get('open') and ok.get('toward') else 'away'          # 'open' swings whichever way the map likes, so if it or 'toward' misses while 'away' lands, the way it swings matters
 def view(l,near):
     """eye and angles for looking at the door from the thrower's side, where the grenade comes from"""
     import numpy as np
@@ -20,13 +21,18 @@ def view(l,near):
     dx,dy,dz=c[0]-eye[0],c[1]-eye[1],z-eye[2]; return eye,-math.degrees(math.atan2(dz,math.hypot(dx,dy))),math.degrees(math.atan2(dy,dx))
 if __name__=='__main__':
     import cs2,capture as C
-    m=sys.argv[1]; T={l['id']:l for l in json.load(open('data/site3.json'))['de_'+m]['lineups']}; S=json.load(open('data/capture/doorstate.json')); N=json.load(open('data/capture/doornear.json')); W={i:needs(s,T[i]['type']) for i,s in S.items() if i in T and i in N}; W={i:w for i,w in W.items() if w}; ids=sys.argv[2].split(',') if len(sys.argv)>2 else list(W); tag=os.environ.get('TAG') or m+'_doorintro'; c=cs2.attach(); log=[]
+    m=sys.argv[1]; T={l['id']:l for l in json.load(open('data/site3.json'))['de_'+m]['lineups']}; S=json.load(open('data/capture/doorstate.json')); N=json.load(open('data/capture/doornear.json')); W={i:needs(s,T[i]['type']) for i,s in S.items() if i in T and i in N}; W={i:w for i,w in W.items() if w}; ids=[i for i in sys.argv[2].split(',') if i in W] if len(sys.argv)>2 else list(W); tag=os.environ.get('TAG') or m+'_doorintro'; c=cs2.attach(); log=[]
     C.load(c,m,'t'); C.noclip(c,True); c('r_drawviewmodel 0; god 1'); q=cs2.record(f'data/capture/{tag}.mkv'); time.sleep(1.5)
     for i in ids:
         eye,pi,ya=view(T[i],N[i]); glass=not N[i][0].startswith('prop_door')
         if glass: c('mp_restartgame 1'); time.sleep(3.5); C.noclip(c,True); c('r_drawviewmodel 0')
         else: c('ent_fire prop_door_rotating Close'); time.sleep(1.4)
         C.place(c,[eye[0],eye[1],eye[2]-64],pi,ya); cut=time.time(); time.sleep(.9); go=time.time()
-        if W[i]!='shut': c('ent_fire func_breakable Break' if glass else 'ent_fire prop_door_rotating '+('Open' if W[i]=='toward' else 'OpenAwayFrom !player'))
-        time.sleep(1.9); log.append(dict(id=i,cuts=[cut],go=go,end=time.time(),need=W[i],glass=glass)); print(time.strftime('%X'),i,W[i],[round(x) for x in eye],round(pi),round(ya),flush=True)
+        skip=None
+        if glass and W[i]!='shut': c('ent_fire func_breakable Break')
+        elif W[i]=='toward':          # a door opens away from whoever is named: step through it for a moment, then come back. doorcut.py leaves that moment out
+            o,yw=N[i][2],math.radians(N[i][3]); mid=(o[0]-math.sin(yw)*28,o[1]+math.cos(yw)*28); far=[2*mid[0]-eye[0],2*mid[1]-eye[1]]
+            c(f'setpos {far[0]:.1f} {far[1]:.1f} {eye[2]-64:.1f}'); time.sleep(.1); c('ent_fire prop_door_rotating OpenAwayFrom !player'); time.sleep(.06); c(f'setpos {eye[0]:.1f} {eye[1]:.1f} {eye[2]-64:.1f}; setang {pi:.3f} {ya:.3f} 0'); skip=[go-.03,time.time()+.09]
+        elif W[i]!='shut': c('ent_fire prop_door_rotating OpenAwayFrom !player')
+        time.sleep(1.9); log.append(dict(id=i,cuts=[cut],go=go,skip=skip,end=time.time(),need=W[i],glass=glass)); print(time.strftime('%X'),i,W[i],[round(x) for x in eye],round(pi),round(ya),flush=True)
     time.sleep(.5); C.noclip(c,False); c('r_drawviewmodel 1'); cs2.stop(q); json.dump(log,open(f'data/capture/{tag}_log.json','w')); print(m,'recorded',len(log),'door shots')
