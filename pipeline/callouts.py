@@ -69,10 +69,13 @@ def named(M):
     for l in M['lineups']: yield M['origins'][l['origin']],l['stand'],1.; yield M['targets'][l['target']],l['land'],.7
     for s in M['sides'].values():
         for q in s['pos']+s.get('extra',[])+(s.get('holds') or []): yield q['name'],(q['x'],q['y'],q['z']),1.5
+def spawns(site):
+    t=open(f'{site}/models/players.js',encoding='utf-8').read(); return json.JSONDecoder().raw_decode(t[t.index('{',t.index('"at"')):])[0]
 def one(a):
-    m,M,g,sheets=a; m=m[3:]; zone={**ZONES['all'],**ZONES.get(m,{})}; ren=RENAME.get(m,{}); word=lambda n:ren.get(n) or ren.get(n.split(',')[0].strip()) or ren.get(short(n)) or short(n)
+    m,M,g,sheets,home=a; m=m[3:]; zone={**ZONES['all'],**ZONES.get(m,{})}; ren=RENAME.get(m,{}); word=lambda n:ren.get(n) or ren.get(n.split(',')[0].strip()) or ren.get(short(n)) or short(n)
+    M_=[*named(M),*((n,p[:3],1.5) for s,n in(('ct','CT spawn'),('t','T spawn')) for p in home[s])] # nobody is still at a spawn when the positions were taken
     F=floors(g); T=cKDTree([[(f[0]+.5)*CELL,(f[1]+.5)*CELL,f[2]] for f in F]); at=collections.defaultdict(list)
-    for n,(x,y,z),w in named(M): # where few matches were played, ground pros throw from can be missing
+    for n,(x,y,z),w in M_: # where few matches were played, ground pros throw from can be missing
         d,i=T.query([x,y,z])
         if w>=1 and d>60: F.append((int(x//CELL),int(y//CELL),float(z),F[i][3],3))
     for i,f in enumerate(F): at[f[0],f[1]].append(i)
@@ -84,7 +87,7 @@ def one(a):
                     dz=abs(F[j][2]-f[2])
                     if dz<110: I.append(i); J.append(j); W.append(float(np.hypot(CELL*np.hypot(dx,dy),dz*2)))
     G=csr_matrix((W,(I,J)),shape=(len(F),)*2); T=cKDTree(P); seeds=collections.Counter()
-    for n,(x,y,z),w in [*named(M),*((n,at,6.) for n,*at in MORE.get(m,()))]:
+    for n,(x,y,z),w in [*M_,*((n,at,6.) for n,*at in MORE.get(m,()))]:
         n=word(n)
         d,i=T.query([x,y,z])
         if d<130: seeds[int(i),n]+=w
@@ -112,12 +115,12 @@ def one(a):
     col=collections.defaultdict(list)
     for f,l in zip(F,lab):
         if l: col[f[0],f[1]].append((f[2],l))
-    # walls, boxes and ledges nobody stood on belong to the floor beside them
-    K=list(col); T2=cKDTree(K); xs=[k[0] for k in K]; ys=[k[1] for k in K]; x0,x1,y0,y1=min(xs)-3,max(xs)+3,min(ys)-3,max(ys)+3
+    # walls, boxes, ledges and quiet corners nobody stood on belong to the floor beside them. The page asks only where the map has ground
+    K=list(col); T2=cKDTree(K); xs=[k[0] for k in K]; ys=[k[1] for k in K]; x0,x1,y0,y1=min(xs)-10,max(xs)+10,min(ys)-10,max(ys)+10
     grid=[[()]*(x1-x0+1) for _ in range(y1-y0+1)]
     for y in range(y0,y1+1):
         for x in range(x0,x1+1):
-            d,i=T2.query([x,y]); v=col[x,y] if (x,y) in col else col[K[i]] if d<=3.2 else ()
+            d,i=T2.query([x,y]); v=col[x,y] if (x,y) in col else col[K[i]] if d<=10 else ()
             if len({l for _,l in v})==1: v=[(0,v[0][1])]
             grid[y-y0][x-x0]=tuple(sorted((round(h/CELL) if len(v)>1 else None,l) for h,l in v)) if v else ()
     used=sorted({l for r in grid for c in r for _,l in c}); kinds=[()]; runs=[]
@@ -163,9 +166,9 @@ def sheet(m,M,F,lab,to):
 def main():
     a=sys.argv[1:]; sheets=None
     if '--sheets' in a: i=a.index('--sheets'); sheets=a[i+1]; del a[i:i+2]; os.makedirs(sheets,exist_ok=True)
-    site=a[0]; t=open(f'{site}/data.js',encoding='utf-8').read(); D=json.JSONDecoder().raw_decode(t[t.index('{'):])[0]['maps']; C=cells(); want=a[1:] or [m[3:] for m in D]; f=f'{site}/callouts.js'; done={}
+    site=a[0]; t=open(f'{site}/data.js',encoding='utf-8').read(); D=json.JSONDecoder().raw_decode(t[t.index('{'):])[0]['maps']; C=cells(); H=spawns(site); want=a[1:] or [m[3:] for m in D]; f=f'{site}/callouts.js'; done={}
     if a[1:] and os.path.exists(f): t=open(f,encoding='utf-8').read(); done=json.loads(t[t.index('{'):t.rindex('}')+1])
     for m in want: # about 3 seconds each: starting more processes takes longer than the work
-        s,o,c=one(('de_'+m,D['de_'+m],C.filter(pl.col('map_name')=='de_'+m),sheets)); done[s]=o; print(s,len(o['names']),'names,',len(json.dumps(o))//1000,'KB:',', '.join(f'{n} {k}' for n,k in c.most_common()),flush=True)
+        s,o,c=one(('de_'+m,D['de_'+m],C.filter(pl.col('map_name')=='de_'+m),sheets,H[m])); done[s]=o; print(s,len(o['names']),'names,',len(json.dumps(o))//1000,'KB:',', '.join(f'{n} {k}' for n,k in c.most_common()),flush=True)
     open(f,'w',encoding='utf-8',newline='\n').write('// made by pipeline/callouts.py: the name of every bit of floor, in squares of 32 units. kinds: what a square holds, [name] or [name, height, name, height...] where floors lie above each other; runs: kind, how many squares, row by row from x, y; spots: where to write a name on the map, [name, x, y, z], large areas first\nwindow.CALLOUTS={\n'+',\n'.join(f'"{m}":'+json.dumps(done[m],ensure_ascii=False,separators=(',',':')) for m in [k[3:] for k in D] if m in done)+'\n}\n')
 if __name__=='__main__': sys.stdout.reconfigure(encoding='utf-8'); main()
