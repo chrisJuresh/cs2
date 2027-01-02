@@ -9,6 +9,8 @@ The 3D map behind the page. `src/` is bundled with three.js into one classic scr
 
 `node test/shots.mjs <prefix> "open <query> 1440x900[@2]" "js;;name" ...` runs a list of steps in headless Chrome and saves each picture to F:/cs2-data/maquette/scene-review.
 
+`node test/flicker.mjs [map ...]` (after `node build.mjs test/scene.js`) looks for surfaces that flicker while a map moves and saves the worst views, with the flickering parts marked, to the same folder.
+
 | File | What it does |
 | --- | --- |
 | `index.js` | The public API, map changes, selection, the frame loop |
@@ -16,6 +18,7 @@ The 3D map behind the page. `src/` is bundled with three.js into one classic scr
 | `model.js`, `glb.js` | Reads a map model, learns floor heights and outline, sets up its materials |
 | `camera.js` | Camera poses, framing inside the free area, mouse, wheel and key input |
 | `touch.js` | Fingers and pens: move, pinch, twist, tilt, glide, double tap |
+| `players.js` | The CT and T on every spawn point, lit like the floor they stand on; hidden in first person |
 | `throws.js` | Arcs, marks, footprint, smoke, fire and bursts |
 | `markers.js` | The DOM buttons and how they avoid each other |
 | `shaders.js` | All GLSL, except the water |

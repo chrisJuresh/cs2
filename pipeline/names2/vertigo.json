@@ -71,7 +71,7 @@
    "role": "Watches across mid from the elevator corner; the first enemy usually comes from the T side."
   },
   "ct-0": {
-   "name": "A side",
+   "name": "Scaffolding, A side",
    "role": "Holds the walkway beside A ramp; the first enemy usually shows at the bottom of the ramp."
   },
   "ct-4": {
@@ -79,7 +79,7 @@
    "role": "Holds B from the CT entrance; the first enemy is usually on the far side of the site."
   },
   "ct-2": {
-   "name": "B platform",
+   "name": "B connector",
    "role": "Watches B site from the raised platform; the first enemy is usually near the default plant."
   },
   "t-2": {
@@ -91,7 +91,7 @@
    "role": "Starts up A ramp from bridge; the first enemy is often on A side, the ramp or by the crane."
   },
   "t-1": {
-   "name": "Bridge",
+   "name": "Bottom ramp, by big box",
    "role": "Looks up A ramp from the lower floor; the first enemy is usually on A side or the ramp."
   },
   "t-3": {
@@ -118,6 +118,247 @@
     -2328.8,
     217.4,
     11744.0
+   ]
+  },
+  "ct-5": {
+   "name": "B back rail",
+   "role": "Holds B from the back by the pillar; the first enemy is usually on the B stairs.",
+   "at": [
+    -2102,
+    1040,
+    11748
+   ]
+  },
+  "ct-6": {
+   "name": "A sandbags",
+   "role": "Watches the top of A ramp from the sandbags; the first enemy usually comes up the ramp.",
+   "at": [
+    -168,
+    -1455,
+    11776
+   ]
+  },
+  "ct-7": {
+   "name": "A ramp ledge",
+   "role": "Looks down on A ramp from the ledge; the first enemy is usually on the ramp or at the bridge.",
+   "at": [
+    -586,
+    -1069,
+    11776
+   ]
+  },
+  "ct-8": {
+   "name": "B site, by white box",
+   "role": "Watches the B stairs from beside the white box; the first enemy usually comes up them.",
+   "at": [
+    -2583,
+    602,
+    11749
+   ]
+  },
+  "ct-9": {
+   "name": "B back corner",
+   "role": "Holds B from the far back corner; the first enemy is usually on the stairs or on site.",
+   "at": [
+    -2468,
+    1041,
+    11748
+   ]
+  },
+  "ct-203": {
+   "name": "B site, stairs side",
+   "role": "Watches the top of the B stairs; the first enemy is usually on the stairs or on site.",
+   "at": [
+    -2202,
+    547,
+    11760
+   ]
+  },
+  "ct-10": {
+   "name": "On A ramp",
+   "role": "Pushes onto A ramp and looks down it; the first enemy is usually at the bridge below.",
+   "at": [
+    -690,
+    -1301,
+    11648
+   ]
+  },
+  "ct-11": {
+   "name": "A fence",
+   "role": "Looks down A ramp from the fence; the first enemy is usually at the bridge or on the ramp.",
+   "at": [
+    -530,
+    -1458,
+    11776
+   ]
+  },
+  "ct-202": {
+   "name": "A site, facing the ramp",
+   "role": "Looks straight across the top of A ramp; the first enemy usually comes up the ramp.",
+   "at": [
+    -142,
+    -975,
+    11776
+   ]
+  },
+  "ct-100": {
+   "name": "A ramp corner",
+   "role": "Holds the top of A ramp from close by; the first enemy is usually on the ramp.",
+   "seed": [
+    -300.6,
+    -1047.4,
+    18841.6,
+    -219.2,
+    -69.7
+   ]
+  },
+  "ct-101": {
+   "name": "Hell",
+   "role": "Looks onto A from hell, below heaven; the first enemy is usually on the site.",
+   "seed": [
+    -158.2,
+    -21.9,
+    18841.6,
+    -60.6,
+    -221.9
+   ]
+  },
+  "ct-102": {
+   "name": "B site, stairs side",
+   "role": "Watches the top of the B stairs; the first enemy is usually on the stairs or on site.",
+   "seed": [
+    -2179.8,
+    602.4,
+    18827.9,
+    -140.8,
+    -181.9
+   ]
+  },
+  "ct-105": {
+   "name": "A site boxes",
+   "role": "Looks over the boxes at the back of A; the first enemy is usually on the site.",
+   "seed": [
+    -113.3,
+    -365.6,
+    18929.6,
+    -121.4,
+    -195.4
+   ]
+  },
+  "ct-106": {
+   "name": "By the A boost box",
+   "role": "Looks across A from the elevator side; the first enemy is usually on the site.",
+   "seed": [
+    -499.1,
+    -169.7,
+    18841.6,
+    38.6,
+    -226.7
+   ]
+  },
+  "ct-107": {
+   "name": "CT spawn, B side",
+   "role": "Looks back through CT spawn towards mid; the first enemy is often coming from the A side.",
+   "seed": [
+    -1251.5,
+    888.7,
+    18841.6,
+    62.0,
+    -221.5
+   ]
+  },
+  "ct-108": {
+   "name": "Top mid, watching A short",
+   "role": "Looks past the elevators towards A short; the first enemy usually comes up the sidewalk.",
+   "seed": [
+    -989.1,
+    86.6,
+    18841.6,
+    83.7,
+    -214.2
+   ]
+  },
+  "t-5": {
+   "name": "B stairs",
+   "role": "Looks up the stairs into B; the first enemy is nearly always on the site.",
+   "at": [
+    -2411,
+    -205,
+    11664
+   ]
+  },
+  "t-6": {
+   "name": "Middle of A ramp",
+   "role": "Peeks the top of A ramp on the way up; the first enemy is usually on A site.",
+   "at": [
+    -749,
+    -1082,
+    11648
+   ]
+  },
+  "t-7": {
+   "name": "Top of scaffolding",
+   "role": "Comes off the scaffolding towards A short; the first enemy is usually on the sidewalk or A.",
+   "at": [
+    -1026,
+    -1179,
+    11776
+   ]
+  },
+  "t-8": {
+   "name": "Top of B stairs",
+   "role": "Enters B from the top of the stairs; the first enemy is nearly always on the site.",
+   "at": [
+    -2464,
+    112,
+    11737
+   ]
+  },
+  "t-9": {
+   "name": "Lower B",
+   "role": "Looks towards the B stairs from below; the first enemy is on the site or on the stairs.",
+   "at": [
+    -2024,
+    -107,
+    11552
+   ]
+  },
+  "t-10": {
+   "name": "Lower half of A ramp",
+   "role": "Starts up A ramp past the scaffolding; the first enemy is often up by the fence.",
+   "at": [
+    -840,
+    -797,
+    11595
+   ]
+  },
+  "t-101": {
+   "name": "A short, sidewalk end",
+   "role": "Comes off the sidewalk onto A short; the first enemy is at the elevators or on A site.",
+   "seed": [
+    -1101.5,
+    -737.0,
+    18841.6,
+    208.3,
+    97.5
+   ]
+  },
+  "ct-205": {
+   "name": "A short, sidewalk end",
+   "role": "Looks down the sidewalk beside A ramp; the first enemy is usually there or on A.",
+   "at": [
+    -1046,
+    -673,
+    11776
+   ]
+  },
+  "ct-204": {
+   "name": "On the A default box",
+   "role": "Looks down towards A ramp from on top of the box; the first enemy is on the ramp or on site.",
+   "at": [
+    -401,
+    -643,
+    11879
    ]
   }
  }

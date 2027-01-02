@@ -39,7 +39,7 @@ export class Rig {
   }
   to(pose, ms, fn = ease.io, done, delay = 0) {
     const a = clone(this.cur); this.goal = clone(pose);
-    this.tw.run('cam', ms, k => { this.cur = mix(a, this.goal, k); }, { fn, done, delay });
+    this.tw.run('cam', ms, k => { this.cur = mix(a, this.goal, k); }, { fn, done, delay, real: delay > 0 });
   }
   grab() { if (this.tw.has('cam')) { this.tw.stop('cam'); this.goal = clone(this.cur); } }
   // Eases towards the goal; returns true while still moving.

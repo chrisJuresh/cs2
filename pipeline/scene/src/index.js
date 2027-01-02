@@ -4,9 +4,10 @@ import { RAD, S, Tweens, clamp, ease, lerp, wrap } from './util.js';
 import { Studio, FRAMES } from './studio.js';
 import { Rig, attachInput, clone } from './camera.js';
 import { attachTouch } from './touch.js';
-import { MOVES, buildModel, survey } from './model.js';
+import { HIDES, MOVES, buildModel, survey } from './model.js';
 import { Arc, COL, Effect, Footprint, Marks, PM, Pins, RADIUS, markKind } from './throws.js';
 import { Markers } from './markers.js';
+import { addPlayers } from './players.js';
 import * as X from './shaders.js';
 
 const HOME = { az: 11 * RAD, el: 47 * RAD, fov: 23 }, OWN = { nuke: { az: 30 * RAD, el: 58 * RAD, fov: 23 } }, // Nuke is long and thin: turned and seen from higher up it fills the frame
@@ -79,7 +80,7 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
   }
   function fetchModel(id) {
     if (cache.has(id)) { const m = cache.get(id); cache.delete(id); cache.set(id, m); return Promise.resolve(m); }
-    if (!loading.has(id)) loading.set(id, Promise.all([script(id), script(id, 'MAQUETTE_LIGHT', '-light').catch(() => null)]).then(([b, light]) => { delete window.MAQUETTE_MODELS[id]; if (light) delete window.MAQUETTE_LIGHT[id]; return buildModel(id, b, env, light); }).then(m => { if (!alive) { m.dispose(); return m; } cache.set(id, m); return m; }).finally(() => loading.delete(id)));
+    if (!loading.has(id)) loading.set(id, Promise.all([script(id), script(id, 'MAQUETTE_LIGHT', '-light').catch(() => null), script('players', 'MAQUETTE_PLAYERS').catch(() => null)]).then(([b, light, who]) => { delete window.MAQUETTE_MODELS[id]; if (light) delete window.MAQUETTE_LIGHT[id]; return buildModel(id, b, env, light).then(async m => { if (who) await addPlayers(m, who, env, HIDES).catch(e => console.error(e)); return m; }); }).then(m => { if (!alive) { m.dispose(); return m; } cache.set(id, m); return m; }).finally(() => loading.delete(id)));
     return loading.get(id);
   }
   const trim = () => { for (const [k, m] of cache) { if (cache.size <= 3) break; if (m === M) continue; cache.delete(k); m.dispose(); } };
@@ -115,9 +116,12 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
   // Applies lift and opacity of both storeys. A fading storey is drawn depth first, so it fades as one clean surface.
   function levelLook() {
     if (!M) return; for (const l of Object.values(M.levels)) { const a = (l.show ?? 1) * (l.fade ?? 1), solid = a > .999; l.uAlpha.value = a; const vis = a > .004; for (const m of l.meshes) m.visible = vis; for (const m of l.pre) m.visible = vis && !solid; for (const m of l.casts) m.visible = (l.show ?? 1) > .004; }
+    if (alone) for (const m of M.players || []) m.visible = false;
     for (const m of M.real) m.visible = !m.lifted || (M.levels.upper.show ?? 1) < .5; // the storey above still stands over the lower one
     st.shadowDirty = true;
   }
+  // In first person nobody else is there: they would stand in front of the aim point, and one of them in your eyes.
+  let alone = false; function company() { const a = rig.fp > .3; if (a !== alone) { alone = a; levelLook(); } }
   function setLevel(v) {
     v = v === 'lower' ? 'lower' : 'upper'; if (v === level) return; level = v; if (!M || !M.hasLower) { for (const l of M ? Object.values(M.levels) : []) l.show = 1; return; }
     const L = M.levels.upper, a = (L.uLift.value) / LIFT, b = v === 'lower' ? 1 : 0;
@@ -231,6 +235,7 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
 
   /* ---- frame loop ---- */
   function sync(now) {
+    company();
     const show = overlay * (1 - clamp(rig.fp * 1.6, 0, 1)), up = clamp(rig.unitPx * 30 / Math.max(.35, Math.cos(rig.cur.el)), .5, 2.2) * (1 - ease.soft(clamp((rig.cur.el / RAD - 72) / 16, 0, 1))), line = st.u.line.value;
     const sk = clamp(rig.fp * 1.4 - .4, 0, 1); sky.visible = sk > .001; st.inside(sk); if (sky.visible) { const u = sky.material.uniforms; u.uA.value = sk; u.uInv.value.multiplyMatrices(rig.cam.matrixWorld, rig.cam.projectionMatrixInverse); u.uEye.value.copy(rig.cam.position); }
     const mz = rig.W < 600 ? .8 : 1; marks.begin();
@@ -257,7 +262,7 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
     raf = 0; if (!alive || lost) return; const resting = !active && !tw.m.size && st.n >= FRAMES && !flight;
     if (resting && st.split && now - drawn < 30) { raf = requestAnimationFrame(tick); return; } const raw = last ? now - last : 16, dt = Math.min(raw, 50); last = now;
     if (!rig.W || rig.W < 2) return; if (!reducedMotion) st.light.uTime.value += dt / 1000;
-    raf = 1; fingers.step(dt); raf = 0; /* it may ask for this very frame, not for another */ let busy = active; active = false; if (tw.tick(dt)) busy = true; if (rig.damp(dt)) busy = true;
+    raf = 1; fingers.step(dt); raf = 0; /* it may ask for this very frame, not for another */ let busy = active; active = false; if (tw.tick(dt, raw)) busy = true; if (rig.damp(dt)) busy = true;
     if (flight && sel) { flight.t += dt / 1000; selArc.head = flight.t / selArc.fly; selArc.at(Math.min(flight.t, selArc.fly), ballPos); st.shadowDirty = true; busy = true; if (flight.t >= selArc.fly) finish(); }
     if (busy) { if (raw < 200) st.pace(raw); rig.update(); clearTimeout(markerTimer); if (sync(now)) markerTimer = setTimeout(wake, 280); }
     if (busy) late = 0; else if (!st.n) { st.split = moves() && watched(); if (st.split) fx.traverse(o => o.layers.set(MOVES)); }
