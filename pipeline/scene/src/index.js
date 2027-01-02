@@ -53,6 +53,15 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
   for (const t of LOOKS) addEventListener(t, look, { passive: true, capture: t !== 'focus' }); document.addEventListener('visibilitychange', stir);
   const io = new IntersectionObserver(e => { inView = e[e.length - 1].isIntersecting; stir(); }); io.observe(canvas);
 
+  /* ---- shaders ---- */
+  // A tablet takes 10 to 60 ms for each shader, and the page stops dead when something is drawn with one that is not ready: in the middle of the first turn of a map, say.
+  // So they are all handed over beforehand, and nobody asks after them until the graphics card has passed a mark set behind them. target: a picture they draw into, or none for the page itself.
+  const passed = async () => { const gl = R.getContext(), mark = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), t = performance.now(); gl.flush(); while (mark && alive && !gl.isContextLost() && performance.now() - t < 4000 && gl.getSyncParameter(mark, gl.SYNC_STATUS) !== gl.SIGNALED) await new Promise(r => setTimeout(r, 6)); if (mark) gl.deleteSync(mark); };
+  function warm(list, target = null) { if (!fast || lost) return; const old = R.getRenderTarget(); R.setRenderTarget(target); R.compile({ traverse: f => { for (const o of list) o.traverse(f); }, traverseVisible() {} }, rig.cam, st.scene); R.setRenderTarget(old); }
+  // The first time a shader is used three.js also asks for its messages and inputs, and each answer takes the page 5 to 9 ms to get. Asked here instead, one shader at a time.
+  const asked = new WeakSet(); async function ready() { await passed(); for (const p of [...R.info.programs || []]) { if (!alive || lost) return; if (asked.has(p) || !R.info.programs.includes(p)) continue; asked.add(p); p.getUniforms(); p.getAttributes(); await new Promise(r => setTimeout(r)); } }
+  const warmed = fast ? (() => { const a = new Arc({ id: '', type: 'smoke', path: [0, 0, 0, 64, 0, 32, 128, 0, 0], t: null }, { ...env, toWorld: (x, y, z, v = new Vector3()) => v.set(x, z, y) }), quads = st.quads(); warm([st.scene, a.group, ...quads.page]); warm([stored.floor, ...quads.picture], st.sh); return passed(); })() : null; // the arc stays: three.js throws away a shader nothing uses
+
   /* ---- framing ---- */
   let facing = null; // what should be at the bottom of the screen, as an angle like that of the camera; null: each map as it opens
   const usual = () => M && OWN[M.id] || HOME, quarters = () => facing == null ? 0 : Math.round((facing - usual().az) / (Math.PI / 2)) * Math.PI / 2; // whole quarter turns from the usual view, so walls lie on the screen the same way
@@ -110,7 +119,7 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
     // the light goes down on the old map while the new one is fetched
     const down = first || reducedMotion ? null : new Promise(r => { const a = st.lit; tw.run('light', 380, k => { st.setLight(a * (1 - k)); fade(1 - k); }, { fn: ease.soft, done: r }); });
     let m; try { m = await fetchModel(id); } catch (e) { if (my === token) { mapId = null; if (M) { mapId = M.id; lightUp(500); } throw e; } return; }
-    if (down) await Promise.race([down, pause(420)]); if (my !== token || !alive) return; if (o.theme) { tw.stop('theme'); tw.stop('relight'); st.retheme(o.theme())(1); goalLook = lookOf(st.theme); } if (fast) { lower = inside = false; const ok = lightFor(m); wake(); if (!await ok || my !== token || !alive) return; stored.show(); }
+    if (down) await Promise.race([down, pause(420)]); if (my !== token || !alive) return; if (o.theme) { tw.stop('theme'); tw.stop('relight'); st.retheme(o.theme())(1); goalLook = lookOf(st.theme); } if (fast) { warm(m.all); warm([...m.stores, ...m.casts, ...m.real], st.sh); await warmed; for (const x of new Set(m.all.map(o => o.material.uniforms?.tMap?.value))) if (x?.image && alive && !lost) { R.initTexture(x); await pause(0); } await ready(); if (my !== token || !alive) return; lower = inside = false; const ok = lightFor(m); wake(); if (!await ok || my !== token || !alive) return; stored.show(); }
     if (M) { world.remove(...M.all); st.casters.remove(...M.casts); st.reals.clear(); }
     M = m; world.add(...M.all); st.casters.add(...M.casts); if (M.real.length) st.reals.add(...M.real); level = 'upper'; for (const l of Object.values(M.levels)) { l.uLift.value = 0; l.uAlpha.value = 1; l.show = 1; if (l.uSkirt.value.x > 0) l.uSkirt.value.y = 0; } levelLook();
     M.top = Math.max(...Object.values(M.levels).map(l => l.top)); rig.radius = M.rad + 6; st.aim(M);
@@ -273,9 +282,9 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
       const h = a.heat || 0, b = (a.born ?? 1) * show * (sel && a.id === sel.id ? 0 : 1), q = h < 0 ? 1 + h * .72 : 1; a.head = a.born < 1 ? a.born * 1.02 : 2; a.ahead = 0;
       const calm = st.dark ? .56 : .74; a.style((calm + Math.max(0, h) * (1 - calm)) * q * lerp(Math.max(0, h) * .6, 1, rest), 1.5 + Math.max(0, h) * 1.1, Math.max(0, h) * .5 + .5); a.sync(b, rig.unitPx); a.group.visible = b > .01;
       if (b > .01) { for (let i = 0; i < a.pts.length; i++) { rig.project(a.pts[i], tmp); a.scr[i * 2] = tmp.x; a.scr[i * 2 + 1] = tmp.y; }
-        if (sel) { const i = endOf(a), t = arcs.some(o => o !== a && o.id !== sel.id && arcs.indexOf(o) < arcs.indexOf(a) && Math.hypot(o.scr[endOf(o) * 2] - a.scr[i * 2], o.scr[endOf(o) * 2 + 1] - a.scr[i * 2 + 1]) < 5); if (!t || h > 0) marks.add(a.pts[i], i ? markKind(a.L.type) : 0, ((i ? 5 : 3.2) + Math.max(0, h) * 1.6) * mz, i && (a.L.type !== 'smoke' || st.dark) ? COL[a.L.type] : line, b * (.34 + Math.max(0, h) * .66)); continue; }
+        if (sel) { const i = endOf(a), t = arcs.some(o => o !== a && o.id !== sel.id && arcs.indexOf(o) < arcs.indexOf(a) && Math.hypot(o.scr[endOf(o) * 2] - a.scr[i * 2], o.scr[endOf(o) * 2 + 1] - a.scr[i * 2 + 1]) < 5); if (!t || h > 0) marks.add(a.pts[i], i ? markKind(a.L.blocks ? 'block' : a.L.type) : 0, ((i ? 5 : 3.2) + Math.max(0, h) * 1.6) * mz, i && (a.L.type !== 'smoke' || st.dark) ? COL[a.L.type] : line, b * (.34 + Math.max(0, h) * .66)); continue; }
         const twin = arcs.some(o => o !== a && arcs.indexOf(o) < arcs.indexOf(a) && Math.hypot(o.scr[0] - a.scr[0], o.scr[1] - a.scr[1]) < 9); // throws from one spot share one ring
-        if (!twin) marks.add(a.pts[0], 0, (3.2 + Math.max(0, h) * 1.4) * mz, line, b * q * .9); if (h > 0 || !shown(a.pts[a.pts.length - 1])) marks.add(a.pts[a.pts.length - 1], markKind(a.L.type), (5 + Math.max(0, h) * 2.4) * mz, a.L.type === 'smoke' && !st.dark ? line : COL[a.L.type], b * q * clamp(a.born * 3 - 2, 0, 1)); }
+        if (!twin) marks.add(a.pts[0], 0, (3.2 + Math.max(0, h) * 1.4) * mz, line, b * q * .9); if (h > 0 || !shown(a.pts[a.pts.length - 1])) marks.add(a.pts[a.pts.length - 1], markKind(a.L.blocks ? 'block' : a.L.type), (5 + Math.max(0, h) * 2.4) * mz, a.L.type === 'smoke' && !st.dark ? line : COL[a.L.type], b * q * clamp(a.born * 3 - 2, 0, 1)); }
     }
     if (selArc) {
       selArc.style(1, 2.5, 1); selArc.sync(overlay, rig.unitPx, true); if (effect) { const c = effect.c; const n = standing ? 0 : level === 'upper' && M.coveredAt(c.x, c.y, c.z) ? 9 : hidden(c, sel.type === 'smoke' ? .7 : .25, rig.cur.az, rig.cur.el); effect.through(n > (effect.seen ? 0 : 1)); } marks.add(selArc.pts[0], 0, 5, line, show);
@@ -284,7 +293,7 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
     if (markers.changed) { markers.changed = false; pins.set(markers.order.filter(m => m.kind === 'place' && !m.mini && m.vis).map(m => m.world)); }
     if (!sel) for (const m of markers.order) if (m.kind === 'place' && !m.mini && m.vis) marks.add(m.world, 0, 3 * mz, line, show); // every leader stands on a point
     if (fast) { effect?.prepare?.(); if (!tw.has('out')) stored.cast(effect); }
-    marks.end(); pins.sync(up, sel ? 0 : show); markers.show = show;
+    marks.end(); pins.sync(up, sel ? 0 : show); markers.show = show; markers.coming = overlay < .05 && rig.fp < .1 && !sel && tw.has('overlay');
     if (foot) foot.mesh.visible = !sel && show > .02;
     if (flight) { ball.position.copy(ballPos); ball.material.depthTest = !(level === 'upper' && !standing && M.coveredAt(ballPos.x, ballPos.y, ballPos.z)); const d = rig.project(ballPos, tmp).z; ball.scale.setScalar(Math.max(.05, 4.6 * rig.px * Math.max(.1, d))); ball.material.uniforms.uCol.value.copy(sel.type === 'smoke' ? WHITE : COL[sel.type]); }
     const again = M ? markers.update(rig, sel ? Math.max(up, sel.type === 'smoke' ? 3.1 : sel.type === 'molotov' ? 1.1 : .9) * (1 - ease.soft(clamp((rig.cur.el / RAD - 72) / 16, 0, 1))) : up, now, yawOnScreen, reducedMotion) : false;
@@ -301,6 +310,7 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
     raf = 0; if (!alive || lost) return; const resting = !active && !tw.m.size && st.n >= st.frames && !flight;
     // on a tablet it also holds still while you scroll the page, which needs the graphics card itself then
     const page = fast && now < stored.calm; if (resting && st.split && (now - drawn < 30 || page)) { if (page) last = now; if (fast && stored.job && !stored.step()) { st.n = 0; wake(); return; } raf = requestAnimationFrame(tick); return; } const raw = last ? now - last : 16, dt = Math.min(raw, 50); last = now;
+    if (fast && now < stored.paged && M && st.n && !active && !tw.m.size && !flight) { last = now; raf = requestAnimationFrame(tick); return; } // nor does it refine its picture then
     if (!rig.W || rig.W < 2) return; if (!reducedMotion) st.light.uTime.value += dt / 1000;
     raf = 1; for (const f of fingers) f.step(dt); raf = 0; /* it may ask for this very frame, not for another */ let busy = active; active = false; if (tw.tick(dt, raw)) busy = true; if (rig.damp(dt)) busy = true;
     if (flight && sel) { flight.t += dt / 1000; selArc.head = flight.t / selArc.fly; selArc.at(Math.min(flight.t, selArc.fly), ballPos); st.shadowDirty = true; busy = true; if (flight.t >= selArc.fly) finish(); }

@@ -11,6 +11,7 @@ m=sys.argv[1]; ids=os.environ.get('IDS'); G=bool(os.environ.get('GROUND')); KIND
 def film():
     from capture import load,team,place,spot,SLOT
     import props; PROPS=props.wanted(m,'aim'); D=json.load(open(f'data/capture/{m}_stand.json')); CH={k:int(v) for f in('stand_choice','stand_choice2') for k,v in json.load(open(f'data/capture/{f}.json')).items()} if PROPS else {}          # the viewpoint picked by eye before
+    for i in(json.load(open(f'data/capture/{m}_standnew.json')) if os.path.exists(f'data/capture/{m}_standnew.json') else []): CH.pop(i,0)          # a new spot has new viewpoints
     if PROPS and m=='ancient': A=json.load(open('data/capture/ancient_standalt.json')); D.update({i:A[i] for i in json.load(open('data/capture/stand_alt.json')) if i in A})
     c=cs2.attach(); log=[]; p=None
     if G: near=json.load(open(f'data/capture/{m}_touch.json')); want={l['id'] for l in json.load(open('data/site3.json'))['de_'+m]['lineups'] if l['move']!='stand' or not l['spawn']}; D={i:l for i,l in D.items() if i in want and near[i]!='corner'}
@@ -32,6 +33,7 @@ def film():
         bad=any('into world' in x for x in c.ask(f"setpos {at[0]:.2f} {at[1]:.2f} {at[2]+1:.2f}; setang {l['pitch']:.3f} {l['yaw']:.3f} 0; echo OBMARK",pat='OBMARK',limit=1)); cut=time.time()
         if PROPS and not bad: c(f"{SLOT[l['type']]}")
         if bad: at=spot(c,l['at']) or l['at']; place(c,at,l['pitch'],l['yaw']); cut=time.time()
+        if l.get('ladder') and not bad: time.sleep(.25); c('+forward'); time.sleep(.06); c('-forward')          # take hold of the ladder
         if not at: print('no room to stand',i,flush=True); continue
         time.sleep(.5 if G else .75); props.wait(full)
         if full: c(SLOT[l['type']]); time.sleep(1.3)          # the game went back to the gun after the drop

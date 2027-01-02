@@ -3,7 +3,8 @@
 import fs from 'fs';
 let s=fs.readFileSync('contact3.mjs','utf8');s=s.slice(0,s.indexOf('const meta='));const tmp=`_sc_${process.argv[2]}.mjs`;
 fs.writeFileSync(tmp,s+`
-const S=JSON.parse(fs.readFileSync(ROOT+'data/site3.json'))['de_'+m],B=JSON.parse(fs.readFileSync(ROOT+'data/capture/results.json')),out={},Q=Math.PI/180,none=[];let low=0;
+const S=JSON.parse(fs.readFileSync(ROOT+'data/site3.json'))['de_'+m],B=JSON.parse(fs.readFileSync(ROOT+'data/capture/results.json')),F=ROOT+'data/capture/'+m+'_stand.json',XO=!!process.env.EXACT,old=XO?JSON.parse(fs.readFileSync(F)):{},out={...old},Q=Math.PI/180,none=[],moved=[];let low=0;
+if(XO){const X=JSON.parse(fs.readFileSync(ROOT+'data/capture/exact.json'));S.lineups=S.lineups.filter(l=>X[l.id]&&B[l.id]&&B[l.id].alt==='x').map(l=>({...l,pitch:X[l.id].pitch,yaw:X[l.id].yaw,crouch:X[l.id].duck,ladder:X[l.id].ladder}))}          // only the throws exact.py worked out again, with their new spot, aim and stance
 const room=(x,y,z,r)=>[[r,0,0],[-r,0,0],[0,r,0],[0,-r,0],[0,0,r],[0,0,-r]].every(d=>clear(x,y,z,x+d[0],y+d[1],z+d[2]));
 const reach=(ax,ay,az,ux,uy,uz)=>{ray.origin.set(ax,ay,az);ray.direction.set(ux,uy,uz);const h=bvh.raycastFirst(ray,T.DoubleSide,0,1500);return h?h.distance:1500};
 for(const l of S.lineups){const b=B[l.id]||{},[X,Y,Z]=b.start||b.spot||(l.runup&&Math.hypot(l.runup[0]-l.stand[0],l.runup[1]-l.stand[1])<260?l.runup:l.stand),eye=l.crouch?46:64,a0=l.yaw*Q,rx=Math.sin(a0),ry=-Math.cos(a0),hd=eye-2;
@@ -15,6 +16,7 @@ for(const l of S.lineups){const b=B[l.id]||{},[X,Y,Z]=b.start||b.spot||(l.runup&
   C.push({a,el,d,vis,sc:vis*400-Math.abs(Math.abs(turn)-25)*.9-(Math.abs(turn)>90?60:0)-Math.abs(el-17)*1.6-Math.abs(d-150)*.35+deep*.09})}
  C.sort((p,q)=>q.sc-p.sc);const P=[];for(const c of C)if(P.length<3&&P.every(p=>Math.abs(Math.atan2(Math.sin(p.a-c.a),Math.cos(p.a-c.a)))>.5))P.push(c);
  if(!P.length){none.push(l.id)}else if(P[0].vis<.8)low++;
- out[l.id]={at:[X,Y,Z].map(v=>+v.toFixed(2)),side:l.side,yaw:l.yaw,pitch:l.pitch,duck:!!l.crouch,type:l.type,cams:P.map(c=>[+(((c.a/Q+180)%360+540)%360-180).toFixed(1),c.el,c.d,+c.vis.toFixed(2)])}}
-fs.writeFileSync(ROOT+'data/capture/'+m+'_stand.json',JSON.stringify(out));console.log(m,Object.keys(out).length,'lineups, body partly hidden in',low,'| no camera for',none.join(' ')||'none');`);
+ out[l.id]={at:[X,Y,Z].map(v=>+v.toFixed(2)),side:l.side,yaw:l.yaw,pitch:l.pitch,duck:!!l.crouch,type:l.type,...(l.ladder?{ladder:true}:{}),cams:P.map(c=>[+(((c.a/Q+180)%360+540)%360-180).toFixed(1),c.el,c.d,+c.vis.toFixed(2)])}}
+if(XO){for(const l of S.lineups){const o=old[l.id],n=out[l.id];if(!o||o.duck!==n.duck||Math.hypot(o.at[0]-n.at[0],o.at[1]-n.at[1],o.at[2]-n.at[2])>5||Math.abs((o.yaw-n.yaw+540)%360-180)>2.5)moved.push(l.id)}fs.writeFileSync(ROOT+'data/capture/'+m+'_standnew.json',JSON.stringify(moved));console.log('need a new picture',moved.length,'of',S.lineups.length)}
+fs.writeFileSync(F,JSON.stringify(out));console.log(m,Object.keys(out).length,'lineups, body partly hidden in',low,'| no camera for',none.join(' ')||'none');`);
 await import('./'+tmp);fs.unlinkSync(tmp);

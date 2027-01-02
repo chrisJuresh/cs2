@@ -139,7 +139,7 @@ def throw(c,l,cam,log,run=None,want=None,again=False):
             tries.append(None); continue
         x=[float(m[i]) for i in range(1,10)]; V=x[6:]; E=[x[i]+V[i]/64-P[i] for i in range(3)]; E[2]*=not snap; big=math.hypot(*E); ds=sp-run_speed(l,V,u) if start else 0; tries.append([round(q,1) for q in E]+[round(ds)])
         stuckspeed=len(tries)>1 and tries[-2] and abs(tries[-2][3]-round(ds))<4       # a wall behind limits the run: no point trying for more
-        if big<=4 and (abs(ds)<(8 if l['fly']>3 else 18) or stuckspeed or capped): break
+        if big<=(8 if l.get('loose') else 4) and (abs(ds)<(60 if l.get('loose') else 8 if l['fly']>3 else 18) or stuckspeed or capped): break          # loose: a run that is known to land, so do not tune it away
         if k==N_-1: break
         score=abs(E[2])*1.5+abs(ds)/4*(1 if start else 0)+(0 if start else math.hypot(*E[:2])/2); now=(score,hold,T,E,list(shift),start)
         if best is None or score<best[0]: best=now

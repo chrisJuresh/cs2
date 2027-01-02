@@ -1,6 +1,7 @@
 // What can be checked without a browser: node --test files.test.mjs
 import { createHash } from 'node:crypto';
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import path from 'node:path'; import vm from 'node:vm'; import { execFileSync } from 'node:child_process';
+import { files, listOf, mediaList } from '../offline.mjs';
 const ROOT = path.resolve(import.meta.dirname, '..'), read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
 const tracked = new Set(execFileSync('git', ['ls-files', '-z', '-c', '-o', '--exclude-standard'], {cwd:ROOT, encoding:'utf8', maxBuffer:1 << 26}).split('\0').filter(Boolean)); // exact capitals, as on the server
 const box = {window:{}}; vm.runInNewContext(read('data.js'), box); const D = box.window.OPENING_BOOK, maps = Object.keys(D.maps).map(k => k.replace('de_', ''));
@@ -47,6 +48,10 @@ test('lineups have what the page needs', () => {
   for (const m of maps) { const o = D.maps['de_' + m], ids = new Set(o.lineups.map(l => l.id)); assert.equal(ids.size, o.lineups.length, m + ' has a repeated id');
     for (const l of o.lineups) { assert.ok(['smoke', 'molotov', 'flash', 'he'].includes(l.type) && ['t', 'ct'].includes(l.side), l.id); for (const p of [l.stand, l.land]) assert.ok(p.length === 3 && p.every(Number.isFinite), l.id); assert.ok(l.path.length >= 6 && l.path.length % 3 === 0 && l.path.every(Number.isFinite), l.id + ' path'); }
     for (const s of ['t', 'ct']) for (const p of o.sides[s].pos) for (const l of p.lineups || []) assert.ok(ids.has(typeof l === 'string' ? l : l.id), `${m} ${s} position names a lineup that is not there`); }
+});
+test('a throw from a spawn names one that is there, and only those are held W from', () => {
+  for (const m of maps) { const o = D.maps['de_' + m]; for (const s of ['t', 'ct']) assert.ok(o.spawns?.[s]?.length >= 5 && o.spawns[s].every(p => p.length === 4 && p.every(Number.isFinite)), `${m} ${s} spawns`);
+    for (const l of o.lineups) { if (l.spawn) assert.ok(o.spawns[l.side][l.spawn - 1], l.id + ' names a spawn that is not there'); if (l.holdw) assert.ok(l.spawn && l.move !== 'stand', l.id + ' is marked hold W'); if (l.blocks) assert.ok(l.type === 'molotov' && l.why, l.id + ' stops smokes but does not say how'); } }
 });
 test('positions have the numbers their order is made from', () => {
   for (const m of maps) for (const s of ['t', 'ct']) { const o = D.maps['de_' + m].sides[s]; assert.ok(o.base > 0 && o.pos.length, m + ' ' + s); for (const p of o.pos) assert.ok([p.win, p.kd].every(Number.isFinite) && [p.ci, p.pick, p.n].every(v => v > 0) && Number.isInteger(p.kills) && p.kills >= p.fk, `${m} ${s} ${p.name}`); }
@@ -122,4 +127,15 @@ test('no published file is too heavy', () => {
 test('the sun over every map can be read by the scripts that work out the light', () => { // pipeline/maquette/common.py takes this line as JSON
   const day = JSON.parse(fs.readFileSync(path.join(ROOT, 'looks.js'), 'utf8').match(/const DAY = (\{.*\});/)[1]); assert.deepEqual(Object.keys(day).sort(), Object.keys(D.maps).map(m => m.slice(3)).sort());
   for (const [m, d] of Object.entries(day)) assert.ok(d.time > 12 && d.time < 18 && d.noon > 20 && d.noon < 90 && Math.abs(d.turn) <= 180, m);
+});
+test('a saved map has everything the page asks for', () => {
+  const kept = new Map(files(ROOT).map(([group, f]) => [f, group])); assert.deepEqual(missing([...kept.keys()]), []);
+  const asked = [...read('index.html').matchAll(/(?:src|href)="(?!#|https?:|data:)([^"]+)"/g)].map(m => m[1]), css = [...read('style.css').matchAll(/url\(["']?(?!data:|#)([^"')]+)/g)].map(m => m[1]), icons = JSON.parse(read('manifest.webmanifest')).icons.map(i => i.src);
+  for (const f of [...asked, ...css, ...icons]) assert.equal(kept.get(f), 'page', f + ': add it to PAGE in offline.mjs');
+  for (const m of maps) for (const f of [`models/${m}.js`, `models/${m}-light.js`, `models/${m}-unfold.js`, `assets/${m}-radar.png`, `assets/lines/${m}.svg`, `assets/lines/${m}-top.svg`]) assert.equal(kept.get(f), m, f);
+  for (const l of listOf(ROOT).trim().split('\n')) assert.match(l, /^[0-9a-f]{64} \d+ \S+ [a-z0-9]+ \/\S*$/);
+});
+test('the pictures and clips have a list, with every lineup in it', async () => {
+  const list = await mediaList(D.media), has = new Set(list.trim().split('\n').map(l => l.split(' ')[4])), lack = maps.flatMap(m => D.maps['de_' + m].lineups.flatMap(l => [`img/${m}/${l.id}.webp`, ...(l.clip ? [`clips/${m}/${l.id}.mp4`] : [])])).filter(f => !has.has(D.media + f));
+  assert.deepEqual(lack, [], 'run python code/medialist.py for this version');
 });
