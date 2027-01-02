@@ -139,3 +139,7 @@ test('the pictures and clips have a list, with every lineup in it', async () => 
   const list = await mediaList(D.media), has = new Set(list.trim().split('\n').map(l => l.split(' ')[4])), lack = maps.flatMap(m => D.maps['de_' + m].lineups.flatMap(l => [`img/${m}/${l.id}.webp`, ...(l.clip ? [`clips/${m}/${l.id}.mp4`] : [])])).filter(f => !has.has(D.media + f));
   assert.deepEqual(lack, [], 'run python code/medialist.py for this version');
 });
+test('the way from the CT spawn to the T spawn is right on every map', () => { // "Turn to my side" goes by it
+  const say = JSON.parse(read('app.js').match(/const T_SPAWN = (\{.*?\});/)[1].replace(/(\w+):/g, '"$1":')), window = {}; new Function('window', read('models/players.js'))(window); const at = window.MAQUETTE_PLAYERS.players.at; assert.deepEqual(Object.keys(say).sort(), [...maps].sort());
+  for (const m of maps) { const [t, ct] = ['t', 'ct'].map(s => [0, 1].map(i => at[m][s].reduce((a, p) => a + p[i], 0) / at[m][s].length)), way = Math.atan2(t[0] - ct[0], ct[1] - t[1]) * 180 / Math.PI; assert.ok(Math.abs(((way - say[m] + 540) % 360) - 180) < 8, `${m}: ${Math.round(way)}, not ${say[m]}`); }
+});
