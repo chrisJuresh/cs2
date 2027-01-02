@@ -16,11 +16,15 @@ const PICTURED = { W: 1116, H: 818, pads: { left: 108, right: 108, top: 79.2, bo
 const base = (() => { const s = document.currentScript && document.currentScript.src; return s ? s.replace(/[^/]*([?#].*)?$/, '') : ''; })();
 
 const wasSlow = () => { try { return !!localStorage.getItem('slow'); } catch { return false; } };
+// A graphics card that refuses one of the shaders for stored light would show no map at all. It gets the other way, and another try a day later, when a newer version may suit it.
+const REFUSED = 'stored-light-refused', refused = () => { try { const r = JSON.parse(localStorage.getItem(REFUSED)); return r && Date.now() - r.at < 864e5 ? r.why : ''; } catch { return ''; } };
+function refuse(why) { if (refused()) return; try { localStorage.setItem(REFUSED, JSON.stringify({ at: Date.now(), why })); } catch { return; } location.reload(); }
 // fast: store the light and look it up (light.js). For anything you touch with a finger, and for a computer that was too slow for the other way last time.
-function create({ canvas, labels, reducedMotion = false, theme, models, standCentre, fast = matchMedia('(pointer: coarse)').matches || wasSlow() } = {}) {
+function create({ canvas, labels, reducedMotion = false, theme, models, standCentre, fast = (matchMedia('(pointer: coarse)').matches || wasSlow()) && !refused() } = {}) {
   const test = document.createElement('canvas').getContext('webgl2'); if (!test) throw new Error('WebGL2 is unavailable');
   test.getExtension('WEBGL_lose_context')?.loseContext();
   const st = new Studio(canvas, fast), stored = st.stored, tw = new Tweens(wake), rig = new Rig(tw), R = st.R; tw.instant = reducedMotion; rig.freeCentre = standCentre === 'free'; if (theme) st.retheme(theme)(1);
+  if (fast) R.debug.onShaderError = (gl, p, v, f) => { const why = [gl.getProgramInfoLog(p), gl.getShaderInfoLog(v), gl.getShaderInfoLog(f)].filter(Boolean).join(' ').trim().slice(0, 300) || 'no reason given'; console.error('This graphics card refuses a shader: ' + why); if (!gl.isContextLost()) refuse(why); };
   const env = { fast, stored, finish: fast ? X.finish : f => f, renderer: R, u: st.u, defines: st.defines, aniso: st.aniso, white: st.white, pass: st.pass.bind(st), instDepth: st.instDepth, meshDepth: st.meshDepth, toWorld: (...a) => M.toWorld(...a), floorAt: (...a) => M.floorAt(...a), levelAt: (...a) => M.levelAt(...a) };
   const world = new Group(), fx = new Group(), fxCast = new Group(); st.scene.add(world, fx); st.casters.add(fxCast);
   const on = {}, cache = new Map(), loading = new Map();
@@ -281,7 +285,7 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
     const el = document.createElement('pre'), gl = R.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info'), name = x ? gl.getParameter(x.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER), ms = []; let shown = 0;
     el.style.cssText = 'position:fixed;left:8px;top:64px;z-index:99;margin:0;padding:8px 10px;border-radius:6px;background:#000c;color:#fff;font:12px/1.45 monospace;pointer-events:none;white-space:pre-wrap;max-width:60vw'; el.textContent = 'Turn the map'; document.body.append(el);
     return raw => { if (raw > 1000) return; ms.push(raw); if (ms.length > 120) ms.shift(); const now = performance.now(); if (now - shown < 500 || ms.length < 20) return; shown = now; const s = [...ms].sort((a, b) => a - b), at = q => s[Math.floor(q * (s.length - 1))].toFixed(0);
-      el.textContent = `${(1000 / (ms.reduce((a, b) => a + b) / ms.length)).toFixed(0)} frames a second while moving\nmiddle ${at(.5)} ms, slow ones ${at(.95)} ms\n${st.w} x ${st.h}, drawn at ${Math.round(st.scale * 100)}%\n${fast ? `stored light ${stored.size}${stored.busy ? ', still storing' : ''}` : 'live light'}\n${name}`; };
+      el.textContent = `${(1000 / (ms.reduce((a, b) => a + b) / ms.length)).toFixed(0)} frames a second while moving\nmiddle ${at(.5)} ms, slow ones ${at(.95)} ms\n${st.w} x ${st.h}, drawn at ${Math.round(st.scale * 100)}%\n${fast ? `stored light ${stored.size}${stored.busy ? ', still storing' : ''}` : `live light${refused() && `, because the card refused the stored one: ${refused()}`}`}\n${name}`; };
   })() : null;
   function tick(now) {
     raf = 0; if (!alive || lost) return; const resting = !active && !tw.m.size && st.n >= st.frames && !flight;
