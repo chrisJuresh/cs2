@@ -399,6 +399,57 @@
     -1527.8,
     -166.4
    ]
+  },
+  "ct-8": {
+   "name": "A site, behind default",
+   "role": "Holds A from behind default; the first enemy is usually on site, in palace or in connector.",
+   "at": [
+    -388,
+    -2218,
+    -173
+   ]
+  },
+  "ct-111": {
+   "name": "CT, watching A",
+   "role": "Holds the way from CT onto A; the first enemy is usually by ticket booth or on the site.",
+   "seed": [
+    -1408.3,
+    -2280.1,
+    -368.3,
+    229.8,
+    -10.0
+   ]
+  },
+  "ct-112": {
+   "name": "Market window",
+   "role": "Holds B from market window; the first enemy is usually in apartments or on the site.",
+   "seed": [
+    -1953.5,
+    -501.9,
+    -268.8,
+    48.3,
+    224.9
+   ]
+  },
+  "ct-113": {
+   "name": "Top connector, watching A",
+   "role": "Holds A from the A end of connector; the first enemy is usually on the site or in palace.",
+   "seed": [
+    -812.1,
+    -1312.0,
+    -268.8,
+    112.6,
+    -200.5
+   ]
+  },
+  "t-7": {
+   "name": "B apartments exit",
+   "role": "Looks onto B from the apartments exit; the first enemy is usually on the site or at B short.",
+   "at": [
+    -1835,
+    701,
+    -48
+   ]
   }
  }
 }

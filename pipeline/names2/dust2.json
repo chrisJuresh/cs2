@@ -359,6 +359,106 @@
     2398.5,
     127.0
    ]
+  },
+  "ct-10": {
+   "name": "Catwalk, back wall",
+   "role": "Looks back over catwalk and mid; the first enemy is usually at top mid or in lower tunnels.",
+   "at": [
+    -67,
+    1531,
+    1
+   ]
+  },
+  "ct-202": {
+   "name": "B back site",
+   "role": "Holds B from the back of the site; the first enemy is usually in the tunnel or on site.",
+   "at": [
+    -1594,
+    2764,
+    65
+   ]
+  },
+  "ct-201": {
+   "name": "A cross",
+   "role": "Holds cross between A site and long; the first enemy is usually on short or on long.",
+   "at": [
+    1252,
+    2038,
+    2
+   ]
+  },
+  "ct-203": {
+   "name": "B plat",
+   "role": "Holds the tunnel exit from B plat; the first enemy is usually in the tunnel.",
+   "at": [
+    -1852,
+    2480,
+    30
+   ]
+  },
+  "ct-106": {
+   "name": "Short, watching A site",
+   "role": "Looks across A from short; the first enemy is usually on A ramp, on the site or on long.",
+   "seed": [
+    388.8,
+    2075.7,
+    153.3,
+    205.5,
+    103.2
+   ]
+  },
+  "ct-107": {
+   "name": "B back plat",
+   "role": "Holds the tunnel exit from back plat; the first enemy almost always comes from the tunnel.",
+   "seed": [
+    -2000.5,
+    2950.0,
+    50.9,
+    25.8,
+    -228.6
+   ]
+  },
+  "ct-108": {
+   "name": "CT mid, back wall",
+   "role": "Looks through mid doors from the back wall; the first enemy is usually at top mid or in mid.",
+   "seed": [
+    -759.6,
+    2487.7,
+    -131.6,
+    88.4,
+    -212.3
+   ]
+  },
+  "t-105": {
+   "name": "Start of catwalk",
+   "role": "Looks down from catwalk at mid doors; the first enemy is usually there, sometimes on catwalk.",
+   "seed": [
+    -245.9,
+    849.1,
+    51.2,
+    -14.4,
+    229.5
+   ]
+  },
+  "t-107": {
+   "name": "A cross, watching CT spawn",
+   "role": "Crosses from long toward A; the first enemy is usually under A, on short or in CT spawn.",
+   "seed": [
+    1374.8,
+    2173.8,
+    -7.2,
+    -221.8,
+    60.8
+   ]
+  },
+  "ct-204": {
+   "name": "Boxes by B tunnels",
+   "role": "Holds B from the boxes beside the tunnel exit; the first enemy is usually in the tunnel.",
+   "at": [
+    -1805,
+    1833,
+    132
+   ]
   }
  }
 }

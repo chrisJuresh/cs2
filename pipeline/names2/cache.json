@@ -247,6 +247,141 @@
     1470.4,
     1688.0
    ]
+  },
+  "ct-203": {
+   "name": "Tree room door, B site",
+   "role": "Holds B from the way out of tree room; the first enemy is usually on site or in B main.",
+   "at": [
+    -576,
+    -964,
+    1612
+   ]
+  },
+  "ct-202": {
+   "name": "A site, in front of quad",
+   "role": "Holds A from the back of the site; the first enemy is usually in A main or at squeaky.",
+   "at": [
+    -267,
+    1908,
+    1684
+   ]
+  },
+  "ct-102": {
+   "name": "A main doorway",
+   "role": "Holds A main from its door onto the site; the first enemy is usually inside A main.",
+   "seed": [
+    467.6,
+    1759.2,
+    2720.0,
+    60.2,
+    -222.0
+   ]
+  },
+  "ct-103": {
+   "name": "Headshot",
+   "role": "Holds B from headshot; the first enemy is usually on the site or coming out of B main.",
+   "seed": [
+    -445.6,
+    -983.0,
+    2580.8,
+    176.9,
+    146.9
+   ]
+  },
+  "ct-104": {
+   "name": "Forklift",
+   "role": "Holds A from behind the forklift; the first enemy is usually at squeaky or on the site.",
+   "seed": [
+    291.3,
+    1340.2,
+    2700.8,
+    111.3,
+    201.3
+   ]
+  },
+  "ct-105": {
+   "name": "Behind quad",
+   "role": "Holds A from behind the quad boxes; the first enemy is most often in A main.",
+   "seed": [
+    -270.1,
+    2237.9,
+    2694.4,
+    149.6,
+    -174.7
+   ]
+  },
+  "ct-106": {
+   "name": "Tree room",
+   "role": "Holds B from back in tree room; the first enemy is usually on the site or in B main.",
+   "seed": [
+    -874.6,
+    -911.4,
+    2579.2,
+    226.2,
+    41.9
+   ]
+  },
+  "t-9": {
+   "name": "Mid, below boost",
+   "role": "Looks across mid from below boost; the first enemy is usually in mid or by sandbags.",
+   "at": [
+    687,
+    411,
+    1611
+   ]
+  },
+  "t-100": {
+   "name": "B site, outside B main",
+   "role": "Turns onto the site out of B main; the first enemy is usually on site or at headshot.",
+   "seed": [
+    89.1,
+    -595.5,
+    2574.4,
+    5.5,
+    -229.9
+   ]
+  },
+  "t-101": {
+   "name": "A site, squeaky side",
+   "role": "Enters A from the squeaky side; the first enemy is most often on the site.",
+   "seed": [
+    -47.9,
+    1940.9,
+    2694.4,
+    -143.6,
+    -179.6
+   ]
+  },
+  "t-102": {
+   "name": "Vents",
+   "role": "Enters B through the vents; the first enemy is usually in checkers.",
+   "seed": [
+    532.4,
+    -239.4,
+    2796.8,
+    -227.7,
+    -32.2
+   ]
+  },
+  "t-103": {
+   "name": "Outside squeaky",
+   "role": "Turns toward quad out of squeaky; the first enemy is usually in the NBK corner or on site.",
+   "seed": [
+    97.2,
+    1942.8,
+    2700.8,
+    -158.3,
+    166.9
+   ]
+  },
+  "ct-204": {
+   "name": "Highway",
+   "role": "Looks toward A from highway; the first enemy is usually at squeaky or on the site.",
+   "at": [
+    -287,
+    911,
+    1685
+   ]
   }
  }
 }

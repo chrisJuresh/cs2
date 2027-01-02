@@ -10,7 +10,7 @@ import glob, os
 from holds import *
 import buys
 from contacts_places import places
-HELD,SEEN,LEAST,REACH,CLEAR=.33,.12,12,250,240     # reach of a spot; a spot found by contacts alone has to be this far from every position
+HELD,SEEN,LEAST,REACH,CLEAR=.3,.12,12,250,240     # reach of a spot; a spot found by contacts alone has to be this far from every position
 FIRST=200
 Z3=np.array([1,1,1.6])
 def found(X,rr,low,taken):     # the densest places first
@@ -37,7 +37,7 @@ def main(m):
         o=O[f'{m}|{side}']; old=[p for p in o['pos'] if p['c']<FIRST]; g=d.filter((pl.col('side')==side)&pl.col('c').is_null()); X=g.select('x','y','z').to_numpy()*Z3; rr=g.select(pl.struct('map_uid','real_round').rank('dense')).to_series().to_numpy(); at=[]; why=[]
         known=[np.array([p[q] for q in 'xyz'])*Z3 for p in old]
         if side=='ct':
-            hr,hf,hp=np.nonzero(h); HX=D[hr,hf,hp,:3]*W; near_old=np.stack([np.linalg.norm(HX-np.array([p[q] for q in 'xyz'])*W,axis=1) for p in old]).min(0); cand=[np.array(s['at'])*W for s in spots(D,h,nr,.2,12,[[p[q] for q in 'xyz'] for p in old])]
+            hr,hf,hp=np.nonzero(h); HX=D[hr,hf,hp,:3]*W; near_old=np.stack([np.linalg.norm(HX-np.array([p[q] for q in 'xyz'])*W,axis=1) for p in old]).min(0); cand=[np.array(s['at'])*W for s in spots(D,h,nr,.2,99,[[p[q] for q in 'xyz'] for p in old])]
             while cand:     # the least held goes first, and its holds count for what is left
                 z=np.stack([np.linalg.norm(HX-c,axis=1) for c in cand]); j=z.argmin(0); own=[len(np.unique(hr[(j==i)&(z[i]<=R_)&(z[i]<near_old)]))/nr for i in range(len(cand))]; i=int(np.argmin(own))
                 if own[i]>=HELD: break
@@ -55,6 +55,15 @@ def main(m):
             y=np.radians(q['yaw'].to_numpy()); rows.append(dict(c=FIRST+i,**{k:v for k,v in e.items() if k not in('t','dist')},**p,wide=True,at=[round(float(v),1) for v in at[i]/Z3],hold=round(why[i],3)))
             asg.append(q.select('map_uid','real_round','slot','steamid','side',pl.lit(m).alias('map_name'),pl.lit(FIRST+i,AS.schema['c']).alias('c'),'t'))
             print(f"{m} {side} {FIRST+i} {rows[-1]['place']} at {rows[-1]['at']} held {why[i]:.2f} first contact in {p['pick']:.2f} n {p['n']} won {p['win']:.2f} kd {p['kd']:.2f} sees {p['sees']} one way {np.hypot(np.cos(y).mean(),np.sin(y).mean()):.2f} main way {len(top)}/{len(b)}",flush=True)
+        # a spot that is still there keeps its number and the moment its pictures show
+        was=json.load(open(f'data/before/wide/{m}.json'))[side] if os.path.exists(f'data/before/wide/{m}.json') else []; cm={}; left=list(was); free=iter(c for c in range(FIRST,FIRST+100) if c not in {p['c'] for p in was})
+        for r in sorted(rows,key=lambda r:min([np.linalg.norm((np.array(r['at'])-p['at'])*Z3) for p in was],default=9e9)):
+            q=min(left,key=lambda p:np.linalg.norm((np.array(r['at'])-p['at'])*Z3),default=None); c0=r['c']
+            if q is not None and np.linalg.norm((np.array(r['at'])-q['at'])*Z3)<=200: left.remove(q); r.update({k:q[k] for k in('c','x','y','z','pitch','yaw','enemy','place','ex','at') if k in q})
+            else: r['c']=next(free); print('   NEW',m,side,r['c'],r['place'],r['at'],f"held {r['hold']:.2f} pick {r['pick']:.3f}")
+            cm[c0]=r['c']
+        for q in left: print('   GONE',m,side,q['c'],q['place'],q['at'])
+        if rows: asg[-len(rows):]=[a.with_columns(c=pl.lit(cm[a['c'][0]],AS.schema['c'])) for a in asg[-len(rows):]]
         most=max(p['pick'] for p in old+rows)
         for p in rows: p['score']=buys.voice(p,kd0,most)
         out[side]=rows
@@ -67,5 +76,4 @@ def join():
 if __name__=='__main__':
     if '--join' in sys.argv: join()
     else:
-        ERA['de_overpass']=(45,57)
         for m in sys.argv[1:]: main(m)

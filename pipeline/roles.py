@@ -38,7 +38,7 @@ def colours(maps):
         best=min(itertools.permutations(range(5)),key=lambda p:sum(near[i,j]/F[p[i],p[j]] for i in range(5) for j in range(5) if i!=j)); R['spots']={c:[[int(best[j]),s] for j,s in v] for c,v in R['spots'].items()}; json.dump(R,open(f,'w')); print(m,best)
 if __name__=='__main__' and '--colours' in sys.argv: colours([a for a in sys.argv[1:] if a!='--colours'] or sorted(json.load(open('data/buys.json')))); sys.exit()
 if __name__=='__main__':
-    ERA['de_overpass']=(45,57); A=rounds(); S=json.load(open('data/buys.json')); O=json.load(open('data/positions2.json')); os.makedirs('data/roles',exist_ok=True)
+    A=rounds(); S=json.load(open('data/buys.json')); O=json.load(open('data/positions2.json')); os.makedirs('data/roles',exist_ok=True)
     over={(u,r):max(0,int((min(p or e,e)-f)/32)) for u,r,p,e,f in A.select('map_uid','real_round','bomb_plant','end','freeze_end').iter_rows()}
     for m in sys.argv[1:] or sorted(S):
         meta=json.load(open(f'data/contact/{m}.json')); B,dec=load(m,meta,over); cs=[p['c'] for p in S[m]['ct']['buys']['full']['pos']]; where={p['c']:p for p in O[f'{m}|ct']['pos']+S[m]['ct']['extra']}; pos=[where[c] for c in cs]; N2=json.load(open(f'data/names2/{m[3:]}.json',encoding='utf8'))['positions']
@@ -49,4 +49,4 @@ if __name__=='__main__':
         for i,c in enumerate(cs):
             keep=[j for j in np.argsort(-share[:,i]) if share[j,i]>=SHOW] or [int(share[:,i].argmax())]; out[c]=[[int(j),round(float(share[j,i]/share[keep,i].sum()),2)] for j in keep]
         json.dump(dict(rounds=len(T),same=round(float(np.mean(same)),2),spots=out),open(f'data/roles/{m}.json','w')); print(m,len(T),'rounds, same answer from other starts',np.round(same,2))
-        for j in range(5): print('  ',j+1,', '.join(f"{N2[f'ct-{cs[i]}']['name']} {share[j,i]:.2f}" for i in np.argsort(-J[j]) if share[j,i]>=SHOW))
+        for j in range(5): print('  ',j+1,', '.join(f"{N2.get(f'ct-{cs[i]}',{}).get('name',f'ct-{cs[i]}')} {share[j,i]:.2f}" for i in np.argsort(-J[j]) if share[j,i]>=SHOW))

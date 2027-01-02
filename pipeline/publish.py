@@ -62,10 +62,10 @@ def Z(a): return ZN.get(a) or re.sub(r'(?<=[a-z])(?=[A-Z])',' ',a).lower()
 for M in S.values():
     for side in M['sides'].values():
         for p in side['pos']: p['sees']=[[Z(a),b] for a,b in p['sees']]
-from bybuy import join
+from bybuy import join, totals
 print('spots without a name',join(S,OUT))
 r=lambda o:round(o,3) if isinstance(o,float) else {k:r(v) for k,v in o.items()} if isinstance(o,dict) else [r(v) for v in o] if isinstance(o,list) else o
 demos=sum(max(s['demos'] for s in M['sides'].values()) for M in S.values())
-D=dict(maps=S,totals=dict(games=sum(M['games'] for M in S.values()),demos=demos,lineups=sum(len(M['lineups']) for M in S.values()),tested=clips,ingame=True),**({'media':os.environ['MEDIA']} if os.environ.get('MEDIA') else {}))
+D=dict(maps=S,totals=dict(**totals(S),lineups=sum(len(M['lineups']) for M in S.values()),tested=clips,ingame=True),**({'media':os.environ['MEDIA']} if os.environ.get('MEDIA') else {}))
 js=json.dumps(r(D),ensure_ascii=False,separators=(',',':')); open(OUT+'data.js','w',encoding='utf8',newline='\n').write('window.OPENING_BOOK='+js.replace('<','\\u003c')+';\n')
 print('jump label removed',flat,'movement corrected',moved); print('lineups',D['totals']['lineups'],'without picture',miss,'clips',clips,'not confirmed in the game',unsure,'KB',len(js)//1024,'problems',len(bad)); [print(' ',b) for b in bad[:20]]

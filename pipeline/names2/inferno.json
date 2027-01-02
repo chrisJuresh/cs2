@@ -17,14 +17,14 @@
   "Short",
   "Close left B boxes",
   "T ramp",
-  "Sandbags",
+  "Car",
   "Top mid",
   "Pit",
   "Top mid",
   "Mid",
   "Lower banana",
   "Library",
-  "Car",
+  "Mid banana",
   "B site",
   "Bottom mid",
   "Arch",
@@ -46,7 +46,7 @@
   "Top banana",
   "Underpass entrance",
   "B entrance",
-  "Dark",
+  "B quad",
   "Top banana",
   "Balcony",
   "Arch",
@@ -70,11 +70,11 @@
  "origins": [
   "Top banana",
   "Lower banana",
-  "Sandbags",
+  "Car",
   "Bottom banana",
   "B entrance",
   "Arch",
-  "Car",
+  "Mid banana",
   "Half wall",
   "B CT entrance",
   "Mid",
@@ -113,7 +113,7 @@
   "Short",
   "CT spawn",
   "Arch",
-  "Sandbags",
+  "Car",
   "A site",
   "Top mid",
   "Second mid",
@@ -156,8 +156,8 @@
  ],
  "positions": {
   "ct-0": {
-   "name": "Sandbags, watching banana",
-   "role": "Holds down banana from the sandbags; the first enemy is usually near car or logs."
+   "name": "Car, watching banana",
+   "role": "Holds down banana from car; the first enemy is usually near logs or mid banana."
   },
   "ct-1": {
    "name": "Top banana, B side",
@@ -297,6 +297,64 @@
     436.0,
     2657.0,
     164.0
+   ]
+  },
+  "ct-8": {
+   "name": "Balcony, watching apps",
+   "role": "Holds the way out of apps from balcony; the first enemy is usually in apps or at top mid.",
+   "at": [
+    1905,
+    -270,
+    260
+   ]
+  },
+  "ct-201": {
+   "name": "Coffins",
+   "role": "Holds B from coffins; the first enemy is usually in banana or already on the site.",
+   "at": [
+    537,
+    3094,
+    213
+   ]
+  },
+  "ct-104": {
+   "name": "CT side, looking toward B",
+   "role": "Looks toward B from near CT spawn; the first enemy is usually on B site.",
+   "seed": [
+    1697.1,
+    2809.7,
+    198.4,
+    -229.6,
+    -13.5
+   ]
+  },
+  "t-10": {
+   "name": "Truck, A short",
+   "role": "Looks onto A from the truck by short; the first enemy is usually on the site or in pit.",
+   "at": [
+    1845,
+    -47,
+    132
+   ]
+  },
+  "t-11": {
+   "name": "Mid banana",
+   "role": "Pushes up the middle of banana; the first enemy is usually further up banana.",
+   "at": [
+    231,
+    1639,
+    113
+   ]
+  },
+  "t-103": {
+   "name": "Bottom mid",
+   "role": "Looks up mid from the bottom; the first enemy is usually at top mid.",
+   "seed": [
+    207.5,
+    587.4,
+    131.2,
+    228.4,
+    -26.8
    ]
   }
  }

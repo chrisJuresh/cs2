@@ -9,7 +9,7 @@ from contacts_places import places
 from scipy.spatial import cKDTree
 import json, glob, math, os
 BUYS=('full','half','eco','pistol'); ECO=2000             # dollars of kit per player: under this nobody but a saver has a main gun
-TOP,NEAR,SHARE=10,190,.05                                 # spots per list, reach of a spot (as in contacts.py), and the share of rounds a spot needs to be in a list
+NEAR,SHARE=190,.07                                 # reach of a spot (as in contacts.py), and the share of rounds a spot needs to be in a list
 KNOWN,FRESH,FEW=6,12,3                                    # with at least this many rounds: a spot full buys already have, and a new one. A list shorter than FEW says too little to show
 WIDE,NEW=250,320                                          # on the smaller samples a known spot reaches further, and a new one has to be clearly somewhere else, or face somewhere else
 RAD={'smoke':130,'molotov':140,'flash':230,'he':190}
@@ -38,11 +38,11 @@ def contacts(mk,C2):
         q=d.select('map_uid','real_round','slot','t').join(EV.rename({b:'slot'}),on=['map_uid','real_round','slot']).filter(pl.col('time')>=pl.col('t')-.3).group_by('map_uid','real_round','slot').agg(pl.len().alias(a),(pl.col('time')<=pl.col('t')+6).sum().alias(a+'q')); d=d.join(q,on=['map_uid','real_round','slot'],how='left')
     pf=places(mk); return d.with_columns(pl.col('k','kq','d','dq').fill_null(0)).with_columns(ep=pl.Series(pf(d.select('ex','ey','ez').to_numpy())),pp=pl.Series(pf(d.select('x','y','z').to_numpy()))),K
 def space(g): y=np.radians(g['yaw'].to_numpy()); P=g.select('x','y','z').to_numpy(); return np.c_[P[:,0],P[:,1],P[:,2]*1.6,230*np.cos(y),230*np.sin(y)]
-def greedy(X,mn,most=16):
+def greedy(X,mn):
     """the densest groups first, as contacts.py does it: [(centre, members)]"""
     if len(X)<mn: return []
     nb=cKDTree(X).query_ball_point(X,NEAR); cnt=np.array([len(b) for b in nb]); free=np.ones(len(X),bool); out=[]
-    while len(out)<most:
+    while True:
         live=np.where(free,cnt,0); i=int(live.argmax())
         if live[i]<mn: break
         b=np.array([a for a in nb[i] if free[a]])
@@ -51,6 +51,17 @@ def greedy(X,mn,most=16):
         for a in b:
             for e in nb[a]: cnt[e]-=1
     return out
+PLACE,PART=130,.025                               # angles from within PLACE units are one spot; an angle needs this share of rounds to start one
+def merged(X,rounds_):
+    """the spots of contacts.py: the densest groups, those at the same place taken together, and every other contact from that place with them: [(centres, members)]. Only spots with a contact in SPOT of the rounds count, which the caller checks"""
+    S=greedy(X,max(8,PART*rounds_)); main=[]
+    for cen,b in S:
+        i=next((i for i,(cs,_) in enumerate(main) if np.linalg.norm(cs[0][:3]-cen[:3])<=PLACE),None)
+        if i is None: main.append(([cen],list(b)))
+        else: main[i][0].append(cen); main[i][1].extend(b)
+    if not main: return []
+    own=np.zeros(len(X),bool); own[np.concatenate([b for _,b in main]).astype(int)]=True; rest=np.flatnonzero(~own); D=np.linalg.norm(X[rest][:,None,:3]-np.array([cs[0][:3] for cs,_ in main])[None],axis=2); j=D.argmin(1); ok=D[np.arange(len(rest)),j]<=PLACE
+    return [(cs,np.sort(np.r_[np.array(b,int),rest[ok&(j==i)]])) for i,(cs,b) in enumerate(main)]
 def numbers(q,base,kd0,nr,side):
     n=q.unique(['map_uid','real_round']).height; w=q.unique(['map_uid','real_round']).select((pl.col('winner_side')==side).mean()).item(); dead=int((q['d']>0).sum()); vc=q['ep'].value_counts().sort('count','ep',descending=[True,False])
     kinds=q.filter(pl.col('armor').is_not_null()).select(pl.col('kind').fill_null('pistol')).to_series().value_counts().sort('count','kind',descending=[True,False]); kn=max(1,kinds['count'].sum())
@@ -75,11 +86,11 @@ def positions(mk,C2,log):
     for side in('ct','t'):
         old=POS[f'{mk}|{side}']; broad={p['c']:np.array(p['at'])*[1,1,1.6] for p in old['pos'] if p.get('wide')}; old=dict(old,pos=[p for p in old['pos'] if not p.get('wide')]); g=d.filter((pl.col('side')==side)&pl.col('buy').is_not_null()); X=space(g); buy=g['buy'].to_numpy(); lab=np.full(len(X),-1)
         # the centres contacts.py used: find them again from the same moments, and check they are the same groups
-        a=ALL[mk].filter((pl.col('side')==side)); S=greedy(space(a),max(8,.035*old['rounds'])); seeds={p['c']:S[p['c']][0] for p in old['pos']}
+        a=ALL[mk].filter((pl.col('side')==side)); S=merged(space(a),old['rounds']); seeds={p['c']:S[p['g']][0] for p in old['pos']}      # every angle of a spot
         own={}
         keys=a.select(pl.concat_str('map_uid','real_round','steamid',separator='|')).to_series().to_list()
         for p in old['pos']:
-            for i in S[p['c']][1]: own[keys[i]]=p['c']
+            for i in S[p['g']][1]: own[keys[i]]=p['c']
         was=ASG.filter((pl.col('map_name')==mk)&(pl.col('side')==side)&pl.col('c').is_in(list(seeds))).select(pl.concat_str('map_uid','real_round','steamid',separator='|'),'c')
         assert own==dict(was.iter_rows()),(mk,side,'groups differ from assign2.parquet')
         full_=ASG.filter((pl.col('map_name')==mk)&(pl.col('side')==side)&pl.col('c').is_in([*seeds,*broad])); own.update({k:c for k,c in full_.select(pl.concat_str('map_uid','real_round','steamid',separator='|'),'c').iter_rows()})
@@ -87,7 +98,7 @@ def positions(mk,C2,log):
         for i,(k,b) in enumerate(zip(gk,buy)):
             if b=='full': lab[i]=own.get(k,-1)
         # first find the spots that only matter on other buys, over all of those buys, then count every buy with the whole set
-        cnt={b:rounds_.filter((pl.col('side')==side)&(pl.col('buy')==b)).height for b in BUYS}; least={b:(max(KNOWN,SHARE*n),max(FRESH,SHARE*n)) for b,n in cnt.items()}; new=[]; off=lambda x:np.array([np.linalg.norm(x-v,axis=-1) for v in [*seeds.values(),*new]]+[np.linalg.norm(x[...,:3]-v,axis=-1) for v in broad.values()]).min(0)
+        cnt={b:rounds_.filter((pl.col('side')==side)&(pl.col('buy')==b)).height for b in BUYS}; least={b:(max(KNOWN,SHARE*n),max(FRESH,SHARE*n)) for b,n in cnt.items()}; new=[]; off=lambda x:np.array([np.linalg.norm(x-v,axis=-1) for v in [*(v for vs in seeds.values() for v in vs),*new]]+[np.linalg.norm(x[...,:3]-v,axis=-1) for v in broad.values()]).min(0)
         for b in BUYS[1:]:
             if cnt[b]<20: continue
             at=np.nonzero(buy==b)[0]; left=at[off(X[at])>WIDE]
@@ -97,18 +108,18 @@ def positions(mk,C2,log):
         for cen in new:
             c=min(had,key=lambda c:np.linalg.norm(had[c]-cen),default=None)
             if c is None or np.linalg.norm(had[c]-cen)>NEAR: c=nxt; nxt+=1
-            had.pop(c,None); seeds[c]=cen
-        ids=list(seeds); cens=np.array([seeds[c] for c in ids]); res={}; shown={}
+            had.pop(c,None); seeds[c]=[cen]
+        ids=[c for c,vs in seeds.items() for _ in vs]; cens=np.array([v for vs in seeds.values() for v in vs]); round_={**{c:vs[0][:3] for c,vs in seeds.items() if c<100},**broad}; res={}; shown={}
         for b in BUYS:
             at=np.nonzero(buy==b)[0]; nr=cnt[b]; r=rounds_.filter((pl.col('side')==side)&(pl.col('buy')==b))
             if nr<20: res[b]=dict(rounds=nr,pos=[]); continue
             if b!='full': D=np.linalg.norm(X[at][:,None]-cens[None],axis=2); j=D.argmin(1); lab[at]=np.where(D[np.arange(len(at)),j]<=WIDE,np.array(ids)[j],-1)
-            if b!='full' and broad: D=np.linalg.norm(X[at][:,None,:3]-np.array(list(broad.values()))[None],axis=2); j=D.argmin(1); lab[at]=np.where((lab[at]<0)&(D[np.arange(len(at)),j]<=WIDE),np.array(list(broad))[j],lab[at])
+            if b!='full' and round_: D=np.linalg.norm(X[at][:,None,:3]-np.array(list(round_.values()))[None],axis=2)/np.array([WIDE if c in broad else PLACE for c in round_]); j=D.argmin(1); lab[at]=np.where((lab[at]<0)&(D[np.arange(len(at)),j]<=1),np.array(list(round_))[j],lab[at])
             q=g[at.tolist()].with_columns(c=pl.Series(lab[at])); base=(r['winner_side']==side).mean(); kd0=q['k'].sum()/max(1,q['d'].sum()); rows=[]
             for c in sorted(set(lab[at].tolist())-{-1}):
                 z=q.filter(pl.col('c')==c); p=dict(c=int(c),**numbers(z,base,kd0,nr,side))
                 if b=='full' or p['n']>=least[b][100<=c<200]: rows.append(p)
-            rows=sorted(rows,key=lambda p:(-p['pick'],p['c']))[:TOP if b!='full' else None] if len(rows)>=FEW else []; most=max([p['pick'] for p in rows],default=1); kd=sum(p['kd']*p['n'] for p in rows)/max(1,sum(p['n'] for p in rows))
+            rows=sorted(rows,key=lambda p:(-p['pick'],p['c'])) if len(rows)>=FEW else []; most=max([p['pick'] for p in rows],default=1); kd=sum(p['kd']*p['n'] for p in rows)/max(1,sum(p['n'] for p in rows))
             for p in rows: p['best']=score(p,base,kd,most); p['score']=voice(p,kd0,most)
             rows.sort(key=lambda p:(-p['best'],p['c'])); res[b]=dict(rounds=nr,base=base,pos=rows)
             for p in rows:
@@ -116,7 +127,7 @@ def positions(mk,C2,log):
             asg.append(q.filter(pl.col('c').is_in([p['c'] for p in rows])).select('map_uid','real_round','slot','steamid','side',pl.lit(mk).alias('map_name'),pl.lit(b).alias('buy'),'src',pl.col('c').cast(pl.Int64),'t'))
             print(f'## {mk} {side} {b}: rounds {nr}, moments {len(at)}, in groups {100*sum(p["n_player"] for p in rows)/max(1,len(at)):.0f}%, won {base:.2f}',file=log)
             for p in rows: print('  ',f"{p['best']:.0f}",p['c'],next((o['place'] for o in POS[f'{mk}|{side}']['pos'] if o['c']==p['c']),'NEW'),f"n {p['n']} use {p['pick']:.0%} won {p['win']:.0%} kd {p['kd']:.2f}",'sees',p['sees'][:2],'guns',p['guns'][:3],file=log)
-        out[side]=dict(buys=res,extra=[dict(c=int(c),seed=[round(float(v),1) for v in seeds[c]],**example(pl.concat(shown[c]))) for c in sorted(shown)])
+        out[side]=dict(buys=res,extra=[{**dict(c=int(c),seed=[round(float(v),1) for v in seeds[c][0]]),**example(pl.concat(shown[c])),**{k:v for k,v in WAS.get((mk,side,c),{}).items() if k in('x','y','z','pitch','yaw','enemy','place','ex')}} for c in sorted(shown)])
     return out,pl.concat(asg)
 def lineups(mk,C2,A,out):
     """how often each lineup is thrown on each buy. A throw counts for the nearest lineup by where it left from and where it landed, as in site.py"""
@@ -138,11 +149,12 @@ def lineups(mk,C2,A,out):
             v['games']=nr.get((sd,b),0)       # rounds behind the lineup counts: more than behind the positions, which need full player tracks
             for p in v['pos']: p['lineups']=[dict(id=i,n=n,share=round(n/p['n_player'],3)) for n,i in sorted(link.get((sd,b,p['c']),[]),key=lambda a:(-a[0],a[1])) if n>=3][:16]
     return res
+WAS={(mk,sd,e['c']):e for mk,v in (json.load(open('data/before/buys.json')) if os.path.exists('data/before/buys.json') else {}).items() for sd in('ct','t') for e in v[sd]['extra']}      # a spot that is still there keeps the moment its pictures show
 if __name__=='__main__':
     POS=json.load(open('data/positions2.json')); ASG=pl.read_parquet('data/assign2.parquet'); SITE=json.load(open('data/site3.json')); maps=sys.argv[1:] or sorted(SITE)
     EV=pl.read_parquet(C+'events.parquet',columns=['type','post_end','map_uid','real_round','a_slot','v_slot','time']).filter((pl.col('type')=='kill')&~pl.col('post_end')).select('map_uid','real_round','a_slot','v_slot',pl.col('time').cast(pl.Float64))
     SL=pl.read_parquet(C+'round_slots.parquet').select('map_uid','real_round','slot','steamid'); KIT=pl.concat([pl.read_parquet(f,columns=['key','rn','steamid','kind','armor','equip']) for f in sorted(glob.glob('data/kits/*.parquet'))],how='vertical_relaxed').with_columns(pl.col('rn').cast(pl.Int32)).unique(['key','rn','steamid'],keep='first',maintain_order=True)
-    UT=pl.scan_parquet(C+'utility.parquet').drop_nulls(['x','y','z','x0','y0']).select('map_uid','real_round','type','steamid','x0','y0','x','y','z'); C1=classes(rounds()); ERA['de_overpass']=(45,57); C2=classes(rounds()); ALL={}; os.makedirs('data/buys',exist_ok=True)
+    UT=pl.scan_parquet(C+'utility.parquet').drop_nulls(['x','y','z','x0','y0']).select('map_uid','real_round','type','steamid','x0','y0','x','y','z'); C1=classes(rounds()); C2=classes(rounds()); ALL={}; os.makedirs('data/buys',exist_ok=True)
     for mk in maps:
         r=[]; log=open(f'data/buys/{mk}.txt','w',encoding='utf8')
         for f in glob.glob(f'data/contact/{mk[3:]}_contacts*.json'): r+=json.load(open(f))
@@ -150,5 +162,5 @@ if __name__=='__main__':
         ALL[mk]=pl.DataFrame(r,schema=COL,orient='row',infer_schema_length=None).join(W,on=['map_uid','real_round']).join(SL,on=['map_uid','real_round','steamid'])
         out,a=positions(mk,C2,log); out['lineups']=lineups(mk,C1,a,out); log.close(); json.dump(out,open(f'data/buys/{mk}.json','w')); a.write_parquet(f'data/buys/{mk}.parquet'); print(mk,{s:{b:(v['rounds'],len(v['pos'])) for b,v in out[s]['buys'].items()} for s in('ct','t')},'new spots',[len(out[s]['extra']) for s in('ct','t')],flush=True)
     # every map counted so far, so maps can be done one by one or side by side
-    done=[mk for mk in sorted(SITE) if all(os.path.exists(f'data/buys/{mk}.{e}') for e in('json','parquet'))]; t=f'data/buys.{os.getpid()}'
+    done=[mk for mk in sorted(SITE) if all(os.path.exists(f'data/buys/{mk}.{e}') for e in('json','parquet'))]; t=f'data/buys.{os.urandom(4).hex()}'
     json.dump({mk:json.load(open(f'data/buys/{mk}.json')) for mk in done},open(t+'.json','w')); os.replace(t+'.json','data/buys.json'); pl.concat([pl.read_parquet(f'data/buys/{mk}.parquet') for mk in done]).write_parquet(t+'.parquet'); os.replace(t+'.parquet','data/assign_buys.parquet')

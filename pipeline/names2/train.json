@@ -135,7 +135,7 @@
    "role": "Holds across B from the CT side; the first enemy is usually on the far side by upper B."
   },
   "ct-9": {
-   "name": "Yellow train, facing T main",
+   "name": "Hell, behind yellow train",
    "role": "Holds the lane beside yellow train on A; the first enemy is usually in T main."
   },
   "t-1": {
@@ -212,6 +212,190 @@
     -1005.6,
     -801.4,
     -154.0
+   ]
+  },
+  "ct-10": {
+   "name": "Sandwich",
+   "role": "Holds the gap between red and yellow train; the first enemy is usually in T main.",
+   "at": [
+    144,
+    373,
+    -216
+   ]
+  },
+  "ct-11": {
+   "name": "Front red",
+   "role": "Holds the main end of red train on A; the first enemy usually comes out of T main.",
+   "at": [
+    -320,
+    114,
+    -216
+   ]
+  },
+  "ct-204": {
+   "name": "On the A bomb train",
+   "role": "Holds A from on top of the bomb train; the first enemy is usually across on the site.",
+   "at": [
+    481,
+    -117,
+    -142
+   ]
+  },
+  "ct-12": {
+   "name": "Between E-box and popdog",
+   "role": "Watches T main across A from near popdog; the first enemy is usually in T main or on site.",
+   "at": [
+    -163,
+    -213,
+    -216
+   ]
+  },
+  "ct-203": {
+   "name": "Connector corner",
+   "role": "Looks up connector towards A; the first enemy is usually on the site or by E-box.",
+   "at": [
+    375,
+    -548,
+    -210
+   ]
+  },
+  "ct-100": {
+   "name": "Pushed up in T main",
+   "role": "Faces T spawn from inside T main; the first enemy is usually still coming through T main.",
+   "seed": [
+    -789.9,
+    391.6,
+    -345.6,
+    41.6,
+    226.2
+   ]
+  },
+  "ct-101": {
+   "name": "B halls, top of lower B",
+   "role": "Looks up B halls towards the T side; the first enemy is in the halls or coming down to them.",
+   "seed": [
+    -878.2,
+    -845.9,
+    -244.8,
+    -151.0,
+    173.5
+   ]
+  },
+  "ct-102": {
+   "name": "B halls, upper B end",
+   "role": "Looks along B halls from the upper B end; the first enemy is usually in the halls.",
+   "seed": [
+    -916.8,
+    -1683.8,
+    -246.4,
+    -54.7,
+    223.4
+   ]
+  },
+  "ct-103": {
+   "name": "Pigeons",
+   "role": "Looks down the alley from pigeons; the first enemy is usually by the dumpster or in the alley.",
+   "seed": [
+    978.6,
+    1587.0,
+    -345.6,
+    -230.0,
+    -4.7
+   ]
+  },
+  "ct-104": {
+   "name": "B site, by CT short",
+   "role": "Looks across B from the CT short side; the first enemy is usually on the site.",
+   "seed": [
+    1010.7,
+    -997.5,
+    -508.8,
+    -217.1,
+    -76.1
+   ]
+  },
+  "ct-105": {
+   "name": "Popdog, watching A",
+   "role": "Looks out of popdog onto A; the first enemy is usually on the site.",
+   "seed": [
+    -408.3,
+    -359.1,
+    -344.0,
+    23.0,
+    228.8
+   ]
+  },
+  "t-9": {
+   "name": "Lower B exit",
+   "role": "Steps out of lower B onto the site; the first enemy is nearly always on B.",
+   "at": [
+    -501,
+    -882,
+    -319
+   ]
+  },
+  "t-10": {
+   "name": "Popdog",
+   "role": "Looks out of popdog onto A; the first enemy is usually on the site or at E-box.",
+   "at": [
+    -481,
+    -384,
+    -215
+   ]
+  },
+  "t-100": {
+   "name": "Pigeons, watching ivy",
+   "role": "Looks down ivy from pigeons; the first enemy is usually in the tunnels at the far end.",
+   "seed": [
+    1024.2,
+    1614.7,
+    -345.6,
+    9.3,
+    -229.8
+   ]
+  },
+  "t-101": {
+   "name": "Ivy exit",
+   "role": "Comes out of ivy towards A; the first enemy is usually in the tunnels or on A.",
+   "seed": [
+    1143.5,
+    570.3,
+    -339.2,
+    -159.5,
+    -165.7
+   ]
+  },
+  "t-102": {
+   "name": "End of brown halls",
+   "role": "Looks out over B halls from the end of brown halls; the first enemy is in B halls.",
+   "seed": [
+    -958.5,
+    -304.6,
+    32.0,
+    -62.1,
+    -221.5
+   ]
+  },
+  "t-103": {
+   "name": "Construction stairs",
+   "role": "Looks along the way to B halls from the stairs; the first enemy is usually straight ahead.",
+   "seed": [
+    -682.2,
+    -571.3,
+    -66.9,
+    -229.5,
+    15.1
+   ]
+  },
+  "t-104": {
+   "name": "Sandwich, main side",
+   "role": "Pushes past red train towards the back of A; the first enemy is usually on the site.",
+   "seed": [
+    85.3,
+    418.0,
+    -345.6,
+    134.2,
+    -186.8
    ]
   }
  }

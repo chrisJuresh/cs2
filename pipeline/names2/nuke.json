@@ -301,6 +301,106 @@
     -1112.1,
     -392.0
    ]
+  },
+  "ct-205": {
+   "name": "Big box",
+   "role": "Holds the top of ramp from beside big box; the first enemy usually comes through control.",
+   "at": [
+    603,
+    216,
+    -415
+   ]
+  },
+  "ct-203": {
+   "name": "A site, across from hut",
+   "role": "Holds A from across the site; the first enemy is usually on site, at squeaky or in hut.",
+   "at": [
+    922,
+    -1036,
+    -415
+   ]
+  },
+  "ct-204": {
+   "name": "A barrels, watching hut",
+   "role": "Holds A from behind the barrels; the first enemy is usually in hut, on the site or in lobby.",
+   "at": [
+    716,
+    -520,
+    -407
+   ]
+  },
+  "ct-102": {
+   "name": "Catwalk by heaven",
+   "role": "Holds the yard from the walkway by heaven; the first enemy is usually crossing outside.",
+   "seed": [
+    1312.3,
+    -391.5,
+    -204.8,
+    -2.3,
+    -230.0
+   ]
+  },
+  "ct-103": {
+   "name": "Ramp, in front of headshot",
+   "role": "Holds control from the back of ramp; the first enemy is usually in trophy or control.",
+   "seed": [
+    577.4,
+    705.4,
+    -768.0,
+    -94.1,
+    -209.9
+   ]
+  },
+  "ct-104": {
+   "name": "Lockers, watching outside",
+   "role": "Holds the yard from the locker room; the first enemy is usually crossing outside.",
+   "seed": [
+    1167.4,
+    -648.1,
+    -665.6,
+    -29.6,
+    -228.1
+   ]
+  },
+  "t-8": {
+   "name": "Top of silo",
+   "role": "Watches the yard from on top of silo; the first enemy is usually outside or near secret.",
+   "at": [
+    166,
+    -1534,
+    -28
+   ]
+  },
+  "t-11": {
+   "name": "Silo boxes",
+   "role": "Looks across the yard from the silo boxes; the first enemy is usually outside or in garage.",
+   "at": [
+    220,
+    -2111,
+    -416
+   ]
+  },
+  "t-106": {
+   "name": "Trophy door, watching ramp",
+   "role": "Looks through control from the trophy door; the first enemy is usually on ramp.",
+   "seed": [
+    87.3,
+    -312.4,
+    -665.6,
+    99.5,
+    207.4
+   ]
+  },
+  "t-107": {
+   "name": "Mid yard, facing CT yard",
+   "role": "Crosses the open yard; the first enemy is usually outside toward CT yard or up on catwalk.",
+   "seed": [
+    850.2,
+    -1969.0,
+    -665.6,
+    115.9,
+    198.7
+   ]
   }
  }
 }
