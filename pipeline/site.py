@@ -4,10 +4,9 @@ import sys; sys.path.insert(0,'code')
 from common import *
 from scipy.spatial import cKDTree
 import json, re, os
-RAD={'smoke':130,'molotov':140,'flash':230,'he':190}
+from credit import RAD, credit, throws
 THIN={'de_overpass','de_train','de_vertigo','de_cache'}      # few demos in the raw archives, so three pros are enough there
 LIB=json.load(open('data/library.json')); POS=json.load(open('data/positions2.json')); A=pl.read_parquet('data/assign2.parquet'); R=rounds()
-U=pl.read_parquet(C+'utility.parquet').join(R.select('map_uid','real_round','winner_side','map_name','ct_team'),on=['map_uid','real_round']).join(pl.read_parquet(C+'round_slots.parquet').select('map_uid','real_round','steamid','side'),on=['map_uid','real_round','steamid']).drop_nulls(['x','y','z','x0','y0'])
 NR={k:v for k,v in R.group_by('map_name').agg(pl.struct('map_uid','real_round').n_unique()).iter_rows()}
 def areas(P,r):
     """greedy groups of nearby points; returns label per point and the group centres, biggest first"""
@@ -19,17 +18,14 @@ site={}; os.makedirs('data/areas',exist_ok=True)
 for m in sorted(LIB):
     t=open(f'vrf/out/resource/overviews/{m}.txt').read(); g=lambda k:float(re.search(rf'"{k}"\s+"(-?[\d.]+)"',t)[1]); low=re.search(r'"lower".*?"AltitudeMax"\s+"(-?[\d.]+)"',t,re.S)
     mn=3 if m in THIN else 5; L=[l for l in LIB[m] if l['players']>=mn or (l['spawn'] and l['players']>=3)]
-    r=R.filter(pl.col('map_name')==m); ev=r.select('ev','event_name').unique().sort('ev'); sides={}
+    r=R.filter(pl.col('map_name')==m); ev=r.select('ev','event_name').unique().sort('ev'); sides={}; U=throws(m).join(r.select('map_uid','real_round','winner_side').unique(['map_uid','real_round']),on=['map_uid','real_round'])
     for sd in('ct','t'):
-        u=U.filter((pl.col('map_name')==m)&(pl.col('side')==sd)); base=(r['winner_side']==sd).mean(); ps=POS.get(f'{m}|{sd}',{'pos':[],'rounds':0,'base':base,'demos':0})
+        u=U.filter(pl.col('side')==sd); base=(r['winner_side']==sd).mean(); ps=POS.get(f'{m}|{sd}',{'pos':[],'rounds':0,'base':base,'demos':0})
         a=A.filter((pl.col('map_name')==m)&(pl.col('side')==sd)); link={}
         for ty in RAD:
             q=[l for l in L if l['side']==sd and l['type']==ty]; v=u.filter(pl.col('type')==ty)
             if not q or not v.height: continue
-            # a throw counts for the nearest shown lineup, judged by where it was thrown from and where it landed
-            V=np.c_[v.select('x0','y0').to_numpy()/70,v.select('x','y').to_numpy()/RAD[ty],v['z'].to_numpy()/RAD[ty]*.8].astype(float)
-            K=np.array([[*(np.array((l['stand'])[:2])/70),l['land'][0]/RAD[ty],l['land'][1]/RAD[ty],l['land'][2]/RAD[ty]*.8] for l in q]); d,i=cKDTree(K).query(V); ok=d<1.15
-            v=v.with_columns(li=pl.Series(np.where(ok,i,-1))).filter(pl.col('li')>=0).unique(['map_uid','real_round','li'])
+            v=v.with_columns(li=pl.Series(credit(v,q,ty))).filter(pl.col('li')>=0).unique(['map_uid','real_round','li'])
             for li,x in v.group_by('li'):
                 l=q[li[0]]; n=x.height; w=(x['winner_side']==sd).mean(); l.update(uses=n,share=n/NR[m],win=w,lift=w-base,ci=1.96*np.sqrt(base*(1-base)/n))
             z=v.join(a.select('map_uid','real_round','steamid','c'),on=['map_uid','real_round','steamid'])
