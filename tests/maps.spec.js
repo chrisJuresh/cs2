@@ -44,6 +44,18 @@ test.describe('on a touch screen', () => {
     await open(page, 'mirage/t'); await expect.poll(() => page.evaluate("typeof scene !== 'undefined' && !!scene?._.M && !scene._.st.fast").catch(() => false), {timeout:90_000}).toBe(true);
     await page.waitForFunction('scene.info.frames > 2', null, {timeout:60_000}); expect(await page.evaluate("JSON.parse(localStorage.getItem('stored-light-refused')).why")).toContain('black');
   });
+  // A shader refused without a word may be a hiccup, as on a tablet whose screen went off: that counts for ten minutes, not for a day
+  test('a shader refused for no reason is tried again soon', async ({ page }) => { test.setTimeout(120_000);
+    await page.addInitScript(() => { const P = WebGL2RenderingContext.prototype, s = P.shaderSource; P.shaderSource = function (x, t) { return s.call(this, x, /void lightAt/.test(t) ? t + ' nonsense' : t); }; P.getShaderInfoLog = P.getProgramInfoLog = () => ''; });
+    await open(page, 'mirage/t'); await expect.poll(() => page.evaluate("typeof scene !== 'undefined' && !!scene?._.M && !scene._.st.fast").catch(() => false), {timeout:90_000}).toBe(true);
+    const r = await page.evaluate("JSON.parse(localStorage.getItem('stored-light-refused'))"), left = (r.at + 864e5 - Date.now()) / 6e4; expect(r.why).toBe('no reason given'); expect(left, 'minutes').toBeGreaterThan(0); expect(left).toBeLessThanOrEqual(10);
+  });
+  // A phone with a strong graphics card draws the light live, so the sun moves there; once it proved too slow it gets the stored light
+  test('a strong phone has a moving sun, unless it was too slow', async ({ page }) => { test.setTimeout(180_000);
+    await page.addInitScript(() => { const P = WebGL2RenderingContext.prototype, g = P.getParameter; P.getParameter = function (k) { return k === 0x9246 ? 'ANGLE (Qualcomm, Adreno (TM) 750, OpenGL ES 3.2)' : g.call(this, k); }; });
+    await open(page, 'mirage/t'); await page.waitForFunction('scene?._.M && scene.info.frames > 2', null, {timeout:90_000}); expect(await page.evaluate('[scene._.st.fast, scene.sunny]')).toEqual([false, true]);
+    await page.evaluate("localStorage.setItem('slow', Date.now())"); await page.reload(); await page.waitForFunction("typeof scene !== 'undefined' && scene?._.M && scene.info.frames > 2", null, {timeout:90_000}); expect(await page.evaluate('[scene._.st.fast, scene.sunny]')).toEqual([true, false]);
+  });
   // The glow is added to a finished picture here. It once came out green on grey walls: red against green 1.1, where a computer shows 1.6
   test('candlelight is warm with stored light', async ({ page }) => { test.setTimeout(120_000); await page.emulateMedia({reducedMotion:'reduce'}); await open(page, 'ancient/t'); await page.addStyleTag({content:'#labels,#tools{visibility:hidden}'});
     const look = async on => { await page.evaluate(on => { const R = scene._.rig, t = scene._.M.toWorld(-1630, -54, 108.7); for (const m of Object.values(scene._.M.levels).flatMap(l => l.meshes)) if (/vS2/.test(m.material.fragmentShader)) m.visible = on; R.cur = {t, az:Math.PI / 2, el:.8, h:1.5, fov:30}; R.goal = {...R.cur, t:t.clone(), h:on ? 1.5002 : 1.5001}; scene.zoom(1.0001); }, on);
@@ -65,6 +77,10 @@ test.describe('a map that cannot be drawn', () => {
       await page.evaluate("sessionStorage.setItem('fine', 1)"); await page.reload(); await isFlat(page); await works(page); // the next visit does not try again by itself
       if (what === nothing) { await page.locator('[data-try3d]').click(); await expect.poll(() => page.evaluate("typeof scene !== 'undefined' && !!scene?._.M && scene.info.frames > 2").catch(() => false), {timeout:90_000}).toBe(true); await page.waitForTimeout(1500); expect(await page.evaluate('flat')).toBe(false); }
     });
+  });
+  test('a computer that fails at live light gets the stored light', async ({ page }) => { test.setTimeout(180_000);
+    await page.addInitScript(() => { const P = WebGL2RenderingContext.prototype, s = P.shaderSource; P.shaderSource = function (x, t) { return s.call(this, x, /#ifdef STORE/.test(t) && !/#define STORE/.test(t) && !(typeof scene !== 'undefined' && scene?._.st.fast) ? t + ' nonsense' : t); }; });
+    await open(page, 'mirage/t'); await expect.poll(() => page.evaluate("typeof scene !== 'undefined' && !!scene?._.M && scene._.st.fast && scene.info.frames > 2").catch(() => false), {timeout:120_000}).toBe(true); expect(await page.evaluate("[flat, !!localStorage.getItem('live-light-refused')]")).toEqual([false, true]);
   });
   // the palest picture of a map there is: this one gets the closer look, and has to pass it
   test('a pale map is not taken for a missing one', async ({ browser, baseURL }) => { test.setTimeout(180_000); const ctx = await browser.newContext({baseURL, colorScheme:'light', hasTouch:true, isMobile:true, viewport:{width:412, height:840}}), page = await ctx.newPage(); await page.addInitScript(() => localStorage.setItem('theme', 'light'));

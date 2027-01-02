@@ -175,6 +175,19 @@ test('the map is left alone while the page scrolls, and named once that is over'
   await page.evaluate(async () => { const to = document.querySelector('.group:nth-child(3)').getBoundingClientRect().top; for (let i = 1; i <= 12; i++) { scrollTo(0, to * i / 12); await new Promise(r => setTimeout(r, 40)); } });
   expect(await page.evaluate('__named'), 'while it scrolls').toBe(0); await expect.poll(() => page.evaluate('__named'), 'afterwards').toBeGreaterThan(0); await expect.poll(at).toBeTruthy();
 });
+test('the light of the other side is made ahead, and is taken over when you switch before it is done', async ({ page }) => { test.setTimeout(240_000);
+  const sides = () => page.evaluate(() => { const s = scene._.st.stored; return [new Set(s.slots.map(x => x.key).filter(Boolean)).size, s.on?.key === s.next?.key]; });
+  await ready(page); await page.waitForFunction('scene._.st.stored.job?.ahead', null, {timeout:90_000}); const was = await page.evaluate('scene._.st.stored.on.key');
+  await page.evaluate(() => { location.hash = 'mirage/ct/lineups/all'; }); await page.waitForFunction(k => scene._.st.stored.on.key !== k, was, {timeout:90_000});
+  await expect.poll(sides, {timeout:90_000}).toEqual([2, true]); expect(await page.evaluate('scene._.st.stored.slots.length'), 'never more than two').toBe(2);
+  await page.evaluate(() => { location.hash = 'mirage/t/lineups/all'; }); await expect.poll(() => page.evaluate('scene._.st.stored.on.key'), {timeout:60_000}).toBe(was);
+});
+// An old picture of the map used to fade away beside the map while it turned
+test('the map is no part of the picture that fades away when you change sides', async ({ page }) => {
+  await page.emulateMedia({reducedMotion:'no-preference'}); await ready(page);
+  const names = await page.evaluate(async () => { const f = document.startViewTransition, out = new Promise(k => { document.startViewTransition = function (g) { const v = f.call(this, g); v.ready.then(() => k(['map', 'tools'].map(n => getComputedStyle(document.documentElement, `::view-transition-old(${n})`).display)), () => k('skipped')); return v; }; }); location.hash = 'mirage/ct/lineups/all'; return out; });
+  expect(names[0], 'the old map').toBe('none'); expect(names[1], 'the old buttons').not.toBe('none'); await expect.poll(() => page.evaluate("'blend' in document.documentElement.dataset")).toBe(false);
+});
 test('the other side brings its own colours, and nothing of the blend stays behind', async ({ page }) => {
   await page.emulateMedia({reducedMotion:'no-preference'}); await ready(page); await page.evaluate(() => { location.hash = 'mirage/ct/lineups/all'; });
   await expect.poll(() => page.evaluate(() => [getComputedStyle(document.documentElement).getPropertyValue('--bg').trim(), document.documentElement.style.getPropertyValue('--bg')])).toEqual(['rgb(20, 36, 58)', '']);

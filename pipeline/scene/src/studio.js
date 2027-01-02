@@ -138,7 +138,7 @@ export class Studio {
   // Slow machines draw at a lower resolution while things move; the resting picture is always full quality.
   pace(dt) {
     if (this.panes) return; if (this.fast) return this.paceFast(dt);
-    if (dt > 27) this.slow++; else this.slow = Math.max(0, this.slow - 1); if (this.slow > 10 && this.scale > .5) { this.scale = Math.max(.5, this.scale - .17); this.slow = 0; if (this.scale <= .5) try { localStorage.setItem('slow', 1); } catch {} } // next time this computer looks the light up too (index.js)
+    if (dt > 27) this.slow++; else this.slow = Math.max(0, this.slow - 1); if (this.slow > 10 && this.scale > .5) { this.scale = Math.max(.5, this.scale - .17); this.slow = 0; if (this.scale <= .5) try { localStorage.setItem('slow', Date.now()); } catch {} } // next time this computer looks the light up too (index.js)
   }
   // Here other work can hold frames up for a moment (a map that loads, light being stored), so that doesn't count, and a sharper picture gets another chance, twice at most.
   paceFast(dt) {

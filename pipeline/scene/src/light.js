@@ -25,15 +25,22 @@ export class Light {
   material(defines, uniforms) { return new ShaderMaterial({ vertexShader: X.STORE_VS, fragmentShader: X.MODEL_FS, defines: { ...this.st.defines, ...defines, STORE: 1 }, side: 2, depthTest: false, depthWrite: false, blending: NoBlending, uniforms: { ...uniforms, ...this.b } }); }
   slot() { const n = this.size, t = { type: UnsignedByteType, format: RGBAFormat, depthBuffer: false, magFilter: LinearFilter }, a = new WebGLRenderTarget(n, n, { ...t, minFilter: LinearMipmapLinearFilter, generateMipmaps: true }), g = new WebGLRenderTarget(FLOOR, FLOOR, { ...t, minFilter: LinearFilter, generateMipmaps: false });
     for (const x of [a, g]) { this.R.initRenderTarget(x); x.scissorTest = true; x.texture.generateMipmaps = false; } return { a, g, key: null, sun: new Color(), fine: false }; }
-  free() { for (const s of this.slots) { s.a.dispose(); s.g.dispose(); } this.slots = []; this.tile?.dispose(); this.raw?.dispose(); this.raw = this.tile = this.cast0 = this.shaded = null; this.job = null; this.fence = null; this.on = null; this.u.uLK.value = 0; }
+  free() { for (const s of this.slots) { s.a.dispose(); s.g.dispose(); } this.slots = []; this.tile?.dispose(); this.raw?.dispose(); this.raw = this.tile = this.cast0 = this.shaded = null; this.job = this.after = null; this.fence = null; this.on = null; this.u.uLK.value = 0; }
   get busy() { return !!this.job; }
   has(key) { return this.slots.some(s => s.key === key); }
   /* Asks for the light of a map in a look. want: {key, M, look, lower, inside}. Resolves when it can be shown, false if something else was asked for since. */
   want(o) {
+    this.after = null; if (this.job?.key === o.key && this.job.ahead) { const j = this.job; this.settle(); j.ahead = j.shown = false; j.rush = o.rush; this.next = j.slot; return j.ready; }
     if (this.job?.key === o.key && !this.job.shown) return this.job.ready; this.job?.done(false); this.job = null; this.settle();
     const have = this.slots.find(s => s.key === o.key); if (have && have.fine) { this.next = have; if (this.shaded !== have) this.shade({ ...o, slot: have }); return Promise.resolve(true); }
     let slot = have || this.slots.find(s => s !== this.on); if (!slot || slot === this.on && !have) { slot = this.slot(); this.slots.push(slot); }
     const job = { ...o, slot, at: 0, n: have ? FINE : QUICK, shown: !!have, sun: new Vector3() }; job.ready = new Promise(r => { job.done = r; }); this.job = job; this.next = slot; if (have) job.done(true); else { slot.key = null; slot.fine = false; } this.prepare(job); return job.ready;
+  }
+  // The light of a look that may well be asked for next (the other side), made before the one on show gets its finest version: a quick other side is worth more. It takes the place of the light before, never of the one on show.
+  ahead(o) {
+    const on = this.on, now = this.job; if (now && (!now.shown || now.ahead || now.slot !== on) || !on || on !== this.next || on.key === o.key || this.u.uLK.value > 0 || this.has(o.key)) return false;
+    let slot = this.slots.find(s => s !== on); if (!slot) { slot = this.slot(); this.slots.push(slot); } slot.key = null; slot.fine = false;
+    const job = { ...o, slot, at: 0, n: QUICK, shown: true, ahead: true, sun: new Vector3() }; job.ready = new Promise(r => { job.done = r; }); if (now) now.at -= now.at % now.n; this.after = now; this.job = job; this.prepare(job); return true; // a piece that was half done starts again
   }
   // Puts the newest light on show; k 0..1 fades it in over the one before.
   show(k = 1) {
@@ -57,7 +64,7 @@ export class Light {
   prepare(job) {
     const { M, look: { c, n }, lower } = job, el = n.el * RAD; job.slot.sun.copy(c.key); this.shade(job);
     const g = this.floorMat.uniforms; g.tContact.value = (lower && M.contact2 || M.contact).texture; g.uContact.value.set(0, 0, M.size, 0); const H = (M.half.y + 1) / Math.tan(el), s = 2 * (Math.max(M.half.x, M.half.z) + H + 6); this.u.uFloorAt2.value.set(0, 0, s, 0);
-    this.scene.clear(); this.scene.add(...M.stores); job.units = TILES * TILES * job.n + 4 * job.n; this.batch = Math.min(this.batch, 8);
+    this.scene.clear(); this.scene.add(...M.stores); job.units = TILES * TILES * job.n + 4 * job.n; this.batch = Math.min(this.batch, job.rush ? 24 : 8);
   }
   // The shadow of a landed smoke or burst, drawn again only while it opens. amount: 1, or less while it fades out.
   cast(effect, amount = 1) {
@@ -87,7 +94,10 @@ export class Light {
     if (this.fence) { // has the graphics card finished the last piece? How long it took decides how large the next may be
       if (gl.getSyncParameter(this.fence, gl.SYNC_STATUS) !== gl.SIGNALED) return true; gl.deleteSync(this.fence); this.fence = null; const ms = now - this.sent; job.spent = (job.spent || 0) + ms;
       if (this.tried++ > 0 && this.tried < 5) { this.first = Math.min(this.first || 1e9, ms); if (this.tried === 4 && this.first > 130 && this.size > 2048) { this.shrink(job); return true; } } // not the very first piece: that one waits for the shader to be made
-      this.batch = ms < (hurry ? 21 : 18) ? Math.min(this.batch * 1.5 + .5, 600) : ms > (hurry ? 42 : 26) ? Math.max(1, this.batch * .6) : this.batch;
+      // Nobody sees the pieces while a map is set up, or while it stands still and waits for the other side, so they may be large. One per picture leaves the graphics card idle most of the time: 2.4 s on a Mali-G72 where 1.2 will do
+      if (job.rush && !job.shown) this.batch = ms < 70 ? Math.min(this.batch * 2, 600) : ms > 140 ? Math.max(1, this.batch * .6) : this.batch; else
+      if (job.still && !job.shown) this.batch = ms < 60 ? Math.min(this.batch * 1.5 + 1, 600) : ms > 110 ? Math.max(1, this.batch * .7) : this.batch; else
+      this.batch = ms < (hurry ? 38 : 18) ? Math.min(this.batch * 1.5 + .5, 600) : ms > (hurry ? 62 : 26) ? Math.max(1, this.batch * .6) : this.batch;
       if (!hurry && (this.rest = !this.rest)) return true; // every other frame is left to the page
     }
     if (this.tried < 4) this.batch = 1;
@@ -95,8 +105,9 @@ export class Light {
     this.sent = now; this.fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush();
     if (job.at < job.units) return true; this.blur(job.slot);
     if (!this.seen) { this.seen = true; if (this.black(job.slot)) this.st.unlit?.(); }
-    job.slot.key = job.key; if (!job.shown && job.spent > 9000) { job.slot.fine = job.shown = true; this.job = null; job.done(true); return false; } // nothing here is quick enough for the fine version
-    if (!job.shown) { job.shown = true; job.at = 0; job.n = FINE; job.units = (TILES * TILES + 4) * FINE; job.done(true); return true; }
+    job.slot.key = job.key; if (job.ahead) { const on = this.after; this.job = on; this.after = null; job.done(true); on ? this.prepare(on) : this.shade({ ...job.back, slot: this.on }); return !!on; } // the shadow map is for the light on show again
+    if (!job.shown && job.spent > 9000) { job.slot.fine = job.shown = true; this.job = null; job.done(true); return false; } // nothing here is quick enough for the fine version
+    if (!job.shown) { job.shown = true; job.rush = false; job.at = 0; job.n = FINE; job.units = (TILES * TILES + 4) * FINE; job.done(true); return true; }
     job.slot.fine = true; this.job = null; return false;
   }
   // A very slow graphics card keeps its light at half the size.
