@@ -209,10 +209,12 @@ dialog .seg { display:flex; gap:2px; } dialog .seg button { min-height:44px; pad
 /* phones: the map is small, so the numbers and their circles are too. A tap just beside one still opens it. Tablets have room, like a computer (ROOM in markers.js) */
 @media (max-width:599px), (max-height:499px) { .mk-position:not(.mini) { min-width:20px; min-height:20px; font-size:11px; } .mk-position .mk-turn::before { margin-top:-4px; border-width:4px 0 4px 6px; transform:translateX(11px); } .mk-position.ring:not(.mini) { box-shadow:0 0 0 1.5px var(--bg), 0 0 0 3px var(--strong); } .mk .mk-badge { left:14px; top:-8px; padding:1px 2.5px; font-size:9px; } }
 @media (max-width:599px), (max-height:499px) { .mk { --line:1.5px; } .mk-position.painted:not(.mini) { box-shadow:0 0 0 2.5px var(--bg); } .mk-position.painted .mk-turn::before { transform:translateX(12.5px); } .mk-position.painted.ring .mk-turn::before { transform:translateX(14px); } }
-/* a spot often held with an AWP: a tiny rifle on the lower right of its circle, as far in as the number leaves room, so further for one digit than for two. --w how long it is, --o how far right and down from the middle */
-.awp { flex:none; width:22px; height:auto; overflow:visible; } .awp path { fill:var(--strong); } .awp .hole { fill:var(--bg); } .mk-gun { --w:18px; --o:6.8px; } .mk-gun.two { --o:8.6px; }
-.mk-gun .awp { left:var(--o); top:var(--o); width:var(--w); transform:translate(-50%, -50%) rotate(-45deg); } :is(.mk-gun, .pin) .awp path:not(.hole) { stroke:var(--bg); stroke-width:10.5; stroke-linejoin:round; paint-order:stroke; }
-@media (max-width:599px), (max-height:499px) { .mk-gun { --w:13px; --o:5.3px; } .mk-gun.two { --o:6.8px; } .mk-gun .awp path:not(.hole) { stroke-width:12.5; } }
+/* a spot often held with an AWP: a tiny rifle on the lower right of its circle, at the same place for every number: as far in as two digits leave room. Where it crosses the ring it is half see-through, so the colours stay whole.
+   --w how long it is, --o how far right and down from the middle, --in and --out the edges of the ring */
+.awp { flex:none; width:22px; height:auto; overflow:visible; } .awp path { fill:var(--strong); } .awp .hole { fill:var(--bg); } .mk-gun { --w:18px; --o:8.6px; --in:11.5px; --out:13.25px; }
+.mk-gun .awp { left:calc(50% + var(--o)); top:calc(50% + var(--o)); width:var(--w); transform:translate(-50%, -50%) rotate(-45deg); opacity:.95; } :is(.mk-gun, .pin) .awp path:not(.hole) { stroke:var(--bg); stroke-width:8; stroke-linejoin:round; paint-order:stroke; }
+.painted .mk-gun { mask:radial-gradient(circle, #000 calc(var(--in) - .5px), rgb(0 0 0 / .5) var(--in) var(--out), #000 calc(var(--out) + .5px)); }
+@media (max-width:599px), (max-height:499px) { .mk-gun { --w:13px; --o:7.4px; --in:10px; --out:11.5px; } .mk-gun .awp path:not(.hole) { stroke-width:10; } }
 .mk.mini:hover, .mk.mini:focus-visible { background:var(--strong); z-index:6; }
 @media (hover:none) { .mk.mini:hover:not(:focus-visible) > .mk-label { display:none !important; } } /* a tap leaves :hover behind */
 .mk.mini:is(:hover, :focus-visible) > .mk-label { display:block; position:absolute; left:50%; bottom:calc(100% + 9px); transform:translateX(-50%); padding:7px 9px; border-radius:7px; background:var(--strong); color:var(--on); }
