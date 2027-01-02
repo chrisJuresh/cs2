@@ -11,7 +11,7 @@ for h in('held1','held2','held3','held4'):
         if not os.path.exists(f"data/capture/{i.split('-')[0]}_retry_{h}.done"): wait.add(i)
 key=lambda b:[b['tag'],b['alt'],b['miss']]; G=collections.defaultdict(list)
 for i,b in best.items():
-    if i in wait or done.get(i)==key(b): continue
+    if i in wait or i in ('cache-ct-m047','nuke-ct-m026') or done.get(i)==key(b): continue          # those two are cut by blockcut.py
     if os.environ.get('IDS') and i not in os.environ['IDS'].split(','): continue
     G[b['tag']].append(i)
 print('to cut',sum(map(len,G.values())),'| waiting for a new recording',len(wait),'| done before',len(done),flush=True); n=0; t=time.time()
@@ -23,7 +23,7 @@ for tag,ids in sorted(G.items()):
     for d in('img','clips'): os.makedirs(f'{out}/{d}/{m}',exist_ok=True)
     for e in json.load(open(f'data/capture/{tag}_log.json')):
         b=best.get(e['id'])
-        if e['id'] in ids and 'aim' in e and e.get('alt')==b.get('alt') and (e.get('miss',9999)==b['miss'] or b['miss']>=9998): L[e['id']]=e
+        if e['id'] in ids and 'aim' in e and e.get('alt')==b.get('alt') and (e.get('miss',9999)==b['miss'] or b['miss']>=9998) and ('_door' not in tag or e.get('doors')==b.get('doors')): L[e['id']]=e
     cut.GOOD.update({i:best[i]['ok'] for i in L}); E=list(L.values())[:limit-n]
     with ThreadPoolExecutor(w) as ex:
         for i,a,b,err in ex.map(cut.cut,[(e,t0,src,out,m) for e in E]):

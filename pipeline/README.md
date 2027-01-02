@@ -13,6 +13,8 @@ Order:
 5. `reps.py` picks the steadiest real example of every lineup and writes `data/site3.json`, the exact release point and speed to copy (`release.json`) and up to three spare examples (`alts.json`). `landcams.mjs` and `standcams.mjs` find camera spots.
 6. Recording, with CS2 open and not minimised. `cs2.py` swaps in high video settings; call its `restore()` once CS2 is closed to put the player's own back.
    - `record_all.sh <maps>` throws every lineup (`capture.py`) and walks every position (`capture_pos.py`). The game logs each release and landing, so each throw is corrected and repeated until it leaves the pro's release point.
+   - `exact.py` is for throws that miss, or that need the crosshair to turn. `rawthrows.py` pulls the pro's place and view 64 times a second from the raw archives. `exact.py` works out from that how the throw was really made, practises it with the crosshair held still, corrects the aim, run and timing from what the game logs, and saves the result in `exact.json`. `exactfilm.py` then films it. Lineups in `exact_use.json` always use these takes.
+     What used to go wrong: crouched jump throws were labelled standing (`stance.py` tells them apart by the height the grenade leaves at); a throw at the top of a jump is not a normal jump throw; some throws are made from a ladder, or with a strafe key held into a wall; and smokes that stop dead in the air were thrown onto a burning molotov (`firesmokes.json`), so they need a fire there. A molotov that has not landed after 2 seconds goes off in the air, in real games too.
    - `cut_all.sh <site folder> <maps>` can run beside it. It ties each video to its log (`sync.py`), finds Steam pop-ups (`toasts.py`), scores the landings (`results.py`) and cuts pictures and clips (`cut.py`, `cut_pos.py`).
    - Then `results.py`, copy `misses.json` to `misses1.json`, and `retry_all.sh <maps>` retakes what missed or was spoiled, using the spare examples. `cut_retry.sh <site folder>` cuts those and rebuilds the data.
    - A round starts with doors shut and glass whole, but pros have usually been through. Copy `misses.json` to `misses2.json` and `open_all.sh` tries what is left with everything open; `cut_retry.sh` cuts those too.
@@ -21,7 +23,7 @@ Order:
    - `holds.py` writes `data/holds/<map>.json`, the small dots: spots held early, later and after the plant that no numbered position covers. Their names are in `data/holdnames/<map>.json`. Run it after `links.py`. `holdstats.py`, which it calls, adds the numbers each dot opens with (rounds won, kills, survival, guns, grenades), from the same rounds and players. It needs `kits.py` first. `holds.py` also counts how often each numbered position is held, by the same rule (`used`), so both lists show the same kind of share.
    - `roles.py`, then `roles.py --colours`, writes `data/roles/<map>.json`: the player colours, which CT spots are one player's. Run it after `links.py`.
    - By buy: `kits.py <tar>...` reads what every player carried, `contact_prep.py --rest` and `contact.mjs` with `DIR=contact_rest` find the first contacts of the rounds that are not full buys, and `buys.py` counts positions and lineups for full buys, half buys, ecos and pistol rounds (`data/buys.json`; `data/buys/<map>.txt` is a list to read). Spots that only matter on another buy are numbered from 100. `spotsheet.py <repo folder>` makes the sheets to name them from; the names go in `data/names2/<map>.json`. Then `together.py --buys`.
-7. `publish.py <site folder>` writes `data.js`. `bybuy.py` adds the numbers for each buy; alone, `bybuy.py <site folder>` brings an existing `data.js` up to date. It leaves out any lineup without a picture, and marks those that never landed in the game with `unsure`. `results.py <site folder>/spots.js` writes the teleport spots.
+7. `publish.py <site folder>` writes `data.js`. `bybuy.py` adds the numbers for each buy; alone, `bybuy.py <site folder>` brings an existing `data.js` up to date. `awps.py` marks the spots whose clip shows an AWP. It leaves out any lineup without a picture, and marks those that never landed in the game with `unsure`. `results.py <site folder>/spots.js` writes the teleport spots.
 
 A landing counts when it is within 60 units of the pros' for smokes and fire, and 100 for flashes and HE grenades. Throws made late in a jump or while dropping off a ledge are the ones that usually miss.
 To check by eye: `look.py <recording>` makes sheets of throws.
@@ -42,9 +44,26 @@ To correct a callout, edit `data/names2/<map>.json` (copies are in `names2/` her
 ### Smokes, fires and the dots
 
 - `holdviews.py` works out the view usually held from every dot, and `smokesight.mjs` with `holdsmokes.py` which smokes can really be seen from it. `holdshots.py` films them.
-- `always_pick.py` finds the lineups and positions where a smoke or fire is up in over half of pro rounds at the throw or the landing. `smoke_examples.py` picks real rounds for the positions. With `PROPS=1`, `capture.py`, `capture_pos.py` and `stands.py` film with those up; `props.py` drops them and checks each one landed.
-- `inside.json` lists lineups whose whole view would be smoke: they keep the clip without it. `covered.json` lists those where the smoke hides only the aim point: the aim picture is the clear one (`aimback.py`).
+- `always_pick.py` finds the lineups and positions where a smoke or fire is up in more than half of pro rounds at the throw or the landing. `smoke_examples.py` picks real rounds for the positions. With `PROPS=1`, `capture.py`, `capture_pos.py` and `stands.py` film with those up; `props.py` drops them and checks each one landed.
+- The smoke stays in even where it hides the aim point or the landing. Only when it is usually there just for the landing is the aim picture a clear one (`aimback.py`).
 - `smokes.sh` to `smokes5.sh` are the filming queues, in order; `follow4.sh` to `follow6.sh` cut each film as it finishes. `plainpos.py` uses a take as it is, for a position whose first enemy is still just out of sight.
+
+### Throws from your own spawn, and molotovs that stop smokes
+
+- **Hold W from spawn.** `spawnruns.py` follows each early thrower's real movement and keeps the ones who ran dead straight from their own spawn without turning. `spawnruns_sum.py` groups them by where they land, and `spawnlineups.py` writes each spawn's own version to `next/spawn`. They get `holdw` in `data.js`, and the page names the key (D on Train). `spawnfilm.py` films them from the spawn itself, and corrects the run length from where the grenade really left the hand. A throw from a place anyone in spawn can walk to is not one of these. `spawnface.py` reads which way each spawn faces, for the close-up people tap to pick theirs. A spawn without a throw says so; it never points at another spawn.
+- **Molotovs that stop smokes.** A smoke that touches fire goes off on the spot. `smokeblock.py` and `smokeblock2.py` find smokes that went off short of where they were heading, in a fire. `roofire.py` lists fires burning where no player ever is, and `passrate.py` counts how many of the smokes that came past were stopped. Before calling a throw useless because nobody stands where it lands, check these: pros repeat throws for a reason. The ids are in `data/blocks.json`, the sentence on the page in `data/why.json`, and `blockadd.py` joins the rare ones to the lineups.
+- Their clips show it happening. `blockfilm.py` and `blockfilm2.py` film the molotov and then a real enemy smoke flying into it, and `blockcut.py` cuts the take. `recut.py` leaves those clips alone.
+- `buylineups.py` counts these and the spawn versions from their own throws, because `buys.py` mixes up spots that are close together.
+
+**Doors and glass.** Some throws only land with a door open or a window broken, and the video has to make that obvious.
+
+- `doorfind.py` reads every door and window from the map files and lists the lineups that fly close to one. `doorcheck.py` throws those with the door shut, open, swung each way and gone. With `GLASS=1` it throws twice in a fresh round, first at the whole pane and then through the hole. `doorids.py` lists what has not been checked.
+- `doorintro.py` decides what each one needs and films the door opening from the side you throw from. `doorcut.py` puts that in front of the clip with a caption, and keeps a small label on the rest. Run it after `recut.py`. `results.py` picks a take filmed with the door in that same position, so the throw and the landing match the caption. If a recording lost seconds partway, `gapsync.py` shows which stretches still line up with its log.
+- `publish.py` writes the same need on the page.
+
+**Fire that is already burning.** `late.py` films smokes that land in a fire: it lights the fire as the smoke comes down, or repeats the throw until it lands right.
+
+**Publishing lineups only.** `keepsides.py` puts new lineups into the live `data.js` and leaves positions, dots and their counts as they are, so two people can publish at once.
 
 ## Where the data is kept
 Everything the scripts read or produced is in `F:\cs2-data`. Run the scripts from there, because they use relative paths:
@@ -63,6 +82,14 @@ The lineup pictures and clips (about 600 MB) are too big for Vercel's upload lim
 
 1. `python code/upload.py site <version>` uploads what changed and prints the `MEDIA` address. Use a new version name when pictures change: browsers keep the old ones for a year. It needs `wrangler login` first.
 2. `MEDIA=<that address> python code/publish.py site` writes a `data.js` that points at them. Without `MEDIA` the page looks for `img/` and `clips/` next to itself, which is handy for a local check.
+
+## Saving maps on a device
+"Save offline" at the foot of the page keeps maps on the device, about 1 GB for all ten. `offline.js` fetches them and `sw.js` answers the page from them; in the Android app the app does both (`android/README.md`). Visitors who never ask for it have no service worker.
+
+- Vercel runs `node offline.mjs` on each release. It writes `offline.txt`, a line for every file with its digest, size and map, and `build.txt`, which says which list that is.
+- The pictures and clips have a list of their own next to them on Cloudflare, which `upload.py` makes at its end and `offline.mjs` adds. For a version that has none: `python code/medialist.py site <version>`. Without it a release fails and the last one stays up.
+- A new file the page itself needs goes into `PAGE` in `offline.mjs`.
+- The bucket's CORS rule lets only `https://cs2.chrisj.uk` read the files from a script.
 
 ## The "Open in CS2" button
 `Start CS2 Guide.cmd` runs `helper/cs2-guide.ps1`, which serves the site at `http://localhost:8377` and passes a lineup to the game. It needs Windows, Steam and CS2, and nothing else installed.

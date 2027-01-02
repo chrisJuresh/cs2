@@ -21,7 +21,8 @@ const ready = async (page, hash = 'mirage/t/lineups/all', cam) => {
   if (cam) await page.locator(`[data-cam="${cam}"]`).tap();
   await rest(page); return hand(page);
 };
-const rest = page => expect.poll(() => page.evaluate(() => !scene._.tw.has('cam') && !scene._.tw.has('pads') && scene._.M != null), {intervals:[100]}).toBe(true);
+// nothing moves, and the names and throws have faded in: until they are half there a tap beside them counts for nothing
+const rest = page => expect.poll(() => page.evaluate(() => !['cam', 'pads', 'overlay'].some(k => scene._.tw.has(k)) && scene._.M != null), {intervals:[100], timeout:30_000}).toBe(true);
 // the page has read the last touch and drawn it
 const drawn = page => page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
 const pose = page => page.evaluate(() => { const c = scene._.rig.cur; return {az:c.az * 180 / Math.PI, el:c.el * 180 / Math.PI, h:c.h, x:c.t.x, z:c.t.z}; });
@@ -151,7 +152,7 @@ test('numbers are small on a phone, and a tap just beside one still opens it', a
     const c = document.querySelector('#scene'), o = c.getBoundingClientRect();
     for (const e of document.querySelectorAll('.mk-position:not(.mini)')) { const r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top - 6; gap = m => { const b = m.getBoundingClientRect(); return Math.hypot(Math.max(b.left - x, 0, x - b.right), Math.max(b.top - y, 0, y - b.bottom)); }; if (e.style.visibility === 'visible' && document.elementFromPoint(x, y) === c && [...document.querySelectorAll('.mk')].every(m => m === e || m.style.visibility !== 'visible' || gap(m) > gap(e) + 3)) return {key:e.dataset.key, w:r.width, p:[Math.round(x - o.left), Math.round(y - o.top)]}; }
   });
-  let t; await expect.poll(async () => { const was = JSON.stringify(t); t = await find(); return !!t && JSON.stringify(t) === was; }, 'the numbers have settled').toBe(true); expect(t.w).toBeLessThanOrEqual(22);
+  let t; await expect.poll(async () => { const was = JSON.stringify(t); await drawn(page); t = await find(); return !!t && JSON.stringify(t) === was; }, 'the numbers have settled').toBe(true); expect(t.w).toBeLessThanOrEqual(22);
   await f.look(); await f.tap(t.p); await expect.poll(() => page.evaluate(() => st.pos), 'the position next to the finger is open').toBe(+t.key);
 });
 
@@ -160,4 +161,27 @@ test('a large picture goes with a swipe down, and a swipe sideways shows the nex
   await page.locator('.s-stand .big').tap(); await expect(on).toHaveText('Stand'); const f = await hand(page, '#pic .shot'), x = f.w / 2, y = f.h / 2;
   await f.go([[x + 70, y]], [[x - 70, y + 6]]); await expect(on).toHaveText('Straight down'); await f.go([[x - 70, y]], [[x + 70, y]]); await expect(on).toHaveText('Stand');
   await f.go([[x, y]], [[x, y + 30]]); await expect(big, 'a short pull is not enough').toBeVisible(); await f.go([[x, y - 40]], [[x + 8, y + 90]]); await expect(big).toBeHidden(); expect(await page.evaluate(() => st.id), 'the lineup stays open').toBe(id);
+});
+
+/* ---- what keeps a slow tablet smooth ---- */
+test('every shader is ready before the map shows, not in the middle of its first turn', async ({ page }) => {
+  await page.addInitScript(() => { window.__links = []; const P = WebGL2RenderingContext.prototype, f = P.linkProgram; P.linkProgram = function (p) { window.__links.push(typeof scene !== 'undefined' && !!scene?._.st.stored?.on); return f.call(this, p); }; });
+  const f = await ready(page); await f.go([[120, 120]], [[260, 130]], {steps:12}); await rest(page); await drawn(page);
+  const links = await page.evaluate('__links'); expect(links.length).toBeGreaterThan(8); expect(links.filter(Boolean).length, 'made after the map was there').toBe(0);
+});
+test('the map is left alone while the page scrolls, and named once that is over', async ({ page }) => {
+  await ready(page); await page.waitForFunction('scene._.st.n >= scene._.st.frames', null, {timeout:60_000}); const at = () => page.evaluate(() => document.querySelector('.mk.look, .mk-place:not(.mini)')?.dataset.key ?? null);
+  await page.evaluate(() => { window.__named = 0; const f = scene.setMarkers; scene.setMarkers = (...a) => { window.__named++; return f.apply(scene, a); }; });
+  await page.evaluate(async () => { const to = document.querySelector('.group:nth-child(3)').getBoundingClientRect().top; for (let i = 1; i <= 12; i++) { scrollTo(0, to * i / 12); await new Promise(r => setTimeout(r, 40)); } });
+  expect(await page.evaluate('__named'), 'while it scrolls').toBe(0); await expect.poll(() => page.evaluate('__named'), 'afterwards').toBeGreaterThan(0); await expect.poll(at).toBeTruthy();
+});
+test('the other side brings its own colours, and nothing of the blend stays behind', async ({ page }) => {
+  await page.emulateMedia({reducedMotion:'no-preference'}); await ready(page); await page.evaluate(() => { location.hash = 'mirage/ct/lineups/all'; });
+  await expect.poll(() => page.evaluate(() => [getComputedStyle(document.documentElement).getPropertyValue('--bg').trim(), document.documentElement.style.getPropertyValue('--bg')])).toEqual(['rgb(20, 36, 58)', '']);
+  await expect(page.locator('#sides [aria-pressed=true]')).toHaveText(/CT/); await expect.poll(() => page.evaluate(() => scene._.M?.id + ' ' + st.side)).toBe('mirage ct');
+});
+test('a slow tablet turns a smaller picture and rests on a sharp one', async ({ page }) => {
+  const f = await ready(page), width = () => page.evaluate(() => document.querySelector('#scene').width), full = await width(); await page.evaluate(() => { const s = scene._.st, c = document.querySelector('#scene'); s.paceFast = () => {}; s.scale = .66; window.__widths = []; new MutationObserver(() => window.__widths.push(c.width)).observe(c, {attributes:true, attributeFilter:['width']}); });
+  await f.go([[120, 120]], [[240, 125]], {steps:8, hold:200}); await expect.poll(() => page.evaluate('__widths'), 'while it moves').toContain(Math.round(full * .66)); await expect.poll(width, {timeout:30_000}).toBe(full);
+  await page.waitForFunction('scene._.st.n >= scene._.st.frames', null, {timeout:60_000}); expect(await page.evaluate(() => document.querySelector('#scene').style.transform)).toBe('');
 });

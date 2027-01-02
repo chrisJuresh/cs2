@@ -1,5 +1,9 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "",
+  "buildCommand": "node offline.mjs",
+  "outputDirectory": ".",
   "git": { "deploymentEnabled": { "**": false, "main": true } },
   "redirects": [{ "source": "/live", "destination": "https://cs2-live.chrisj.uk/", "permanent": false }],
   "rewrites": [{ "source": "/lighting", "destination": "/lighting.html" }],

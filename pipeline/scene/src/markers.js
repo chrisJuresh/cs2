@@ -3,18 +3,22 @@ import { Vector3 } from 'three';
 
 // Each button sits in a bare holder that carries its place on the screen. Working out the style of a button takes the browser about twenty times as long as that of a plain box, and every one of them moves in every frame.
 // The holder also says what lies on top, as the button's own z-index only counts inside it.
+// A rifle in the colours of its ring: slices of a pie around the middle of the circle, seen only inside the rifle. The rifle is drawn lying down and turned 45 degrees back by style.css, so the slices turn 45 on.
+const slices = (svg, key) => { const body = svg.querySelector('path'); body.insertAdjacentHTML('afterend', `<clipPath id="awp-${key}"><path d="${body.getAttribute('d')}"/></clipPath><g clip-path="url(#awp-${key})"><g class="cut"></g></g>`); return svg.querySelector('.cut'); };
+const cut = (g, arcs, turn) => { const p = a => { const r = (a + turn - 45) * Math.PI / 180; return `${(200 * Math.cos(r)).toFixed(1)} ${(200 * Math.sin(r)).toFixed(1)}`; }; g.innerHTML = arcs.map(([c, a, b]) => `<path style="fill:var(--p${c})" d="M0 0L${[0, .25, .5, .75, 1].map(f => p(a + (b - a) * f)).join('L')}Z"/>`).join(''); };
 const CSS = '.mk-at{position:absolute;left:0;top:0;will-change:transform;z-index:1}.mk-at.z0{z-index:0}.mk-at.z2{z-index:2}.mk-at.z3{z-index:3}.mk-at.z5{z-index:5}.mk-at:is(:hover,:has(>:focus-visible)){z-index:6}.mk-at>.mk{position:relative}.mk{z-index:1}.mk.mini{z-index:0;min-height:0;width:12px;height:12px;padding:0;border-radius:50%;gap:0}.mk.mini>:not(.mk-paint){display:none}.mk.mini::after{content:"";position:absolute;inset:-8px}' +
   '.mk>.mk-set{display:none}.mk.mini.kinds{width:auto;height:auto;background:none;box-shadow:none}.mk.mini>.mk-set{display:grid}.mk-measure .mk-set{transform:none!important;transition:none!important}' +
-  '.mk-turn{position:absolute;z-index:-1;left:50%;top:50%;width:0;height:0}.mk-turn::before{content:"";position:absolute;left:0;top:0;width:0;height:0;margin:-6px 0 0 0;border:6px solid transparent;border-right:0;border-left:9px solid var(--wedge,#14110f);transform:translateX(15px)}.mk-position.ring .mk-turn::before{transform:translateX(19px)}.mk-joins{position:absolute;inset:0;z-index:-1;pointer-events:none;contain:strict}.mk-join,.mk-leash{position:absolute;left:0;top:0;visibility:hidden}.mk-leash{height:1.5px;margin-top:-.75px;transform-origin:0 50%;background:var(--wedge,#14110f)}.mk-leash::after{content:"";position:absolute;right:-2.5px;top:-1.75px;width:5px;height:5px;border-radius:50%;background:inherit}';
+  '.mk-turn{position:absolute;z-index:-1;left:50%;top:50%;width:0;height:0}.mk-turn::before{content:"";position:absolute;left:0;top:0;width:0;height:0;margin:-6px 0 0 0;border:6px solid transparent;border-right:0;border-left:9px solid var(--wedge,#14110f);transform:translateX(15px)}.mk-position.ring .mk-turn::before{transform:translateX(19px)}.mk-gun{position:absolute;inset:-20px;pointer-events:none}.mk-gun>svg{position:absolute;overflow:visible}.mk-joins{position:absolute;inset:0;z-index:-1;pointer-events:none;contain:strict}.mk-join,.mk-leash{position:absolute;left:0;top:0;visibility:hidden}.mk-leash{height:1.5px;margin-top:-.75px;transform-origin:0 50%;background:var(--wedge,#14110f)}.mk-leash::after{content:"";position:absolute;right:-2.5px;top:-1.75px;width:5px;height:5px;border-radius:50%;background:inherit}';
 
 // What a small place shows: a tiny shape for each type of grenade, the same as where it lands (MARK_FS), with a count when there is more than one lineup.
 // The shapes of one place touch, so their edges run together and it reads as one thing. The group is centred on its exact spot.
 const ease = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); }, outline = a => 'M' + a.map(v => v.map(n => n.toFixed(2)).join(' ')).join('L') + 'Z';
 const star = (r, n, inner) => outline(Array.from({ length: n * 2 }, (_, i) => { const q = i * Math.PI / n, k = i % 2 ? r * inner : r; return [k * Math.cos(q), k * Math.sin(q)]; }));
 const half = Array.from({ length: 31 }, (_, i) => { const y = -1 + i / 15, q = y - .02; return [.74 * Math.sqrt(Math.max(0, 1 - q * q)) * (1 - ease(-.35, 1.05, q) * .85), -y]; }); // one side of the drop
-const SHAPES = { smoke: star(.88, 16, 1), molotov: outline([...half, ...half.slice().reverse().map(([x, y]) => [-x, y])]), flash: star(1.18, 4, .5), he: star(1.08, 8, .72) };
+const slant = a => outline(a.map(([u, v]) => [(u + v) * .7071, (u - v) * .7071])), side = Array.from({ length: 13 }, (_, i) => { const q = 1.272 * (i / 6 - 1); return [1.02 * Math.cos(q), 1.02 * Math.sin(q)]; }); // a smoke struck through: half a disc, and the stroke between the halves
+const SHAPES = { block: slant(side) + slant(side.map(([u, v]) => [-u, v])) + slant([[-.13, -1.4], [.13, -1.4], [.13, 1.4], [-.13, 1.4]]), smoke: star(.88, 16, 1), molotov: outline([...half, ...half.slice().reverse().map(([x, y]) => [-x, y])]), flash: star(1.18, 4, .5), he: star(1.08, 8, .72) };
 function badge(kinds) {
-  const pairs = kinds.length === 4 ? [0, 2] : kinds.length > 1 ? [0] : [], most = Math.max(0, ...pairs.map(i => kinds[i][1])), t = document.createElement('template'); // the counts that stand between two shapes need room there
+  const pairs = kinds.length > 3 ? [0, 2] : kinds.length > 1 ? [0] : [], most = Math.max(0, ...pairs.map(i => kinds[i][1])), t = document.createElement('template'); // the counts that stand between two shapes need room there
   t.innerHTML = `<span class="mk-set mk-${kinds.length}${most > 9 ? ' mk-wide' : most > 1 ? ' mk-counted' : ''}">${kinds.map(([k, n]) => `<span class="mk-one mk-${k}"><svg viewBox="-1.5 -1.5 3 3" aria-hidden="true"><path d="${SHAPES[k]}"/></svg>${n > 1 ? `<b>${n}</b>` : ''}</span>`).join('')}</span>`;
   return t.content.firstChild;
 }
@@ -34,26 +38,26 @@ export class Markers {
     this.anew = () => { this.measure(true); this.onfonts && this.onfonts(); }; this.looks = ['(max-width:899px)', '(max-width:599px), (max-height:499px)', '(pointer:coarse)'].map(q => matchMedia(q)); for (const q of this.looks) q.addEventListener('change', this.anew); // style.css gives markers other sizes there
   }
   set(list, toWorld) {
-    const sig = JSON.stringify(list.map(m => [m.key, m.kind, m.x, m.y, m.z, m.label, m.n, !!m.active, !!m.look, !!m.dim, !!m.minor, m.yaw ?? null, m.kinds ?? null, m.badge ?? null, !!m.ring, !!m.soft, !!m.faint, m.paint ?? null, m.joins ?? null, m.ties ?? null]));
+    const sig = JSON.stringify(list.map(m => [m.key, m.kind, m.x, m.y, m.z, m.label, m.n, !!m.active, !!m.look, !!m.dim, !!m.minor, m.yaw ?? null, m.kinds ?? null, m.badge ?? null, !!m.ring, !!m.soft, !!m.faint, m.gun ?? null, m.paint ?? null, m.joins ?? null, m.ties ?? null]));
     if (sig === this.sig) return false; this.sig = sig;
     const seen = new Set(); this.order = list.map(m => {
       const id = m.kind + ' ' + m.key; seen.add(id); let it = this.items.get(id);
       if (!it) {
-        const el = document.createElement('button'); el.type = 'button'; el.dataset.key = m.key; const at = document.createElement('div'); at.append(el); el.style.pointerEvents = 'auto'; el.style.touchAction = 'none'; el.style.visibility = 'hidden';
+        const el = document.createElement('button'); el.type = 'button'; el.dataset.key = m.key; const at = document.createElement('div'); at.append(el); el.style.pointerEvents = 'auto'; el.style.touchAction = 'none'; el.style.visibility = 'visible'; at.style.transform = 'translate(-999px,-999px)'; // out of sight until it is placed
         it = { el, at, kind: m.kind, key: m.key, mini: false, w: 0, h: 0, world: new Vector3(), scr: new Vector3(), vis: null, since: -1e9 };
         el.addEventListener('click', e => { // the room to press around small shapes overlaps its neighbours', so take the one closest to the finger
-          e.stopPropagation(); const o = this.root.getBoundingClientRect(), to = e.detail && it.mini && this.closest({ x: e.clientX - o.left, y: e.clientY - o.top }, 40) || it; this.emit('pick', { kind: to.kind, key: to.key });
+          e.stopPropagation(); if (e.detail && this.show <= .02) return; /* a finger can't mean what isn't there to see yet; a key can, as it is already named */ const o = this.root.getBoundingClientRect(), to = e.detail && it.mini && this.closest({ x: e.clientX - o.left, y: e.clientY - o.top }, 40) || it; this.emit('pick', { kind: to.kind, key: to.key });
         });
         const on = () => this.emit('hover', { kind: it.kind, key: it.key }), off = () => this.emit('hover', null);
         el.addEventListener('pointerenter', on); el.addEventListener('pointerleave', off); el.addEventListener('focus', on); el.addEventListener('blur', off);
         this.items.set(id, it);
       }
-      const html = JSON.stringify([m.label, m.n, m.kinds, m.badge, m.paint, m.yaw != null]);
+      const html = JSON.stringify([m.label, m.n, m.kinds, m.badge, m.paint, m.yaw != null, m.gun]);
       if (it.html !== html) {
         it.html = html; it.el.textContent = '';
         const add = (c, t) => { const s = document.createElement('span'); s.className = c; s.textContent = t; it.el.append(s); };
-        if (m.kind === 'position') { if (m.paint) { add('mk-paint', ''); it.arcs = null; if (m.paint.length < 2) it.el.lastChild.style.background = `var(--p${m.paint[0][0]})`; } add('mk-n', m.n ?? ''); if (m.badge) add(`mk-badge ${m.badge === 'solo' ? 'solo' : ''}`, m.badge); it.yy = null; if (m.yaw != null) { add('mk-turn', ''); it.turn = it.el.lastChild; } } else { add('mk-label', m.label ?? ''); if (m.n != null) add('mk-n', m.n); if (m.kinds) it.el.append(badge(m.kinds)); }
-        it.el.title = m.kind === 'position' ? m.label ?? '' : ''; it.el.setAttribute('aria-label', m.kind === 'position' ? `${m.n}. ${m.label ?? ''}${m.badge ? `, ${m.badge}` : ''}` : m.n != null ? `${m.label}, ${m.n}` : m.label ?? ''); it.w = 0;
+        if (m.kind === 'position') { if (m.paint) { add('mk-paint', ''); it.arcs = null; if (m.paint.length < 2) it.el.lastChild.style.background = `var(--p${m.paint[0][0]})`; } add('mk-n', m.n ?? ''); if (m.badge) add(`mk-badge ${m.badge === 'solo' ? 'solo' : ''}`, m.badge); it.yy = null; if (m.yaw != null) { add('mk-turn', ''); it.turn = it.el.lastChild; } it.cut = null; if (m.gun) { add('mk-gun', ''); it.el.lastChild.innerHTML = m.gun; if (m.paint) { it.cut = slices(it.el.lastChild.firstChild, m.key); if (m.paint.length < 2) cut(it.cut, [[m.paint[0][0], 0, 360]], 0); } } } else { add('mk-label', m.label ?? ''); if (m.n != null) add('mk-n', m.n); if (m.kinds) it.el.append(badge(m.kinds)); }
+        it.el.title = m.kind === 'position' ? `${m.label ?? ''}${m.gun ? ', often held with an AWP' : ''}` : ''; it.el.setAttribute('aria-label', m.kind === 'position' ? `${m.n}. ${m.label ?? ''}${m.badge ? `, ${m.badge}` : ''}${m.gun ? ', often held with an AWP' : ''}` : m.n != null ? `${m.label}, ${m.n}` : m.label ?? ''); it.w = 0;
       }
       it.active = !!m.active; it.look = it.active || !!m.look; it.kinds = m.kinds; it.yaw = m.yaw; it.dim = !!m.dim; it.minor = !!m.minor; it.faint = !!m.faint; it.ring = !!m.ring; it.soft = !!m.soft; it.paint = m.paint; toWorld(m.x, m.y, m.z, it.world);
       it.el.setAttribute('aria-pressed', it.active); this.cls(it); return it;
@@ -98,8 +102,9 @@ export class Markers {
     const op = this.show < .999 ? this.show.toFixed(2) : ''; if (this.op !== op) this.root.style.opacity = this.op = op; // on the layer, so a faded marker keeps its own
     // a label whose place is near an edge is held inside it, so that none of its words are cut off
     const base = (it, s) => it.kind === 'position' ? [s.x, s.y] : [held(s.x, edge(P.left) + it.w / 2, W - edge(P.right) - it.w / 2), Math.max(s.y, edge(P.top) + it.h)];
+    // coming: about to fade in with the map. They are laid out now, while nobody is turning it yet: showing them all later costs a tablet a tenth of a second.
     // positions and small points slide under the buttons and off the edge of the map, where the page fades them out; names stay clear of both
-    const seen = (it, s) => this.show > .02 && s.z > 0 && (it.kind === 'position' || it.kind === 'hold' && !it.look ? s.x > -40 && s.x < W + 40 && s.y > -40 && s.y < H + 40 : s.x > P.left - 4 && s.x < W - P.right + 4 && s.y > P.top - 6 && s.y < H - P.bottom + 6);
+    const seen = (it, s) => (this.show > .02 || this.coming) && s.z > 0 && (it.kind === 'position' || it.kind === 'hold' && !it.look ? s.x > -40 && s.x < W + 40 && s.y > -40 && s.y < H + 40 : s.x > P.left - 4 && s.x < W - P.right + 4 && s.y > P.top - 6 && s.y < H - P.bottom + 6);
     if (this.spread(it => { const s = rig.project(it.world, it.scr); return seen(it, s) && base(it, s); }, now, instant)) again = true;
     const run = it => {
       const tag = it.kind !== 'position', s = rig.project(tag ? this.tmp(it.world, lift) : it.world, it.scr), d = it.mini && tag ? rig.project(it.world, this._d || (this._d = new Vector3())) : s; // a dot sits on the floor, a label above it
@@ -156,6 +161,7 @@ export class Markers {
     return moving;
   }
   // A spot shared by players has an arc for each. Every arc turns to the other spots in its colour, the near ones most, so the eye can follow a colour across the map.
+  // The rifle on a spot takes the colours it lies on, and changes colour where the ring does.
   face() {
     const all = this.order.filter(it => it.paint && it.px != null);
     for (const it of all) {
@@ -167,6 +173,7 @@ export class Markers {
       }
       const turn = best.turn.toFixed(1); if (it.arcs === turn && it.seq === best.seq) continue; it.arcs = turn; it.seq = best.seq;
       let at = 0; const g = 5; it.el.querySelector('.mk-paint').style.background = `conic-gradient(from ${turn}deg, ${best.seq.map(i => { const a = at * 360, b = (at += A[i][1]) * 360; return `transparent ${a.toFixed(1)}deg ${(a + g).toFixed(1)}deg, var(--p${A[i][0]}) ${(a + g).toFixed(1)}deg ${(b - g).toFixed(1)}deg, transparent ${(b - g).toFixed(1)}deg ${b.toFixed(1)}deg`; }).join(', ')})`;
+      if (it.cut) { at = 0; cut(it.cut, best.seq.map(i => [A[i][0], at * 360, (at += A[i][1]) * 360]), +turn); }
     }
   }
   // The marker closest to a fingertip that missed them all: dots are smaller than a finger.

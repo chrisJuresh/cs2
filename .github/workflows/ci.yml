@@ -48,13 +48,16 @@ jobs:
         include:
           - { name: 'Every page (1 of 2)', install: chromium, run: 'sweep look --project=chromium --shard=1/2' }
           - { name: 'Every page (2 of 2)', install: chromium, run: 'sweep look --project=chromium --shard=2/2' }
-          - { name: '3D maps', install: chromium, run: 'maps live lighting --project=chromium' }
-          - { name: 'Clicks in Chrome', install: chromium, run: 'flows --project=chromium' }
-          - { name: 'Taps on a phone (1 of 2)', install: chromium, run: 'flows live --project=phone --shard=1/2' }
-          - { name: 'Taps on a phone (2 of 2)', install: chromium, run: 'flows live --project=phone --shard=2/2' }
+          - { name: '3D maps (1 of 2)', install: chromium, run: 'maps live lighting offline.spec --project=chromium --shard=1/2' }
+          - { name: '3D maps (2 of 2)', install: chromium, run: 'maps live lighting offline.spec --project=chromium --shard=2/2' }
+          - { name: 'Clicks in Chrome (1 of 2)', install: chromium, run: 'flows --project=chromium --shard=1/2' }
+          - { name: 'Clicks in Chrome (2 of 2)', install: chromium, run: 'flows --project=chromium --shard=2/2' }
+          - { name: 'Taps on a phone (1 of 2)', install: chromium, run: 'flows live offline.spec --project=phone --shard=1/2' }
+          - { name: 'Taps on a phone (2 of 2)', install: chromium, run: 'flows live offline.spec --project=phone --shard=2/2' }
           - { name: 'Firefox', install: firefox, run: '--project=firefox' }
-          # Ubuntu's package server is too slow for what WebKit needs, so this one uses Playwright's own image. Keep it at the version in tests/package.json
-          - { name: 'Safari engine', run: '--project=webkit --project=iphone', image: 'mcr.microsoft.com/playwright:v1.66.1-noble@sha256:6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199' }
+          # Ubuntu's package server is too slow for what WebKit needs, so these two use Playwright's own image. Keep them at the version in tests/package.json
+          - { name: 'Safari engine (1 of 2)', run: '--project=webkit --project=iphone --shard=1/2', image: 'mcr.microsoft.com/playwright:v1.66.1-noble@sha256:6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199' }
+          - { name: 'Safari engine (2 of 2)', run: '--project=webkit --project=iphone --shard=2/2', image: 'mcr.microsoft.com/playwright:v1.66.1-noble@sha256:6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199' }
     container: ${{ matrix.image }}
     defaults:
       run: { working-directory: tests }

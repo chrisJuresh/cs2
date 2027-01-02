@@ -6,3 +6,5 @@
 /*.cmd
 /tests
 /.github
+/android/*
+!/android/made.json
