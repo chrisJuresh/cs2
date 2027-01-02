@@ -508,10 +508,11 @@ function read(ev) {
   const a = h.split('/'), buy = a[2] !== 'full' && BUYS[a[2]] ? a.splice(2, 1)[0] : 'full', n = {buy, map:'mirage', side:'t', view:a[2] === 'lineups' || a[3] ? 'lineups' : 'positions', pos:null, place:null, id:null, type:'all', q:'', spawn:false, ...(ev?.state || history.state || {})};
   if (MAPS[a[0]]) n.map = a[0]; if (SIDES[a[1]]) n.side = a[1];
   const last = a[a.length - 1], own = a.length > 3 && last.match(/-(t|ct)-/); if (own) n.side = own[1]; // a lineup belongs to one side
-  const ps = D.maps['de_' + n.map].sides[n.side].on[n.buy].pos;
   if (a[2] === 'positions' || /^\d+$/.test(a[2])) { // a spot by its own number, c6. Older links have its place in the list as it was then
-    const k = a[2] === 'positions' ? a[3] : a[2], c = /^c\d+$/.test(k) ? +k.slice(1) : WAS[n.map]?.[n.side]?.[k - 1], i = ps.findIndex(p => p.c === c);
-    n.view = 'positions'; if (c != null && i >= 0) n.pos = i; else if (own) n.view = 'lineups';
+    const k = a[2] === 'positions' ? a[3] : a[2], c = /^c\d+$/.test(k) ? +k.slice(1) : WAS[n.map]?.[n.side]?.[k - 1], on = D.maps['de_' + n.map].sides[n.side].on, at = b => { const ps = on[b].pos, i = ps.findIndex(p => p.c === c); return i < 0 ? ps.findIndex(p => p.pic === `pos-${n.side}-${c}`) : i; }; // a spot that got another number still has the picture of its old one
+    if (c != null && at(n.buy) < 0) n.buy = Object.keys(BUYS).find(b => on[b].pos.length && at(b) >= 0) || n.buy; // it only matters on another buy now
+    const i = c == null ? -1 : at(n.buy);
+    n.view = 'positions'; if (i >= 0) n.pos = i; else if (own) n.view = 'lineups';
   }
   else if (a[3] && a[3] !== 'all' && !/^\d+$/.test(a[3])) n.place = a[3];
   if (own) n.id = last;

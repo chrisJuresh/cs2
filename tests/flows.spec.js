@@ -45,7 +45,7 @@ test('player colours mark the five CTs, and can be turned off', async ({ page })
 test('held spots are quiet dots, and the list names them on the map', async ({ page }) => {
   await open(page, 'mirage/ct/positions/all'); const n = await page.evaluate(() => S().holds.length), rows = page.locator('#slab [data-hold]'), has3D = !await page.evaluate(() => flat); await expect(rows).toHaveCount(n); await expect(page.locator(has3D ? '.mk-hold' : '.pin.dot')).toHaveCount(n);
   const name = await rows.first().locator('b').textContent(); await rows.first().click(); await expect(rows.first()).toHaveAttribute('aria-pressed', 'true'); await expect(page.locator(has3D ? '#scene' : '#flat')).toBeInViewport(); await expect(page.locator(has3D ? '.mk-hold.active .mk-label' : '.pin.dot.on text')).toHaveText(name); await rows.first().click(); await expect(rows.first()).toHaveAttribute('aria-pressed', 'false'); await expect(page.locator('.mk-hold.active, .pin.dot.on')).toHaveCount(0);
-  await press(page, '[data-side=t]'); await expect(page.locator('.held h2').first()).toContainText('After planting A'); await press(page, '[data-buy=pistol]'); await expect(page.locator('.held')).toHaveCount(0);
+  await press(page, '[data-side=t]'); await expect(page.locator('.held h2').first()).toContainText('Before the plant'); await expect(page.locator('.held h2').nth(1)).toContainText('After planting A'); await press(page, '[data-buy=pistol]'); await expect(rows).toHaveCount(await page.evaluate(() => S().holds.length)); // each buy has its own
 });
 test('a held spot shows the view usually held from it', async ({ page }) => {
   await open(page, 'mirage/ct/positions/all'); const i = await page.evaluate(() => S().holds.findIndex(h => h.views?.length)); expect(i).toBeGreaterThan(-1); const row = page.locator(`#slab [data-hold="${i}"]`), phone = await page.evaluate(() => narrow.matches), box = page.locator(phone ? '.heldtop' : '.heldshot');
@@ -90,7 +90,7 @@ test('lineups are counted for the buy in view', async ({ page }) => {
   await press(page, '[data-side=ct]'); await expect(page).toHaveURL(/mirage\/ct\/pistol\/lineups\/all$/); await to(page, 'mirage/t/eco/lineups/all/' + a); expect(await page.evaluate(() => [st.id, st.buy])).toEqual([a, 'eco']); await expect(page.locator('.facts')).toContainText('full buys');
 });
 test('old position links still open the spot they were made for', async ({ page }) => {
-  for (const [link, c] of [['mirage/ct/positions/3', 6], ['dust2/t/positions/1', 5], ['mirage/ct/2', 3], ['nuke/ct/positions/c10', 10]]) { await open(page, link); expect(await page.evaluate(() => P()?.c), link).toBe(c); await expect(page).toHaveURL(new RegExp(`positions/c${c}$`)); }
+  for (const [link, c] of [['mirage/ct/positions/3', 6], ['dust2/t/positions/1', 5], ['mirage/ct/2', 3], ['nuke/ct/positions/c7', 205], ['nuke/ct/positions/c10', 102]]) { await open(page, link); expect(await page.evaluate(() => P()?.c), link).toBe(c); await expect(page).toHaveURL(new RegExp(`positions/c${c}$`)); } // the last two were given another number
   const id = await page.evaluate(() => lineups('mirage').find(l => l.side === 'ct').id); await to(page, 'mirage/ct/eco/positions/99/' + id); expect(await page.evaluate(() => [st.view, st.id])).toEqual(['lineups', id]); // a lineup under a spot that is gone
 });
 test('a place or a search can move to another buy', async ({ page }) => {
