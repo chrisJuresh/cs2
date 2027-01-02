@@ -10,7 +10,7 @@ const U = value => ({ value }), TILES = X.TILES, EDGE = 4, QUICK = 1, FINE = 8, 
 
 export class Light {
   constructor(st) {
-    this.st = st; this.R = st.R; this.gl = st.R.getContext(); this.size = Math.min(4096, st.R.capabilities.maxTextureSize); this.slots = []; this.job = null; this.batch = 1; this.calm = this.tried = 0;
+    this.st = st; this.R = st.R; this.gl = st.R.getContext(); this.size = Math.min(4096, st.R.capabilities.maxTextureSize); this.slots = []; this.job = null; this.batch = 1; this.calm = this.paged = this.tried = 0;
     // what the map's materials read: two atlases and how far one has faded into the other
     this.u = { tLA: U(null), tLB: U(null), uLK: U(0), uLit: U(0), uSunA: U(new Color()), uSunB: U(new Color()), tGA: U(null), tGB: U(null), uFloorAt2: U(new Vector4(0, 0, 1, 0)), tCast: U(null), uCastM: U(new Matrix4()), uCastP: U(new Vector2(1, 1)), uCast: U(0) };
     // the light being stored: a whole set of its own, since the one on show stays as it is until this is done
@@ -19,7 +19,7 @@ export class Light {
     this.floorMat = new ShaderMaterial({ vertexShader: X.FULL_VS, fragmentShader: X.FLOOR_STORE_FS, defines: { ...st.defines }, depthTest: false, depthWrite: false, blending: NoBlending, uniforms: { ...this.b, tContact: U(null), uContact: U(new Vector4()), uAt: this.u.uFloorAt2 } });
     this.floor = new Mesh(new PlaneGeometry(2, 2), this.floorMat); this.floor.frustumCulled = false; this.floorScene = new Scene(); this.floorScene.add(this.floor);
     // storing waits while you touch or scroll anything, so it never makes the page stutter
-    this.off = new AbortController(); for (const e of ['pointerdown', 'pointermove', 'touchmove', 'wheel', 'scroll', 'keydown']) addEventListener(e, () => { this.calm = performance.now() + 350; }, { passive: true, capture: true, signal: this.off.signal });
+    this.off = new AbortController(); for (const e of ['pointerdown', 'pointermove', 'touchmove', 'wheel', 'scroll', 'keydown']) addEventListener(e, () => { this.calm = performance.now() + 350; if (e === 'scroll') this.paged = this.calm - 150; }, { passive: true, capture: true, signal: this.off.signal });
   }
   // The material that stores one part of a map.
   material(defines, uniforms) { return new ShaderMaterial({ vertexShader: X.STORE_VS, fragmentShader: X.MODEL_FS, defines: { ...this.st.defines, ...defines, STORE: 1 }, side: 2, depthTest: false, depthWrite: false, blending: NoBlending, uniforms: { ...uniforms, ...this.b } }); }
