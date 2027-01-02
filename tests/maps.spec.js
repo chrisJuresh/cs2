@@ -17,6 +17,7 @@ test.describe('on a touch screen', () => {
   test.use({hasTouch:true, isMobile:true, viewport:soft ? {width:800, height:420} : {width:1000, height:640}});
   for (const map of MAPS) test(`${map} with stored light`, async ({ page }) => { test.setTimeout(180_000);
     const warned = []; page.on('console', m => /THREE|WebGL|GL_/.test(m.text()) && m.type() === 'error' && warned.push(m.text().slice(0, 300)));
+    await page.addInitScript({path:'strict.js'});
     await open(page, map + '/t'); await expect(page.locator('#flat')).toBeHidden();
     expect(await page.evaluate('!!scene._.st.stored?.on && scene._.st.fast'), 'the stored light is on show').toBe(true);
     await page.addStyleTag({content:'#labels,#tools,#still,.top,.tray{display:none!important}'}); const clip = soft ? {x:20, y:70, width:440, height:300} : {x:40, y:80, width:540, height:430};
@@ -29,6 +30,21 @@ test.describe('on a touch screen', () => {
       const px = async s => { const i = new Image(); i.src = 'data:image/png;base64,' + s; await i.decode(); const c = document.createElement('canvas'); c.width = i.width / 8 | 0; c.height = i.height / 8 | 0; const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(i, 0, 0, c.width, c.height); return g.getImageData(0, 0, c.width, c.height).data; };
       const p = await px(a), q = await px(b); let n = 0; for (let k = 0; k < p.length; k++) n += Math.abs(p[k] - q[k]); return n / (p.length * .75); }, [fast, real]);
     expect(off, 'difference from the live light, of 255').toBeLessThan(6); expect(warned).toEqual([]);
+    const rules = await page.evaluate('__strict'); expect(rules.programs, 'shaders looked at').toBeGreaterThan(10); expect(rules.bad, 'a Mali chip refuses a shader whose halves disagree, and then the map is missing').toEqual([]);
+  });
+  // a graphics card that refuses the shader of the stored light must not leave an empty page
+  test('a refused shader brings the other drawing', async ({ page }) => { test.setTimeout(120_000);
+    await page.addInitScript(() => { const P = WebGL2RenderingContext.prototype, s = P.shaderSource; P.shaderSource = function (x, t) { return s.call(this, x, /void lightAt/.test(t) ? t + ' nonsense' : t); }; });
+    await open(page, 'mirage/t'); await expect.poll(() => page.evaluate("typeof scene !== 'undefined' && !!scene?._.M && !scene._.st.fast").catch(() => false), {timeout:90_000}).toBe(true);
+    await page.waitForFunction('scene.info.frames > 2', null, {timeout:60_000}); expect(await page.evaluate("JSON.parse(localStorage.getItem('stored-light-refused')).why")).toContain('nonsense');
+  });
+  // The glow is added to a finished picture here. It once came out green on grey walls: red against green 1.1, where a computer shows 1.6
+  test('candlelight is warm with stored light', async ({ page }) => { test.setTimeout(120_000); await page.emulateMedia({reducedMotion:'reduce'}); await open(page, 'ancient/t'); await page.addStyleTag({content:'#labels,#tools{visibility:hidden}'});
+    const look = async on => { await page.evaluate(on => { const R = scene._.rig, t = scene._.M.toWorld(-1630, -54, 108.7); for (const m of Object.values(scene._.M.levels).flatMap(l => l.meshes)) if (/vS2/.test(m.material.fragmentShader)) m.visible = on; R.cur = {t, az:Math.PI / 2, el:.8, h:1.5, fov:30}; R.goal = {...R.cur, t:t.clone(), h:on ? 1.5002 : 1.5001}; scene.zoom(1.0001); }, on);
+      await page.waitForTimeout(300); await page.waitForFunction('scene.info.idle', null, {timeout:60_000}); return (await page.screenshot({clip:{x:20, y:80, width:360, height:300}})).toString('base64'); };
+    const [r, g, b] = await page.evaluate(async S => { const px = async s => { const i = new Image(); i.src = 'data:image/png;base64,' + s; await i.decode(); const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const x = c.getContext('2d'); x.drawImage(i, 0, 0); return x.getImageData(0, 0, c.width, c.height).data; };
+      const [p, q] = await Promise.all(S.map(px)), a = [0, 0, 0]; for (let k = 0; k < p.length; k++) if (k % 4 < 3) a[k % 4] += q[k] - p[k]; return a; }, [await look(false), await look(true)]);
+    expect(g).toBeGreaterThan(0); expect(r / g, 'red against green in the glow').toBeGreaterThan(1.3); expect(b / g, 'blue against green in the glow').toBeLessThan(.8);
   });
 });
 // A CT and a T stand on every spawn point, and step aside for the view from a lineup that starts there
@@ -63,6 +79,17 @@ for (const map of ['anubis', 'train', 'overpass']) test(`${map} moves at rest an
 test('nothing moves for people who asked for less motion', async ({ page }) => {
   await page.setViewportSize({width:480, height:520}); await page.emulateMedia({reducedMotion:'reduce'}); await open(page, 'anubis/ct'); await nudge(page); await expect.poll(() => page.evaluate('scene.info.idle && scene.info.frames'), {timeout:60_000}).toBe(20);
   expect(await page.evaluate('scene.info.moving')).toBe(false); expect(await clock(page)).toBe(0);
+});
+// Candle flames lean a little. The light around them stands still: it once flashed, and that was ugly
+test('candlelight on ancient does not flash', async ({ page }) => {
+  const broken = []; page.on('console', m => m.type() === 'error' && /THREE/.test(m.text()) && broken.push(m.text().slice(0, 300)));
+  test.setTimeout(180_000); await page.setViewportSize({width:480, height:520}); await page.emulateMedia({reducedMotion:'no-preference'}); await open(page, 'ancient/t');
+  await page.evaluate(() => { const R = scene._.rig, t = scene._.M.toWorld(-1630, -54, 108.7); R.cur = {t, az:Math.PI / 2, el:.8, h:1.5, fov:30}; R.goal = {...R.cur, t:t.clone(), h:1.5002}; scene.zoom(1.0001); });
+  await expect.poll(() => page.evaluate('scene.info.idle && scene.info.frames'), {timeout:110_000}).toBe(20);
+  const r = await page.evaluate(() => { const q = scene._.st, c = document.querySelector('#scene'), o = document.createElement('canvas').getContext('2d', {willReadFrequently:true}), N = 150 * 150, lo = new Float32Array(N).fill(999), hi = new Float32Array(N); o.canvas.width = o.canvas.height = 150; q.split = true; let least = 1e9, most = 0;
+    for (let i = 0; i < 14; i++) { for (let k = 0; k < 6; k++) { q.light.uTime.value += .037; q.moving(scene._.rig); } o.clearRect(0, 0, 150, 150); o.drawImage(c, 0, 0, 150, 150); const d = o.getImageData(0, 0, 150, 150).data; let sum = 0; for (let j = 0; j < N; j++) { const v = (d[j * 4] + d[j * 4 + 1] + d[j * 4 + 2]) / 3; sum += v; lo[j] = Math.min(lo[j], v); hi[j] = Math.max(hi[j], v); } least = Math.min(least, sum / N); most = Math.max(most, sum / N); }
+    let n = 0; for (let j = 0; j < N; j++) n += hi[j] - lo[j] > 8; return {lit:most, swing:most - least, changing:n / N * 100}; });
+  expect(broken).toEqual([]); expect(r.lit).toBeGreaterThan(5); expect(r.swing, 'brightness of the whole picture').toBeLessThan(.3); expect(r.changing, '% of the picture that changes').toBeGreaterThan(0); expect(r.changing, '% of the picture that changes').toBeLessThan(2);
 });
 // While a model is on its way its line drawing stands in, exactly where the model will be, and then makes room for it
 const layers = page => page.evaluate(() => { const e = document.querySelector('#still'), s = document.querySelector('#stage').getBoundingClientRect(), p = pads(), i = e.children[0]; // where the drawing is against where the model will be

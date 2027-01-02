@@ -109,26 +109,44 @@ ${WIND}  vW = w.xyz; vN = mat3(modelMatrix) * normal; vC = color; vUv = (uUvM * 
 
 // what shines by itself: bulbs, lit signs, screens, lampshades
 export const GLOW_VS = /* glsl */`
-attribute vec4 color; varying vec3 vC; varying vec3 vW;
+attribute vec4 color; centroid varying vec3 vC; varying vec3 vW;
 ${GROW}
 void main(){ vec4 w = modelMatrix * vec4(position, 1.); w.xyz = grown(w.xyz); vW = w.xyz; vC = color.rgb; gl_Position = projectionMatrix * viewMatrix * w; }`;
+// past the edge of a thin piece its colour runs off to infinity, which shows as a white dot even through a wall drawn over it
 export const GLOW_FS = /* glsl */`
-varying vec3 vC; varying vec3 vW; uniform float uAlpha; uniform vec3 uLamp;
-void main(){ vec3 c = vC * vC; float l = max(c.r, max(c.g, c.b)); gl_FragColor = vec4(mix(c, vec3(l), .12 * l) * (1.5 + 1.1 * l) * min(1., uLamp.g * 1.6), 1.) * uAlpha; }`;
+centroid varying vec3 vC; varying vec3 vW; uniform float uAlpha; uniform vec3 uLamp;
+void main(){ vec3 c = clamp(vC, 0., 1.); c *= c; float l = max(c.r, max(c.g, c.b)); gl_FragColor = vec4(mix(c, vec3(l), .12 * l) * (1.5 + 1.1 * l) * min(1., uLamp.g * 1.6), 1.) * uAlpha; }`;
 
+// The soft light around a lamp. aL: place and reach. aS0-2: the flat sides around it, as the direction towards the lamp and how far off they are.
 export const HALO_VS = /* glsl */`
-attribute vec4 color; varying vec3 vC; varying float vS; uniform vec2 uView; uniform float uTime, uFlame;
+attribute vec4 aL, aS0, aS1, aS2; attribute vec3 aC; varying vec3 vC, vX; flat varying vec4 vL, vS0, vS1, vS2; varying vec2 vP; flat varying float vR; uniform vec2 uView;
 ${GROW}
-void main(){ vec4 w = modelMatrix * vec4(position, 1.); w.xyz = grown(w.xyz); float q = dot(w.xz, vec2(7.1, 11.3)), lick = color.b < .7 ? uFlame * (.6 * sin(uTime * 7.3 + q) * sin(uTime * 2.9 + q * 1.7) + .4 * sin(uTime * 12.7 + q * 2.3)) : 0.; w.xyz += normalize(cameraPosition - w.xyz) * .07; vC = color.rgb * (1. + lick * .5); gl_Position = projectionMatrix * viewMatrix * w; vS = min(color.a * (1. + lick * .3) * uView.y * projectionMatrix[1][1] / gl_Position.w, 400.); gl_PointSize = vS; }`;
+void main(){ vec3 c = grown((modelMatrix * vec4(aL.xyz, 1.)).xyz); vL = vec4(c, aL.w); vC = aC; vS0 = aS0; vS1 = aS1; vS2 = aS2;
+  vX = c + (vec3(viewMatrix[0].x, viewMatrix[1].x, viewMatrix[2].x) * position.x + vec3(viewMatrix[0].y, viewMatrix[1].y, viewMatrix[2].y) * position.y) * aL.w; gl_Position = projectionMatrix * viewMatrix * vec4(vX, 1.); vR = aL.w * .5 * uView.y * projectionMatrix[1][1] / gl_Position.w; vP = position.xy * vR; }`; // vR: reach in pixels
+// Every ray shines by how close it comes to the lamp before it meets a wall, floor or table. So the glow lies on them as a pool of light, instead of being sliced off where they begin. Real floors are never quite flat, so it may reach a little way through what is in front, but never through a wall.
 export const HALO_FS = /* glsl */`
-varying vec3 vC; varying float vS; uniform float uAlpha; uniform vec3 uLamp;
-void main(){ float r = length(gl_PointCoord - .5) * 2., a = max(0., 1. - r), s = a * a * a * .5;
+varying vec3 vC, vX; flat varying vec4 vL, vS0, vS1, vS2; varying vec2 vP; flat varying float vR; uniform float uAlpha; uniform vec3 uLamp; uniform mat4 uVP;
+void meet(vec4 s, vec3 d, inout float t){ float h = dot(s.xyz, vX - vL.xyz) + s.w, f = dot(s.xyz, d); if (s.w > 0. && h < 0. && f < -.02) t = min(t, -h / f); }
+void behind(vec4 s, vec3 d, vec3 p, inout float k, inout float b){ float h = dot(s.xyz, p - vL.xyz) + s.w, f = dot(s.xyz, d); if (s.w <= 0. || f < -.02) return; k *= smoothstep(-.015, 0., h); b = min(b, max(h, 0.) / max(f, .02)); } // a side seen from its back: no light past it
+void main(){ vec3 d = vX - cameraPosition; float l = length(d), t = 0., k = 1., b = .18; d /= l; meet(vS0, d, t); meet(vS1, d, t); meet(vS2, d, t); if (t < .1 - l) discard;
+  vec3 p = vX + d * t; behind(vS0, d, p, k, b); behind(vS1, d, p, k, b); behind(vS2, d, p, k, b); float a = max(0., 1. - length(p - vL.xyz) / vL.w) * k; if (a < .01) discard; vec4 q = uVP * vec4(p - d * b, 1.); gl_FragDepth = clamp(q.z / q.w * .5 + .5, 0., 1.);
+  float far = 0.;
 #ifdef FAST // from far away a bulb is smaller than a pixel. The computer's picture still shows its full strength, because it keeps light brighter than white; here the halo carries it
-  float p = r * vS * .5; float q = exp(-p * p / 2.) * 1.5 * (1. - smoothstep(40., 130., vS));
-#else
-  float q = 0.;
+  far = exp(-dot(vP, vP) / 2.) * 1.5 * (1. - smoothstep(20., 65., vR)) * k;
 #endif
-  gl_FragColor = vec4((vC * vC * s + (vC * .5 + .5) * q) * min(1., uLamp.g * 1.6) * uAlpha, 0.); }`;
+  gl_FragColor = vec4((vC * vC * a * a * a * .5 + (vC * .5 + .5) * far) * min(1., uLamp.g * 1.6) * uAlpha, 0.); }`;
+
+// Candle flames. They keep their size and brightness and only lean a little, slowly, each by itself. aF: foot and height
+export const FLAME_VS = /* glsl */`
+attribute vec4 aF; varying vec2 vQ; uniform float uTime; uniform vec2 uView;
+${GROW}
+void main(){ vec3 c = grown((modelMatrix * vec4(aF.xyz, 1.)).xyz), r = vec3(viewMatrix[0].x, viewMatrix[1].x, viewMatrix[2].x), u = vec3(0., .8, 0.) + vec3(viewMatrix[0].y, viewMatrix[1].y, viewMatrix[2].y) * .45;
+  float q = aF.x * 37. + aF.z * 61., y = position.y * .5 + .5, h = max(aF.w, 6. * length(cameraPosition - c) / (projectionMatrix[1][1] * uView.y)), lean = .6 * sin(uTime * 1.1 + q) + .4 * sin(uTime * 2.3 + q * 1.7); vQ = vec2(position.x, y);
+  c += (r * (position.x * .3 + lean * y * y * .16) + u * y * (1. + .04 * sin(uTime * 1.7 + q * 2.3))) * h; c += normalize(cameraPosition - c) * .03; gl_Position = projectionMatrix * viewMatrix * vec4(c, 1.); }`;
+export const FLAME_FS = /* glsl */`
+varying vec2 vQ; uniform float uAlpha; uniform vec3 uLamp;
+void main(){ float y = clamp(vQ.y, 0., 1.), w = 1.45 * pow(y, .45) * pow(1. - y, .8), d = abs(vQ.x) / max(w, 1e-3), a = (1. - smoothstep(.6, 1., d)) * smoothstep(0., .2, y); if (a < .004) discard;
+  vec3 c = mix(vec3(1., .36, .05), vec3(1., .86, .56), smoothstep(.08, .42, y) * (1. - .75 * d * d)); gl_FragColor = vec4(c * 1.7 * min(1., uLamp.g * 1.6), 1.) * a * uAlpha; }`;
 
 export const MODEL_FS = /* glsl */`
 ${COMMON}
@@ -254,7 +272,7 @@ ${WIND}  vW = w.xyz; vL = aL * (65535. / 65536.);
   gl_Position = projectionMatrix * viewMatrix * w;
 }`;
 export const DRAW_FS = /* glsl */`
-precision mediump float; varying vec3 vC; varying highp vec3 vW; varying highp vec2 vUv, vL; uniform sampler2D tMap; uniform highp float uAlpha; uniform float uHaze; uniform vec3 uTint, uAir, uAirSun, uSun; uniform vec2 uLiftC;
+precision mediump float; varying vec3 vC; varying highp vec3 vW; varying highp vec2 vUv, vL; uniform sampler2D tMap; uniform highp float uAlpha; uniform float uHaze; uniform vec3 uTint, uAir, uAirSun, uSun; uniform highp vec2 uLiftC; // as in DRAW_VS: a Mali chip refuses a program whose two halves differ in precision
 ${LIGHT_AT}
 void main(){
   vec3 all, sun; lightAt(vL, all, sun); all -= sun * (1. - shaded(vW));
@@ -283,7 +301,7 @@ export const finish = (fs, over = true) => fs.replace(/void main\(\)\s*\{/, 'voi
 vec3 o_srgb(vec3 c){ return mix(c * 12.92, 1.055 * pow(max(c, vec3(1e-5)), vec3(1. / 2.4)) - .055, step(.0031308, c)); }
 void main(){
   shade(); vec4 c = gl_FragColor; float a = clamp(c.a, 0., 1.);
-  if (a <= .0005) { gl_FragColor = vec4(o_srgb(c.rgb + vec3(.2, .1, .05)) - o_srgb(vec3(.2, .1, .05)), 0.); return; } // light that is only added, as on a wall in lamplight
+  if (a <= .0005) { gl_FragColor = vec4(o_srgb(c.rgb + .03) - o_srgb(vec3(.03)), 0.); return; } // light that is only added: as it looks on a dark grey wall. Blended so that it adds less to what is bright already (the halos in model.js)
   vec3 k = max(c.rgb / a, 0.); k = mix(k, .72 + .28 * (1. - exp(-(k - .72) / .28)), step(.72, k));${over ? `
   if (a < .998) { float l = dot(k, vec3(.2126, .7152, .0722)); vec3 m = o_srgb(vec3(.06, l, mix(.06, l, a))); if (abs(m.y - m.x) > .04) a = clamp((m.z - m.x) / (m.y - m.x), 0., 1.); }` : ''}
   k = o_srgb(k); highp vec3 q = fract(vec3(gl_FragCoord.xyx) * .1031); q += dot(q, q.yzx + 33.33); gl_FragColor = vec4(min(k * a + (fract((q.x + q.y) * q.z) - .5) / 255., a), a);
