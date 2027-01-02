@@ -77,8 +77,13 @@ export class Studio {
     Object.assign(v, { left: -e, right: e, top: e, bottom: -e, near: 0, far: near + z }); v.matrix.copy(m).setPosition(s.clone().multiplyScalar(near)); v.matrixWorldNeedsUpdate = true; v.updateMatrixWorld(true); v.updateProjectionMatrix();
     L.uShadowP.value.set(e * 2, near + z, .19, 1 / this.shadowN); L.uShadowV.value.copy(v.matrixWorldInverse); L.uShadowM.value.multiplyMatrices(v.projectionMatrix, v.matrixWorldInverse); this.shadowDirty = true;
   }
+  // the passes of the fast path before they are needed, for the page and for a picture
+  quads() { const q = (fs, vals) => { const m = new Mesh(this.quad.geometry, this.mat(fs, vals)); return m; }, copy = q(X.COPY_FS, { tSrc: null, uW: 1 }); return { page: [copy], picture: [copy, q(X.KEEP_FS, { tSrc: null, uAt: [0, 0] }), q(X.KEEP_FLOOR_FS, { tSrc: null })] }; }
+  mat(fs, vals) {
+    let m = this.mats.get(fs); if (!m) { const u = {}; for (const k in vals) u[k] = U(Array.isArray(vals[k]) ? new Vector2() : vals[k]); m = new ShaderMaterial({ vertexShader: X.FULL_VS, fragmentShader: fs, uniforms: u, depthTest: false, depthWrite: false, blending: NoBlending }); this.mats.set(fs, m); } return m;
+  }
   pass(fs, vals, target, blend) {
-    let m = this.mats.get(fs); if (!m) { const u = {}; for (const k in vals) u[k] = U(Array.isArray(vals[k]) ? new Vector2() : vals[k]); m = new ShaderMaterial({ vertexShader: X.FULL_VS, fragmentShader: fs, uniforms: u, depthTest: false, depthWrite: false, blending: NoBlending }); this.mats.set(fs, m); }
+    const m = this.mat(fs, vals);
     for (const k in vals) Array.isArray(vals[k]) ? m.uniforms[k].value.set(...vals[k]) : m.uniforms[k].value = vals[k];
     if (blend != null) { m.blending = CustomBlending; m.blendEquation = AddEquation; m.blendSrc = m.blendSrcAlpha = ConstantAlphaFactor; m.blendDst = m.blendDstAlpha = OneMinusConstantAlphaFactor; m.blendAlpha = blend; } else m.blending = NoBlending;
     this.quad.material = m; this.R.setRenderTarget(target); this.R.render(this.qs, this.qcam);

@@ -39,10 +39,10 @@ export class Markers {
     const seen = new Set(); this.order = list.map(m => {
       const id = m.kind + ' ' + m.key; seen.add(id); let it = this.items.get(id);
       if (!it) {
-        const el = document.createElement('button'); el.type = 'button'; el.dataset.key = m.key; const at = document.createElement('div'); at.append(el); el.style.pointerEvents = 'auto'; el.style.touchAction = 'none'; el.style.visibility = 'hidden';
+        const el = document.createElement('button'); el.type = 'button'; el.dataset.key = m.key; const at = document.createElement('div'); at.append(el); el.style.pointerEvents = 'auto'; el.style.touchAction = 'none'; at.style.transform = 'translate(-999px,-999px)'; // out of sight until it is placed
         it = { el, at, kind: m.kind, key: m.key, mini: false, w: 0, h: 0, world: new Vector3(), scr: new Vector3(), vis: null, since: -1e9 };
         el.addEventListener('click', e => { // the room to press around small shapes overlaps its neighbours', so take the one closest to the finger
-          e.stopPropagation(); const o = this.root.getBoundingClientRect(), to = e.detail && it.mini && this.closest({ x: e.clientX - o.left, y: e.clientY - o.top }, 40) || it; this.emit('pick', { kind: to.kind, key: to.key });
+          e.stopPropagation(); if (this.show <= .02) return; const o = this.root.getBoundingClientRect(), to = e.detail && it.mini && this.closest({ x: e.clientX - o.left, y: e.clientY - o.top }, 40) || it; this.emit('pick', { kind: to.kind, key: to.key });
         });
         const on = () => this.emit('hover', { kind: it.kind, key: it.key }), off = () => this.emit('hover', null);
         el.addEventListener('pointerenter', on); el.addEventListener('pointerleave', off); el.addEventListener('focus', on); el.addEventListener('blur', off);
@@ -98,13 +98,14 @@ export class Markers {
     const op = this.show < .999 ? this.show.toFixed(2) : ''; if (this.op !== op) this.root.style.opacity = this.op = op; // on the layer, so a faded marker keeps its own
     // a label whose place is near an edge is held inside it, so that none of its words are cut off
     const base = (it, s) => it.kind === 'position' ? [s.x, s.y] : [held(s.x, edge(P.left) + it.w / 2, W - edge(P.right) - it.w / 2), Math.max(s.y, edge(P.top) + it.h)];
+    // coming: about to fade in with the map. They are laid out now, while nobody is turning it yet: showing them all later costs a tablet a tenth of a second.
     // positions and small points slide under the buttons and off the edge of the map, where the page fades them out; names stay clear of both
-    const seen = (it, s) => this.show > .02 && s.z > 0 && (it.kind === 'position' || it.kind === 'hold' && !it.look ? s.x > -40 && s.x < W + 40 && s.y > -40 && s.y < H + 40 : s.x > P.left - 4 && s.x < W - P.right + 4 && s.y > P.top - 6 && s.y < H - P.bottom + 6);
+    const seen = (it, s) => (this.show > .02 || this.coming) && s.z > 0 && (it.kind === 'position' || it.kind === 'hold' && !it.look ? s.x > -40 && s.x < W + 40 && s.y > -40 && s.y < H + 40 : s.x > P.left - 4 && s.x < W - P.right + 4 && s.y > P.top - 6 && s.y < H - P.bottom + 6);
     if (this.spread(it => { const s = rig.project(it.world, it.scr); return seen(it, s) && base(it, s); }, now, instant)) again = true;
     const run = it => {
       const tag = it.kind !== 'position', s = rig.project(tag ? this.tmp(it.world, lift) : it.world, it.scr), d = it.mini && tag ? rig.project(it.world, this._d || (this._d = new Vector3())) : s; // a dot sits on the floor, a label above it
       const vis = seen(it, s);
-      if (vis !== it.vis) { it.vis = vis; it.gone = false; this.changed = true; it.el.style.visibility = vis ? 'visible' : 'hidden'; }
+      if (vis !== it.vis) { it.vis = vis; it.gone = false; this.changed = true; it.el.style.visibility = vis ? '' : 'hidden'; }
       if (!vis) { it.px = s.x; it.py = s.y; return; } // its lines still lead there
       const up = tag ? 1 : .5, b0 = base(it, s), x = b0[0] + (it.ox || 0), y = b0[1] + (it.oy || 0), round = it.kind === 'position';
       const full = m => ({ x0: x - it.w / 2 - m, x1: x + it.w / 2 + m, y0: y - it.h * up - m, y1: y + it.h * (1 - up) + m });
@@ -115,8 +116,8 @@ export class Markers {
       // place dots that would sit on a label or on another dot wait until you zoom in; every place is in the list as well. Held spots stay, partly under a position if they have to
       if (it.mini && it.kind === 'place' && !it.look && it.el !== document.activeElement) {
         const gone = at(it, d.x, d.y, it.gone ? 2.5 : 1).some(hits);
-        if (gone !== !!it.gone) { it.gone = gone; it.el.style.visibility = gone ? 'hidden' : 'visible'; } if (gone) return;
-      } else if (it.gone) { it.gone = false; it.el.style.visibility = 'visible'; }
+        if (gone !== !!it.gone) { it.gone = gone; it.el.style.visibility = gone ? 'hidden' : ''; } if (gone) return;
+      } else if (it.gone) { it.gone = false; it.el.style.visibility = ''; }
       it.boxes = it.mini ? at(it, d.x, d.y, 1) : [full(1)]; if (round) Object.assign(it.boxes[0], it.mini ? { x: d.x, y: d.y, r: 0 } : { x, y, r: it.w / 2 }); if (it.kind === 'place' || !it.mini) done.push(...it.boxes); // a small position is see-through, so nothing makes room for it
       const t = `translate(${(it.mini ? d.x : x).toFixed(1)}px,${(it.mini ? d.y : y).toFixed(1)}px) translate(-50%,${it.mini || up === .5 ? '-50%' : '-100%'})`;
       if (it.t !== t) it.at.style.transform = it.t = t; it.px = it.mini ? d.x : x; it.py = it.mini ? d.y : y; this.fade(it, it.px, it.py, W, H); // where it is drawn, for the lines

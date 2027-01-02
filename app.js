@@ -665,7 +665,8 @@ document.addEventListener('mouseover', ev => { const e = ev.target.closest?.('.r
 document.addEventListener('focusin', ev => { const g = ev.target.closest?.('.group')?.dataset.g; if (ev.target.matches?.('.row:focus-visible')) setHot(ev.target.dataset.l, g); else if (g && ev.target.matches(':focus-visible')) setHot(null, g); });
 // read where the list is right here, while the page is laid out: a frame later the map has moved its markers, and asking would lay it all out again.
 // The name waits until a place has stayed for a moment, since each new name redraws the map, and in a quick swipe nobody could read them
-document.addEventListener('scroll', () => { const at = scene && !flat ? spot() : nameSpot.next; if (at === nameSpot.next) return; nameSpot.next = at; clearTimeout(nameSpot.f); nameSpot.f = setTimeout(nameSpot, 90); }, {passive:true, capture:true});
+// On a touch screen it waits until the scrolling is over, also between two swipes: a new name redraws the map, and in the middle of it all that made the list stutter on a tablet.
+document.addEventListener('scroll', () => { if (touch.matches) { clearTimeout(nameSpot.f); nameSpot.f = setTimeout(nameSpot, 350); return; } const at = scene && !flat ? spot() : nameSpot.next; if (at === nameSpot.next) return; nameSpot.next = at; clearTimeout(nameSpot.f); nameSpot.f = setTimeout(nameSpot, 90); }, {passive:true, capture:true});
 slab.addEventListener('mouseleave', () => setHot(null));
 document.addEventListener('keydown', ev => {
   if (pic.open && ev.target.tagName !== 'VIDEO' && (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight')) { const n = pic.list.length; return openPic(pic.list, pic.caps, (pic.at + (ev.key === 'ArrowRight' ? 1 : n - 1)) % n); }
