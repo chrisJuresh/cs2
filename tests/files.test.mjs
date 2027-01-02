@@ -40,7 +40,7 @@ test('every CT spot belongs to one or more of the five players', () => {
 });
 test('the held spots have names and shares, and none sits on a numbered position', () => {
   let all = 0; for (const m of maps) for (const [s, side] of Object.entries(D.maps['de_' + m].sides)) { const names = new Set(); all += side.holds.length;
-    for (const h of side.holds) { const share = s === 't' ? h.share : h.when === 'early' ? h.early : h.late; assert.ok(h.name && share > .1 && share <= 1 && (s === 't' ? ['A', 'B'] : ['early', 'late']).includes(h.when), `${m} ${s} ${h.name}`); assert.ok(!names.has(h.when + h.name), `${m} ${s} ${h.name} twice`); names.add(h.when + h.name);
+    for (const h of side.holds) { const share = s === 't' ? h.share : h.when === 'early' ? h.early : h.late; assert.ok(h.name && share > .1 && share <= 1 && (s === 't' ? ['wait', 'A', 'B'] : ['early', 'late']).includes(h.when), `${m} ${s} ${h.name}`); assert.ok(!names.has(h.when + h.name), `${m} ${s} ${h.name} twice`); names.add(h.when + h.name);
       if (s === 'ct') for (const p of side.pos) assert.ok(Math.hypot(h.x - p.x, h.y - p.y, h.z - p.z) > 200, `${m} ${h.name} is ${p.name}`); } }
   assert.ok(all > 100);
 });

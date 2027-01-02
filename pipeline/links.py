@@ -72,7 +72,6 @@ def t(B,over,pos,match):
     return sorted(out,key=lambda l:(-l[2],l[0],l[1]))[:TOP]
 if __name__=='__main__':
     from buys import classes
-    ERA['de_overpass']=(45,57)     # as in contact_prep.py
     S=json.load(open('data/buys.json')); O=json.load(open('data/positions2.json')); T=json.load(open('data/together.json')); TB=json.load(open('data/together_buys.json')); maps=sys.argv[1:] or sorted(S); A=rounds(); os.makedirs('data/links',exist_ok=True)
     K={(u,r,s):b for u,r,s,b in classes(A).select('map_uid','real_round','side','buy').iter_rows()}
     over={(u,r):max(0,int((min(p or e,e)-f)/32)) for u,r,p,e,f in A.select('map_uid','real_round','bomb_plant','end','freeze_end').iter_rows()}

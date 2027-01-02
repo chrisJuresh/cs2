@@ -1,13 +1,14 @@
-"""Spots pros hold that the numbered positions miss, because those only count where the first enemy comes into view. Full buys.
+"""Spots pros hold that the numbered positions miss, because those only count where the first enemy comes into view.
 Usage (from F:/cs2-data): python code/holds.py [maps]  ->  data/holds/<map>.json, after tracks.py, buys.py and links.py; names go in data/holdnames/<map>.json; bybuy.py puts it on the site data.
 A hold: a living player stays within 120 units for three seconds, so running through a place doesn't count. Shares are of the rounds that got that far.
 CT, early: 8 to 40 seconds into the round. CT, late: from 40 seconds until the bomb is planted or the round is decided. Close to a numbered position it is that position, not a new spot.
+T, wait: from 8 seconds until the plant, away from the numbered positions. Half buys, ecos and pistol rounds get their own dots where there are enough rounds.
 T, after the plant: from three seconds after it, per bomb site, while a CT is alive. The tracks stop 115 seconds into the round, so only plants with at least 12 seconds left on them count."""
 import sys; sys.path.insert(0,'code')
 from links import *
 from scipy.spatial import cKDTree
 STILL,LONG,R_,APART=120,6,250,380       # units and half seconds of a hold; size of a spot; closest two spots, or a spot and a numbered position
-MIN=dict(early=.2,late=.13,plant=.2); MOST=dict(early=4,late=5,plant=4); LEAST_=8
+ROUNDS=40; MIN=dict(early=.2,late=.13,plant=.2,wait=.2); ALL_=99; LEAST_=8      # the smallest share of rounds for a dot; no limit on how many
 def holds(P,ok):     # rounds x half seconds x 5: the player stays here for the next three seconds, and may count all that time
     d=np.stack([np.linalg.norm(P[:,k:P.shape[1]-LONG+k,:,:2]-P[:,:-LONG,:,:2],axis=-1) for k in(2,4,6)]).max(0); h=(d<STILL)&(np.abs(P[:,LONG:,:,2]-P[:,:-LONG,:,2])<60); return h&np.stack([ok[:,k:ok.shape[1]-LONG+k] for k in(0,3,6)]).all(0)
 def spots(P,h,total,low,most,taken):     # the places held in the most rounds, one after the other
@@ -26,27 +27,50 @@ def spots(P,h,total,low,most,taken):     # the places held in the most rounds, o
         if far: out.append(dict(at=q/W,rounds=np.unique(r[z]),t=float(np.median(f[z])))); taken.append(q)
         keep=np.linalg.norm(X-q,axis=1)>(APART-R_/2 if far else R_/2); X,r,f=X[keep],r[keep],f[keep]
     return out
-def trim(o):     # later spots are held clearly more often later than early; too few plants say nothing
-    late=[h for h in o['ct'] if h['when']=='late' and h['late']>=MIN['late'] and h['late']>1.15*h['early']]; return dict(ct=[h for h in o['ct'] if h['when']=='early']+sorted(late,key=lambda h:-h['late'])[:4],t=[h for h in o['t'] if h['plants']>=25])
+def same(o,was):     # a dot that is still there keeps its place, and so its name and picture
+    left=list(was)
+    for h in sorted(o,key=lambda h:min([np.linalg.norm([h[q]-p[q] for q in 'xyz']) for p in was if p['when']==h['when']],default=9e9)):
+        q=min((p for p in left if p['when']==h['when']),key=lambda p:np.linalg.norm([h[q]-p[q] for q in 'xyz']),default=None)
+        if q is not None and np.linalg.norm([h[k]-q[k] for k in 'xyz'])<=150: left.remove(q); h.update({k:q[k] for k in('x','y','z','place')}); h['kept']=True
+    return o
+def count(B,dec,K,win,sd,listed,plant,end,place):     # the dots of one side on one kind of buy
+    n=len(K); hs=np.arange(N); up=B[:,:,:5,3]>0; und=hs[None]<dec[:,None]; out=[]; D=B[:,:,:5] if sd=='ct' else B[:,:,5:]; live=D[...,3]>0; far=dec>=92      # rounds still open at 46 seconds
+    def share(h,at,ok): r,f,p=np.nonzero(h); z=np.linalg.norm((D[r,f,p,:3]-at)*W,axis=1)<=R_; return len(np.intersect1d(np.unique(r[z]),np.flatnonzero(ok)))/max(1,ok.sum())
+    xyz=lambda s:dict(x=float(s['at'][0]),y=float(s['at'][1]),z=float(s['at'][2]),place=place(s['at']))
+    if sd=='ct':
+        e=holds(D,live&(und&(hs>=16)&(hs<80))[:,:,None]); l=holds(D,live&(und&(hs>=80))[:,:,None]); first=spots(D,e,n,MIN['early'],ALL_,listed); later=spots(D,l,int(far.sum()),MIN['late'],ALL_,listed+[s['at'] for s in first])
+        for k,s in [('early',s) for s in first]+[('late',s) for s in later]:
+            h=dict(when=k,**xyz(s),early=share(e,s['at'],np.ones(n,bool)),late=share(l,s['at'],far),n=len(s['rounds']))
+            if k=='early' or h['late']>=MIN['late'] and h['late']>1.15*h['early']: out.append(h)      # later spots are held clearly more often later than early
+        return out,int(far.sum())
+    h=holds(D,live&(und&(hs>=16))[:,:,None])      # where Ts wait before the plant
+    for s in spots(D,h,n,MIN['wait'],ALL_,listed):
+        if place(s['at'])!='TSpawn': out.append(dict(when='wait',**xyz(s),share=len(s['rounds'])/n,n=len(s['rounds'])))
+    ct=up.sum(2)>0; pt=np.array([plant.get(k,(999,''))[0] for k in K])*2; et=np.array([end.get(k,999) for k in K])*2
+    for site in 'AB':
+        on_=np.array([plant.get(k,(999,''))[1]==site and plant[k][0]<=103 for k in K],bool)
+        if on_.sum()<25: continue      # too few plants say nothing
+        h=holds(D,live&(ct&(hs>=pt[:,None]+6)&(hs<et[:,None]))[:,:,None]&on_[:,None,None])
+        for s in spots(D,h,int(on_.sum()),MIN['plant'],ALL_,[]): r=s['rounds']; out.append(dict(when=site,**xyz(s),share=len(r)/int(on_.sum()),n=len(r),win=float((win[r]=='t').mean()),base=float((win[on_]=='t').mean()),plants=int(on_.sum())))
+    return out,int(far.sum())
 if __name__=='__main__':
-    ERA['de_overpass']=(45,57); S=json.load(open('data/buys.json')); O=json.load(open('data/positions2.json')); os.makedirs('data/holds',exist_ok=True); A=rounds(); PL=pl.scan_parquet(C+'positions.parquet')
+    from buys import classes
+    S=json.load(open('data/buys.json')); O=json.load(open('data/positions2.json')); os.makedirs('data/holds',exist_ok=True); A=rounds(); PL=pl.scan_parquet(C+'positions.parquet'); KB={(u,r,s):b for u,r,s,b in classes(A).select('map_uid','real_round','side','buy').iter_rows()}
     over={(u,r):max(0,int((min(p or e,e)-f)/32)) for u,r,p,e,f in A.select('map_uid','real_round','bomb_plant','end','freeze_end').iter_rows()}
     E=pl.read_parquet(C+'events.parquet'); plant={(u,r):(t,s) for u,r,t,s in E.filter(pl.col('type')=='plant').select('map_uid','real_round','time','site').iter_rows()}; end={(u,r):t for u,r,t in E.filter(pl.col('type')=='end').select('map_uid','real_round','time').iter_rows()}
     for m in sys.argv[1:] or sorted(S):
-        meta=json.load(open(f'data/contact/{m}.json')); B,dec=load(m,meta,over); K=[(a['map_uid'],a['real_round']) for a in meta]; n=len(K); hs=np.arange(N); listed=[[p[q] for q in 'xyz'] for c in S[m]['ct']['buys']['full']['pos'] for p in O[f'{m}|ct']['pos']+S[m]['ct']['extra'] if p['c']==c['c']]
-        q=PL.filter((pl.col('map_name')==m)&pl.col('alive')).select('X','Y','Z','place').head(400000).collect(); tree=cKDTree(q.select('X','Y','Z').to_numpy()*W); pn=q['place'].to_list(); place=lambda x:pn[tree.query(x*W)[1]]
-        win=np.array([a['win'] for a in meta]); D=B[:,:,:5]; up=D[...,3]>0; und=hs[None]<dec[:,None]
-        e=holds(D,up&(und&(hs>=16)&(hs<80))[:,:,None]); l=holds(D,up&(und&(hs>=80))[:,:,None]); far=dec>=92      # rounds still open at 46 seconds
-        out=dict(ct=[],t=[]); first=spots(D,e,n,MIN['early'],MOST['early'],listed); later=spots(D,l,int(far.sum()),MIN['late'],MOST['late'],listed+[s['at'] for s in first])
-        def share(h,at,ok): r,f,p=np.nonzero(h); z=np.linalg.norm((D[r,f,p,:3]-at)*W,axis=1)<=R_; return len(np.intersect1d(np.unique(r[z]),np.flatnonzero(ok)))/max(1,ok.sum())
-        for k,s in [('early',s) for s in first]+[('late',s) for s in later]:
-            out['ct'].append(dict(when=k,x=float(s['at'][0]),y=float(s['at'][1]),z=float(s['at'][2]),place=place(s['at']),early=share(e,s['at'],np.ones(n,bool)),late=share(l,s['at'],far),n=len(s['rounds'])))
-        T=B[:,:,5:]; ct=(up.sum(2)>0)
-        for site in 'AB':
-            on_=np.array([plant.get(k,(999,''))[1]==site and plant[k][0]<=103 for k in K]); pt=np.array([plant.get(k,(999,''))[0] for k in K])*2; et=np.array([end.get(k,999) for k in K])*2
-            ok=(T[...,3]>0)&(ct&(hs>=pt[:,None]+6)&(hs<et[:,None]))[:,:,None]&on_[:,None,None]; h=holds(T,ok)
-            for s in spots(T,h,int(on_.sum()),MIN['plant'],MOST['plant'],[]): r=s['rounds']; out['t'].append(dict(when=site,x=float(s['at'][0]),y=float(s['at'][1]),z=float(s['at'][2]),place=place(s['at']),share=len(r)/int(on_.sum()),n=len(r),win=float((win[r]=='t').mean()),base=float((win[on_]=='t').mean()),plants=int(on_.sum())))
-        out=trim(out)
-        out['rounds']=n; out['later']=int(far.sum()); json.dump(out,open(f'data/holds/{m}.json','w')); print('##',m,n,'rounds,',int(far.sum()),'still open at 46 s',flush=True)
-        for s in out['ct']: print(f"   CT {s['when']:5s} {s['place']:16s} early {s['early']:.2f} late {s['late']:.2f}  ({s['x']:.0f}, {s['y']:.0f}, {s['z']:.0f})")
-        for s in out['t']: print(f"   T after {s['when']} {s['place']:16s} {s['share']:.2f} of {s['plants']} plants, won {s['win']:.2f} (all {s['base']:.2f})  ({s['x']:.0f}, {s['y']:.0f}, {s['z']:.0f})")
+        q=PL.filter((pl.col('map_name')==m)&pl.col('alive')).select('X','Y','Z','place').collect(); q=q.sample(min(400000,q.height),seed=1); tree=cKDTree(q.select('X','Y','Z').to_numpy()*W); pn=q['place'].to_list(); place=lambda x:pn[tree.query(x*W)[1]]
+        was=json.load(open(f'data/before/holds/{m}.json')) if os.path.exists(f'data/before/holds/{m}.json') else dict(ct=[],t=[]); out=dict(buys={})
+        for d,bs in(('contact',['full']),('contact_rest',['half','eco','pistol'])):
+            meta=json.load(open(f'data/{d}/{m}.json')); B,dec=load(m,meta,over); key=[(a['map_uid'],a['real_round']) for a in meta]; win=np.array([a['win'] for a in meta])
+            for b,sd in itertools.product(bs,('ct','t')):
+                keep=np.array([i for i,k in enumerate(key) if b=='full' or KB.get((*k,sd))==b],int); o=dict(rounds=len(keep),later=0,holds=[])
+                if len(keep)>=ROUNDS:
+                    listed=[[p[q] for q in 'xyz'] for c in S[m][sd]['buys'][b]['pos'] for p in O[f'{m}|{sd}']['pos']+S[m][sd]['extra'] if p['c']==c['c']]
+                    o['holds'],o['later']=count(B[keep],dec[keep],[key[i] for i in keep],win[keep],sd,listed,plant,end,place)
+                if b=='full': out[sd]=same(o['holds'],was[sd]); out['rounds'],out['later']=o['rounds'],o['later']
+                else: out['buys'].setdefault(b,{})[sd]=dict(o,holds=same(o['holds'],out[sd]))      # the same place as on a full buy is the same dot
+                print('##',m,b,sd,o['rounds'],'rounds,',o['later'],'still open at 46 s',flush=True)
+                for s in o['holds']: print('  ',' ' if s.get('kept') else '*',sd,f"{s['when']:5s} {s['place']:16s}",f"early {s['early']:.2f} late {s['late']:.2f}" if sd=='ct' else f"{s['share']:.2f}"+(f" of {s['plants']} plants, won {s['win']:.2f} (all {s['base']:.2f})" if 'plants' in s else ' of rounds'),f"({s['x']:.0f}, {s['y']:.0f}, {s['z']:.0f})")
+            del B
+        json.dump(out,open(f'data/holds/{m}.json','w'))
