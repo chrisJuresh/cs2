@@ -108,7 +108,8 @@ h1:focus, h2:focus, main:focus { outline:none; }
 .rows { margin-top:16px; }
 .group { margin-top:34px; }
 /* the browser skips the places that are far out of sight, until they come near or you search the page for a word. --tall is how high each will be, so the list doesn't move. The padding is room for outlines and the wider rows, which would be cut off */
-#found .group { margin:28px -10px -6px; padding:6px 10px; content-visibility:auto; contain-intrinsic-height:auto var(--tall); }
+#found .group { margin:28px -10px -6px; padding:6px 10px; }
+@supports (overflow-anchor:auto) { #found .group { content-visibility:auto; contain-intrinsic-height:auto var(--tall); } } /* Safari does not hold the page still when a guessed height turns out wrong */
 .group h2 { display:flex; align-items:baseline; justify-content:space-between; font-weight:500; font-size:21px; letter-spacing:-.02em; margin-bottom:8px; } .group h2 span { font-size:14px; font-weight:400; color:var(--mute); }
 .group h2 button { min-height:28px; } .group h2 button:hover { text-decoration:underline; text-underline-offset:4px; text-decoration-thickness:1px; }
 .row { display:grid; grid-template-columns:112px minmax(0,1fr); gap:15px; align-items:center; width:calc(100% + 20px); margin:0 -10px; padding:7px 10px; border-radius:11px; transition:background var(--quick); }
