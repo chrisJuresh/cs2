@@ -52,10 +52,10 @@ export class Markers {
       if (it.html !== html) {
         it.html = html; it.el.textContent = '';
         const add = (c, t) => { const s = document.createElement('span'); s.className = c; s.textContent = t; it.el.append(s); };
-        if (m.kind === 'position') { if (m.paint) { add('mk-paint', ''); it.arcs = null; if (m.paint.length < 2) it.el.lastChild.style.background = `var(--p${m.paint[0][0]})`; } add('mk-n', m.n ?? ''); if (m.badge) add(`mk-badge ${m.badge === 'solo' ? 'solo' : ''}`, m.badge); it.yy = null; if (m.yaw != null) { add('mk-turn', ''); it.turn = it.el.lastChild; } it.off = it.side = null; if (m.gun) { add('mk-gun', ''); it.rifle = it.el.lastChild; it.rifle.innerHTML = m.gun; } } else { add('mk-label', m.label ?? ''); if (m.n != null) add('mk-n', m.n); if (m.kinds) it.el.append(badge(m.kinds)); }
+        if (m.kind === 'position') { if (m.paint) { add('mk-paint', ''); it.arcs = null; if (m.paint.length < 2) it.el.lastChild.style.background = `var(--p${m.paint[0][0]})`; } add('mk-n', m.n ?? ''); if (m.badge) add(`mk-badge ${m.badge === 'solo' ? 'solo' : ''}`, m.badge); it.yy = null; if (m.yaw != null) { add('mk-turn', ''); it.turn = it.el.lastChild; } if (m.gun) { add(`mk-gun${m.n > 9 ? ' two' : ''}`, ''); it.el.lastChild.innerHTML = m.gun; } } else { add('mk-label', m.label ?? ''); if (m.n != null) add('mk-n', m.n); if (m.kinds) it.el.append(badge(m.kinds)); }
         it.el.title = m.kind === 'position' ? `${m.label ?? ''}${m.gun ? ', often held with an AWP' : ''}` : ''; it.el.setAttribute('aria-label', m.kind === 'position' ? `${m.n}. ${m.label ?? ''}${m.badge ? `, ${m.badge}` : ''}${m.gun ? ', often held with an AWP' : ''}` : m.n != null ? `${m.label}, ${m.n}` : m.label ?? ''); it.w = 0;
       }
-      it.active = !!m.active; it.look = it.active || !!m.look; it.kinds = m.kinds; it.yaw = m.yaw; it.dim = !!m.dim; it.minor = !!m.minor; it.faint = !!m.faint; it.ring = !!m.ring; it.soft = !!m.soft; it.paint = m.paint; it.gun = !!m.gun; toWorld(m.x, m.y, m.z, it.world);
+      it.active = !!m.active; it.look = it.active || !!m.look; it.kinds = m.kinds; it.yaw = m.yaw; it.dim = !!m.dim; it.minor = !!m.minor; it.faint = !!m.faint; it.ring = !!m.ring; it.soft = !!m.soft; it.paint = m.paint; toWorld(m.x, m.y, m.z, it.world);
       it.el.setAttribute('aria-pressed', it.active); this.cls(it); return it;
     });
     this.lines.textContent = ''; this.joins = ['ties', 'joins'].flatMap(how => list.flatMap((m, i) => (m[how] || []).map(k => ({ soft: how === 'ties', a: this.order[i], b: this.order.find(o => o.kind === m.kind && o.key === k) })))).filter(j => j.b); // the faint ones first, so they lie under the others
@@ -120,7 +120,7 @@ export class Markers {
       it.boxes = it.mini ? at(it, d.x, d.y, 1) : [full(1)]; if (round) Object.assign(it.boxes[0], it.mini ? { x: d.x, y: d.y, r: 0 } : { x, y, r: it.w / 2 }); if (it.kind === 'place' || !it.mini) done.push(...it.boxes); // a small position is see-through, so nothing makes room for it
       const t = `translate(${(it.mini ? d.x : x).toFixed(1)}px,${(it.mini ? d.y : y).toFixed(1)}px) translate(-50%,${it.mini || up === .5 ? '-50%' : '-100%'})`;
       if (it.t !== t) it.at.style.transform = it.t = t; it.px = it.mini ? d.x : x; it.py = it.mini ? d.y : y; this.fade(it, it.px, it.py, W, H); // where it is drawn, for the lines
-      if (it.yaw != null) { const y = screenYaw(it).toFixed(1) + 'deg'; if (it.yy !== y) { it.yy = y; if (round) { it.turn.style.transform = `rotate(${y})`; if (it.gun) this.aside(it, parseFloat(y)); } else it.el.style.setProperty('--yaw', y); } } // a custom property is slower: everything inside the button could depend on it
+      if (it.yaw != null) { const y = screenYaw(it).toFixed(1) + 'deg'; if (it.yy !== y) { it.yy = y; if (round) it.turn.style.transform = `rotate(${y})`; else it.el.style.setProperty('--yaw', y); } } // a custom property is slower: everything inside the button could depend on it
     };
     for (const it of this.order) if (it.look) run(it);
     for (const it of this.order) if (!it.look) run(it);
@@ -132,14 +132,6 @@ export class Markers {
     }
     this.face();
     return again;
-  }
-  // A spot that is often held with an AWP has a small rifle at its lower right (m.gun, a drawing from the page). When the arrow points there too, the rifle slides around the circle until it is clear, always just off the ring.
-  // --d is how far it is from the middle at the lower right; its ends need it a little further out elsewhere, as it never tilts another way
-  aside(it, deg) {
-    const d = ((deg - 45) % 360 + 540) % 360 - 180; if (it.side == null || Math.abs(d) > 6) it.side = d > 0 ? -1 : 1; // the arrow right on the corner: it keeps the side it had, so it never flickers
-    const off = Math.max(0, 58 - Math.abs(d)) ? Math.round((d + it.side * 58) / 3) * 3 : 0; if (off === it.off) return; it.off = off;
-    const q = off * Math.PI / 180, s = Math.abs(Math.sin(q)), L = .5, far = Math.abs(Math.tan(q)) <= L ? 1 / Math.cos(q) : L * s + Math.sqrt(1 - L * L + L * L * s * s), at = v => `calc(var(--d) * ${(far * v).toFixed(3)})`;
-    it.rifle.style.transform = `translate(${at(Math.cos(q + Math.PI / 4))}, ${at(Math.sin(q + Math.PI / 4))})`;
   }
   // from a marker, x and y further on. Each part is set by itself and only when it changed, which is much quicker than a whole style text
   line(o, on, from, x, y, d) {
