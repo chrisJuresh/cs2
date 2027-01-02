@@ -1,6 +1,6 @@
 @font-face { font-family:"Zalando Sans"; src:url(fonts/zalando-sans.woff2) format("woff2"); font-weight:200 900; font-display:swap; }
 
-/* The side sets the light. CT is a cool sunrise from the east, T a warm sunset in the west, each dark or light. The 3D has the same four looks: THEMES in app.js.
+/* The side sets the light. CT is a cool sunrise from the east, T a warm sunset in the west, each dark or light. The 3D has the same four looks: THEMES in looks.js.
    These are registered so they can move: the page turns with the sun when you change side. --quick is how fast a button changes colour; it is 0 meanwhile (setLook), or every button would start a new little fade in every frame. */
 @property --bg { syntax:"<color>"; inherits:true; initial-value:#000; }
 @property --panel { syntax:"<color>"; inherits:true; initial-value:#000; }

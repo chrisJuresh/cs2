@@ -17,7 +17,7 @@ from passes import glow, through
 VPK = "C:/Program Files (x86)/Steam/steamapps/common/Counter-Strike Global Offensive/game/csgo/maps"
 VRF = f"{ROOT}/vrf/bin/Source2Viewer-CLI.exe"
 UP, SIDE, HEIGHTS = 512, 256, (34, 104)      # pixels of the pictures for floors and for walls, and the heights the walls are sampled at
-SUNS = {"ct": (114, 38.5), "t": (-112, 35.5)}  # as THEMES in app.js; 0 is south, 90 east
+SUNS = {"ct": (114, 38.5), "t": (-112, 35.5)}  # as THEMES in looks.js; 0 is south, 90 east
 TERMS = ["sky", "ct", "t", "lamps"]
 RANGE = dict(sky=1.2, ct=.6, t=.6, lamps=3.)   # what white stands for; stored as a square root
 WALLS = np.array([[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0]], np.float32)
