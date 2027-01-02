@@ -368,8 +368,9 @@ function lineupHTML(l) {
   <code id="cmd">${command(l).split(/(?<=; )/).map(x => `<span>${x}</span>`).join('')}</code>
   ${foot()}</div>`;
 }
+const KEEPS = !LOCAL && !!window.Offline?.can;
 const other = () => mode() === 'light' ? 'Dark mode' : 'Light mode';
-const foot = () => `<footer class="foot"><button data-about>Where the numbers come from</button>${self === top ? `<button data-theme-to>${other()}</button><a href="/live">Tablet</a>` : ''}</footer>`;
+const foot = () => `<footer class="foot"><button data-about>Where the numbers come from</button>${self === top ? `<button data-theme-to>${other()}</button>${KEEPS ? '<button data-keep>Save offline</button>' : ''}<a href="/live">Tablet</a>` : ''}</footer>`;
 function drawSlab() {
   const l = st.id && LU(st.id);
   slab.dataset.page = l ? 'lineup' : st.view === 'positions' && spotOpen() ? 'position' : st.view;
@@ -612,6 +613,53 @@ function openAbout() {
   ${sec('The models and pictures', `<p>Built from the map files in a CS2 install, with the roofs cut off and the walls shortened. The full walls and roofs still cast their shade, and daylight through doors, windows and skylights, light off the walls and the maps\' own lamps were followed through the whole map, so light falls where it would in the real one. ${t.ingame ? 'Pictures and clips were recorded in CS2.' : 'The pictures are rendered from the same files, so lighting and sky differ from the game.'} Smoke and fire are drawn at their real size, and each flight path comes from a match.</p><p>A player stands on every spawn point a five against five match can use, facing the way the game starts them. These are the spawns in Valve\'s own map files, used by Premier and Competitive. No list from FACEIT was found, so a difference there would not show.</p><p>Match data: weyoung-open-lab/cs2-s-tier-demos, and from Hugging Face blanchon/opencs2_dataset_demo, Malekbennabi3/CS2_MAJOR and skkwowee/chimera-cs2. Not affiliated with Valve, HLTV or any team. Non-commercial, research use only.</p>`)}</div>`;
   about.showModal(); about.scrollTop = 0;
 }
+/* ---- keeping maps on this device (offline.js) ---- */
+const keep = $('#keep'), SIZE = b => b >= 1e9 ? (b / 1e9).toFixed(1) + ' GB' : Math.max(1, Math.round(b / 1e6)) + ' MB';
+const ENDS = {FULL:'There isn\'t enough room on this device.', WIFI:'Waiting for Wi-Fi.', OFFLINE:'The connection was lost. It goes on when you open the guide again.', ELSEWHERE:'The maps are being saved in another tab.'};
+async function openKeep() {
+  keep.innerHTML = `<header><h2 id="keep-title" tabindex="-1">Save offline</h2><button class="btn" data-x>Close</button></header><div id="kept"><p>Looking at what is saved...</p></div><div id="apps"></div>`;
+  keep.showModal(); drawApps(); clearTimeout(openKeep.t); await drawKept();
+}
+async function drawKept() {
+  let s; try { s = await Offline.state(); } catch { $('#kept').innerHTML = '<p>The list of maps could not be reached. Try again with a connection.</p>'; return; }
+  if (!keep.open) return;
+  const maps = Object.keys(MAPS).filter(m => s.groups[m]), g = m => s.groups[m], here = m => g(m)[0] >= g(m)[1], mine = m => s.wanted.includes(m), left = maps.filter(m => !mine(m)), sum = (ms, n) => ms.reduce((a, m) => a + g(m)[n], 0);
+  const shape = JSON.stringify([maps.map(m => [mine(m), here(m)]), s.busy, s.end]);
+  if (drawKept.shape !== shape || !$('#kept .kept')) { drawKept.shape = shape; const at = document.activeElement?.dataset?.save ?? document.activeElement?.dataset?.drop;
+    $('#kept').innerHTML = `<p>Saved maps open faster and work with no connection, with every picture and clip.</p>
+    <div class="all">${s.busy && s.wanted.length ? `<div class="bar" role="progressbar" aria-label="Saved so far" aria-valuemin="0" aria-valuemax="100"><i></i></div><p class="far"></p><button class="btn" data-quit>Stop</button>` : left.length ? `<button class="btn main" data-save="${left.join()}">${left.length < maps.length ? 'Save the rest' : 'Save every map'}, ${SIZE(sum(left, 1) - sum(left, 0))}</button>` : '<p>Every map is saved.</p>'}</div>
+    ${ENDS[s.end] && (s.end === 'FULL' || maps.some(m => mine(m) && !here(m))) ? `<p role="status">${ENDS[s.end]}</p>` : s.busy && s.wanted.length && !Offline.app ? '<p>Keep this page open until it is done.</p>' : ''}
+    <ul class="kept">${maps.map(m => `<li><b>${MAPS[m].name}</b><span>${SIZE(g(m)[1])}</span>${mine(m) ? `<span class="is">${here(m) ? 'Saved' : ''}</span><button class="btn" data-drop="${m}">Remove</button>` : `<button class="btn" data-save="${m}">Save</button>`}</li>`).join('')}</ul>`;
+    if (at) ($(`#kept [data-save="${at}"], #kept [data-drop="${at}"]`) || $('#keep-title')).focus({preventScroll:true}); }
+  const bar = $('#kept .bar'); if (bar) { const k = s.total ? s.done / s.total : 0; bar.ariaValueNow = Math.round(k * 100); bar.firstChild.style.scale = `${k} 1`; $('#kept .far').textContent = s.total ? `${SIZE(s.done)} of ${SIZE(s.total)}` : 'Starting...'; }
+  for (const m of maps) if (mine(m) && !here(m)) $(`[data-drop="${m}"]`).previousSibling.textContent = s.busy ? Math.floor(g(m)[0] / g(m)[1] * 100) + '%' : 'Not finished';
+  clearTimeout(openKeep.t); openKeep.t = setTimeout(drawKept, s.busy ? 500 : 2500);
+}
+/* the two ways to have the site as an app, for those who don't have it as one */
+async function drawApps() {
+  const box = $('#apps'), android = /Android/.test(navigator.userAgent), apple = /iPhone|iPad/.test(navigator.userAgent) || /Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1; if (!box) return;
+  const v = await (Offline.app ? Offline.later() : android ? Offline.newest() : 0).catch(() => 0); if (!box.isConnected) return;
+  box.innerHTML = Offline.app ? v ? `<h3>A newer app is out</h3><button class="btn" data-update="${v}">Update the app</button>` : ''
+    : Offline.installed ? '' : `${android && v ? `<h3>Android app</h3><p>Goes on saving while it is closed, and keeps its maps when you clear the browser. Needs Android 13 or later.</p><a class="btn" href="${MEDIA}../app/cs2-guide-${v}.apk">Download the app</a>` : ''}
+    ${Offline.offer ? `<h3>${android ? 'Or as a web app' : 'As an app'}</h3><p>Opens in its own window, and shares what you saved here.</p><button class="btn" data-install>Install</button>` : apple ? '<h3>On your home screen</h3><p>Open the Share menu and choose Add to Home Screen. Save the maps from there, because it has its own storage.</p>' : ''}`;
+}
+if (KEEPS) {
+  addEventListener('offer', () => keep.open && drawApps());
+  keep.addEventListener('close', () => clearTimeout(openKeep.t));
+  keep.addEventListener('click', async ev => {
+    const c = s => ev.target.closest(s); let e;
+    if (ev.target === keep || c('[data-x]')) return keep.close();
+    if ((e = c('[data-save]'))) await Offline.want(e.dataset.save.split(',')).catch(() => toast('This browser would not save the maps'));
+    else if ((e = c('[data-drop]'))) { e.disabled = true; await Offline.drop([e.dataset.drop]); }
+    else if (c('[data-quit]')) await Offline.quit();
+    else if (c('[data-install]')) { if (await Offline.install()) c('[data-install]').textContent = 'Installed'; return; }
+    else if ((e = c('[data-update]'))) { e.disabled = true; e.textContent = 'Updating...'; await Offline.update(+e.dataset.update).catch(() => toast('The update did not work')); e.disabled = false; e.textContent = 'Update the app'; return; }
+    else return;
+    drawKept();
+  });
+  // what is new comes once the map is drawn and nobody waits for anything
+  addEventListener('load', () => setTimeout(() => Offline.sync(), 8000));
+}
 function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 2200); }
 async function copy() {
   const c = $('#cmd'); let ok = false;
@@ -670,6 +718,8 @@ document.addEventListener('click', ev => {
   else if ((e = c('[data-pic]'))) openPic(e.dataset.pic.split('|'), e.dataset.cap.split('|'), +e.dataset.at || 0);
   else if ((e = c('[data-show]'))) openPic(pic.list, pic.caps, +e.dataset.show);
   else if (c('#pic [data-x]')) leavePic();
+  else if (c('[data-keep]')) openKeep();
+  else if (c('#keep')) return;
   else if (c('[data-x]')) about.close();
   else if (c('[data-about]')) openAbout();
   else if (c('[data-copy]')) copy();
@@ -694,7 +744,7 @@ document.addEventListener('scroll', () => { const at = scene && !flat ? spot() :
 slab.addEventListener('mouseleave', () => setHot(null));
 document.addEventListener('keydown', ev => {
   if (pic.open && ev.target.tagName !== 'VIDEO' && (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight')) { const n = pic.list.length; return openPic(pic.list, pic.caps, (pic.at + (ev.key === 'ArrowRight' ? 1 : n - 1)) % n); }
-  if (pic.open || about.open || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+  if (pic.open || about.open || keep.open || ev.ctrlKey || ev.metaKey || ev.altKey) return;
   const typing = ev.target.tagName === 'INPUT';
   if (ev.key === '/' && !typing) { ev.preventDefault(); if (!$('#q')) go({...FRESH, view:'lineups'}, {focus:false}); $('#q').focus(); $('#q').select(); }
   else if (ev.key === 'Escape') {

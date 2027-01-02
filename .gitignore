@@ -16,3 +16,5 @@ __pycache__/
 # worktree only gets a file if git puts it there.
 .claude/worktrees/
 .claude/settings.local.json
+/android/out/
+.wrangler/
