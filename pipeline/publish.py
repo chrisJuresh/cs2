@@ -6,6 +6,7 @@ from lift import lift,settle
 OUT=sys.argv[1].rstrip('/\\')+'/'; S=json.load(open('data/site3.json')); OLD=json.load(open('data/old_words.json')); bad=[]; tested=json.load(open('data/capture/results.json')) if os.path.exists('data/capture/results.json') else {}; ALT=json.load(open('data/capture/alts.json')); unsure=0; PICK=json.load(open('data/capture/pos_pick.json')) if os.path.exists('data/capture/pos_pick.json') else {}
 EXACT=json.load(open('data/capture/exact.json')) if os.path.exists('data/capture/exact.json') else {}; RAW={}
 import glob
+HOLDW={p['id'] for p in json.load(open('next/spawn/plan.json'))}
 WHY=json.load(open('data/why.json')); BLOCKS=set(json.load(open('data/blocks.json')))
 for f in['data/capture/rawthrows.json',*(f'data/capture/rawthrows{k}.json' for k in(2,3,4,5)),*sorted(glob.glob('data/capture/rawthrows_add_*.json'))]:
     for i,L in(json.load(open(f)) if os.path.exists(f) else {}).items():
@@ -53,6 +54,7 @@ for mk,M in S.items():
         l['name']=f"{M['targets'][l['target']]} {TY[l['type']]} from "+(f"{l['side'].upper()} spawn {l['spawn']}" if l['spawn'] else M['origins'][l['origin']])
         o=[q for q in OLD[mk] if q['type']==l['type'] and q['side']==l['side'] and np.linalg.norm(np.subtract(q['stand'],l['stand']))<20 and abs(q['pitch']-l['pitch'])<1 and abs((q['yaw']-l['yaw']+180)%360-180)<1]
         if o: l['where'],l['aim']=o[0]['where'],o[0]['aim']
+        if l['id'] in HOLDW: l['holdw']=True          # run dead straight from your own spawn: next/spawn/plan.json
         if l['id'] in BLOCKS: l['blocks']=True          # molotovs thrown to set off an enemy smoke early: data/blocks.json
         if l['id'] in WHY: l['why']=WHY[l['id']]          # throws whose point is not where they land: data/why.json
         p=np.array(l['path']).reshape(-1,3); p=p[np.unique(np.linspace(0,len(p)-1,min(len(p),14)).round().astype(int))]; l['path']=[int(round(x)) for x in p.ravel()]
@@ -74,6 +76,7 @@ from bybuy import join, totals
 print('spots without a name',join(S,OUT))
 r=lambda o:round(o,3) if isinstance(o,float) else {k:r(v) for k,v in o.items()} if isinstance(o,dict) else [r(v) for v in o] if isinstance(o,list) else o
 demos=sum(max(s['demos'] for s in M['sides'].values()) for M in S.values())
+for k,M in S.items(): M['spawns']={s:[[round(v) for v in p]+[round(a or 0)] for p,a in zip(P,json.load(open('data/spawnface.json'))[k][s])] for s,P in json.load(open(f'data/spawns/{k}.json')).items()}          # for the spawn picker
 D=dict(maps=S,totals=dict(**totals(S),lineups=sum(len(M['lineups']) for M in S.values()),tested=clips,ingame=True),**({'media':os.environ['MEDIA']} if os.environ.get('MEDIA') else {}))
 js=json.dumps(r(D),ensure_ascii=False,separators=(',',':')); open(OUT+'data.js','w',encoding='utf8',newline='\n').write('window.OPENING_BOOK='+js.replace('<','\\u003c')+';\n')
 print('jump label removed',flat,'movement corrected',moved); print('lineups',D['totals']['lineups'],'without picture',miss,'clips',clips,'not confirmed in the game',unsure,'KB',len(js)//1024,'problems',len(bad)); [print(' ',b) for b in bad[:20]]

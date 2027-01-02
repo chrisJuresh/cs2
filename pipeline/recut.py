@@ -11,7 +11,7 @@ for h in('held1','held2','held3','held4'):
         if not os.path.exists(f"data/capture/{i.split('-')[0]}_retry_{h}.done"): wait.add(i)
 key=lambda b:[b['tag'],b['alt'],b['miss']]; G=collections.defaultdict(list)
 for i,b in best.items():
-    if i in wait or done.get(i)==key(b): continue
+    if i in wait or i in ('cache-ct-m047',) or done.get(i)==key(b): continue          # that one is cut by blockcut.py
     if os.environ.get('IDS') and i not in os.environ['IDS'].split(','): continue
     G[b['tag']].append(i)
 print('to cut',sum(map(len,G.values())),'| waiting for a new recording',len(wait),'| done before',len(done),flush=True); n=0; t=time.time()

@@ -124,7 +124,7 @@ function near(x, h) {
   const a = x.slice(i), b = h.slice(i); return a.slice(1) === b.slice(1) || a.slice(1) === b || a === b.slice(1) || (a[0] === b[1] && a[1] === b[0] && a.slice(2) === b.slice(2));
 }
 function find(map, side, loose) { const w = words(st.q);
-  return lineups(map).filter(l => l.side === side && (st.type === 'all' || l.type === st.type) && (!st.spawn || l.spawn) && (!st.block || l.blocks) && w.every(x => l.hay.some(h => h.startsWith(x) || loose && near(x, h)))); }
+  return lineups(map).filter(l => l.side === side && (st.type === 'all' || l.type === st.type) && (!st.spawn || (st.spawn === true ? l.spawn : l.spawn === st.spawn)) && (!st.block || l.blocks) && w.every(x => l.hay.some(h => h.startsWith(x) || loose && near(x, h)))); }
 const matches = () => { const f = find(st.map, st.side); return f.length || !st.q ? f : find(st.map, st.side, true); };
 // the same question as if another buy were in view
 const inBuy = (buy, f) => { const was = st.buy; st.buy = buy; try { return f(); } finally { st.buy = was; } };
@@ -148,7 +148,7 @@ function places(ls = matches()) {
 /* ---- how to throw it ---- */
 const BTN = {left:'Left click', right:'Right click', both:'Left and right click together'};
 function technique(l) {
-  const b = BTN[l.btn], run = l.move !== 'stand', d = l.dir || 'forward', go = l.move === 'run' ? 'Run' : 'Walk';
+  const b = BTN[l.btn], run = l.move !== 'stand', d = l.holdw ? 'W from spawn' : l.dir || 'forward', go = l.holdw ? 'Hold' : l.move === 'run' ? 'Run' : 'Walk';
   if (l.late) return `${run ? `${go} ${d}, jump` : 'Jump'}, ${b.toLowerCase()} ${l.late === 'top' ? 'at the top' : 'on the way down'}`;
   if (l.air) return `Jump throw holding ${l.dir}${l.btn === 'left' ? '' : ', ' + b.toLowerCase()}`;
   if (l.jump) return (run ? `${go} ${d}, jump throw` : l.crouch ? 'Crouch, jump throw' : 'Jump throw') + (l.btn === 'left' ? '' : `, ${b.toLowerCase()}`);
@@ -188,10 +188,23 @@ function lineupsHTML() {
   const mine = lineups().filter(l => l.side === st.side), any = k => mine.some(l => l.type === k);
   return `<header class="sh"><h1 tabindex="-1">${MAPS[st.map].name}</h1>${buyTabs()}<p>${plural(mine.length, 'lineup')} pros repeat in ${BUYIN[st.buy]}, most thrown first.</p></header>
   <div class="find"><input id="q" type="search" placeholder="Find a place or grenade" aria-label="Find a place or grenade" value="${esc(st.q)}" autocomplete="off" spellcheck="false"><kbd aria-hidden="true">/</kbd><button class="wipe" data-wipe aria-label="Clear the search"></button></div>
-  ${typeBar(any)}${mine.some(l => l.spawn) ? `<button class="tick" data-spawn aria-pressed="${st.spawn}">Only instant throws from spawn</button>` : ''}${mine.some(l => l.blocks) ? `<button class="tick" data-block aria-pressed="${st.block}">Only molotovs that stop smokes ${icon('block')}</button>` : ''}
-  <div id="found">${foundHTML()}</div>`;
+  ${typeBar(any)}${mine.some(l => l.spawn) ? `<button class="tick" data-spawn aria-pressed="${!!st.spawn}">Throws from your spawn</button>` : ''}${mine.some(l => l.blocks) ? `<button class="tick" data-block aria-pressed="${st.block}">Only molotovs that stop smokes ${icon('block')}</button>` : ''}
+  ${st.spawn ? spawnHTML(mine) : ''}<div id="found">${foundHTML()}</div>`;
+}
+// A close-up of spawn to tap the spot you started on: nobody knows their spawn by number. A tap picks the nearest spot, so crowded spawns work with a thumb
+const spawnsOf = () => M().spawns?.[st.side] || [];
+function spawnBox() {
+  const o = M().ov, P = spawnsOf().map(p => [(p[0] - o.x) / o.s, (o.y - p[1]) / o.s]), xs = P.map(p => p[0]), ys = P.map(p => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const pad = 210 / o.s, w = Math.max(x1 - x0 + 2 * pad, (y1 - y0 + 2 * pad) * 1.5), h = w / 1.5; return {P, x:(x0 + x1 - w) / 2, y:(y0 + y1 - h) / 2, w, h};
+}
+function spawnHTML(mine) {
+  if (!spawnsOf().length) return '';
+  const {P, x, y, w, h} = spawnBox(), o = M().ov, has = new Set(mine.map(l => l.spawn)), r = Math.min(w / 46, ...P.flatMap((p, i) => P.slice(0, i).map(q => Math.hypot(p[0] - q[0], p[1] - q[1]) * .36))), low = o.low != null && spawnsOf().every(p => p[2] < o.low);
+  return `<div class="spawns"><p id="spawnsay">${st.spawn === true ? 'Tap the spot you spawned on. Each mark points the way you face, and the bright ones have throws.' : has.has(st.spawn) ? 'Your spawn. Tap another spot to change it.' : `Pros don’t repeat a throw from this spawn${st.buy === 'full' ? '' : ' in ' + BUYIN[st.buy]}.`}</p>
+  <svg viewBox="${[x, y, w, h].map(v => v.toFixed(1)).join(' ')}" role="group" aria-labelledby="spawnsay"><image href="assets/${st.map}-${low ? 'lower' : 'radar'}.png" width="1024" height="1024"/>${P.map(([a, b], i) => `<g class="sp ${has.has(i + 1) ? 'has' : ''} ${st.spawn === i + 1 ? 'on' : ''}" data-sp="${i + 1}" tabindex="0" role="button" aria-pressed="${st.spawn === i + 1}" aria-label="Spawn ${i + 1}${has.has(i + 1) ? '' : ', no throws'}" transform="translate(${a.toFixed(1)} ${b.toFixed(1)})"><path transform="rotate(${-(spawnsOf()[i][3] || 0)}) scale(${r.toFixed(2)})" d="M1.95 0L.62 .8A1 1 0 1 1 .62 -.8Z"/></g>`).join('')}</svg></div>`;
 }
 function foundHTML() {
+  if (st.spawn && spawnsOf().length && !st.q && (st.spawn === true || !find(st.map, st.side).length)) return '';
   const gs = places();
   if (!gs.length) { const e = elsewhere();
     return `<p class="none">${e.length ? `Not on the ${SIDES[st.side]} side of ${MAPS[st.map].name}${st.buy === 'full' ? '' : ' in ' + BUYIN[st.buy]}, but it is here:` : 'Nothing matches. Check the spelling or try another grenade.'}</p>${e.length ? `<ul class="else">${e.map(x => `<li><button data-jump="${x.m}/${x.s}/${x.b}"><b>${MAPS[x.m].name}, ${SIDES[x.s]} side${x.b === st.buy ? '' : ', ' + BUYIN[x.b]}</b><span>${plural(x.n, 'lineup')}</span></button></li>`).join('')}</ul>` : ''}<button class="btn" data-clear>Clear the search</button>`; }
@@ -523,6 +536,7 @@ function stayOn(row) {
 function go(change, {push = true, focus = true, onMap = false} = {}) { // onMap: a phone shows the map, not the list
   const before = {...st}; Object.assign(st, change, {hot:null, over:null});
   if (st.id && !LU(st.id)) st.id = null;
+  if (st.spawn && (before.map !== st.map || before.side !== st.side) && !('spawn' in change)) st.spawn = true; // another map's or side's spawn says nothing here
   if (before.map !== st.map) st.want = 'upper'; // want: the floor you chose yourself, which you come back to
   if (['map', 'side', 'buy', 'view', 'id', 'place', 'pos'].some(k => before[k] !== st[k])) st.level = null; // drawMap picks the floor once the model is there
   if (push && address() !== location.hash) history.pushState(filter(), '', address()); else history.replaceState(filter(), '');
@@ -622,6 +636,11 @@ function stepOut(how) { if (st.id) go({id:null}, how); else if (st.place) go({pl
 // A click on the bare map steps out too, but not the second half of a double click that just opened or closed something. A tap is told later, once it can't become a double tap.
 // On a phone you keep looking at the map: it is below the steps of a lineup, and at the top everywhere else
 function missed(by) { if (performance.now() - (go.at ?? 0) > (by === 'touch' ? 650 : 400)) stepOut({onMap:true, focus:!narrow.matches}); }
+function pickSpawn(svg, hit, ev) { // the nearest spot to the tap, or the one that has the keyboard
+  let k = hit ? +hit.dataset.sp : 0;
+  if (ev.detail) { const p = new DOMPoint(ev.clientX, ev.clientY).matrixTransform(svg.getScreenCTM().inverse()), {P} = spawnBox(); k = P.map(([x, y], i) => [Math.hypot(x - p.x, y - p.y), i + 1]).sort((a, b) => a[0] - b[0])[0][1]; }
+  if (!k) return; go({spawn:k === st.spawn ? true : k, place:null}, {push:false, focus:false}); $(`[data-sp="${k}"]`)?.focus({preventScroll:true});
+}
 document.addEventListener('click', ev => {
   const c = s => ev.target.closest?.(s); let e;
   if (ev.target === about) return about.close();
@@ -638,6 +657,7 @@ document.addEventListener('click', ev => {
   else if ((e = c('button[data-sight]'))) setSight(e.dataset.sight);
   else if (c('[data-replay]')) scene.replay();
   else if ((e = c('[data-type]'))) { go({type:e.dataset.type}, {push:false, focus:false}); $(`[data-type=${st.type}]`)?.focus({preventScroll:true}); }
+  else if ((e = c('.spawns svg'))) pickSpawn(e, c('[data-sp]'), ev);
   else if (c('[data-spawn]')) { go({spawn:!st.spawn, place:null}); $('[data-spawn]').focus(); }
   else if (c('[data-block]')) { go({block:!st.block, place:null}); $('[data-block]').focus(); }
   else if (c('[data-all]')) go({q:'', spawn:false, block:false, type:'all'}, {focus:false}), $('.sh h1')?.focus();
@@ -680,7 +700,7 @@ document.addEventListener('keydown', ev => {
     else stepOut();
   }
   else if (st.id && !typing && (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight')) $$('.step [data-l]')[ev.key === 'ArrowRight' ? 1 : 0]?.click();
-  else if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.closest?.('.pin')) { ev.preventDefault(); ev.target.closest('.pin').dispatchEvent(new MouseEvent('click', {bubbles:true})); }
+  else if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.closest?.('.pin,.sp')) { ev.preventDefault(); ev.target.closest('.pin,.sp').dispatchEvent(new MouseEvent('click', {bubbles:true})); }
 });
 addEventListener('popstate', ev => { const was = pic.open || pic.leaving; pic.leaving = false; if (pic.open) pic.close(); if (!was) read(ev); });
 // names one of the quiet dots on the map, or lets go of it. From the map the list follows; from the list a phone scrolls back up to the map

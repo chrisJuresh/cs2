@@ -263,6 +263,16 @@ for (const step of ['.s-stand .big', '.s-aim .big']) test(`the large picture of 
   if (step === '.s-aim .big') { await page.locator('.s-throw .big').click(); await expect(big.locator('video')).toBeVisible(); if (hasTouch) await big.locator('video').tap(); else await page.keyboard.press('Escape'); await expect(big).toBeHidden(); expect(await page.evaluate(() => st.id)).toBe(id); }
   expect(await page.evaluate(() => history.length), 'no steps pile up').toBeLessThanOrEqual(depth + 1);
 });
+test('tapping your spawn shows its throws, or says it has none', async ({ page }) => {
+  await open(page, 'cache/t/lineups/all'); await press(page, '[data-spawn]'); await expect(page.locator('#found .row')).toHaveCount(0);
+  const tap = async n => { const e = page.locator(`[data-sp="${n}"]`); await e.evaluate(e => e.scrollIntoView({block:'center'})); const b = await e.boundingBox(), at = [b.x + b.width / 2 + 4, b.y + b.height / 2 + 4]; await (page.viewportSize().width < 700 ? page.touchscreen.tap(...at) : page.mouse.click(...at)); await expect(e).toHaveAttribute('aria-pressed', 'true'); };
+  const [has, none] = await page.evaluate(() => { const s = new Set(lineups().filter(l => l.side === 't' && l.spawn).map(l => l.spawn)), all = M().spawns.t.map((_, i) => i + 1); return [all.find(i => s.has(i)), all.find(i => !s.has(i)) ?? null]; });
+  await tap(has); await expect(page.locator('#found .row').first()).toContainText('Hold W from spawn');
+  if (none) { await tap(none); await expect(page.locator('#spawnsay')).toContainText('repeat a throw from this spawn'); await expect(page.locator('#found .row')).toHaveCount(0); }
+});
+test('molotovs that stop smokes can be listed on their own', async ({ page }) => {
+  await open(page, 'cache/ct/lineups/all'); await press(page, '[data-block]'); await expect(page.locator('#found .row')).toHaveCount(1); await expect(page.locator('#found .row .ic.block')).toHaveCount(1);
+});
 test('a throw that needs an open door says so', async ({ page }) => {
   await open(page, 'mirage/t/lineups/all'); await press(page, '.group:nth-child(2) .row'); await expect(page).toHaveURL(/-t-/); await expect(page.locator('#slab')).not.toContainText('swung away');
   await page.evaluate(() => { LU(st.id).doors = 'away'; drawSlab(); }); await expect(page.locator('#slab .note', {hasText:'swung away from you'})).toBeVisible();
