@@ -53,9 +53,10 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
   const io = new IntersectionObserver(e => { inView = e[e.length - 1].isIntersecting; stir(); }); io.observe(canvas);
 
   /* ---- framing ---- */
-  let facing = null; // the side of the map at the bottom of the screen, as an angle like that of the camera; null: as drawn for each map
+  let facing = null; // what should be at the bottom of the screen, as an angle like that of the camera; null: each map as it opens
+  const usual = () => M && OWN[M.id] || HOME, quarters = () => facing == null ? 0 : Math.round((facing - usual().az) / (Math.PI / 2)) * Math.PI / 2; // whole quarter turns from the usual view, so walls lie on the screen the same way
   function framing() {
-    const F = facing ?? 0, own = view === 'top' ? TOP : M && OWN[M.id] || HOME, o = facing == null ? own : { ...own, az: F };
+    const F = quarters(), own = view === 'top' ? TOP : usual(), o = { ...own, az: own.az + F };
     if (!M) return null;
     if (sel) {
       const p = selArc.pts, a = p[0], b = p[p.length - 1], r = RADIUS[sel.type] * S, pts = [...p];
@@ -313,7 +314,7 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
   }
   let padGoal = null;
   function setView(v) { v = v === 'top' ? 'top' : '3d'; if (v === view) return; view = v; if (standing) leaveStand(700); measureHome(); reframe(1000); }
-  // Turns the map until this side of it is at the bottom: degrees, 0 south, 90 east; null for the usual view. With no time for it, the next map opens that way
+  // Turns the map by quarters until this side of it is nearest to the bottom: degrees, 0 south, 90 east; null for the usual view. With no time for it, the next map opens that way
   function setFacing(d, ms = 1400) { const f = d == null ? null : d * RAD; if (f === facing) return; facing = f; if (!M || !ms) return; if (standing) leaveStand(700); measureHome(); reframe(ms); }
   function setTheme(t, ms = 0) { if (Object.keys(t).every(k => String(st.theme[k]) === String(t[k]))) return;
     if (fast) { const turn = st.retheme(t); goalLook = lookOf(st.theme); if (!M) return turn(1); tw.stop('relight'); stored.settle(); return relight(stored.has([M.id, goalLook.key, lower, inside].join()) ? ms : Math.min(ms, 600), turn); }

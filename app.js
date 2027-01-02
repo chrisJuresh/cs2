@@ -401,7 +401,7 @@ function drawChrome() {
 function drawTools() {
   const seg = (o, cur, k, name) => `<div class="seg" role="group" aria-label="${name}">${Object.entries(o).map(([v, n]) => `<button data-${k}="${v}" aria-pressed="${v === cur}">${n}</button>`).join('')}</div>`;
   $('#tools').innerHTML = `${st.id && !flat ? `<div class="seg act"><button data-replay>Replay throw</button></div>` : ''}
-  ${flat ? '' : seg({'3d':'3D', top:'Top down'}, st.cam, 'cam', 'Camera') + seg(TURNS, turning, 'turning', 'Turn the map to your side')}${M().ov.low != null ? seg({upper:'Upper', lower:'Lower'}, st.level, 'level', 'Floor') : ''}${flat && !flatHand ? '' : '<div class="seg zoom"><button data-zoom="1.35" aria-label="Zoom in">+</button><button data-zoom=".74" aria-label="Zoom out">−</button><button data-reset>Reset</button></div>'}`;
+  ${flat ? '' : seg({'3d':'3D', top:'Top down'}, st.cam, 'cam', 'Camera') + `<div class="seg"><button data-turning aria-pressed="${turning}" title="Your own spawn at the bottom of the map, the enemy's at the top">Turn to my side</button></div>`}${M().ov.low != null ? seg({upper:'Upper', lower:'Lower'}, st.level, 'level', 'Floor') : ''}${flat && !flatHand ? '' : '<div class="seg zoom"><button data-zoom="1.35" aria-label="Zoom in">+</button><button data-zoom=".74" aria-label="Zoom out">−</button><button data-reset>Reset</button></div>'}`;
 }
 
 /* ---- the sight on the aim picture: a plain crosshair, or the reticle the game draws while you hold a grenade ---- */
@@ -463,10 +463,10 @@ function showStill(id) {
 }
 // the model lights up inside its drawing, unless the view goes straight on to a throw
 const drawn = () => !st.id && ['on', 'in'].every(c => $('#still').classList.contains(c));
-// The map turns with the side: your own spawn at the bottom, the enemy's at the top. T_SPAWN is the way from the CT spawn to the T spawn, 0 south and 90 east, from the spawn points in the map files.
-const T_SPAWN = {ancient:-1, anubis:3, cache:80, dust2:-18, inferno:-68, mirage:121, nuke:-82, overpass:12, train:-128, vertigo:-11}, TURNS = {off:'Map stays', quarter:'Quarter turns', exact:'Exact turn'};
-let turning = 'quarter'; try { const t = localStorage.getItem('turning'); if (TURNS[t]) turning = t; } catch {}
-const facing = () => { if (turning === 'off') return null; const a = T_SPAWN[st.map]; return (turning === 'quarter' ? Math.round(a / 90) * 90 : a) + (st.side === 't' ? 0 : 180); };
+// The map can turn with the side, by quarters: your own spawn at the bottom, the enemy's at the top. T_SPAWN is the way from the CT spawn to the T spawn, 0 down and 90 to the right on the usual map, from the spawn points in the map files.
+const T_SPAWN = {ancient:-1, anubis:3, cache:80, dust2:-18, inferno:-68, mirage:121, nuke:-82, overpass:12, train:-128, vertigo:-11};
+let turning = false; try { turning = localStorage.getItem('turning') === 'on'; } catch {}
+const facing = () => turning ? T_SPAWN[st.map] + (st.side === 't' ? 0 : 180) : null;
 async function drawMap() {
   if (flat && scene && loaded !== st.map) { flat = false; drawFlat(); drawTools(); } // one map failed to load: try again on the next
   if (flat || !scene) { if (!st.level) { st.level = autoFloor(); drawTools(); } return drawFlat(); }
@@ -659,7 +659,7 @@ document.addEventListener('click', ev => {
   else if ((e = c('[data-view]'))) go({...FRESH, view:e.dataset.view}, {focus:false}), $(`[data-view=${st.view}]`).focus();
   else if ((e = c('[data-cam]'))) { st.cam = e.dataset.cam; scene.setView(st.cam); drawTools(); $(`[data-cam="${st.cam}"]`).focus(); }
   else if ((e = c('[data-level]'))) { st.level = e.dataset.level; if (!st.id && !st.place && !spotOpen()) st.want = st.level; drawMap(); drawTools(); $(`[data-level=${st.level}]`).focus(); }
-  else if ((e = c('[data-turning]'))) { turning = e.dataset.turning; try { localStorage.setItem('turning', turning); } catch {} scene.setFacing(facing()); drawTools(); $(`[data-turning=${turning}]`).focus(); }
+  else if (c('[data-turning]')) { turning = !turning; try { localStorage.setItem('turning', turning ? 'on' : 'off'); } catch {} scene.setFacing(facing()); drawTools(); $('[data-turning]').focus(); }
   else if ((e = c('[data-zoom]'))) flat ? flatZoom(+e.dataset.zoom) : scene.zoom(+e.dataset.zoom);
   else if (c('[data-reset]')) flat ? flatZoom(0) : scene.reset();
   else if ((e = c('[data-theme-to]'))) { setLook(st.side, mode() === 'light' ? 'dark' : 'light'); e.textContent = other(); try { localStorage.setItem('theme', mode()); } catch {} }
