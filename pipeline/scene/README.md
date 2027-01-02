@@ -43,6 +43,8 @@ Drawn as above, every pixel of every frame takes about sixty texture reads, most
 
 A change to the light in `MODEL_FS` shows up in both. A change to what is drawn on top needs a look at both: `create({fast: true})` and `create({fast: false})`. After a new model, run `../maquette/unfold.py` again.
 
+A value used in both halves of a shader needs the same precision in both (`uniform highp`, where the fragment half starts with `precision mediump float`). Graphics cards in computers let a difference pass, a Mali chip refuses the shader and the map is missing. `tests/strict.js` checks it. A device that refuses a shader anyway gets the live light for a day, and `?speed` shows why.
+
 `?speed` in the address of the page shows the frame rate on any device. `node test/bench.mjs mirage/t [--gpu] [--cpu=6] [--scene=file]` measures turning, zooming and resting at the size of a Galaxy Tab S6 Lite, by default on the processor alone, which is slower than any tablet but shows what each change saves.
 
 `build.mjs` leaves out parts of three.js that a scene with only custom shaders never reaches (standard material shaders, XR, environment maps). If a built-in three.js material is ever added, remove those stubs.
