@@ -330,11 +330,11 @@ for (const kind of ['3D', 'flat']) test(`callouts are written on the map once yo
 });
 
 test('a spot often held with an AWP has a small rifle on its circle, clear of the number, on full buys only', async ({ page }) => {
-  await open(page, 'inferno/ct/positions/all'); const guns = page.locator('.mk-gun svg'), want = await page.evaluate(() => S().pos.filter(p => p.awp).length);
+  await open(page, 'inferno/ct/positions/all'); test.skip(await page.evaluate(() => flat), 'no 3D in this browser here'); const guns = page.locator('.mk-gun svg'), want = await page.evaluate(() => S().pos.filter(p => p.awp).length);
   expect(want).toBeGreaterThan(0); await expect(guns).toHaveCount(want); await expect(page.locator('.key')).toContainText('Often held with an AWP');
   expect(await page.locator('.mk-position:has(.mk-gun)').first().getAttribute('aria-label')).toContain('often held with an AWP');
   for (const map of ['inferno', 'overpass']) { // numbers of one digit and of two
-    await to(page, map + '/ct/positions/all'); await expect(page.locator('.mk-position:not(.mini) .mk-gun').first()).toBeVisible();
+    await to(page, map + '/ct/positions/all'); await expect(page.locator('.mk-position:not(.mini) .mk-gun svg').first()).toBeVisible();
     const all = await page.evaluate(() => [...document.querySelectorAll('.mk-position:not(.mini) .mk-gun')].map(e => {
       const mk = e.closest('.mk'), n = mk.querySelector('.mk-n'), r = mk.getBoundingClientRect(), g = e.firstChild.getBoundingClientRect(), t = document.createRange(); t.selectNodeContents(n);
       const x = g.left + g.width / 2 - r.left - r.width / 2, y = g.top + g.height / 2 - r.top - r.height / 2, half = e.firstChild.clientWidth * 28 / 88 / 2, corner = (t.getBoundingClientRect().width / 2 + parseFloat(getComputedStyle(n).fontSize) * .36) / Math.SQRT2; // the number's lower right corner, towards the rifle
@@ -342,4 +342,12 @@ test('a spot often held with an AWP has a small rifle on its circle, clear of th
     expect(all.length).toBeGreaterThan(0); for (const o of all) { expect(o.right).toBeGreaterThan(3); expect(o.down).toBeGreaterThan(3); expect(o.middle, 'more on the circle than off it').toBeLessThan(1.1); expect(o.gap, 'the number stays clear').toBeGreaterThan(0); }
   }
   await to(page, 'inferno/ct/eco/positions/all'); await expect(guns).toHaveCount(0); await expect(page.locator('.key')).not.toContainText('AWP');
+});
+
+test('the flat map shows the rifle on the same spots', async ({ page }) => {
+  await flatOnly(page); await open(page, 'inferno/ct/positions/all'); const guns = page.locator('#flat .pin svg.awp'), want = await page.evaluate(() => S().pos.filter(p => p.awp).length);
+  expect(want).toBeGreaterThan(0); await expect(guns).toHaveCount(want); await expect(guns.first()).toBeVisible(); await expect(page.locator('.key')).toContainText('Often held with an AWP');
+  const off = await page.evaluate(() => [...document.querySelectorAll('#flat .pin:has(svg.awp)')].map(p => { const c = p.querySelector('circle').getBoundingClientRect(), g = p.querySelector('svg.awp path').getBoundingClientRect(); return [(g.left + g.width / 2 - c.left) / c.width - .5, (g.top + g.height / 2 - c.top) / c.height - .5]; }));
+  for (const [x, y] of off) { expect(x).toBeGreaterThan(.1); expect(y).toBeGreaterThan(.1); expect(Math.hypot(x, y), 'on its circle').toBeLessThan(.55); }
+  await to(page, 'inferno/ct/eco/positions/all'); await expect(guns).toHaveCount(0);
 });
