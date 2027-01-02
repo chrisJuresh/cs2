@@ -1,5 +1,5 @@
 // One map: GPU meshes, height maps for floor lookups, and the soft contact shade under the slab.
-import { Box3, CustomBlending, FloatType, FrontSide, HalfFloatType, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, LinearMipmapLinearFilter, Matrix3, Matrix4, Mesh, NearestFilter, NoColorSpace, OneFactor, OneMinusDstColorFactor, OrthographicCamera, RGBAFormat, RedFormat, BufferAttribute, BufferGeometry, SRGBColorSpace, Scene, ShaderMaterial, Texture, Vector2, Vector3, Vector4, WebGLRenderTarget } from 'three';
+import { Box3, Sphere, CustomBlending, FloatType, FrontSide, HalfFloatType, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, LinearMipmapLinearFilter, Matrix3, Matrix4, Mesh, NearestFilter, NoColorSpace, OneFactor, OneMinusDstColorFactor, OrthographicCamera, RGBAFormat, RedFormat, BufferAttribute, BufferGeometry, SRGBColorSpace, Scene, ShaderMaterial, Texture, Vector2, Vector3, Vector4, WebGLRenderTarget } from 'three';
 import * as X from './shaders.js';
 import { FALLS_FS, WATER_FS, WATER_FAST_FS, Waves, fallsFast } from './water.js';
 import { airborne } from './moving.js';
@@ -14,6 +14,9 @@ const NOSKIRT = U(new Vector2(-1, 1));
 // Layers: 0 stands still, MOVES moves with time, HIDES is the still model once more as depth alone, which hides what moves behind it
 const LIVELY = /^(water|leaves|sway)$/;
 export const MOVES = 1, HIDES = 2;
+// three.js sorts the parts by how far their middles are, and would go through every corner for that: 0.15 s for a map on a tablet. A few hundred corners say the same.
+const middle = g => { const p = g.attributes.position, b = new Box3(), v = new Vector3(); for (let i = 0, n = Math.max(1, p.count / 400 | 0); i < p.count; i += n) b.expandByPoint(v.fromBufferAttribute(p, i)); b.getBoundingSphere(g.boundingSphere = new Sphere()); };
+const breathe = () => new Promise(r => setTimeout(r)); // a tablet takes half a second over all of this, and the page can't answer in between unless it is let in
 let blank; const none = () => blank || (blank = Object.assign(new Texture(), { name: 'none' }));
 
 // light: what the model lost when it was cut open (see pipeline/maquette/light.py). Without it the model is lit as it stands.
@@ -33,15 +36,16 @@ export async function buildModel(id, b64, env, light, fold) {
   for (const k in B ? B.levels : {}) { const l = B.levels[k], [up, side] = await Promise.all([plan(l.up), plan(l.side)]); bounce[k] = { tUp: U(up), tSide: U(side), uRange: U(new Vector4(...B.range)), uFloorAt: U(new Vector2(l.floor[0] * S + off.y, (l.floor[1] - l.floor[0]) * S)) }; }
   const skyAt = light ? new Vector4(light.frame[0] * S + off.x, -(light.frame[1] + light.frame[2]) * S + off.z, light.frame[2] * S, 0) : new Vector4(0, 0, 1, 0);
   for (const [nth, m] of meshes.entries()) {
+    if (env.fast) await breathe();
     const name = m.path.includes('lower') ? 'lower' : 'upper', part = m.path.find(p => /^(detail|walls|caps|decks|water|leaves|falls|sway)/.test(p)) || 'detail';
     const kind = part.replace(/_.*/, ''), L = M.levels[name] || (M.levels[name] = { name, meshes: [], pre: [], casts: [], uLift: U(0), uSkirt: U(new Vector2(-1, 1)), foot: 1e9, uAlpha: U(1), tHigh: U(null), tSky: U(sky[name] || env.white), skyAt: U(skyAt), bounce: bounce[name] }), t = tex(m.texture), uv = new Matrix3();
     if (m.texture && m.texture.transform) { const { offset: o = [0, 0], scale: s = [1, 1], rotation: r = 0 } = m.texture.transform; uv.setUvTransform(o[0], o[1], s[0], s[1], -r, 0, 0); }
     const g = m.geometry; own(g); if (!g.attributes.uv) g.setAttribute('uv', g.attributes.position);
     const shared = { uLift: L.uLift, uSkirt: kind === 'walls' ? L.uSkirt : NOSKIRT, uAlpha: L.uAlpha }, side = FrontSide, plain = { ...PM, blending: CustomBlending, side };
     const same = { uTint: env.u[kind] || env.u.caps, uLiftC: env.u.liftC, tHigh: L.tHigh, uSize: M.uSize, uTall: M.uTall, tSky: L.tSky, uSkyAt: L.skyAt, uCapped: U(kind === 'caps' || kind === 'decks' ? 1 : 0), uRim: kind === 'caps' ? env.u.rim : U(0) };
-    if (fold && kind !== 'falls') fastPart(m, fold.parts[nth], g, { L, name, kind, t, uv, side, shared, same });
+    if (env.fast) middle(g); if (fold && kind !== 'falls') fastPart(m, fold.parts[nth], g, { L, name, kind, t, uv, side, shared, same });
     const mat = fold && kind !== 'falls' ? null : own(new ShaderMaterial({ vertexShader: X.MODEL_VS, fragmentShader: kind === 'water' ? WATER_FS : kind === 'falls' ? FALLS_FS : X.MODEL_FS, defines: { ...env.defines, ...(kind === 'leaves' && { LEAVES: 1 }), ...(kind === 'sway' && { SWAY: 1 }), ...(L.bounce && { BOUNCE: 1 }) }, ...plain, uniforms: { ...env.u.light, ...shared, ...L.bounce, tMap: U(t || none()), uHasMap: U(t ? 1 : 0), uUvM: U(uv), uTint: env.u[kind] || env.u.caps, uFoot: U(0), uPlaster: U(kind === 'detail' || kind === 'leaves' || kind === 'sway' ? 0 : 1), uRim: kind === 'caps' ? env.u.rim : U(0), uSat: U(1), uLiftC: env.u.liftC, tHigh: L.tHigh, uSize: M.uSize, uLow: env.u.low, uTall: M.uTall, uRoom: env.u.room, tSky: L.tSky, uSkyAt: L.skyAt, uCapped: U(kind === 'caps' || kind === 'decks' ? 1 : 0) } }));
-    const dep = own(new ShaderMaterial({ vertexShader: X.DEPTH_VS, fragmentShader: X.DEPTH_FS, side: 2, uniforms: shared })), pre = own(new ShaderMaterial({ vertexShader: X.DEPTH_VS, fragmentShader: X.HEIGHT_FS, side, colorWrite: false, uniforms: shared }));
+    const dep = own(new ShaderMaterial({ vertexShader: X.DEPTH_VS, fragmentShader: X.DEPTH_FS, side: 2, uniforms: shared })), pre = own(new ShaderMaterial({ vertexShader: X.DEPTH_VS, fragmentShader: X.HEIGHT_FS, side, colorWrite: false, blending: CustomBlending, uniforms: shared })); // not the normal blending: levelLook (index.js) changes it, and three.js would make a new shader for that
     if (kind === 'sway' && mat) { g.computeBoundingBox(); mat.uniforms.uFoot.value = g.boundingBox.clone().applyMatrix4(m.matrix).min.y + off.y; }
     if (kind === 'walls') { g.computeBoundingBox(); L.foot = Math.min(L.foot, g.boundingBox.clone().applyMatrix4(m.matrix).min.y + off.y); }
     // where both storeys share an outline, the upper one wins cleanly
@@ -55,7 +59,7 @@ export async function buildModel(id, b64, env, light, fold) {
     const A = g.attributes, from = new Uint32Array(unpack(f.from, f.nv, 4, 'INDICES').buffer), at = new Uint16Array(unpack(f.uv, f.nv, 4, 'ATTRIBUTES').buffer), index = new Uint32Array(unpack(f.i, f.ni, 4, 'TRIANGLES').buffer), d = own(new BufferGeometry()), b = own(new BufferGeometry()), water = kind === 'water', lively = { ...(kind === 'leaves' && { LEAVES: 1 }), ...(kind === 'sway' && { SWAY: 1 }) };
     const put = (k, a, T, size) => { const x = new BufferAttribute(regather(a, from, f.nv, T, size), size, a.normalized); d.setAttribute(k, x); b.setAttribute(k, x); return x; }, typeOf = a => (a.data || a).array.constructor;
     put('position', A.position, typeOf(A.position), 4); const aL = new BufferAttribute(at, 2, true); d.setAttribute('aL', aL); b.setAttribute('aL', aL); if (A.color) put('color', A.color, typeOf(A.color), 4); if (t) { put('uv', A.uv, typeOf(A.uv), 2); b.deleteAttribute('uv'); if (!water) d.deleteAttribute('color'); }
-    put('normal', A.normal, typeOf(A.normal), 4); d.deleteAttribute('normal'); d.setIndex(new BufferAttribute(index, 1)); const s = tiles(at, index); b.setIndex(new BufferAttribute(s.index, 1)); for (const k of ['normal', 'color', 'uv']) g.deleteAttribute(k); // what is left of the first copy only casts shade
+    put('normal', A.normal, typeOf(A.normal), 4); d.deleteAttribute('normal'); d.setIndex(new BufferAttribute(index, 1)); const s = tiles(at, index); b.setIndex(new BufferAttribute(s.index, 1)); middle(d); b.boundingSphere = d.boundingSphere; for (const k of ['normal', 'color', 'uv']) g.deleteAttribute(k); // what is left of the first copy only casts shade
     const mat = own(new ShaderMaterial({ vertexShader: X.DRAW_VS, fragmentShader: env.finish(water ? WATER_FAST_FS.replace('#include_light', X.LIGHT_AT) : X.DRAW_FS, false), defines: { ...(water && d.attributes.color && { WATER: 1 }), ...(t ? { MAP: 1 } : !/^(detail|leaves|sway)$/.test(kind) && { TINT: 1 }), ...lively }, ...PM, blending: CustomBlending, side, uniforms: { ...env.u.light, ...env.stored.u, ...shared, ...same, uRoom: env.u.room, uFoot: U(0), tMap: U(t || none()), uUvM: U(uv) } }));
     if (water) { const q = new Box3().setFromBufferAttribute(A.position).applyMatrix4(m.matrix.clone().premultiply(move)); const w = own(new Waves(env, q)); Object.assign(mat.uniforms, w.uniforms); (M.waves ||= []).push(w); }
     if (name === 'lower') { mat.polygonOffset = true; mat.polygonOffsetFactor = 0; mat.polygonOffsetUnits = 4; }
@@ -84,11 +88,12 @@ export async function buildModel(id, b64, env, light, fold) {
   }
   for (const l of Object.values(M.levels)) l.moves = l.meshes.some(o => o.layers.mask === 1 << MOVES);
   M.all = Object.values(M.levels).flatMap(l => [...l.meshes, ...l.pre]); M.casts = Object.values(M.levels).flatMap(l => l.casts);
+  if (env.fast) await breathe();
   // walls, roofs and ceilings that cast shade but are never drawn
-  M.real = (light ? light.parts : []).map(p => { const g = own(new BufferGeometry()); g.setAttribute('position', new BufferAttribute(new Uint16Array(unpack(p.v, p.nv, 8, 'ATTRIBUTES').buffer), 4)); g.setIndex(new BufferAttribute(new Uint32Array(unpack(p.i, p.ni, 4, 'TRIANGLES').buffer), 1)); const o = new Mesh(g, env.meshDepth), k = p.q * S; o.matrixAutoUpdate = false; o.matrix.set(k, 0, 0, p.min[0] * S + off.x, 0, 0, k, p.min[2] * S + off.y, 0, -k, 0, -p.min[1] * S + off.z, 0, 0, 0, 1); o.matrixWorldNeedsUpdate = true; o.frustumCulled = false; o.lifted = p.when === 'lifted'; g.computeBoundingBox(); o.box = g.boundingBox.clone().applyMatrix4(o.matrix); return o; });
+  M.real = (light ? light.parts : []).map(p => { const g = own(new BufferGeometry()); g.setAttribute('position', new BufferAttribute(new Uint16Array(unpack(p.v, p.nv, 8, 'ATTRIBUTES').buffer), 4)); g.setIndex(new BufferAttribute(new Uint32Array(unpack(p.i, p.ni, 4, 'TRIANGLES').buffer), 1)); const o = new Mesh(g, env.meshDepth), k = p.q * S; o.matrixAutoUpdate = false; o.matrix.set(k, 0, 0, p.min[0] * S + off.x, 0, 0, k, p.min[2] * S + off.y, 0, -k, 0, -p.min[1] * S + off.z, 0, 0, 0, 1); o.matrixWorldNeedsUpdate = true; o.frustumCulled = false; o.lifted = p.when === 'lifted'; g.computeBoundingBox(); if (env.fast) middle(g); o.box = g.boundingBox.clone().applyMatrix4(o.matrix); return o; });
   M.hasLower = !!M.levels.lower;
   if (M.levels.upper && M.levels.lower && M.levels.upper.foot > .1 && M.levels.upper.foot < 1e8) M.levels.upper.uSkirt.value.set(M.levels.upper.foot + .03, 0);
-  survey(M, env);
+  if (env.fast) await breathe(); survey(M, env);
   // the image is on the GPU now, so the decoded copies can be kept small: they stay only for context restores
   M.dispose = () => { for (const d of M.disposables) d.dispose(); for (const i of images) i.close && i.close(); M.contact && M.contact.dispose(); M.contact2 && M.contact2.dispose(); for (const l of Object.values(M.levels)) { l.height = null; l.high && l.high.dispose(); } };
   return M;
@@ -127,9 +132,12 @@ export function survey(M, env) {
   M.coveredAt = (x, y, z) => { if (!M.hasLower) return false; const low = at(M.levels.lower.height, x, z); if (low < 0 || y > low + 1.6) return false; let n = 0; const H = M.levels.upper.height; for (const [a, b] of TAPS) if (at(H, x + a, z + b) - y > .6) n++; return n > 2; };
   if (!M.hull) { // silhouette samples for framing, and which ground is covered
     M.solid = (x, z) => Object.values(M.levels).some(l => at(l.height, x, z) >= 0);
-    const dirs = 40, hull = {}; for (const l of Object.values(M.levels)) {
+    const dirs = 40, turns = Array.from({ length: dirs }, (_, d) => [Math.cos(d / dirs * 6.28319), Math.sin(d / dirs * 6.28319)]), hull = {}; for (const l of Object.values(M.levels)) {
       const best = Array.from({ length: dirs }, () => [-1e9, 0, 0]); let top = 0;
-      for (let j = 0; j < HN; j += 3) for (let i = 0; i < HN; i += 3) { const y = l.height[j * HN + i]; if (y < 0) continue; top = Math.max(top, y); const x = ((i + .5) / HN - .5) * size, z = -((j + .5) / HN - .5) * size; for (let d = 0; d < dirs; d++) { const a = d / dirs * 6.28319, k = x * Math.cos(a) + z * Math.sin(a); if (k > best[d][0]) best[d] = [k, x, z, y]; } }
+      for (let j = 0; j < HN; j += 3) { // furthest in some direction is always the first or the last point of a row
+        let a = -1, b = -1; for (let i = 0; i < HN; i += 3) { const y = l.height[j * HN + i]; if (y < 0) continue; top = Math.max(top, y); if (a < 0) a = i; b = i; } if (a < 0) continue;
+        for (const i of [a, b]) { const y = l.height[j * HN + i], x = ((i + .5) / HN - .5) * size, z = -((j + .5) / HN - .5) * size; for (let d = 0; d < dirs; d++) { const k = x * turns[d][0] + z * turns[d][1]; if (k > best[d][0]) best[d] = [k, x, z, y]; } }
+      }
       hull[l.name] = best.flatMap(b => [new Vector3(b[1], 0, b[2]), new Vector3(b[1], b[3], b[2])]); l.top = top;
     }
     M.hull = hull; if (hull.upper && hull.lower) hull.upper = [...hull.upper, ...hull.lower]; // the upper view shows the whole building
