@@ -78,7 +78,7 @@ def example(q):
         ex=[{k:a[k] for k in('map_uid','real_round','steamid','t','x','y','z','pitch','yaw','enemy','ex','ey','ez','eyaw','off')} for a in ex])
 def voice(p,kd0,most):   # the same sum as contacts.py: the live tablet weighs spots with it
     c=lambda v:min(1,max(0,v)); return round(100*(.5*math.sqrt(p['pick']/most)+.25*c(.5+p['lift_adj']/.06)+.25*c(.5+(p['kd']/max(kd0,1e-9)-1)/.6)))
-def score(p,base,kd,most):   # the same sum as app.js, which sorts the list
+def score(p,base,kd,most):   # the order of the file only: the site sorts by use (app.js says why)
     g=(p['win']-base)*.04**2/(.04**2+(p['ci']/1.96)**2); c=lambda v:min(1,max(0,v)); return 50*c(.5+g/.12)+30*c(p['kd']/kd-.5)+20*math.sqrt(p['pick']/most)
 def positions(mk,C2,log):
     d,K=contacts(mk,C2); out={}; asg=[]; F=f'data/played/{mk}.json'; played=json.load(open(F)) if os.path.exists(F) else {}
