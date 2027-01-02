@@ -17,8 +17,10 @@ if os.environ.get('TAKES'):                                                     
 import props,run; PROPS=props.wanted(m)
 if PROPS:                                                                         # the spots that usually have a smoke or fire in view, again with it there: a few real examples each
     P={k.split('|')[1]:v for k,v in json.load(open('data/capture/paths_smoke.json')).items() if k.startswith(m+'|')}; tag=f'pos_{m}_smoke_retake'          # smoke_examples.py: real rounds that had it up and the enemy in view
+if os.environ.get('PEEK'):                                                      # the usual peek with the usual gun, chosen by peeks.py: PEEK=1 films the best example of each, PEEK=ids the ones named, like pos-ct-3@81
+    A={k.split('|')[1]:v for k,v in json.load(open('data/capture/paths_peek.json')).items() if k.startswith(m+'|')}; P={k:v for k,v in A.items() if k.endswith('@80')} if os.environ['PEEK']=='1' else {k:A[k] for k in os.environ['PEEK'].split(',') if k in A}; tag=f'pos_{m}_peek_retake'; PROPS=True
 LATE=float(os.environ.get('LATE',0)); tag+=os.environ.get('SUFFIX','')                     # the enemy was still behind a crest or corner at first contact: put the enemy this many seconds further on, with the view as it was
-CAM=json.load(open(f'data/capture/{m}_standcams.json')); CAM.update({k+'@0':v for k,v in CAM.items() if '@' not in k}); c=cs2.attach(); log=[]; side=None; rec=None
+CAM=json.load(open(f'data/capture/{m}_'+('peekcams' if os.environ.get('PEEK') else 'standcams')+'.json')); CAM.update({k+'@0':v for k,v in CAM.items() if '@' not in k}); c=cs2.attach(); log=[]; side=None; rec=None
 def track(a):
     a=np.array(a,float); a[:,4]=np.degrees(np.unwrap(np.radians(a[:,4]))); t=np.arange(len(a))/8
     for i in range(1,len(a)): 
@@ -32,14 +34,15 @@ def bots():
         if q: out[int(q[2])]=q[1]
     return sorted(out)
 def put(i,x,y,z): return '; '.join(f'ent_setpos {k} {x:.1f} {y:.1f} {z:.1f}' for k in i)      # the game lists a bot as two entities
-for key in sorted(P):
-    _,sd,n=key.split('@')[0].split('-'); v=P[key]
+GUN=lambda v,sd:'weapon_awp' if v.get('gun')=='awp' else 'weapon_m4a1_silencer' if sd=='ct' else 'weapon_ak47'
+for key in sorted(P,key=lambda k:(k.split('-')[1],P[k].get('gun','')!='rifle',k)):
+    _,sd,n=key.split('@')[0].split('-'); v=P[key]; kit=(sd,GUN(v,sd))
     if want and f'{sd}:{n}' not in want: continue
-    if sd!=side:
-        c('bot_kick'); (K.load(c,m,sd) if side is None and not os.environ.get('NOLOAD') else K.team(c,sd)); side=sd; foe='t' if sd=='ct' else 'ct'
-        base=set(bots()); c('bot_quota_mode normal','bot_stop 1','bot_dont_shoot 1','bot_join_after_player 0',f'bot_add_{foe}'); time.sleep(1.2); e=[x for x in bots() if x not in base]; c(f'bot_add_{sd}'); time.sleep(1.2); a=[x for x in bots() if x not in base and x not in e]; print(side,'enemy',e,'friend',a,flush=True); E,F=e,a; c('mp_restartgame 1'); time.sleep(9); c(*[x for x in K.SETUP if not x.startswith('bot_')]); c('bot_stop 1','r_drawviewmodel 1')
+    if kit!=side:
+        c('bot_kick'); (K.load(c,m,sd) if side is None and not os.environ.get('NOLOAD') else K.team(c,sd)); side=kit; c(f'mp_{sd}_default_primary {kit[1]}'); foe='t' if sd=='ct' else 'ct'          # the friend in the third-person picture gets the same gun
+        base=set(bots()); c('bot_quota_mode normal','bot_stop 1','bot_dont_shoot 1','bot_join_after_player 0',f'bot_add_{foe}'); time.sleep(1.2); e=[x for x in bots() if x not in base]; c(f'bot_add_{sd}'); time.sleep(1.2); a=[x for x in bots() if x not in base and x not in e]; print(sd,kit[1],'enemy',e,'friend',a,flush=True); E,F=e,a; c('mp_restartgame 1'); time.sleep(9); c(*[x for x in K.SETUP if not x.startswith('bot_')]); c('bot_stop 1','r_drawviewmodel 1')
         if PROPS: K.arm(c,sd)
-        c('give '+('weapon_m4a1_silencer' if sd=='ct' else 'weapon_ak47')); time.sleep(1.2); c('slot1')
+        c('give '+kit[1]); time.sleep(1.2); c('slot1')
         if rec is None: rec=cs2.record(f'data/capture/{tag}.mkv'); time.sleep(1.5)
     if K.OPEN: K.openup(c)
     A,ta=track(v['me']); B,tb=track(v['foe']); K.noclip(c,True); p=A(0); q=B(0); cuts=[]; far=(0,0,3000)

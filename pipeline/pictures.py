@@ -2,7 +2,8 @@
 data/capture/pos_at.json: "<map>|pos-<side>-<number>" -> the spot and view it shows; data/capture/hold_at.json: "<map>|<side>-<when>-<x>_<y>" -> the views shown.
 bybuy.py gives a spot the picture taken within NEAR units of it that looks the same way, whatever number it was filmed under (field "pic").
 Usage (from F:/cs2-data): python code/pictures.py start <data.js>           write both files from the published data
-                          python code/pictures.py filmed <map> <id> [...]   these (pos-ct-3, or ct-early-10_20 for a dot) have just been filmed from the present data: note where"""
+                          python code/pictures.py filmed <map> <id> [...]   these (pos-ct-3, or ct-early-10_20 for a dot) have just been filmed from the present data: note where
+                          python code/pictures.py peek <map>                the clips of the usual peek just cut (data/capture/pos_peek_<map>.json) are the ones to show"""
 import json,math,os,sys
 P,H='data/capture/pos_at.json','data/capture/hold_at.json'; NEAR=100; TURN=30; DOT=60; KEYS=('x','y','z','pitch','yaw','enemy')
 read=lambda f: json.load(open(f)) if os.path.exists(f) else {}
@@ -10,8 +11,8 @@ turn=lambda a,b: abs((a-b+180)%360-180)
 dist=lambda a,b: math.dist([a[k] for k in 'xyz'],[b[k] for k in 'xyz'])
 def match(m,sd,spots,at,smoke,has):
     """Give every spot the picture that fits it, nearest first, each picture once; the others have none yet."""
-    pre=f'{m}|pos-{sd}-'; A={k[len(m)+1:]:v for k,v in at.items() if k.startswith(pre)}; pairs=sorted((dist(s,a),stem!=f"pos-{sd}-{s['c']}",i,stem) for i,s in enumerate(spots) for stem,a in A.items() if dist(s,a)<=NEAR and turn(s['yaw'],a['yaw'])<=TURN); done={}; used=set()
-    for d,_,i,stem in pairs:
+    pre=f'{m}|pos-{sd}-'; A={k[len(m)+1:]:v for k,v in at.items() if k.startswith(pre)}; pairs=sorted((not(a.get('peek') and stem==f"pos-{sd}-{s['c']}"),dist(s,a),stem!=f"pos-{sd}-{s['c']}",i,stem) for i,s in enumerate(spots) for stem,a in A.items() if dist(s,a)<=NEAR and turn(s['yaw'],a['yaw'])<=TURN or a.get('peek') and stem==f"pos-{sd}-{s['c']}" and dist(s,a)<=250); done={}; used=set()
+    for _o,d,_,i,stem in pairs:      # its own clip of the usual peek first
         if i in done or stem in used or (has and not has(f'img/{m}/{stem}-view.webp')): continue
         done[i]=stem; used.add(stem)
     for i,s in enumerate(spots):
@@ -47,6 +48,10 @@ if __name__=='__main__':
                 for h in [h for v in [s,*s.get('buys',{}).values()] for h in v.get('holds',[])]:
                     if h.get('views'): hold[f"{mk[3:]}|{h.get('pic') or '%s-%s-%s_%s'%(sd,h['when'],h['x'],h['y'])}"]={k:h[k] for k in('when','x','y','z','views')}
         json.dump(pos,open(P,'w')); json.dump(hold,open(H,'w')); print(len(pos),'positions,',len(hold),'dots')
+    elif sys.argv[1]=='peek':
+        m=sys.argv[2]; pos=read(P); S_='data/capture/pos_smoke.json'; smoke=read(S_); new=read(f'data/capture/pos_peek_{m}.json')
+        for k,v in new.items(): pos[k]={q:v[q] for q in KEYS}|dict(clip=True,peek=True); smoke[k]={q:v[q] for q in KEYS}|dict(up=v['up'])
+        json.dump(pos,open(P,'w')); json.dump(smoke,open(S_,'w')); print(m,len(new),'usual peeks noted')
     else:
         m=sys.argv[2]; pos,hold=read(P),read(H); O=json.load(open('data/positions2.json')); B=json.load(open('data/buys.json')); pick=read('data/capture/pos_pick.json'); smoke=read('data/capture/pos_smoke.json')
         for i in sys.argv[3:]:
