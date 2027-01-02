@@ -140,7 +140,7 @@ test('the sun over every map can be read by the scripts that work out the light'
 });
 test('a saved map has everything the page asks for', () => {
   const kept = new Map(files(ROOT).map(([group, f]) => [f, group])); assert.deepEqual(missing([...kept.keys()]), []);
-  const asked = [...read('index.html').matchAll(/(?:src|href)="(?!#|https?:|data:)([^"]+)"/g)].map(m => m[1]), css = [...read('style.css').matchAll(/url\(["']?(?!data:|#)([^"')]+)/g)].map(m => m[1]), icons = JSON.parse(read('manifest.webmanifest')).icons.map(i => i.src);
+  const asked = [...read('index.html').matchAll(/(?:src|href)="(?!#|https?:|data:)([^"]+)"/g)].map(m => m[1]), css = [...read('style.css').matchAll(/url\(["']?(?!data:|#)([^"')]+)/g)].map(m => m[1]), icons = JSON.parse(read('manifest.webmanifest')).icons.map(i => i.src.split('?')[0]); // as sw.js looks them up
   for (const f of [...asked, ...css, ...icons]) assert.equal(kept.get(f), 'page', f + ': add it to PAGE in offline.mjs');
   for (const m of maps) for (const f of [`models/${m}.js`, `models/${m}-light.js`, `models/${m}-unfold.js`, `assets/${m}-radar.png`, ...DRAWN(m)]) assert.equal(kept.get(f), m, f);
   for (const l of listOf(ROOT).trim().split('\n')) assert.match(l, /^[0-9a-f]{64} \d+ \S+ [a-z0-9]+ \/\S*$/);
