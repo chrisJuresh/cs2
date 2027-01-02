@@ -34,7 +34,7 @@ export class Markers {
     this.anew = () => { this.measure(true); this.onfonts && this.onfonts(); }; this.looks = ['(max-width:899px)', '(max-width:599px), (max-height:499px)', '(pointer:coarse)'].map(q => matchMedia(q)); for (const q of this.looks) q.addEventListener('change', this.anew); // style.css gives markers other sizes there
   }
   set(list, toWorld) {
-    const sig = JSON.stringify(list.map(m => [m.key, m.kind, m.x, m.y, m.z, m.label, m.n, !!m.active, !!m.look, !!m.dim, !!m.minor, m.yaw ?? null, m.kinds ?? null, m.badge ?? null, !!m.ring, !!m.soft, m.paint ?? null, m.joins ?? null, m.ties ?? null]));
+    const sig = JSON.stringify(list.map(m => [m.key, m.kind, m.x, m.y, m.z, m.label, m.n, !!m.active, !!m.look, !!m.dim, !!m.minor, m.yaw ?? null, m.kinds ?? null, m.badge ?? null, !!m.ring, !!m.soft, !!m.faint, m.paint ?? null, m.joins ?? null, m.ties ?? null]));
     if (sig === this.sig) return false; this.sig = sig;
     const seen = new Set(); this.order = list.map(m => {
       const id = m.kind + ' ' + m.key; seen.add(id); let it = this.items.get(id);
@@ -55,7 +55,7 @@ export class Markers {
         if (m.kind === 'position') { if (m.paint) { add('mk-paint', ''); it.arcs = null; if (m.paint.length < 2) it.el.lastChild.style.background = `var(--p${m.paint[0][0]})`; } add('mk-n', m.n ?? ''); if (m.badge) add(`mk-badge ${m.badge === 'solo' ? 'solo' : ''}`, m.badge); it.yy = null; if (m.yaw != null) { add('mk-turn', ''); it.turn = it.el.lastChild; } } else { add('mk-label', m.label ?? ''); if (m.n != null) add('mk-n', m.n); if (m.kinds) it.el.append(badge(m.kinds)); }
         it.el.title = m.kind === 'position' ? m.label ?? '' : ''; it.el.setAttribute('aria-label', m.kind === 'position' ? `${m.n}. ${m.label ?? ''}${m.badge ? `, ${m.badge}` : ''}` : m.n != null ? `${m.label}, ${m.n}` : m.label ?? ''); it.w = 0;
       }
-      it.active = !!m.active; it.look = it.active || !!m.look; it.kinds = m.kinds; it.yaw = m.yaw; it.dim = !!m.dim; it.minor = !!m.minor; it.ring = !!m.ring; it.soft = !!m.soft; it.paint = m.paint; toWorld(m.x, m.y, m.z, it.world);
+      it.active = !!m.active; it.look = it.active || !!m.look; it.kinds = m.kinds; it.yaw = m.yaw; it.dim = !!m.dim; it.minor = !!m.minor; it.faint = !!m.faint; it.ring = !!m.ring; it.soft = !!m.soft; it.paint = m.paint; toWorld(m.x, m.y, m.z, it.world);
       it.el.setAttribute('aria-pressed', it.active); this.cls(it); return it;
     });
     this.lines.textContent = ''; this.joins = ['ties', 'joins'].flatMap(how => list.flatMap((m, i) => (m[how] || []).map(k => ({ soft: how === 'ties', a: this.order[i], b: this.order.find(o => o.kind === m.kind && o.key === k) })))).filter(j => j.b); // the faint ones first, so they lie under the others
@@ -74,7 +74,7 @@ export class Markers {
     const d = [y, W - x, H - y], a = this.edges ? d.reduce((a, v, i) => a * Math.min(1, Math.max(0, (v - this.edges[0][i]) / (this.edges[1][i] - this.edges[0][i]))), 1) : 1, o = a > .995 ? '' : a.toFixed(2);
     if (it.o !== o) it.at.style.opacity = it.o = o;
   }
-  cls(it) { const c = `mk mk-${it.kind}${it.mini ? ' mini' : ''}${it.kinds ? ' kinds' : ''}${it.dim ? ' dim' : ''}${it.active ? ' active' : ''}${it.yaw != null ? ' has-yaw' : ''}${it.ring ? ' ring' : ''}${it.soft ? ' soft' : ''}${it.paint ? ' painted' : ''}`; if (it.c === c) return; it.el.className = it.c = c;
+  cls(it) { const c = `mk mk-${it.kind}${it.mini ? ' mini' : ''}${it.kinds ? ' kinds' : ''}${it.dim ? ' dim' : ''}${it.active ? ' active' : ''}${it.yaw != null ? ' has-yaw' : ''}${it.ring ? ' ring' : ''}${it.soft ? ' soft' : ''}${it.faint ? ' faint' : ''}${it.paint ? ' painted' : ''}`; if (it.c === c) return; it.el.className = it.c = c;
     it.at.className = `mk-at z${it.active ? 5 : it.kind === 'me' ? 3 : !it.mini ? 1 : it.kind === 'position' ? 2 : 0}`; }
   // Measuring makes the browser lay out the page on the spot, so only what was never measured before is: the same words and shapes keep their size.
   measure(all) {

@@ -1,5 +1,5 @@
 // Real clicks and taps: Back, keeping your place, search, floors, focus and bad links
-import { test, expect, open, to, settled, state, flatOnly } from './page.js';
+import { test, expect, open, to, settled, state, flatOnly, bare } from './page.js';
 const press = async (page, sel) => { const e = page.locator(sel).first(); await e.evaluate(e => e.scrollIntoView({block:'center'})); await (page.viewportSize().width < 700 ? e.tap() : e.click()); };
 const back = async (page, focus) => expect.poll(async () => { const v = await state(page); return [v.focus, v.inView]; }).toEqual([focus, true]);
 const last = async page => (await state(page)).hash.split('/').pop();
@@ -10,6 +10,43 @@ test('Back returns to the place you opened', async ({ page }) => {
 });
 test('the on-page Back returns to the row', async ({ page }) => {
   await open(page, 'mirage/t/lineups/all'); await press(page, '.group:nth-child(6) .row'); await expect(page).toHaveURL(/-t-/); const id = await last(page); await press(page, '[data-close]'); await back(page, id);
+});
+for (const kind of ['3D', 'flat']) test(`pressing the bare map steps out of a lineup, then out of its place (${kind})`, async ({ page }) => {
+  if (kind === 'flat') await page.addInitScript(() => { const g = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (t, ...a) { return t === 'webgl2' ? null : g.call(this, t, ...a); }; });
+  await open(page, 'mirage/t/lineups/catwalk-entrance/mirage-t-s296'); test.skip(kind === '3D' && await page.evaluate(() => flat), 'no 3D in this browser here');
+  const phone = page.viewportSize().width < 700, out = async () => { if (phone) await page.locator(kind === 'flat' ? '#flat' : '#scene').evaluate(e => e.scrollIntoView({block:'center', behavior:'instant'})); await page.waitForTimeout(1500); let p; await expect.poll(async () => !!(p = await bare(page))).toBe(true); await (phone ? page.touchscreen.tap(...p) : page.mouse.click(...p)); };
+  await out(); await expect(page).toHaveURL(/lineups\/catwalk-entrance$/); if (phone) expect(await page.evaluate(() => scrollY), 'the map is in view').toBe(0); else await back(page, 'mirage-t-s296');
+  await out(); await expect(page).toHaveURL(/lineups\/all$/); await out(); await page.waitForTimeout(500); await expect(page).toHaveURL(/lineups\/all$/);
+  await page.goBack(); await page.goBack(); await expect(page).toHaveURL(/mirage-t-s296$/);
+});
+test('moving the map, or pressing the name of the lineup, does not close it', async ({ page }) => {
+  await open(page, 'mirage/t/lineups/catwalk-entrance/mirage-t-s296'); test.skip(page.viewportSize().width < 700 || await page.evaluate(() => flat), 'for a mouse on the 3D map'); await page.waitForTimeout(1500);
+  const [x, y] = await bare(page); await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + 60, y + 30, {steps:4}); await page.mouse.up(); await page.mouse.click(x, y, {button:'right'}); await page.waitForTimeout(800); await page.locator('.mk-place.active').click(); await page.waitForTimeout(400); await expect(page).toHaveURL(/mirage-t-s296$/);
+});
+test('with a lineup open the rest is faint, and a press switches to it', async ({ page }) => {
+  await open(page, 'mirage/t/lineups/stairs/mirage-t-s206'); test.skip(await page.evaluate(() => flat), 'no 3D in this browser here'); const phone = page.viewportSize().width < 700, press = p => phone ? page.touchscreen.tap(...p) : page.mouse.click(...p);
+  const look = async () => { if (phone) await page.locator('#scene').evaluate(e => e.scrollIntoView({block:'center', behavior:'instant'})); await page.waitForTimeout(1800); }; await look();
+  const faint = page.locator('.mk-place.faint').filter({visible:true}); expect(await faint.count()).toBeGreaterThan(8); await expect.poll(() => faint.first().evaluate(e => +getComputedStyle(e).opacity)).toBeLessThan(.4);
+  // most of the map still leads out, also for a finger
+  const room = await page.evaluate(() => { const c = document.querySelector('#scene'), r = c.getBoundingClientRect(), finger = innerWidth < 700, all = [...document.querySelectorAll('.mk.faint')].filter(e => e.style.visibility === 'visible').map(e => e.getBoundingClientRect()); let n = 0, out = 0;
+    for (let y = r.top + 5; y < Math.min(r.bottom, innerHeight); y += 7) for (let x = 5; x < r.right; x += 7) { if (document.elementFromPoint(x, y)?.closest('#scene, .mk') == null) continue; n++; const d = finger ? 12 : 9; if (document.elementFromPoint(x, y) === c && scene._.beside([x - r.left, y - r.top]) > d && (!finger || all.every(b => Math.hypot(Math.max(b.left - x, 0, x - b.right), Math.max(b.top - y, 0, y - b.bottom)) > d))) out++; } return out / n; });
+  expect(room, 'share of the map that leads out').toBeGreaterThan(.6);
+  // another lineup for the same place: a point
+  const at = () => page.evaluate(() => { const c = document.querySelector('#scene'), r = c.getBoundingClientRect(), all = [...document.querySelectorAll('.mk')].filter(e => e.style.visibility === 'visible').map(e => e.getBoundingClientRect()); for (let y = r.top + 20; y < Math.min(r.bottom, innerHeight) - 90; y += 5) for (let x = r.left + 20; x < r.right - 20; x += 5) if (scene._.beside([x - r.left, y - r.top]) < 4 && document.elementFromPoint(x, y) === c && all.every(b => Math.hypot(Math.max(b.left - x, 0, x - b.right), Math.max(b.top - y, 0, y - b.bottom)) > 15)) return [x, y]; });
+  let p; await expect.poll(async () => !!(p = await at())).toBe(true); await press(p); await expect(page).toHaveURL(/stairs\/mirage-t-(?!s206)[^/]+$/); await page.waitForTimeout(500); await expect(page.locator('#pic'), 'the same tap opens nothing else').not.toHaveAttribute('open');
+  // another place: its only lineup, or its list. The one with the most room around it
+  await look(); const to = await page.evaluate(() => { const c = document.querySelector('#scene').getBoundingClientRect(), all = [...document.querySelectorAll('.mk-place.faint')].filter(e => e.style.visibility === 'visible').map(e => [e, e.getBoundingClientRect()]).map(([e, r]) => [e, r.left + r.width / 2, r.top + r.height / 2]); const gap = ([e, x, y]) => Math.min(scene._.beside([x - c.left, y - c.top]), ...all.map(([o, u, v]) => o === e ? 99 : Math.hypot(u - x, v - y))), q = all.filter(([e, x, y]) => x > 20 && x < c.right - 20 && e.contains(document.elementFromPoint(x, y))).sort((a, b) => gap(b) - gap(a))[0]; return {key:q[0].dataset.key, p:[q[1], q[2]], only:(l => l.length === 1 ? l[0].id : null)(places().find(g => g.key === q[0].dataset.key).ls)}; });
+  await press(to.p); await expect(page).toHaveURL(new RegExp(to.key + (to.only ? '/' + to.only : '') + '$'));
+});
+test('the flat map has the faint spots too', async ({ page }) => {
+  await page.addInitScript(() => { const g = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (t, ...a) { return t === 'webgl2' ? null : g.call(this, t, ...a); }; });
+  await open(page, 'mirage/t/lineups/stairs/mirage-t-s206'); await expect(page.locator('#flat .pin.faint').first()).toBeAttached(); const n = page.locator('#flat .nade.faint').last(), id = await n.getAttribute('data-l'); await n.dispatchEvent('click'); await expect(page).toHaveURL(new RegExp(id + '$'));
+  const k = page.locator('#flat .pin.faint').first(), key = await k.getAttribute('data-place'); await k.dispatchEvent('click'); await expect(page).toHaveURL(new RegExp('lineups/' + key));
+});
+test('a double click on the map opens a place or steps out once, not twice', async ({ page }) => {
+  await open(page, 'mirage/t/lineups/catwalk-entrance/mirage-t-s296'); test.skip(page.viewportSize().width < 700, 'a double tap zooms'); await page.waitForTimeout(1500);
+  await page.evaluate(() => document.querySelector('#scene').addEventListener('pointerup', () => { const t = performance.now(); while (performance.now() - t < 700); })); // also on a page so busy that it hears of the second click much later
+  await page.mouse.dblclick(...await bare(page)); await page.waitForTimeout(600); await expect(page).toHaveURL(/lineups\/catwalk-entrance$/);
 });
 test('Back keeps the search, Forward and reload keep the lineup', async ({ page }) => {
   await open(page, 'mirage/t/lineups/all'); await page.locator('#q').fill('flash'); await expect.poll(async () => (await state(page)).q).toBe('flash'); await page.waitForTimeout(400); const n = await page.locator('.row').count();
