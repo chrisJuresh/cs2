@@ -51,6 +51,11 @@ test('every CT spot belongs to one or more of the five players', () => {
     for (const p of ct.pos) { const r = ct.roles[p.c]; assert.ok(r?.length, `${m} ${p.name}`); assert.ok(Math.abs(r.reduce((a, [, s]) => a + s, 0) - 1) < .02, `${m} ${p.name}`); for (const [j, s] of r) { assert.ok(j >= 0 && j < 5 && s >= .2, `${m} ${p.name}`); all.add(j); } }
     assert.equal(all.size, 5, m); }
 });
+test('the held spots have the same numbers as a position, from the rounds their share counts', () => {
+  for (const m of maps) { const o = D.maps['de_' + m], ids = new Set(o.lineups.map(l => l.id)); for (const s of ['t', 'ct']) for (const [b, v] of [['full', o.sides[s]], ...Object.entries(o.sides[s].buys)]) for (const h of v.holds || []) { const at = `${m} ${s} ${b} ${h.name}`;
+    assert.ok([h.win, h.base, h.surv, ...h.guns.map(g => g[1])].every(x => x >= 0 && x <= 1) && [h.ci, h.kd, h.t75].every(Number.isFinite) && h.t75 >= h.t25, at); assert.ok(h.of >= 8 && h.n_player > 0 && Number.isInteger(h.kills) && h.kills >= h.fk && h.fd <= h.n_player, at);
+    assert.ok(h.lineups.every(l => ids.has(l.id) && l.share > 0 && l.share <= 1), at); if (['early', 'wait'].includes(h.when)) assert.ok(Math.abs(h.of / v.rounds - (h.share ?? h.early)) < .002 && Math.abs(h.base - v.base) < .002, `${at}: ${h.of} of ${v.rounds}, base ${h.base} and ${v.base}`); } }
+});
 test('the held spots have names and shares, and none sits on a numbered position', () => {
   let all = 0; for (const m of maps) for (const [s, side] of Object.entries(D.maps['de_' + m].sides)) { const names = new Set(); all += side.holds.length;
     for (const h of side.holds) { const share = s === 't' ? h.share : h.when === 'early' ? h.early : h.late; assert.ok(h.name && share > .1 && share <= 1 && (s === 't' ? ['wait', 'A', 'B'] : ['early', 'late']).includes(h.when), `${m} ${s} ${h.name}`); assert.ok(!names.has(h.when + h.name), `${m} ${s} ${h.name} twice`); names.add(h.when + h.name);
