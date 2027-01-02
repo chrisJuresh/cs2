@@ -344,26 +344,27 @@ for (const kind of ['3D', 'flat']) test(`callouts are written on the map once yo
   await b.click(); await expect.poll(() => names.count()).toBe(0);
 });
 
-test('a spot often held with an AWP has a small rifle on its circle, clear of the number, on full buys only', async ({ page }) => {
-  await open(page, 'inferno/ct/positions/all'); test.skip(await page.evaluate(() => flat), 'no 3D in this browser here'); const guns = page.locator('.mk-gun svg'), want = await page.evaluate(() => S().pos.filter(p => p.awp).length);
-  expect(want).toBeGreaterThan(0); await expect(guns).toHaveCount(want); await expect(page.locator('.key')).toContainText('Often held with an AWP');
+test('a spot often held with an AWP has a small rifle in the colours of who has it, clear of the number, on full buys only', async ({ page }) => {
+  await open(page, 'inferno/ct/positions/all'); test.skip(await page.evaluate(() => flat), 'no 3D in this browser here'); const guns = page.locator('.mk-gun > svg'), want = await page.evaluate(() => S().pos.filter(p => p.awp).length);
+  expect(want).toBeGreaterThan(0); await expect(guns).toHaveCount(want); await expect(page.locator('.key')).toContainText('Often held with an AWP, in the colour of who has it');
   expect(await page.locator('.mk-position:has(.mk-gun)').first().getAttribute('aria-label')).toContain('often held with an AWP');
-  const far = []; for (const map of ['inferno', 'overpass']) { // numbers of one digit and of two
-    await to(page, map + '/ct/positions/all'); await expect(page.locator('.mk-position:not(.mini) .mk-gun svg').first()).toBeVisible();
-    const all = await page.evaluate(() => [...document.querySelectorAll('.mk-position:not(.mini) .mk-gun')].map(e => {
-      const mk = e.closest('.mk'), n = mk.querySelector('.mk-n'), r = mk.getBoundingClientRect(), g = e.firstChild.getBoundingClientRect(), t = document.createRange(); t.selectNodeContents(n);
-      const x = g.left + g.width / 2 - r.left - r.width / 2, y = g.top + g.height / 2 - r.top - r.height / 2, half = e.firstChild.clientWidth * 28 / 88 / 2, corner = (t.getBoundingClientRect().width / 2 + parseFloat(getComputedStyle(n).fontSize) * .36) / Math.SQRT2; // the number's lower right corner, towards the rifle
-      return {right:x, down:y, middle:Math.hypot(x, y) / (r.width / 2), gap:Math.hypot(x, y) - half - corner}; }));
-    expect(all.length).toBeGreaterThan(0); for (const o of all) { expect(o.right).toBeGreaterThan(3); expect(o.down).toBeGreaterThan(3); expect(o.middle, 'more on the circle than off it').toBeLessThan(1.1); expect(o.gap, 'the number stays clear').toBeGreaterThan(0); far.push(o.middle); }
+  const look = () => page.evaluate(() => [...document.querySelectorAll('.mk-position:not(.mini) .mk-gun')].map(e => {
+    const mk = e.closest('.mk'), svg = e.firstChild, n = mk.querySelector('.mk-n'), r = mk.getBoundingClientRect(), g = svg.getBoundingClientRect(), t = document.createRange(), css = getComputedStyle(e), near = a => ((a % 360) + 540) % 360 - 180, deg = 180 / Math.PI; t.selectNodeContents(n);
+    const x = g.left + g.width / 2 - r.left - r.width / 2, y = g.top + g.height / 2 - r.top - r.height / 2, at = Math.atan2(y, x) * deg + 90, far = Math.hypot(x, y), w = parseFloat(css.getPropertyValue('--w')), m = new DOMMatrix(getComputedStyle(svg).transform), turn = Math.atan2(m.b, m.a) * deg, up = Math.sign(m.a * m.d - m.b * m.c), c = Math.cos(turn / deg), s = Math.sin(turn / deg);
+    const text = [t.getBoundingClientRect().width / 2, parseFloat(getComputedStyle(n).fontSize) * .36]; let hits = 0; for (let u = -.5; u <= .5; u += .05) for (const v of [-.159, 0, .159]) { const px = x + (u * c - v * s) * w, py = y + (u * s + v * c) * w; if (Math.abs(px) < text[0] && Math.abs(py) < text[1]) hits++; } // the rifle's box against the digits
+    const paint = mk.querySelector('.mk-paint').style.background, from = +(paint.match(/from ([-\d.]+)deg/)?.[1] ?? 0), arcs = [...paint.matchAll(/var\(--p(-?\d)\) ([\d.]+)deg ([\d.]+)deg/g)].map(q => [+q[1], from + +q[2] - 5, from + +q[3] + 5]);
+    const parts = [...svg.querySelectorAll('.cut path')].map(p => +p.style.fill.match(/--p(-?\d)/)[1]), cut = parts.length > 1 ? parseFloat(svg.querySelectorAll('.cut path')[1].getAttribute('d').slice(1)) / 88 : 1, p = S().pos[+mk.dataset.key], way = Math.abs(near(turn - at)) < 90 ? 1 : -1;
+    let off = 0; if (parts.length > 1) { const split = at + way * Math.atan((cut - .5) * w / far) * deg, pair = [...parts].sort() + ''; off = Math.min(...arcs.map((q, i) => [q, arcs[(i + 1) % arcs.length]]).filter(([a, b]) => [a[0], b[0]].sort() + '' === pair).map(([a]) => Math.abs(near(split - a[2])))); } // how far the split is from where the ring changes colour
+    else if (arcs.length) { const a = arcs.find(q => q[0] === parts[0]); off = Math.max(0, Math.abs(near(at - (a[1] + a[2]) / 2)) - (a[2] - a[1]) / 2); } // how far the rifle's middle is off its colour
+    return {name:p.name, middle:far / (r.width / 2), hits, off, up:Math.sin(turn / deg) * 1, upright:Math.cos(turn / deg) * up, got:parts.length > 1 ? {[parts[0]]:+cut.toFixed(2), [parts[1]]:+(1 - cut).toFixed(2)} : {[parts[0]]:1}, want:Object.fromEntries(p.awp)}; }));
+  let split = 0; const far = []; for (const map of ['inferno', 'overpass', 'dust2']) { // one colour and two, numbers of one digit and of two
+    await to(page, map + '/ct/positions/all'); await page.waitForTimeout(500); await settled(page); await standstill(page, 1500); await expect(page.locator('.mk-position:not(.mini) .mk-gun > svg').first()).toBeVisible(); // the old map is still up for a moment, and has rifles too
+    await page.waitForFunction(() => [...document.querySelectorAll('.mk-position:not(.mini):has(.mk-gun)')].every(e => e.querySelector('.cut path') && e.querySelector('.mk-paint').style.background.includes('--p'))); // the ring and the rifle get their colours a frame after the marker appears
+    const all = await look(); expect(all.length).toBeGreaterThan(0); for (const o of all) {
+      expect(Object.keys(o.got), o.name).toEqual(Object.keys(o.want)); for (const k in o.want) expect(Math.abs(o.got[k] - o.want[k]), `${o.name}: their share of the rifle`).toBeLessThan(.02); if (Object.keys(o.got).length > 1) split++;
+      expect(o.off, `${o.name}: on its colour, split where the ring is`).toBeLessThan(3); expect(o.hits, `${o.name}: the number stays clear`).toBe(0); expect(o.middle, 'more on the circle than off it').toBeLessThan(1.1); expect(o.up, `${o.name}: barrel up`).toBeLessThan(.25); expect(o.upright, `${o.name}: not upside down`).toBeGreaterThan(-.2); far.push(o.middle); }
   }
-  expect(Math.max(...far) - Math.min(...far), 'the same distance from the middle for every number').toBeLessThan(.02);
-  await page.waitForFunction(() => [...document.querySelectorAll('.painted:not(.mini) .mk-gun')].every(e => e.closest('.mk').querySelector('.mk-paint').style.background.includes('--p'))); // a ring of several colours is painted a frame after its number
-  const off = await page.evaluate(() => [...document.querySelectorAll('.painted:not(.mini) .mk-gun')].flatMap(e => { // the rifle has the ring's colour at every angle it covers
-    const ring = e.closest('.mk').querySelector('.mk-paint').style.background, from = +(ring.match(/from ([-\d.]+)deg/)?.[1] ?? 0), arcs = [...ring.matchAll(/var\(--p(-?\d)\) ([\d.]+)deg ([\d.]+)deg/g)].map(x => [x[1], +x[2], +x[3]]), one = ring.match(/--p(-?\d)/)[1], cut = e.querySelector('.cut'), s = getComputedStyle(e), at = new DOMMatrix(getComputedStyle(cut).transform);
-    const bad = [], y = 14 - parseFloat(s.getPropertyValue('--o')) * Math.SQRT2 * 88 / parseFloat(s.getPropertyValue('--w')); if (Math.abs(at.e - 44) > .2 || Math.abs(at.f - y) > .2) bad.push(`middle ${at.e} ${at.f}, not 44 ${y}`);
-    for (let a = 95; a <= 175; a += 2) { const q = ((a - from) % 360 + 360) % 360, want = arcs.length ? arcs.find(x => q > x[1] && q < x[2])?.[0] : one; if (want == null) continue; // between two colours
-      const r = (a - 45) * Math.PI / 180, p = new DOMPoint(60 * Math.cos(r), 60 * Math.sin(r)), got = [...cut.children].find(c => c.isPointInFill(p))?.style.fill; if (got !== `var(--p${want})`) bad.push(`${a}: ${got}, not ${want}`); }
-    return bad; })); expect(off, 'the colours of the ring under it').toEqual([]); expect(await page.locator('.painted:not(.mini) .mk-gun .cut path').count()).toBeGreaterThan(0);
+  expect(split, 'rifles shared by two').toBeGreaterThan(0); expect(Math.max(...far) - Math.min(...far), 'the same distance from the middle for every number').toBeLessThan(.04); // under half a pixel: Safari's engine rounds the rifle's height when it centres it
   await to(page, 'inferno/ct/eco/positions/all'); await expect(guns).toHaveCount(0); await expect(page.locator('.key')).not.toContainText('AWP');
 });
 

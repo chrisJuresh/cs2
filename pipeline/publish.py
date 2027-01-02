@@ -77,9 +77,9 @@ ZN={'SnipersNest':'window','TopofMid':'top mid','CTSpawn':'CT spawn','TSpawn':'T
 import re
 def Z(a): return ZN.get(a) or re.sub(r'(?<=[a-z])(?=[A-Z])',' ',a).lower()
 from bybuy import join, totals
-from awps import mark
-mark(S)
 print('spots without a name',join(S,OUT))
+from awps import mark
+mark(S)          # after join(), which puts the player colours in
 r=lambda o:round(o,3) if isinstance(o,float) else {k:r(v) for k,v in o.items()} if isinstance(o,dict) else [r(v) for v in o] if isinstance(o,list) else o
 demos=sum(max(s['demos'] for s in M['sides'].values()) for M in S.values())
 for k,M in S.items(): M['spawns']={s:[[round(v) for v in p]+[round(a or 0)] for p,a in zip(P,json.load(open('data/spawnface.json'))[k][s])] for s,P in json.load(open(f'data/spawns/{k}.json')).items()}          # for the spawn picker
