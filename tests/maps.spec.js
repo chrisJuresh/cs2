@@ -11,6 +11,13 @@ for (const map of MAPS) test(`${map} in 3D`, async ({ page }) => {
     for (let k = 4; k < d.length; k += 4) if (Math.abs(d[k] - d[k - 4]) > 12) n++; return n / (d.length / 4); }, shot.toString('base64'));
   expect(share, 'share of the picture with detail in it').toBeGreaterThan(.02);
 });
+// A CT and a T stand on every spawn point, and step aside for the view from a lineup that starts there
+test('players stand on the spawns, but not in the way of a lineup', async ({ page }) => {
+  await open(page, 'mirage/t'); const seen = () => page.evaluate('scene._.M.players.filter(o => o.visible).length'); await expect.poll(seen).toBeGreaterThan(1);
+  await page.evaluate("(() => { const l = lineups('mirage').find(l => l.spawn && l.side === 't'); location.hash = ['mirage', 't', 'lineups', slug(l.place), l.id].join('/'); })()"); await expect.poll(() => page.evaluate('st.id')).toBeTruthy(); await page.waitForTimeout(800); expect(await seen()).toBeGreaterThan(1);
+  await page.evaluate('scene.stand(true)'); await expect.poll(seen, {timeout:30_000}).toBe(0);
+  await page.evaluate('scene.stand(false)'); await expect.poll(seen, {timeout:30_000}).toBeGreaterThan(1);
+});
 // A label stands above its place, so the ones at the far edge of a map are the first to run out of room
 for (const [hash, width, height] of [['mirage/t/lineups/all', 788, 1050], ['cache/t/lineups/all', 360, 640], ['dust2/ct/lineups/all', 412, 818], ['mirage/t/lineups/all', 1260, 840]]) test(`no label is cut off: ${hash} at ${width} px`, async ({ page }) => {
   await page.setViewportSize({width, height}); await open(page, hash); await expect(page.locator('.mk').first()).toBeAttached(); await page.waitForTimeout(1200);
