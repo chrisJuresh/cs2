@@ -147,9 +147,9 @@ test.describe('on a tablet', () => {
 });
 
 test('numbers are small on a phone, and a tap just beside one still opens it', async ({ page }) => {
-  const f = await ready(page, 'dust2/ct/positions/all'), find = () => page.evaluate(() => { // a number with bare map 6 px above it
+  const f = await ready(page, 'dust2/ct/positions/all'), find = () => page.evaluate(() => { // a number with bare map 6 px above it, and no other marker as close to that
     const c = document.querySelector('#scene'), o = c.getBoundingClientRect();
-    for (const e of document.querySelectorAll('.mk-position:not(.mini)')) { const r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top - 6; if (e.style.visibility === 'visible' && document.elementFromPoint(x, y) === c) return {key:e.dataset.key, w:r.width, p:[Math.round(x - o.left), Math.round(y - o.top)]}; }
+    for (const e of document.querySelectorAll('.mk-position:not(.mini)')) { const r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top - 6; gap = m => { const b = m.getBoundingClientRect(); return Math.hypot(Math.max(b.left - x, 0, x - b.right), Math.max(b.top - y, 0, y - b.bottom)); }; if (e.style.visibility === 'visible' && document.elementFromPoint(x, y) === c && [...document.querySelectorAll('.mk')].every(m => m === e || m.style.visibility !== 'visible' || gap(m) > gap(e) + 3)) return {key:e.dataset.key, w:r.width, p:[Math.round(x - o.left), Math.round(y - o.top)]}; }
   });
   let t; await expect.poll(async () => { const was = JSON.stringify(t); t = await find(); return !!t && JSON.stringify(t) === was; }, 'the numbers have settled').toBe(true); expect(t.w).toBeLessThanOrEqual(22);
   await f.look(); await f.tap(t.p); await expect.poll(() => page.evaluate(() => st.pos), 'the position next to the finger is open').toBe(+t.key);

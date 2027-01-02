@@ -3,7 +3,6 @@ Alone it brings an existing data.js up to date, without the pictures: python cod
 import json, math, os, re
 ZN={'SnipersNest':'window','TopofMid':'top mid','CTSpawn':'CT spawn','TSpawn':'T spawn','BombsiteA':'A site','BombsiteB':'B site','PalaceInterior':'palace','PalaceAlley':'palace alley','TRamp':'A ramp','LongDog':'long dog','BackofA':'back of A','BackofB':'back of B','UnderA':'under A','LongA':'A long','ShortStairs':'short stairs','BPlatform':'B platform','APlatform':'A platform','ARamp':'A ramp','BRamp':'B ramp','TMain':'T main','TSideUpper':'upper T side','TSideLower':'lower T side','Hut':'hut'}
 Z=lambda a:ZN.get(a) or re.sub(r'(?<=[a-z])(?=[A-Z])',' ',a).lower()
-WITH=('held','two','either','group','alone','solo')
 STATS=('win','base','of','ci','n_player','kills','kd','surv','fk','fd','t25','t75','guns')      # the numbers of a dot (holdstats.py)
 def held(W,h,bare,label):      # the name written for a spot in the same part of the round, close to this one
     at=[h[q] for q in 'xyz']; w=min((w for w in W if w['when']==h['when']),key=lambda w:math.dist(w['at'],at),default=None); 
@@ -17,7 +16,7 @@ def join(maps,out=None):
     read=lambda f: json.load(open(f)) if os.path.exists(f) else {}
     assert not out or os.path.exists('data/all') or not os.path.exists('next/data/all'),'the recount on every match waits in next/: run bash code/swap_counts.sh first, or this would publish the old numbers'
     import pictures; AT,HAT=read(pictures.P),read(pictures.H); assert AT,'run pictures.py start first'
-    SM=read('data/capture/pos_smoke.json'); BEST=read('data/capture/results.json')          # pictures with the smoke or fire that is usually in view (smoke_examples.py, always_pick.py)
+    MV=read('data/moved.json'); SM=read('data/capture/pos_smoke.json'); BEST=read('data/capture/results.json')          # pictures with the smoke or fire that is usually in view (smoke_examples.py, always_pick.py)
     for mk,M in maps.items():
         m=mk[3:]; L=json.load(open(f'data/links/{mk}.json')); N=json.load(open(f'data/names2/{m}.json',encoding='utf8'))['positions']; ids={l['id'] for l in M['lineups']}; has=(lambda p:os.path.exists(out+p)) if out else None
         UP=read(f'data/always/{m}.json')
@@ -42,7 +41,7 @@ def join(maps,out=None):
                 w=N.get(f"{sd}-{o['c']}"); at=o.get('at') or [o[k] for k in 'xyz']
                 if not w or math.dist(w.get('at',at),at)>150: bare.append(f"{m} {sd}-{o['c']} {o['place']} {[round(v) for v in at]}"); w=dict(name=Z(o['place']).capitalize(),role='')
                 p={k:o[k] for k in('c','x','y','z','pitch','yaw','enemy','place')}|dict(name=w['name'],role=w['role'],**({'hold':o['hold']} if o.get('hold') else {})); side['pos'].append(p)
-            for p in side['pos']: p.update(num(now[p['c']],'full'))
+            for p in side['pos']: p.pop('group',None); p.pop('solo',None); p.update(num(now[p['c']],'full'))
             side['rounds']=G['buys']['full']['rounds']; side['games']=G['buys']['full']['games']; side['base']=P[f'{mk}|{sd}']['base']; side['demos']=P[f'{mk}|{sd}']['demos']; side['links']=links('full'); side['extra']=[]
             H=json.load(open(f'data/holds/{mk}.json')); W=json.load(open(f'data/holdnames/{mk}.json',encoding='utf8')); dots=lambda L:[{k:(round(v) if k in 'xyz' else v) for k,v in h.items() if k in('when','x','y','z','early','late','share',*STATS)}|dict(name=held(W[sd],h,bare,f'{m} {sd}'),lineups=[dict(id=q['id'],share=q['share']) for q in h['lineups'] if q['id'] in ids]) for h in L]; side['holds']=dots(H[sd]); other={b:dots(H['buys'][b][sd]['holds']) for b in('half','eco','pistol')}
             VW=f'data/holdviews/{mk}.json'; VW=json.load(open(VW)) if os.path.exists(VW) else {}          # the view usually held from each dot, for those with a picture (holdshots.py)
@@ -54,6 +53,8 @@ def join(maps,out=None):
                 e.update({k:v for k,v in w.items() if k!='seed'} if w else dict(name=Z(e['place']).capitalize(),role=''))
                 side['extra'].append(e)
             pictures.match(m,sd,side['pos']+side['extra'],AT,SM,has)
+            for p in side['pos']+side['extra']:      # the numbers it had before, so that old links still find it (moved.py)
+                p.pop('was',None); p.update({'was':w} if (w:=sorted(int(a) for a,b in MV.get(f'{m}|{sd}',{}).items() if b==p['c'])) else {})
             side['buys']={b:dict(rounds=v['rounds'],games=v['games'],base=v.get('base',side['base']),links=links(b),pos=[num(p,b) for p in v['pos']],holds=other[b]) for b,v in G['buys'].items() if b!='full'}
             for v,u in [(side,H['used'][sd])]+[(side['buys'][b],H['buys'][b][sd]['used']) for b in side['buys']]:      # how often each position is held, counted like the dots (holds.py)
                 for p in v['pos']: p['used']=u[str(p['c'])]
