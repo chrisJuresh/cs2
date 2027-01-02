@@ -30,6 +30,14 @@ test.describe('on a touch screen', () => {
       const p = await px(a), q = await px(b); let n = 0; for (let k = 0; k < p.length; k++) n += Math.abs(p[k] - q[k]); return n / (p.length * .75); }, [fast, real]);
     expect(off, 'difference from the live light, of 255').toBeLessThan(6); expect(warned).toEqual([]);
   });
+  // The glow is added to a finished picture here. It once came out green on grey walls: red against green 1.1, where a computer shows 1.6
+  test('candlelight is warm with stored light', async ({ page }) => { test.setTimeout(120_000); await page.emulateMedia({reducedMotion:'reduce'}); await open(page, 'ancient/t'); await page.addStyleTag({content:'#labels,#tools{visibility:hidden}'});
+    const look = async on => { await page.evaluate(on => { const R = scene._.rig, t = scene._.M.toWorld(-1630, -54, 108.7); for (const m of Object.values(scene._.M.levels).flatMap(l => l.meshes)) if (/vS2/.test(m.material.fragmentShader)) m.visible = on; R.cur = {t, az:Math.PI / 2, el:.8, h:1.5, fov:30}; R.goal = {...R.cur, t:t.clone(), h:on ? 1.5002 : 1.5001}; scene.zoom(1.0001); }, on);
+      await page.waitForTimeout(300); await page.waitForFunction('scene.info.idle', null, {timeout:60_000}); return (await page.screenshot({clip:{x:20, y:80, width:360, height:300}})).toString('base64'); };
+    const [r, g, b] = await page.evaluate(async S => { const px = async s => { const i = new Image(); i.src = 'data:image/png;base64,' + s; await i.decode(); const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const x = c.getContext('2d'); x.drawImage(i, 0, 0); return x.getImageData(0, 0, c.width, c.height).data; };
+      const [p, q] = await Promise.all(S.map(px)), a = [0, 0, 0]; for (let k = 0; k < p.length; k++) if (k % 4 < 3) a[k % 4] += q[k] - p[k]; return a; }, [await look(false), await look(true)]);
+    expect(g).toBeGreaterThan(0); expect(r / g, 'red against green in the glow').toBeGreaterThan(1.3); expect(b / g, 'blue against green in the glow').toBeLessThan(.8);
+  });
 });
 // A CT and a T stand on every spawn point, and step aside for the view from a lineup that starts there
 test('players stand on the spawns, but not in the way of a lineup', async ({ page }) => {

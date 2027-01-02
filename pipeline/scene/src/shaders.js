@@ -301,7 +301,7 @@ export const finish = (fs, over = true) => fs.replace(/void main\(\)\s*\{/, 'voi
 vec3 o_srgb(vec3 c){ return mix(c * 12.92, 1.055 * pow(max(c, vec3(1e-5)), vec3(1. / 2.4)) - .055, step(.0031308, c)); }
 void main(){
   shade(); vec4 c = gl_FragColor; float a = clamp(c.a, 0., 1.);
-  if (a <= .0005) { gl_FragColor = vec4(o_srgb(c.rgb + vec3(.2, .1, .05)) - o_srgb(vec3(.2, .1, .05)), 0.); return; } // light that is only added, as on a wall in lamplight
+  if (a <= .0005) { gl_FragColor = vec4(o_srgb(c.rgb + .03) - o_srgb(vec3(.03)), 0.); return; } // light that is only added: as it looks on a dark grey wall. Blended so that it adds less to what is bright already (the halos in model.js)
   vec3 k = max(c.rgb / a, 0.); k = mix(k, .72 + .28 * (1. - exp(-(k - .72) / .28)), step(.72, k));${over ? `
   if (a < .998) { float l = dot(k, vec3(.2126, .7152, .0722)); vec3 m = o_srgb(vec3(.06, l, mix(.06, l, a))); if (abs(m.y - m.x) > .04) a = clamp((m.z - m.x) / (m.y - m.x), 0., 1.); }` : ''}
   k = o_srgb(k); highp vec3 q = fract(vec3(gl_FragCoord.xyx) * .1031); q += dot(q, q.yzx + 33.33); gl_FragColor = vec4(min(k * a + (fract((q.x + q.y) * q.z) - .5) / 255., a), a);
