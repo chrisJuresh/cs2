@@ -1,5 +1,5 @@
 // One map: GPU meshes, height maps for floor lookups, and the soft contact shade under the slab.
-import { Box3, CustomBlending, FloatType, FrontSide, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Matrix3, Matrix4, Mesh, NearestFilter, NoColorSpace, OrthographicCamera, Points, RGBAFormat, RedFormat, BufferAttribute, BufferGeometry, SRGBColorSpace, Scene, ShaderMaterial, Texture, Vector2, Vector3, Vector4, WebGLRenderTarget } from 'three';
+import { Box3, CustomBlending, FloatType, FrontSide, HalfFloatType, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, LinearMipmapLinearFilter, Matrix3, Matrix4, Mesh, NearestFilter, NoColorSpace, OrthographicCamera, RGBAFormat, RedFormat, BufferAttribute, BufferGeometry, SRGBColorSpace, Scene, ShaderMaterial, Texture, Vector2, Vector3, Vector4, WebGLRenderTarget } from 'three';
 import * as X from './shaders.js';
 import { FALLS_FS, WATER_FS, WATER_FAST_FS, Waves, fallsFast } from './water.js';
 import { airborne } from './moving.js';
@@ -13,7 +13,7 @@ const TAPS = [[0, 0], [.16, 0], [-.16, 0], [0, .16], [0, -.16]];
 const NOSKIRT = U(new Vector2(-1, 1));
 // Layers: 0 stands still, MOVES moves with time, HIDES is the still model once more as depth alone, which hides what moves behind it
 const LIVELY = /^(water|leaves|sway)$/;
-export const MOVES = 1, HIDES = 2, FLAMES = /^ancient$/; // maps lit by open flames
+export const MOVES = 1, HIDES = 2;
 let blank; const none = () => blank || (blank = Object.assign(new Texture(), { name: 'none' }));
 
 // light: what the model lost when it was cut open (see pipeline/maquette/light.py). Without it the model is lit as it stands.
@@ -69,9 +69,14 @@ export async function buildModel(id, b64, env, light, fold) {
     const g = own(new BufferGeometry()); g.setAttribute('position', new BufferAttribute(new Uint16Array(unpack(p.v, p.nv, 8, 'ATTRIBUTES').buffer), 4)); g.setAttribute('color', new BufferAttribute(unpack(p.c, p.nv, 4, 'ATTRIBUTES'), 4, true)); g.setIndex(new BufferAttribute(new Uint32Array(unpack(p.i, p.ni, 4, 'TRIANGLES').buffer), 1));
     const mt = own(new ShaderMaterial({ vertexShader: X.GLOW_VS, fragmentShader: env.finish(X.GLOW_FS, false), ...PM, blending: CustomBlending, side: 2, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -2, uniforms: { uLamp: env.u.light.uLamp, uLift: L.uLift, uSkirt: NOSKIRT, uAlpha: L.uAlpha } })), o = new Mesh(g, mt), q = p.q * S;
     o.matrixAutoUpdate = false; o.matrix.set(q, 0, 0, p.min[0] * S + off.x, 0, 0, q, p.min[2] * S + off.y, 0, -q, 0, -p.min[1] * S + off.z, 0, 0, 0, 1); o.matrixWorldNeedsUpdate = true; o.frustumCulled = false; o.renderOrder = k === 'lower' ? 2 : 4; L.meshes.push(o);
-    const H = p.halo || [], hg = own(new BufferGeometry()), hm = own(new ShaderMaterial({ vertexShader: X.HALO_VS, fragmentShader: env.finish(X.HALO_FS), defines: env.fast ? { FAST: 1 } : {}, ...PM, blending: CustomBlending, depthWrite: false, uniforms: { uLamp: env.u.light.uLamp, uView: env.u.view, uTime: env.u.light.uTime, uFlame: U(FLAMES.test(id) ? 1 : 0), uLift: L.uLift, uSkirt: NOSKIRT, uAlpha: L.uAlpha } }));
-    hg.setAttribute('position', new BufferAttribute(new Float32Array(H.flatMap(h => [h[0] * S + off.x, h[2] * S + off.y, -h[1] * S + off.z])), 3)); hg.setAttribute('color', new BufferAttribute(new Float32Array(H.flatMap(h => [h[4], h[5], h[6], h[3] * S])), 4));
-    if (H.length) { const h = new Points(hg, hm); h.matrixAutoUpdate = false; h.frustumCulled = false; h.renderOrder = 9; if (FLAMES.test(id)) h.layers.set(MOVES); L.meshes.push(h); }
+    const at = h => [h[0] * S + off.x, h[2] * S + off.y, -h[1] * S + off.z], sprites = (attrs, mt, order) => {
+      const g = own(new InstancedBufferGeometry()); g.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
+      for (const [n, size, v] of attrs) { g.setAttribute(n, new InstancedBufferAttribute(new Float32Array(v), size)); g.instanceCount = v.length / size; }
+      const m = new Mesh(g, own(mt)); m.matrixAutoUpdate = false; m.frustumCulled = false; m.renderOrder = order; L.meshes.push(m); return m; };
+    const lamp = { uLamp: env.u.light.uLamp, uLift: L.uLift, uSkirt: NOSKIRT, uAlpha: L.uAlpha }, H = p.halo || [];
+    if (H.length) sprites([['aL', 4, H.flatMap(h => [...at(h), h[3] * S])], ['aC', 3, H.flatMap(h => h.slice(4, 7))], ...[0, 1, 2].map(i => ['aS' + i, 4, H.flatMap(h => { const q = h.slice(7 + i * 4, 11 + i * 4); return q.length ? [q[0], q[2], -q[1], q[3] * S] : [0, 0, 0, 0]; })])],
+      new ShaderMaterial({ vertexShader: X.HALO_VS, fragmentShader: env.finish(X.HALO_FS), defines: env.fast ? { FAST: 1 } : {}, ...PM, blending: CustomBlending, depthWrite: false, uniforms: { ...lamp, uVP: env.u.vp, uView: env.u.view } }), 9);
+    if (p.flames) sprites([['aF', 4, p.flames.flatMap(f => [...at(f), f[3] * S])]], new ShaderMaterial({ vertexShader: X.FLAME_VS, fragmentShader: env.finish(X.FLAME_FS), ...PM, depthWrite: false, uniforms: { ...lamp, uTime: env.u.light.uTime, uView: env.u.view } }), 10).layers.set(MOVES);
   }
   for (const k in (light && light.moves) || {}) {
     const L = M.levels[k]; if (!L) continue;

@@ -64,6 +64,17 @@ test('nothing moves for people who asked for less motion', async ({ page }) => {
   await page.setViewportSize({width:480, height:520}); await page.emulateMedia({reducedMotion:'reduce'}); await open(page, 'anubis/ct'); await nudge(page); await expect.poll(() => page.evaluate('scene.info.idle && scene.info.frames'), {timeout:60_000}).toBe(20);
   expect(await page.evaluate('scene.info.moving')).toBe(false); expect(await clock(page)).toBe(0);
 });
+// Candle flames lean a little. The light around them stands still: it once flashed, and that was ugly
+test('candlelight on ancient does not flash', async ({ page }) => {
+  const broken = []; page.on('console', m => m.type() === 'error' && /THREE/.test(m.text()) && broken.push(m.text().slice(0, 300)));
+  test.setTimeout(180_000); await page.setViewportSize({width:480, height:520}); await page.emulateMedia({reducedMotion:'no-preference'}); await open(page, 'ancient/t');
+  await page.evaluate(() => { const R = scene._.rig, t = scene._.M.toWorld(-1630, -54, 108.7); R.cur = {t, az:Math.PI / 2, el:.8, h:1.5, fov:30}; R.goal = {...R.cur, t:t.clone(), h:1.5002}; scene.zoom(1.0001); });
+  await expect.poll(() => page.evaluate('scene.info.idle && scene.info.frames'), {timeout:110_000}).toBe(20);
+  const r = await page.evaluate(() => { const q = scene._.st, c = document.querySelector('#scene'), o = document.createElement('canvas').getContext('2d', {willReadFrequently:true}), N = 150 * 150, lo = new Float32Array(N).fill(999), hi = new Float32Array(N); o.canvas.width = o.canvas.height = 150; q.split = true; let least = 1e9, most = 0;
+    for (let i = 0; i < 14; i++) { for (let k = 0; k < 6; k++) { q.light.uTime.value += .037; q.moving(scene._.rig); } o.clearRect(0, 0, 150, 150); o.drawImage(c, 0, 0, 150, 150); const d = o.getImageData(0, 0, 150, 150).data; let sum = 0; for (let j = 0; j < N; j++) { const v = (d[j * 4] + d[j * 4 + 1] + d[j * 4 + 2]) / 3; sum += v; lo[j] = Math.min(lo[j], v); hi[j] = Math.max(hi[j], v); } least = Math.min(least, sum / N); most = Math.max(most, sum / N); }
+    let n = 0; for (let j = 0; j < N; j++) n += hi[j] - lo[j] > 8; return {lit:most, swing:most - least, changing:n / N * 100}; });
+  expect(broken).toEqual([]); expect(r.lit).toBeGreaterThan(5); expect(r.swing, 'brightness of the whole picture').toBeLessThan(.3); expect(r.changing, '% of the picture that changes').toBeGreaterThan(0); expect(r.changing, '% of the picture that changes').toBeLessThan(2);
+});
 // While a model is on its way its line drawing stands in, exactly where the model will be, and then makes room for it
 const layers = page => page.evaluate(() => { const e = document.querySelector('#still'), s = document.querySelector('#stage').getBoundingClientRect(), p = pads(), i = e.children[0]; // where the drawing is against where the model will be
   return {off:Math.max(...[i.offsetLeft - p.left, i.offsetTop - p.top, s.width - i.offsetLeft - i.offsetWidth - p.right, s.height - i.offsetTop - i.offsetHeight - p.bottom].map(Math.abs)) < 1, of:[...e.children].map(i => /lines\/(.*?)"?\)/.exec(i.style.backgroundImage)?.[1])}; });
