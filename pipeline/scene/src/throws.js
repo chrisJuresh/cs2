@@ -6,7 +6,7 @@ import { FireVolume, SmokeVolume, retire } from './volumes.js';
 
 export const COL = { smoke: new Color('#ffffff'), molotov: new Color('#d9623f'), flash: new Color('#e8cf7a'), he: new Color('#7fae8b') };
 export const RADIUS = { smoke: 144, molotov: 120, flash: 60, he: 60 };
-const KIND = { smoke: 1, molotov: 2, flash: 3, he: 4 };
+const KIND = { smoke: 1, molotov: 2, flash: 3, he: 4, block: 6 };
 export const PM = { blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor, blendSrcAlpha: OneFactor, blendDstAlpha: OneMinusSrcAlphaFactor, transparent: false };
 const U = value => ({ value });
 const fin = (env, fs) => env.finish ? env.finish(fs) : fs; // on a tablet every shader that draws to the page also does the last colour step itself

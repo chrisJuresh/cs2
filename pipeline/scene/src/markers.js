@@ -12,9 +12,10 @@ const CSS = '.mk-at{position:absolute;left:0;top:0;will-change:transform;z-index
 const ease = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); }, outline = a => 'M' + a.map(v => v.map(n => n.toFixed(2)).join(' ')).join('L') + 'Z';
 const star = (r, n, inner) => outline(Array.from({ length: n * 2 }, (_, i) => { const q = i * Math.PI / n, k = i % 2 ? r * inner : r; return [k * Math.cos(q), k * Math.sin(q)]; }));
 const half = Array.from({ length: 31 }, (_, i) => { const y = -1 + i / 15, q = y - .02; return [.74 * Math.sqrt(Math.max(0, 1 - q * q)) * (1 - ease(-.35, 1.05, q) * .85), -y]; }); // one side of the drop
-const SHAPES = { smoke: star(.88, 16, 1), molotov: outline([...half, ...half.slice().reverse().map(([x, y]) => [-x, y])]), flash: star(1.18, 4, .5), he: star(1.08, 8, .72) };
+const slant = a => outline(a.map(([u, v]) => [(u + v) * .7071, (u - v) * .7071])), side = Array.from({ length: 13 }, (_, i) => { const q = 1.272 * (i / 6 - 1); return [1.02 * Math.cos(q), 1.02 * Math.sin(q)]; }); // a smoke struck through: half a disc, and the stroke between the halves
+const SHAPES = { block: slant(side) + slant(side.map(([u, v]) => [-u, v])) + slant([[-.13, -1.4], [.13, -1.4], [.13, 1.4], [-.13, 1.4]]), smoke: star(.88, 16, 1), molotov: outline([...half, ...half.slice().reverse().map(([x, y]) => [-x, y])]), flash: star(1.18, 4, .5), he: star(1.08, 8, .72) };
 function badge(kinds) {
-  const pairs = kinds.length === 4 ? [0, 2] : kinds.length > 1 ? [0] : [], most = Math.max(0, ...pairs.map(i => kinds[i][1])), t = document.createElement('template'); // the counts that stand between two shapes need room there
+  const pairs = kinds.length > 3 ? [0, 2] : kinds.length > 1 ? [0] : [], most = Math.max(0, ...pairs.map(i => kinds[i][1])), t = document.createElement('template'); // the counts that stand between two shapes need room there
   t.innerHTML = `<span class="mk-set mk-${kinds.length}${most > 9 ? ' mk-wide' : most > 1 ? ' mk-counted' : ''}">${kinds.map(([k, n]) => `<span class="mk-one mk-${k}"><svg viewBox="-1.5 -1.5 3 3" aria-hidden="true"><path d="${SHAPES[k]}"/></svg>${n > 1 ? `<b>${n}</b>` : ''}</span>`).join('')}</span>`;
   return t.content.firstChild;
 }

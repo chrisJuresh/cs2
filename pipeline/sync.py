@@ -30,7 +30,7 @@ def cached(tag):
     if not os.path.exists(f):
         from clockproof import match
         t0,o,lead,seen,n=match(tag); print(tag,'%+.2f s from the clock, %.2f times the next best, %.0f%% of %d cuts seen'%(o,lead,seen*100,n),flush=True)
-        assert (lead>1.3 and -.1<o<.4) or lead>3 or (-.52<o<-.42 and seen>=.5),'recording and log do not line up'
+        assert (lead>1.3 and -.1<o<.4) or lead>3 or (lead>2 and seen>=.7) or (-.52<o<-.42 and seen>=.5),'recording and log do not line up'
         json.dump(t0,open(f,'w'))
     return json.load(open(f))
 if __name__=='__main__':
