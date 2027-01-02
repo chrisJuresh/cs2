@@ -217,7 +217,7 @@ test('small places never cover each other or a label', async ({ page }) => {
     return R.flatMap((a, i) => R.slice(i + 1).filter(b => a.parts.some(p => b.parts.some(q => over(p, q)))).map(b => a.key + ' + ' + b.key)); }, m).toEqual([]); }
 });
 test('pressing a shape opens its own place, also where places crowd together', async ({ page }) => {
-  await page.setViewportSize({ width:390, height:844 }); await open(page, 'mirage/t/lineups/all'); test.skip(await page.evaluate(() => flat), 'no 3D in this browser here'); await expect.poll(async () => (await shapes(page)).length).toBeGreaterThan(15); await page.waitForTimeout(600);
+  await page.setViewportSize({ width:390, height:844 }); await open(page, 'mirage/t/lineups/all'); test.skip(await page.evaluate(() => flat), 'no 3D in this browser here'); await expect.poll(async () => (await shapes(page)).length).toBeGreaterThan(15); await page.waitForFunction('!scene._.tw.m.size'); await page.waitForTimeout(600); // the map stands still
   const wrong = await page.evaluate(() => { const out = [], real = go; let got; go = c => { got = c.place; };
     try { for (const e of [...document.querySelectorAll('.mk-place.mini')].filter(e => e.style.visibility === 'visible')) for (const p of e.querySelectorAll('path')) { const r = p.getBoundingClientRect(), x = (r.left + r.right) / 2, y = (r.top + r.bottom) / 2, hit = document.elementFromPoint(x, y)?.closest('.mk'); if (!hit) continue; got = null; hit.dispatchEvent(new MouseEvent('click', {bubbles:true, cancelable:true, detail:1, clientX:x, clientY:y})); if (got !== e.dataset.key) out.push(`${e.dataset.key} gave ${got}`); } } finally { go = real; }
     return out; });

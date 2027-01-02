@@ -42,7 +42,7 @@ export class Markers {
         const el = document.createElement('button'); el.type = 'button'; el.dataset.key = m.key; const at = document.createElement('div'); at.append(el); el.style.pointerEvents = 'auto'; el.style.touchAction = 'none'; el.style.visibility = 'visible'; at.style.transform = 'translate(-999px,-999px)'; // out of sight until it is placed
         it = { el, at, kind: m.kind, key: m.key, mini: false, w: 0, h: 0, world: new Vector3(), scr: new Vector3(), vis: null, since: -1e9 };
         el.addEventListener('click', e => { // the room to press around small shapes overlaps its neighbours', so take the one closest to the finger
-          e.stopPropagation(); if (this.show <= .02) return; const o = this.root.getBoundingClientRect(), to = e.detail && it.mini && this.closest({ x: e.clientX - o.left, y: e.clientY - o.top }, 40) || it; this.emit('pick', { kind: to.kind, key: to.key });
+          e.stopPropagation(); if (e.detail && this.show <= .02) return; /* a finger can't mean what isn't there to see yet; a key can, as it is already named */ const o = this.root.getBoundingClientRect(), to = e.detail && it.mini && this.closest({ x: e.clientX - o.left, y: e.clientY - o.top }, 40) || it; this.emit('pick', { kind: to.kind, key: to.key });
         });
         const on = () => this.emit('hover', { kind: it.kind, key: it.key }), off = () => this.emit('hover', null);
         el.addEventListener('pointerenter', on); el.addEventListener('pointerleave', off); el.addEventListener('focus', on); el.addEventListener('blur', off);

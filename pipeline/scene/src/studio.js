@@ -95,7 +95,9 @@ export class Studio {
   // One frame, straight to the page. At rest eight of them, each a fraction of a pixel aside, are averaged, so edges end up as smooth as on a computer.
   frameFast(rig, still) {
     if (!still) this.stir = performance.now(); else if (this.zoomed < 1 && performance.now() - this.stir < 140) return; // a finger that only pauses: the full size can wait
-    const R = this.R, k = still ? 1 : this.scale, w = Math.round(this.w * k), h = Math.round(this.h * k), i = still ? ++this.n : this.n = 0;
+    // only for a view that moves: giving the canvas another size takes a moment too, which a fading light or a new name isn't worth
+    const c = rig.cur, l = rig.look, at = [c.az, c.el, c.h, c.t.x, c.t.y, c.t.z, rig.fp, l?.yaw, l?.pitch, l?.fov]; this.stirs = !still && !!this.at && at.some((v, j) => v !== this.at[j]); this.at = at;
+    const R = this.R, k = still ? 1 : this.stirs ? this.scale : this.zoomed || 1, w = Math.round(this.w * k), h = Math.round(this.h * k), i = still ? ++this.n : this.n = 0;
     if (still && i > this.frames) { this.n = this.frames; if (this.split) { rig.jx = rig.jy = 0; rig.update(); this.pass(X.COPY_FS, { tSrc: this.acc.texture, uW: 1 }, null); this.movingFast(rig); } return; }
     rig.jx = i > 1 ? (halton(i, 2) - .5) / this.dpr : 0; rig.jy = i > 1 ? (halton(i, 3) - .5) / this.dpr : 0; rig.update(); this.u.px.value = rig.px; this.u.view.value.set(w, h); this.light.uFrame.value = i % 64;
     // A slow tablet gets a smaller canvas while things move, and the page stretches it. Only a smaller canvas helps: what it costs to smooth its edges and bring it to the screen depends on its size, not on how much of it is drawn.
@@ -133,13 +135,14 @@ export class Studio {
   }
   // Here other work can hold frames up for a moment (a map that loads, light being stored), so that doesn't count, and a sharper picture gets another chance, twice at most.
   paceFast(dt) {
-    if (this.stored.busy && performance.now() > this.stored.calm || dt > 120) { this.seen = 0; return; }
+    if (!this.stirs || this.stored.busy && performance.now() > this.stored.calm || dt > 120) { this.seen = 0; return; }
     if (!this.seen) this.mean = 17; this.seen = (this.seen || 0) + 1; this.mean += (Math.min(dt, 45) - this.mean) * .07;
-    if (this.seen > 18 && this.mean > 22.5 && this.scale > .5) { this.scale = Math.max(.5, this.scale - .17); this.seen = 0; this.keep(); }
+    if (this.seen > 18 && this.mean > 22.5 && this.scale > this.least) { this.scale = Math.max(this.least, this.scale - .17); this.seen = 0; this.keep(); }
     else if (this.seen > 150 && this.mean < 18 && this.scale < 1 && (this.raised || 0) < 2) { this.scale = Math.min(1, this.scale + .17); this.raised = (this.raised || 0) + 1; this.seen = 0; this.keep(); }
   }
   // what this screen could keep up with is remembered for next time, for each size of the map: upright it may manage what it can't on its side
-  ease() { try { this.scale = Math.min(1, Math.max(.5, JSON.parse(localStorage.getItem('moving-scale') || '{}')[this.w + 'x' + this.h] || 1)); } catch { this.scale = 1; } this.seen = 0; this.raised = 0; }
+  // least: a canvas of less than about 1100 x 750 isn't what makes a tablet slow (measured upright), so it is never made smaller than that
+  ease() { const q = Math.sqrt(8e5 / (this.w * this.h)); this.least = q > .9 ? 1 : Math.max(.5, q); try { this.scale = Math.min(1, Math.max(this.least, JSON.parse(localStorage.getItem('moving-scale') || '{}')[this.w + 'x' + this.h] || 1)); } catch { this.scale = 1; } this.seen = 0; this.raised = 0; }
   keep() { try { const o = JSON.parse(localStorage.getItem('moving-scale') || '{}'), n = { ...o, [this.w + 'x' + this.h]: +this.scale.toFixed(2) }; localStorage.setItem('moving-scale', JSON.stringify(Object.fromEntries(Object.entries(n).slice(-8)))); } catch {} }
   dispose() { this.stored?.dispose(); this.grab?.dispose(); for (const m of this.mats.values()) m.dispose(); this.sh.depthTexture.dispose(); this.sh.dispose(); this.white.dispose(); this.rt && this.rt.dispose(); this.acc && this.acc.dispose(); this.top && this.top.dispose(); this.groundMat.dispose(); this.ground.geometry.dispose(); this.quad.geometry.dispose(); this.instDepth.dispose(); this.meshDepth.dispose(); this.R.dispose(); }
 }
