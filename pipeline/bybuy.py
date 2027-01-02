@@ -55,6 +55,8 @@ def join(maps,out=None):
                 side['extra'].append(e)
             pictures.match(m,sd,side['pos']+side['extra'],AT,SM,has)
             side['buys']={b:dict(rounds=v['rounds'],games=v['games'],base=v.get('base',side['base']),links=links(b),pos=[num(p,b) for p in v['pos']],holds=other[b]) for b,v in G['buys'].items() if b!='full'}
+            for v,u in [(side,H['used'][sd])]+[(side['buys'][b],H['buys'][b][sd]['used']) for b in side['buys']]:      # how often each position is held, counted like the dots (holds.py)
+                for p in v['pos']: p['used']=u[str(p['c'])]
     return bare
 def dump(D):
     r=lambda o:round(o,3) if isinstance(o,float) else {k:r(v) for k,v in o.items()} if isinstance(o,dict) else [r(v) for v in o] if isinstance(o,list) else o

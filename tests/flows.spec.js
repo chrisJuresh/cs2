@@ -57,13 +57,15 @@ test('Back keeps the search, Forward and reload keep the lineup', async ({ page 
 test('positions are listed best first', async ({ page }) => {
   await open(page, 'inferno/t/positions/all');
   const scores = await page.evaluate(() => S().pos.map(p => p.score)); expect(scores.length).toBe(10); expect(scores.every(n => n > 0)).toBe(true); expect(scores).toEqual([...scores].sort((a, b) => b - a));
-  await expect(page.locator('.heads span')).toHaveText(['Used', 'Won']); const column = async n => (await page.locator(`.rank .v:nth-of-type(${n})`).allTextContents()).map(parseFloat); expect([await column(2), await column(3)]).toEqual(await page.evaluate(() => ['pick', 'win'].map(k => S().pos.map(p => Math.round(p[k] * 100))))); // how many rounds it is used in, and how many of those are won
+  await expect(page.locator('.heads span')).toHaveText(['Used', 'Won']); const column = async n => (await page.locator(`.rank .v:nth-of-type(${n})`).allTextContents()).map(parseFloat); expect([await column(2), await column(3)]).toEqual(await page.evaluate(() => ['used', 'win'].map(k => S().pos.map(p => Math.round(p[k] * 100))))); // how many rounds it is used in, and how many of those are won
   const at = name => page.evaluate(n => S().pos.findIndex(p => p.name === n), name); expect(await at('Top banana, entering B')).toBe(0); expect(await at('Half wall')).toBeGreaterThan(2); // common, but loses more rounds than average
 });
 test('positions can be ordered by kills', async ({ page }) => {
   await open(page, 'mirage/ct/positions/all'); const names = () => page.locator('.rank b').allTextContents(), best = await names();
   await press(page, '[data-by=kills]'); await expect(page.locator('[data-by=kills]')).toHaveAttribute('aria-pressed', 'true');
   const n = (await page.locator('.rank .v:nth-of-type(2)').allTextContents()).map(parseFloat), kills = await names(); expect(n.length).toBe(await page.evaluate(() => D.maps.de_mirage.sides.ct.pos.length)); expect(n).toEqual([...n].sort((a, b) => b - a)); expect(kills).not.toEqual(best); expect([...kills].sort()).toEqual([...best].sort());
+  await expect(page.locator('.heads span')).toHaveText(['Kills', 'Used']); await expect(page.locator('.held h2').first().locator('span')).toHaveText(['Kills', 'Used']); const nums = async s => (await page.locator(s).allTextContents()).map(parseFloat);
+  expect(await nums('.rank .v:nth-of-type(3)')).toEqual(await page.evaluate(() => ranking().map(i => Math.round(S().pos[i].used * 100)))); const dots = await nums('.held:first-of-type li .v:nth-of-type(1)'); expect(dots.length).toBeGreaterThan(0); expect(dots).toEqual([...dots].sort((a, b) => b - a)); // the dots below follow the same order
   await press(page, '.ranks li:nth-child(2) .rank'); await expect(page.locator('h1')).toHaveText(kills[1]); await press(page, '[aria-label="Next position"]'); await expect(page.locator('h1')).toHaveText(kills[2]);
   await press(page, '[data-pos]'); await press(page, '[data-by=best]'); expect(await names()).toEqual(best);
 });
