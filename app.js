@@ -453,7 +453,7 @@ function setLook(side, m = mode()) {
   if (blend) { const was = getComputedStyle(root); COLOURS.map(c => [c, was.getPropertyValue(c)]).forEach(([c, v]) => root.style.setProperty(c, v)); root.style.setProperty('--blend', ms + 'ms'); } root.style.setProperty('--quick', '0s'); clearTimeout(setLook.t); setLook.t = setTimeout(() => root.style.removeProperty('--quick'), ms + 50); root.dataset.sun = side; root.dataset.theme = m; $('meta[name=theme-color]').content = look().ground;
   if (blend) { const v = document.startViewTransition(() => COLOURS.forEach(c => root.style.removeProperty(c))); for (const p of [v.ready, v.finished, v.updateCallbackDone]) p.catch(() => {}); }
   if (scene && !flat) scene.setTheme(look(), ms);
-  if ($('#still').classList.contains('on')) sketch(st.map, st.cam === 'top');
+  outline();
 }
 const still = matchMedia('(prefers-reduced-motion: reduce)'), narrow = matchMedia('(max-width: 899px)'), touch = matchMedia('(hover: none)'), finger = matchMedia('(pointer:coarse)');
 const eyeOf = l => { const s = l.stand; return {eye:[s[0], s[1], s[2] + (l.crouch ? 46 : 64)], pitch:l.pitch, yaw:l.yaw}; };
@@ -490,11 +490,13 @@ function pads() {
 }
 // a line drawing of the map stands in while the model itself is on its way, exactly where the model will be; on a quick switch it never shows
 function showStill(id) {
-  const e = $('#still'), p = pads(); clearTimeout(showStill.t); e.style.setProperty('--free', `${p.top}px ${p.right}px ${p.bottom}px ${p.left}px`); if (!id) { e.classList.toggle('quick', !drawn()); return e.classList.remove('on'); }
-  showStill.t = setTimeout(() => { sketch(id, st.cam === 'top'); e.classList.add('on'); }, e.classList.contains('on') ? 0 : 450);
+  const e = $('#still'), p = pads(); clearTimeout(showStill.t); e.style.setProperty('--free', `${p.top}px ${p.right}px ${p.bottom}px ${p.left}px`); if (!id) { e.classList.toggle('quick', drawn() < 900); return e.classList.remove('on'); }
+  showStill.t = setTimeout(() => { e.classList.add('on'); outline(); }, e.classList.contains('on') ? 0 : 450);
 }
-// the model lights up inside its drawing, unless the view goes straight on to a throw
-const drawn = () => !st.id && ['on', 'in'].every(c => $('#still').classList.contains(c));
+// the one that fits the view there will be, also when that changes while the model is on its way
+function outline() { if ($('#still').classList.contains('on')) sketch(st.map, st.cam === 'top', turning); }
+// The model lights up inside its drawing. How many milliseconds the camera waits for the drawing to be gone: less when the view goes straight on to a throw, 0 when there is none
+const drawn = () => !['on', 'in'].every(c => $('#still').classList.contains(c)) ? 0 : st.id ? 300 : 900;
 // The map can turn with the side, by quarters: your own spawn at the bottom, the enemy's at the top. T_SPAWN is the way from the CT spawn to the T spawn, 0 down and 90 to the right on the usual map, from the spawn points in the map files.
 const T_SPAWN = {ancient:-1, anubis:3, cache:80, dust2:-18, inferno:-68, mirage:121, nuke:-82, overpass:12, train:-128, vertigo:-11};
 let turning = false; try { turning = localStorage.getItem('turning') === 'on'; } catch {}
@@ -511,7 +513,7 @@ async function drawMap() {
     if (loaded !== id || flat) return; $('#wait').textContent = ''; showStill(null);
   }
   if (!st.level) { st.level = autoFloor(); if (M().ov.low != null) drawTools(); }
-  scene.setPads(pads()); scene.setView(st.cam); scene.setFacing(facing()); scene.setLevel(st.level); scene.setMarkers([...markers(), ...you()]); scene.setNames(written()); scene.setThrows(throws());
+  outline(); scene.setPads(pads()); scene.setView(st.cam); scene.setFacing(facing()); scene.setLevel(st.level); scene.setMarkers([...markers(), ...you()]); scene.setNames(written()); scene.setThrows(throws());
   const l = st.id && LU(st.id); scene.select(l || null, l ? eyeOf(l) : undefined);
 }
 function setHot(id, over = null) { st.over = over; if (st.hot === id) return nameSpot(); st.hot = id; scene && !flat && scene.setHot(id); $$('.row').forEach(r => r.classList.toggle('hot', r.dataset.l === id)); $$('.nade').forEach(n => n.classList.toggle('hot', n.dataset.l === id)); nameSpot(); }
@@ -779,10 +781,10 @@ document.addEventListener('click', ev => {
   else if ((e = c('[data-m]'))) e.dataset.m !== st.map && go({...FRESH, map:e.dataset.m}, {focus:false});
   else if ((e = c('[data-side]'))) go({...FRESH, side:e.dataset.side}, {focus:false}), $(`[data-side=${st.side}]`).focus();
   else if ((e = c('[data-view]'))) go({...FRESH, view:e.dataset.view}, {focus:false}), $(`[data-view=${st.view}]`).focus();
-  else if ((e = c('[data-cam]'))) { st.cam = e.dataset.cam; scene.setView(st.cam); drawTools(); $(`[data-cam="${st.cam}"]`).focus(); }
+  else if ((e = c('[data-cam]'))) { st.cam = e.dataset.cam; scene.setView(st.cam); outline(); drawTools(); $(`[data-cam="${st.cam}"]`).focus(); }
   else if ((e = c('[data-callouts]'))) { st.callouts = !st.callouts; try { localStorage.setItem('callouts', st.callouts ? 'on' : 'off'); } catch {} drawMap(); e.setAttribute('aria-pressed', st.callouts); }
   else if ((e = c('[data-level]'))) { st.level = e.dataset.level; if (!st.id && !st.place && !spotOpen()) st.want = st.level; drawMap(); drawTools(); $(`[data-level=${st.level}]`).focus(); }
-  else if (c('[data-turning]')) { turning = !turning; try { localStorage.setItem('turning', turning ? 'on' : 'off'); } catch {} scene.setFacing(facing()); drawTools(); $('[data-turning]').focus(); }
+  else if (c('[data-turning]')) { turning = !turning; try { localStorage.setItem('turning', turning ? 'on' : 'off'); } catch {} scene.setFacing(facing()); outline(); drawTools(); $('[data-turning]').focus(); }
   else if ((e = c('[data-zoom]'))) flat ? flatZoom(+e.dataset.zoom) : scene.zoom(+e.dataset.zoom);
   else if (c('[data-try3d]')) { try { localStorage.removeItem(NO3D); } catch {} location.reload(); }
   else if (c('[data-reset]')) flat ? flatZoom(0) : scene.reset();
