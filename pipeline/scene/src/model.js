@@ -61,6 +61,7 @@ export async function buildModel(id, b64, env, light, fold) {
     if (name === 'lower') { mat.polygonOffset = true; mat.polygonOffsetFactor = 0; mat.polygonOffsetUnits = 4; }
     const o = new Mesh(d, mat), q = new Mesh(b, own(env.stored.material({ ...lively, ...(L.bounce && { BOUNCE: 1 }) }, { ...L.bounce, ...same, uPlaster: U(/^(detail|water|leaves|sway)$/.test(kind) ? 0 : 1), uSat: U(1), uLift: U(0), uSkirt: NOSKIRT, tMap: U(none()), uHasMap: U(0), uAlpha: U(1) }))); q.userData.at = s.at; M.stores.push(q); L.meshes.push(o);
     for (const x of [o, q]) { x.matrixAutoUpdate = false; x.matrix.copy(m.matrix).premultiply(move); x.matrixWorld.copy(x.matrix); x.matrixWorldNeedsUpdate = true; x.frustumCulled = false; } o.renderOrder = name === 'lower' ? 2 : 4; if (LIVELY.test(kind)) o.layers.set(MOVES);
+    if (kind === 'detail') L.live ||= { vertexShader: X.MODEL_VS, fragmentShader: X.MODEL_FS, defines: { ...env.defines, ...(L.bounce && { BOUNCE: 1 }) }, uniforms: { ...env.u.light, ...shared, ...L.bounce, ...same, tMap: U(none()), uHasMap: U(0), uUvM: U(uv), uFoot: U(0), uPlaster: U(0), uSat: U(1), uLow: env.u.low, uRoom: env.u.room } }; // for the players, who are too few to store light for (players.js)
     if (kind === 'sway') { g.computeBoundingBox(); mat.uniforms.uFoot.value = g.boundingBox.clone().applyMatrix4(m.matrix).min.y + off.y; }
   }
   for (const k in (light && light.glow) || {}) {

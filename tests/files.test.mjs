@@ -29,6 +29,10 @@ test('every map has its light worked out: sky, bounced light on each level, lamp
 test('every map is laid out flat for tablets, from the model it has now', () => {
   for (const m of maps) { const b = {window:{}}; vm.runInNewContext(read(`models/${m}-unfold.js`), b); const u = b.window.MAQUETTE_UNFOLD?.[m]; assert.ok(u, m + ': run pipeline/maquette/unfold.py'); assert.equal(u.of, createHash('sha256').update(read(`models/${m}.js`).replace(/\r/g, '')).digest('hex').slice(0, 16), m + ' has a new model, so its light has nowhere to go on a tablet: run pipeline/maquette/unfold.py ' + m); }
 });
+test('a CT and a T stand on every spawn point of every map', () => {
+  const b = {window:{}}; vm.runInNewContext(read('models/players.js'), b); const { who, at } = b.window.MAQUETTE_PLAYERS.players; assert.deepEqual(Object.keys(who).sort(), ['ct', 't']); for (const w of Object.values(who)) assert.ok([w.tex, w.ground].every(s => s.startsWith('data:image/webp')), 'no shade on the ground: run players.py and players.mjs'); assert.deepEqual(Object.keys(at).sort(), [...maps].sort());
+  for (const m of maps) for (const s of ['ct', 't']) { const all = at[m][s]; assert.ok(all.length >= 5 && all.every(p => p.length === 4 && p.every(Number.isFinite)), `${m} ${s}`); all.forEach((p, i) => all.slice(0, i).forEach(q => assert.ok(Math.hypot(p[0] - q[0], p[1] - q[1]) > 30, `${m} ${s} has two players in one place`))); }
+});
 test('lineups have what the page needs', () => {
   for (const m of maps) { const o = D.maps['de_' + m], ids = new Set(o.lineups.map(l => l.id)); assert.equal(ids.size, o.lineups.length, m + ' has a repeated id');
     for (const l of o.lineups) { assert.ok(['smoke', 'molotov', 'flash', 'he'].includes(l.type) && ['t', 'ct'].includes(l.side), l.id); for (const p of [l.stand, l.land]) assert.ok(p.length === 3 && p.every(Number.isFinite), l.id); assert.ok(l.path.length >= 6 && l.path.length % 3 === 0 && l.path.every(Number.isFinite), l.id + ' path'); }

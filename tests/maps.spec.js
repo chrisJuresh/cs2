@@ -30,6 +30,13 @@ test.describe('on a touch screen', () => {
     expect(off, 'difference from the live light, of 255').toBeLessThan(6); expect(warned).toEqual([]);
   });
 });
+// A CT and a T stand on every spawn point, and step aside for the view from a lineup that starts there
+test('players stand on the spawns, but not in the way of a lineup', async ({ page }) => {
+  await open(page, 'mirage/t'); const seen = () => page.evaluate('scene._.M.players.filter(o => o.visible).length'); await expect.poll(seen).toBeGreaterThan(1);
+  await page.evaluate("(() => { const l = lineups('mirage').find(l => l.spawn && l.side === 't'); location.hash = ['mirage', 't', 'lineups', slug(l.place), l.id].join('/'); })()"); await expect.poll(() => page.evaluate('st.id')).toBeTruthy(); await page.waitForTimeout(800); expect(await seen()).toBeGreaterThan(1);
+  await page.evaluate('scene.stand(true)'); await expect.poll(seen, {timeout:30_000}).toBe(0);
+  await page.evaluate('scene.stand(false)'); await expect.poll(seen, {timeout:30_000}).toBeGreaterThan(1);
+});
 // A label stands above its place, so the ones at the far edge of a map are the first to run out of room
 for (const [hash, width, height] of [['mirage/t/lineups/all', 788, 1050], ['cache/t/lineups/all', 360, 640], ['dust2/ct/lineups/all', 412, 818], ['mirage/t/lineups/all', 1260, 840]]) test(`no label is cut off: ${hash} at ${width} px`, async ({ page }) => {
   await page.setViewportSize({width, height}); await open(page, hash); await expect(page.locator('.mk').first()).toBeAttached(); await page.waitForTimeout(1200);
