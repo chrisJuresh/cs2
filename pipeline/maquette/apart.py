@@ -50,6 +50,19 @@ def meet(T, near=NEAR, seed=0):
     X = T[t, 0] + u[:, :1] * (T[t, 1] - T[t, 0]) + u[:, 1:] * (T[t, 2] - T[t, 0]); org = T.min((0, 1)) - 1; lo, hi = ((T.min(1) - .5 - org) / CELL).astype(np.int64), ((T.max(1) + .5 - org) / CELL).astype(np.int64); dim = hi.max(0) + 1; st, ix = _grid(lo, hi, dim); A, h = _find(X, t, T, n, org, dim, st, ix, near, len(X)); return t[A[:, 0]], A[:, 1], h, (a / np.maximum(c, 1))[t[A[:, 0]]], A[:, 0], c
 
 MOVES = ("detail_1", "detail_2"); RANK = dict(detail_1=3, detail_2=3, detail_3=1, caps=2, walls=0, decks=0)
+def sink(G, P, I, own, rounds=6):
+    """Painted backing in one plane with the cut's own faces, or with more of itself: that quad steps back a hair. Nothing else here can move."""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    ids = np.nonzero(~np.array([nm in MOVES for _, nm, _ in G])[own])[0]; pic = np.array([nm == "detail_3" for _, nm, _ in G])[own][ids]; F = I[ids]; moved = np.zeros(len(P), bool); log = []
+    _, comp = connected_components(coo_matrix((np.ones(2 * len(F)), (np.r_[F[:, 0], F[:, 1]], np.r_[F[:, 1], F[:, 2]])), (len(P), len(P))), False); comp = comp[F[:, 0]]
+    for r in range(rounds):
+        T = P[F]; n, ar = _normals(T); size = np.bincount(comp, ar); i, j, h, w, *_ = meet(T, seed=r); k = (pic[i] | pic[j]) & (comp[i] != comp[j]); log.append(int(w[k].sum())); i, j, h = i[k], j[k], h[k]
+        mine = pic[i] & (~pic[j] | (size[comp[i]] < size[comp[j]]) | (size[comp[i]] == size[comp[j]]) & (comp[i] < comp[j])); need = np.zeros(comp.max() + 1); np.maximum.at(need, comp[i[mine]], GAP + h[mine])
+        if not mine.any(): break
+        v, f = np.unique(F, return_index=True); f //= 3; go = need[comp[f]] > 0; P[v[go]] -= n[f[go]] * need[comp[f[go]]][:, None]; moved[v[go]] = True
+    print("   backing in one plane with the cut", " > ".join(map(str, log)), "| corners stepped back", int(moved.sum()), flush=True)
+
 def settle(levels, rounds=16, alone=7):
     """levels: [(name, {mesh: dict(P, I, ...)})]. Changes the real faces in place.
     After a few rounds only tight stacks are left: there the smaller face lets go of its neighbours and is lifted clear by itself."""
@@ -57,6 +70,7 @@ def settle(levels, rounds=16, alone=7):
     from scipy.sparse.csgraph import connected_components
     G = [(lv, nm, g) for lv, out in levels for nm, g in out.items() if nm in RANK and len(g["I"])]; base = np.cumsum([0] + [len(g["P"]) for *_, g in G]); P = np.concatenate([g["P"] for *_, g in G]).astype(np.float64); I = np.concatenate([g["I"] + b for (*_, g), b in zip(G, base)]).astype(np.int64)
     own = np.repeat(np.arange(len(G)), [len(g["I"]) for *_, g in G]); up = np.array([lv != "lower" for lv, *_ in G])[own]; rank = np.array([RANK[nm] for _, nm, _ in G])[own] + 10 * up; free = np.array([nm in MOVES for _, nm, _ in G])[own]
+    sink(G, P, I, own)
     grp = np.repeat([2 * (lv != "lower") + (nm in MOVES) + (0 if nm in MOVES else 4 + 8 * i) for i, (lv, nm, _) in enumerate(G)], [len(g["P"]) for *_, g in G]); _, V = np.unique(np.c_[grp, np.round(P * 16)].astype(np.int64), axis=0, return_inverse=True); V = V.ravel(); F = V[I]; nv = V.max() + 1       # corners in one place move together, so nothing tears
     _, comp = connected_components(coo_matrix((np.ones(2 * len(F)), (np.r_[F[:, 0], F[:, 1]], np.r_[F[:, 1], F[:, 2]])), (nv, nv)), False); comp = comp[F[:, 0]]; D = np.zeros((nv, 3)); E = np.zeros((len(I), 3)); live = np.ones(len(I), bool); log = []
     for r in range(rounds):

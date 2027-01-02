@@ -58,11 +58,11 @@ def main(m, lv):
                 if not len(go): break
                 h_ = SQ.run(o[go], np.tile(down, (len(go), 1)), output=True); ok = (h_["primID"] >= 0) & (o[go, 2] - h_["tfar"] > f[k[go]] - 420); go = go[ok]; z_ = o[go, 2] - h_["tfar"][ok]; up = NQ[h_["primID"][ok], 2] > .5; np.minimum.at(fl, k[go[up]], z_[up]); o[go, 2] = z_ - .1
     low = np.clip(np.where(fl < 1e5, fl - 24, s[:, 4]), s[:, 4], s[:, 5] - 1); under = s[low > s[:, 4] + 1].copy(); under[:, 5] = low[low > s[:, 4] + 1]; s[:, 4] = low
-    # the outside of this storey, where it looks over the open area of the other one
-    wall, outer = Z["walls"], np.zeros(len(s), bool); others = [pickle.load(open(f"{WORK}/final_{m}_{o}.pkl", "rb"))["open"] for o in cfg(m)["z"] if o != lv]
+    # the outside of the upper storey, where it looks over the open area below
+    wall, outer = Z["walls"], np.zeros(len(s), bool); others = [pickle.load(open(f"{WORK}/final_{m}_{o}.pkl", "rb"))["open"] for o in cfg(m)["z"] if o != lv and lv == "upper"]
     if others:
         w, wr = stretches(wall); _, l_, n_ = side(w); c_ = (w[:, :2] + w[:, 2:4]) / 2; k = (w[:, 5] - w[:, 4] > 12) & np.any([contains_xy(g, *(c_ + n_ * r).T) for g in others for r in (24, 60, 120)], axis=0)
-        if k.any(): s = np.concatenate([s, w[k]]); outer = np.r_[outer, np.ones(k.sum(), bool)]; wall = np.concatenate([plain(w[~k]), wr]); print("  ", int(k.sum()), "stretches look over the other storey", flush=True)
+        if k.any(): s = np.concatenate([s, w[k]]); outer = np.r_[outer, np.ones(k.sum(), bool)]; wall = np.concatenate([plain(w[~k]), wr]); print("  ", int(k.sum()), "stretches look over the storey below", flush=True)
     d, L, n = side(s)
     # long stretches in parts that fit the picture; those fully behind real faces stay plain
     parts, out = [], []
@@ -100,11 +100,12 @@ def main(m, lv):
     ok = ok.reshape(K, n_); col = (c.reshape(K, n_, 3) * ok[..., None]).sum(0); wt = ok.sum(0)
     ok = wt > 0; col[ok] /= wt[ok][:, None]; p = place(i, (x + .5) / nu, (y + .5) / nv)
     if (~ok).any() and ok.any(): w = np.array([1, 1, 2.]); _, j = cKDTree((p * w)[ok]).query((p * w)[~ok], workers=3); col[~ok] = col[ok][j]        # nothing there: as the wall beside it
+    bare = np.zeros(len(s), bool); bare[keep] = True; bare &= outer & (np.bincount(i, ok, len(s)) < .6 * np.maximum(np.bincount(i, minlength=len(s)), 1)); yes = ~bare[keep]        # an outside with hardly any real wall stays plain
     img = np.zeros((H, WIDE, 3), np.float32); have = np.zeros((H, WIDE), bool); at = np.full(len(s), -1); at[keep] = np.arange(len(keep)); gx, gy = X[at[i]] + x, Y[at[i]] + y; img[gy, gx] = np.clip(col, 0, 1); have[gy, gx] = True
     from scipy import ndimage as ni
     j = ni.distance_transform_edt(~have, return_distances=False, return_indices=True); img = img[j[0], j[1]]
-    uv = np.c_[X / WIDE, Y / H, (X + w_(L[keep], px)) / WIDE, (Y + w_(h[keep], px)) / H]; print("   painted", int(n_), "points,", round(float(ok.mean()), 3), "of them with a real wall", f"{time.time()-t0:.0f}s", flush=True)
-    np.savez(f"{WORK}/facing_{m}_{lv}.npz", img=img.astype(np.float16), quad=s[keep], uv=uv, walls=wall.astype(np.float32), plain=np.concatenate([plain(under), plain(back), rest]).astype(np.float32))
+    uv = np.c_[X / WIDE, Y / H, (X + w_(L[keep], px)) / WIDE, (Y + w_(h[keep], px)) / H]; print("   painted", int(n_), "points,", round(float(ok.mean()), 3), "of them with a real wall,", int(bare.sum()), "outsides left plain", f"{time.time()-t0:.0f}s", flush=True)
+    np.savez(f"{WORK}/facing_{m}_{lv}.npz", img=img.astype(np.float16), quad=s[keep][yes], uv=uv[yes], walls=np.concatenate([wall, plain(s[bare])]).astype(np.float32), plain=np.concatenate([plain(under), plain(back), rest]).astype(np.float32))
 
 def w_(a, px): return np.maximum(1, np.ceil(a / px)).astype(int)
 
