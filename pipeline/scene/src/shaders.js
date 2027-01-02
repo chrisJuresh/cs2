@@ -272,7 +272,7 @@ ${WIND}  vW = w.xyz; vL = aL * (65535. / 65536.);
   gl_Position = projectionMatrix * viewMatrix * w;
 }`;
 export const DRAW_FS = /* glsl */`
-precision mediump float; varying vec3 vC; varying highp vec3 vW; varying highp vec2 vUv, vL; uniform sampler2D tMap; uniform highp float uAlpha; uniform float uHaze; uniform vec3 uTint, uAir, uAirSun, uSun; uniform vec2 uLiftC;
+precision mediump float; varying vec3 vC; varying highp vec3 vW; varying highp vec2 vUv, vL; uniform sampler2D tMap; uniform highp float uAlpha; uniform float uHaze; uniform vec3 uTint, uAir, uAirSun, uSun; uniform highp vec2 uLiftC; // as in DRAW_VS: a Mali chip refuses a program whose two halves differ in precision
 ${LIGHT_AT}
 void main(){
   vec3 all, sun; lightAt(vL, all, sun); all -= sun * (1. - shaded(vW));

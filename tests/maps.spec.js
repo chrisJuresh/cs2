@@ -17,6 +17,7 @@ test.describe('on a touch screen', () => {
   test.use({hasTouch:true, isMobile:true, viewport:soft ? {width:800, height:420} : {width:1000, height:640}});
   for (const map of MAPS) test(`${map} with stored light`, async ({ page }) => { test.setTimeout(180_000);
     const warned = []; page.on('console', m => /THREE|WebGL|GL_/.test(m.text()) && m.type() === 'error' && warned.push(m.text().slice(0, 300)));
+    await page.addInitScript({path:'strict.js'});
     await open(page, map + '/t'); await expect(page.locator('#flat')).toBeHidden();
     expect(await page.evaluate('!!scene._.st.stored?.on && scene._.st.fast'), 'the stored light is on show').toBe(true);
     await page.addStyleTag({content:'#labels,#tools,#still,.top,.tray{display:none!important}'}); const clip = soft ? {x:20, y:70, width:440, height:300} : {x:40, y:80, width:540, height:430};
@@ -29,6 +30,13 @@ test.describe('on a touch screen', () => {
       const px = async s => { const i = new Image(); i.src = 'data:image/png;base64,' + s; await i.decode(); const c = document.createElement('canvas'); c.width = i.width / 8 | 0; c.height = i.height / 8 | 0; const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(i, 0, 0, c.width, c.height); return g.getImageData(0, 0, c.width, c.height).data; };
       const p = await px(a), q = await px(b); let n = 0; for (let k = 0; k < p.length; k++) n += Math.abs(p[k] - q[k]); return n / (p.length * .75); }, [fast, real]);
     expect(off, 'difference from the live light, of 255').toBeLessThan(6); expect(warned).toEqual([]);
+    const rules = await page.evaluate('__strict'); expect(rules.programs, 'shaders looked at').toBeGreaterThan(10); expect(rules.bad, 'a Mali chip refuses a shader whose halves disagree, and then the map is missing').toEqual([]);
+  });
+  // a graphics card that refuses the shader of the stored light must not leave an empty page
+  test('a refused shader brings the other drawing', async ({ page }) => { test.setTimeout(120_000);
+    await page.addInitScript(() => { const P = WebGL2RenderingContext.prototype, s = P.shaderSource; P.shaderSource = function (x, t) { return s.call(this, x, /void lightAt/.test(t) ? t + ' nonsense' : t); }; });
+    await open(page, 'mirage/t'); await expect.poll(() => page.evaluate("typeof scene !== 'undefined' && !!scene?._.M && !scene._.st.fast").catch(() => false), {timeout:90_000}).toBe(true);
+    await page.waitForFunction('scene.info.frames > 2', null, {timeout:60_000}); expect(await page.evaluate("JSON.parse(localStorage.getItem('stored-light-refused')).why")).toContain('nonsense');
   });
   // The glow is added to a finished picture here. It once came out green on grey walls: red against green 1.1, where a computer shows 1.6
   test('candlelight is warm with stored light', async ({ page }) => { test.setTimeout(120_000); await page.emulateMedia({reducedMotion:'reduce'}); await open(page, 'ancient/t'); await page.addStyleTag({content:'#labels,#tools{visibility:hidden}'});
