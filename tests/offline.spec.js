@@ -1,5 +1,5 @@
 // Saving maps on the device: in the browser's own storage, and through the Android app
-import { test, expect, open, settled } from './page.js'; import { site } from './serve.mjs';
+import { readFileSync } from 'node:fs'; import { test, expect, open, settled } from './page.js'; import { site } from './serve.mjs';
 const held = page => page.evaluate(async () => ({workers:(await navigator.serviceWorker.getRegistrations()).length, stores:await caches.keys(), files:await caches.has('kept') ? (await (await caches.open('kept')).keys()).length : 0}));
 const row = (page, name) => page.locator('.kept li').filter({hasText:name}), menu = async page => { await page.locator('[data-keep]').click(); await expect(page.locator('.kept li')).toHaveCount(10); };
 const save = async (page, name) => { await menu(page); await row(page, name).getByRole('button', {name:'Save'}).click(); await expect(row(page, name)).toContainText('Saved', {timeout:60_000}); };
@@ -32,5 +32,5 @@ test('inside the Android app the app keeps the maps, and the page shows how far 
     window.cs2App = {version:() => 0, color:c => appHeard.push('color ' + c), state:() => JSON.stringify(s), sync:() => appHeard.push('sync'), want:m => { appHeard.push('want ' + m); s.wanted.push('mirage'); s.busy = true; s.groups.mirage[0] = 5e7; s.done = 135e6; s.total = 185e6; }, drop:m => appHeard.push('drop ' + m), quit:() => { appHeard.push('quit'); s.busy = false; s.wanted.pop(); }, update:v => { appHeard.push('update ' + v); dispatchEvent(new CustomEvent('cs2update', {detail:true})); }}; });
   await open(page); expect(await page.evaluate(() => appHeard[0])).toMatch(/^color #[0-9a-f]{6}$/); await page.locator('[data-keep]').click(); await expect(page.locator('.kept li')).toHaveCount(2); await expect(row(page, 'Nuke')).toContainText('Saved');
   await row(page, 'Mirage').getByRole('button').click(); await expect(row(page, 'Mirage')).toContainText('50%'); await expect(page.locator('.far')).toHaveText('135 MB of 185 MB'); await page.getByRole('button', {name:'Stop'}).click(); await expect(row(page, 'Mirage').getByRole('button')).toHaveText('Save');
-  await page.getByRole('button', {name:'Update the app'}).click(); await expect.poll(() => page.evaluate(() => appHeard.filter(s => !/^(color|sync)/.test(s)))).toEqual(['want mirage', 'quit', 'update 1']); expect(await held(page)).toEqual({workers:0, stores:[], files:0});
+  await page.getByRole('button', {name:'Update the app'}).click(); await expect.poll(() => page.evaluate(() => appHeard.filter(s => !/^(color|sync)/.test(s)))).toEqual(['want mirage', 'quit', 'update ' + JSON.parse(readFileSync(new URL('../android/made.json', import.meta.url), 'utf8')).version]); expect(await held(page)).toEqual({workers:0, stores:[], files:0});
 });
