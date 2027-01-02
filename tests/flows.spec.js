@@ -357,6 +357,7 @@ test('a spot often held with an AWP has a small rifle on its circle, clear of th
     expect(all.length).toBeGreaterThan(0); for (const o of all) { expect(o.right).toBeGreaterThan(3); expect(o.down).toBeGreaterThan(3); expect(o.middle, 'more on the circle than off it').toBeLessThan(1.1); expect(o.gap, 'the number stays clear').toBeGreaterThan(0); far.push(o.middle); }
   }
   expect(Math.max(...far) - Math.min(...far), 'the same distance from the middle for every number').toBeLessThan(.02);
+  await page.waitForFunction(() => [...document.querySelectorAll('.painted:not(.mini) .mk-gun')].every(e => e.closest('.mk').querySelector('.mk-paint').style.background.includes('--p'))); // a ring of several colours is painted a frame after its number
   const off = await page.evaluate(() => [...document.querySelectorAll('.painted:not(.mini) .mk-gun')].flatMap(e => { // the rifle has the ring's colour at every angle it covers
     const ring = e.closest('.mk').querySelector('.mk-paint').style.background, from = +(ring.match(/from ([-\d.]+)deg/)?.[1] ?? 0), arcs = [...ring.matchAll(/var\(--p(-?\d)\) ([\d.]+)deg ([\d.]+)deg/g)].map(x => [x[1], +x[2], +x[3]]), one = ring.match(/--p(-?\d)/)[1], cut = e.querySelector('.cut'), s = getComputedStyle(e), at = new DOMMatrix(getComputedStyle(cut).transform);
     const bad = [], y = 14 - parseFloat(s.getPropertyValue('--o')) * Math.SQRT2 * 88 / parseFloat(s.getPropertyValue('--w')); if (Math.abs(at.e - 44) > .2 || Math.abs(at.f - y) > .2) bad.push(`middle ${at.e} ${at.f}, not 44 ${y}`);
