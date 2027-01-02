@@ -6,8 +6,8 @@ const tracked = new Set(execFileSync('git', ['ls-files', '-z', '-c', '-o', '--ex
 const box = {window:{}}; vm.runInNewContext(read('data.js'), box); const D = box.window.OPENING_BOOK, maps = Object.keys(D.maps).map(k => k.replace('de_', ''));
 const missing = list => list.filter(f => !tracked.has(f));
 
-test('every file index.html and style.css name is there', () => {
-  const html = [...read('index.html').matchAll(/(?:src|href)="(?!#|https?:|data:|\.\/")([^"]+)"/g)].map(m => m[1]), css = [...read('style.css').matchAll(/url\(["']?(?!data:|#)([^"')]+)/g)].map(m => m[1]);
+test('every file index.html, lighting.html and their styles name is there', () => {
+  const html = [...(read('index.html') + read('lighting.html')).matchAll(/(?:src|href)="(?!#|https?:|data:|\.\/")([^"]+)"/g)].map(m => m[1]), css = [...(read('style.css') + read('lighting.css')).matchAll(/url\(["']?(?!data:|#)([^"')]+)/g)].map(m => m[1]);
   assert.ok(html.length > 3); assert.deepEqual(missing([...html, ...css]), []);
 });
 test('every map has its model, real light, loading pictures and radar', () => {
@@ -25,6 +25,9 @@ test('every map has its light worked out: sky, bounced light on each level, lamp
     assert.ok(l.bounce && l.bounce.range.length === 4 && l.bounce.range.every(v => Number.isFinite(v) && v >= 0), m + ' has no bounced light: run bounce.py after light.py');
     for (const k of levels) { const v = l.bounce.levels[k]; assert.ok(v && v.up.startsWith('data:image/webp') && v.side.startsWith('data:image/webp') && v.floor[1] >= v.floor[0], `${m} ${k}`); }
     assert.ok(l.glow && (m === 'dust2' || levels.some(k => l.glow[k]?.halo?.length)), m + ' has no shining lamps: run glow.py after light.py'); }        // Dust2's few lamps all hang above the cut or under the floor
+});
+test('every map has its shade for a sun from anywhere', () => { // for lighting.html
+  for (const m of maps) { const b = {window:{}}; vm.runInNewContext(read(`models/${m}-suns.js`), b); const { parts } = b.window.MAQUETTE_SUNS[m]; assert.deepEqual(parts.map(p => p.when).join(), D.maps['de_' + m].ov.low != null ? 'all,lifted' : 'all', m + ': run light.py --every'); }
 });
 test('every map is laid out flat for tablets, from the model it has now', () => {
   for (const m of maps) { const b = {window:{}}; vm.runInNewContext(read(`models/${m}-unfold.js`), b); const u = b.window.MAQUETTE_UNFOLD?.[m]; assert.ok(u, m + ': run pipeline/maquette/unfold.py'); assert.equal(u.of, createHash('sha256').update(read(`models/${m}.js`).replace(/\r/g, '')).digest('hex').slice(0, 16), m + ' has a new model, so its light has nowhere to go on a tablet: run pipeline/maquette/unfold.py ' + m); }
@@ -54,6 +57,11 @@ test('every CT spot belongs to one or more of the five players', () => {
   for (const m of maps) { const { t, ct } = D.maps['de_' + m].sides, all = new Set(); assert.equal(t.roles, undefined);
     for (const p of ct.pos) { const r = ct.roles[p.c]; assert.ok(r?.length, `${m} ${p.name}`); assert.ok(Math.abs(r.reduce((a, [, s]) => a + s, 0) - 1) < .02, `${m} ${p.name}`); for (const [j, s] of r) { assert.ok(j >= 0 && j < 5 && s >= .2, `${m} ${p.name}`); all.add(j); } }
     assert.equal(all.size, 5, m); }
+});
+test('the held spots have the same numbers as a position, from the rounds their share counts', () => {
+  for (const m of maps) { const o = D.maps['de_' + m], ids = new Set(o.lineups.map(l => l.id)); for (const s of ['t', 'ct']) for (const [b, v] of [['full', o.sides[s]], ...Object.entries(o.sides[s].buys)]) for (const h of v.holds || []) { const at = `${m} ${s} ${b} ${h.name}`;
+    assert.ok([h.win, h.base, h.surv, ...h.guns.map(g => g[1])].every(x => x >= 0 && x <= 1) && [h.ci, h.kd, h.t75].every(Number.isFinite) && h.t75 >= h.t25, at); assert.ok(h.of >= 8 && h.n_player > 0 && Number.isInteger(h.kills) && h.kills >= h.fk && h.fd <= h.n_player, at);
+    assert.ok(h.lineups.every(l => ids.has(l.id) && l.share > 0 && l.share <= 1), at); if (['early', 'wait'].includes(h.when)) assert.ok(Math.abs(h.of / v.rounds - (h.share ?? h.early)) < .002 && Math.abs(h.base - v.base) < .002, `${at}: ${h.of} of ${v.rounds}, base ${h.base} and ${v.base}`); } }
 });
 test('the held spots have names and shares, and none sits on a numbered position', () => {
   let all = 0; for (const m of maps) for (const [s, side] of Object.entries(D.maps['de_' + m].sides)) { const names = new Set(); all += side.holds.length;

@@ -1,13 +1,14 @@
 // window.Maquette: the 3D map behind the page. See README.md for the API.
 import { Color, CustomBlending, NoBlending, Group, HalfFloatType, Matrix4, Mesh, PlaneGeometry, ShaderMaterial, SphereGeometry, Vector3, WebGLRenderTarget } from 'three';
 import { RAD, S, Tweens, clamp, ease, lerp, wrap } from './util.js';
-import { Studio } from './studio.js';
+import { DARK, Studio } from './studio.js';
 import { Rig, attachInput, clone } from './camera.js';
 import { attachTouch } from './touch.js';
 import { HIDES, MOVES, buildModel, survey } from './model.js';
 import { Arc, COL, Effect, Footprint, Marks, PM, Pins, RADIUS, markKind } from './throws.js';
 import { Markers } from './markers.js';
 import { addPlayers } from './players.js';
+import { Panes } from './panes.js';
 import * as X from './shaders.js';
 
 const HOME = { az: 11 * RAD, el: 47 * RAD, fov: 23 }, OWN = { nuke: { az: 30 * RAD, el: 58 * RAD, fov: 23 } }, // Nuke is long and thin: turned and seen from higher up it fills the frame
@@ -20,10 +21,11 @@ const wasSlow = () => { try { return !!localStorage.getItem('slow'); } catch { r
 const REFUSED = 'stored-light-refused', refused = () => { try { const r = JSON.parse(localStorage.getItem(REFUSED)); return r && Date.now() - r.at < 864e5 ? r.why : ''; } catch { return ''; } };
 function refuse(why) { if (refused()) return; try { localStorage.setItem(REFUSED, JSON.stringify({ at: Date.now(), why })); } catch { return; } location.reload(); }
 // fast: store the light and look it up (light.js). For anything you touch with a finger, and for a computer that was too slow for the other way last time.
-function create({ canvas, labels, reducedMotion = false, theme, models, standCentre, fast = (matchMedia('(pointer: coarse)').matches || wasSlow()) && !refused() } = {}) {
+// panes: elements over the canvas that each show the map in a light of their own (panes.js).
+function create({ canvas, labels, reducedMotion = false, theme, models, standCentre, panes, fast = !panes && (matchMedia('(pointer: coarse)').matches || wasSlow()) && !refused() } = {}) {
   const test = document.createElement('canvas').getContext('webgl2'); if (!test) throw new Error('WebGL2 is unavailable');
   test.getExtension('WEBGL_lose_context')?.loseContext();
-  const st = new Studio(canvas, fast), stored = st.stored, tw = new Tweens(wake), rig = new Rig(tw), R = st.R; tw.instant = reducedMotion; rig.freeCentre = standCentre === 'free'; if (theme) st.retheme(theme)(1);
+  const st = new Studio(canvas, fast), stored = st.stored, tw = new Tweens(wake), rig = new Rig(tw), R = st.R; tw.instant = reducedMotion; rig.freeCentre = standCentre === 'free'; if (theme) st.retheme(theme)(1); if (panes) st.panes = new Panes(st, panes);
   if (fast) R.debug.onShaderError = (gl, p, v, f) => { const why = [gl.getProgramInfoLog(p), gl.getShaderInfoLog(v), gl.getShaderInfoLog(f)].filter(Boolean).join(' ').trim().slice(0, 300) || 'no reason given'; console.error('This graphics card refuses a shader: ' + why); if (!gl.isContextLost()) refuse(why); };
   const env = { fast, stored, finish: fast ? X.finish : f => f, renderer: R, u: st.u, defines: st.defines, aniso: st.aniso, white: st.white, pass: st.pass.bind(st), instDepth: st.instDepth, meshDepth: st.meshDepth, toWorld: (...a) => M.toWorld(...a), floorAt: (...a) => M.floorAt(...a), levelAt: (...a) => M.levelAt(...a) };
   const world = new Group(), fx = new Group(), fxCast = new Group(); st.scene.add(world, fx); st.casters.add(fxCast);
@@ -43,7 +45,7 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
 
   // Water, leaves, rain and fire go on moving at rest, 30 times a second, but only while someone is looking: not behind another window
   // (such as the game itself), scrolled away, left alone for a few minutes, or on a machine that cannot keep up.
-  const IDLE = 180000, moves = () => !!M && (Object.values(M.levels).some(l => l.moves && (l.show ?? 1) > .004) || !!sel && (sel.type === 'smoke' || sel.type === 'molotov') && !!effect);
+  const IDLE = 180000, moves = () => !!M && !panes && (Object.values(M.levels).some(l => l.moves && (l.show ?? 1) > .004) || !!sel && (sel.type === 'smoke' || sel.type === 'molotov') && !!effect);
   const watched = () => !reducedMotion && !document.hidden && inView && late < 8 && tired < 3 && performance.now() - touched < IDLE && (window.parent !== window || document.hasFocus());
   function stir() { if (reducedMotion || raf || !alive || lost || !moves() || !watched()) return; if (!st.split) wake(); else { last = 0; raf = requestAnimationFrame(tick); } }
   const look = e => { if (e && e.type !== 'focus') touched = performance.now(); stir(); }, LOOKS = ['pointermove', 'pointerdown', 'keydown', 'wheel', 'focus']; touched = performance.now();
@@ -77,7 +79,7 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
   function reframe(ms = 900, force = true) { const now = rig.pads; if (padGoal) rig.pads = padGoal; const p = framing(); rig.pads = now; if (!p) return; if (force) { moved = false; } else if (moved) { wake(); return; } rig.to(p, ms); state(); wake(); }
   const limits = () => { const m = M || { half: { x: 20, z: 20 } }; return { minH: 1.8, maxH: (home ? home.h : 60) * 1.35, x: m.half.x, z: m.half.z }; };
   let home = null;
-  function measureHome() { if (!M) return; const s = sel; sel = null; home = framing(); sel = s; }
+  function measureHome() { if (!M) return; const s = sel; sel = null; home = framing(); if (panes) st.panes.measureZoom(rig, framing); sel = s; }
 
   /* ---- maps ---- */
   function script(id, bag = 'MAQUETTE_MODELS', end = '') {
@@ -86,7 +88,7 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
   }
   function fetchModel(id) {
     if (cache.has(id)) { const m = cache.get(id); cache.delete(id); cache.set(id, m); return Promise.resolve(m); }
-    if (!loading.has(id)) loading.set(id, Promise.all([script(id), script(id, 'MAQUETTE_LIGHT', '-light').catch(() => null), fast && script(id, 'MAQUETTE_UNFOLD', '-unfold'), script('players', 'MAQUETTE_PLAYERS').catch(() => null)]).then(([b, light, fold, who]) => { delete window.MAQUETTE_MODELS[id]; if (light) delete window.MAQUETTE_LIGHT[id]; if (fold) delete window.MAQUETTE_UNFOLD[id]; return buildModel(id, b, env, light, fold).then(async m => { if (who) await addPlayers(m, who, env, HIDES).catch(e => console.error(e)); return m; }); }).then(m => { if (!alive) { m.dispose(); return m; } cache.set(id, m); return m; }).finally(() => loading.delete(id)));
+    if (!loading.has(id)) loading.set(id, Promise.all([script(id), script(id, 'MAQUETTE_LIGHT', '-light').catch(() => null), fast && script(id, 'MAQUETTE_UNFOLD', '-unfold'), script('players', 'MAQUETTE_PLAYERS').catch(() => null), panes && script(id, 'MAQUETTE_SUNS', '-suns').catch(() => null)]).then(([b, light, fold, who, suns]) => { delete window.MAQUETTE_MODELS[id]; if (suns) { light.parts = suns.parts; delete window.MAQUETTE_SUNS[id]; } if (light) delete window.MAQUETTE_LIGHT[id]; if (fold) delete window.MAQUETTE_UNFOLD[id]; return buildModel(id, b, env, light, fold).then(async m => { if (who) await addPlayers(m, who, env, HIDES).catch(e => console.error(e)); return m; }); }).then(m => { if (!alive) { m.dispose(); return m; } cache.set(id, m); return m; }).finally(() => loading.delete(id)));
     return loading.get(id);
   }
   const trim = () => { for (const [k, m] of cache) { if (cache.size <= 3) break; if (m === M) continue; cache.delete(k); m.dispose(); } };
@@ -212,7 +214,8 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
   const pickThrow = (p, r) => nearThrow(p, r).id;
   const touch = () => { if (!moved) { moved = true; state(); } wake(); };
   const miss = how => { if (M && !standing) emit('miss', how); }; // a click or tap on the bare map
-  const detach = attachInput(canvas, labels, {
+  const grips = panes || [canvas], own = (e, a, at) => !panes ? a : Object.fromEntries(Object.entries(a).map(([k, f]) => [k, at.includes(k) ? (x, y, ...r) => { const p = st.panes.toFirst(e, rig); return k === 'pan' ? f.call(a, x * p.s, y * p.s) : f.call(a, x == null ? x : p.x(x), y == null ? y : p.y(y), ...r); } : f]));
+  const mouse = {
     hover(p) { const id = p && pickThrow(p, 8); if ((id || null) !== hovered) { hovered = id || null; canvas.style.cursor = hovered ? 'pointer' : ''; emit('hover', hovered ? { kind: 'throw', key: hovered } : null); } },
     click(p, again) { const id = pickThrow(p, 9); if (id) emit('pick', { kind: 'throw', key: id }); else if (!again) miss('mouse'); },
     orbit(dx, dy) {
@@ -222,7 +225,7 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
     },
     pan(dx, dy) { if (!M) return; if (standing) return this.orbit(dx, dy); rig.grab(); rig.panBy(dx, dy); rig.bound(limits()); touch(); },
     zoomAt(x, y, f) { zoom(f, x, y); }, zoom,
-  });
+  }, detach = grips.map(e => attachInput(e, labels, own(e, mouse, ['pan', 'zoomAt'])));
   /* ---- fingers ---- */
   // What a finger rests on: the first surface its line of sight meets, or the ground around the map.
   function surface(x, y) {
@@ -231,7 +234,7 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
     return rig.under(x, y, 0, 3.5);
   }
   let held = null; // {look} in first person, {dy} on the map
-  const fingers = attachTouch(canvas, labels, {
+  const hand = {
     wake, turns: () => view !== 'top' && !standing,
     begin(x, y) {
       held = null; if (!M) return; if (standing) { const l = rig.look; held = { look: { yaw: l.yaw, pitch: l.pitch, fov: l.fov }, x, y }; return; }
@@ -246,7 +249,7 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
     zoomTo(x, y, f) { if (!M) return; if (standing) return zoom(f); this.begin(x, y); if (held) { const dy = held.dy; tw.run('cam', 260, k => rig.place(x, y + dy, f ** k, 0, 0, limits()), { fn: ease.soft }); touch(); } },
     tap(p) { const t = nearThrow(p, sel ? 12 : 18), m = markers.closest(p, sel ? 12 : 22); if (m && (!t.id || m.d < t.d)) { emit('pick', { kind: m.kind, key: m.key }); return true; } if (t.id) emit('pick', { kind: 'throw', key: t.id }); return !!t.id; },
     miss() { miss('touch'); },
-  }, reducedMotion);
+  }, fingers = grips.map(e => attachTouch(e, labels, own(e, hand, ['begin', 'hold', 'zoomTo']), reducedMotion));
   function zoom(f, x, y) {
     if (!M || !(f > 0)) return; if (standing) { rig.lookGoal.fov = clamp(rig.lookGoal.fov / f, 18, 90); wake(); return; }
     rig.grab(); const g = rig.goal, l = limits(), h = clamp(g.h / f, l.minH, l.maxH), k = h / g.h, c = x == null ? null : rig.under(x, y, g.t.y);
@@ -292,15 +295,16 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
     // on a tablet it also holds still while you scroll the page, which needs the graphics card itself then
     const page = fast && now < stored.calm; if (resting && st.split && (now - drawn < 30 || page)) { if (page) last = now; if (fast && stored.job && !stored.step()) { st.n = 0; wake(); return; } raf = requestAnimationFrame(tick); return; } const raw = last ? now - last : 16, dt = Math.min(raw, 50); last = now;
     if (!rig.W || rig.W < 2) return; if (!reducedMotion) st.light.uTime.value += dt / 1000;
-    raf = 1; fingers.step(dt); raf = 0; /* it may ask for this very frame, not for another */ let busy = active; active = false; if (tw.tick(dt, raw)) busy = true; if (rig.damp(dt)) busy = true;
+    raf = 1; for (const f of fingers) f.step(dt); raf = 0; /* it may ask for this very frame, not for another */ let busy = active; active = false; if (tw.tick(dt, raw)) busy = true; if (rig.damp(dt)) busy = true;
     if (flight && sel) { flight.t += dt / 1000; selArc.head = flight.t / selArc.fly; selArc.at(Math.min(flight.t, selArc.fly), ballPos); st.shadowDirty = true; busy = true; if (flight.t >= selArc.fly) finish(); }
     if (busy) { if (raw < 200) st.pace(raw); gauge?.(raw); rig.update(); clearTimeout(markerTimer); if (sync(now)) markerTimer = setTimeout(wake, 280); }
     if (busy) late = 0; else if (!st.n) { st.split = moves() && watched(); if (st.split) fx.traverse(o => o.layers.set(MOVES)); }
     else if (st.n >= st.frames && st.split) { if (raw > (fast ? 55 : 75) && raw < 1000) { if (++late === 8) tired++; } else late = Math.max(0, late - 1); }
+    if (panes) { st.panes.pace(raw); if (busy) emit('view', { az: rig.cur.az / RAD, el: rig.cur.el / RAD }); }
     if (M || !introDone && !fast) st.frame(rig, !busy); drawn = now; const had = stored?.job, more = fast && !(busy && had?.shown) && stored.step(); if (had?.shown && !stored.job) { st.n = 0; active = true; } // the finer light is there: draw the view afresh
     if (busy || active || more || st.n < st.frames || st.split && watched()) { if (!raf) raf = requestAnimationFrame(tick); }
   }
-  function resize() { const w = canvas.clientWidth, h = canvas.clientHeight; if (w < 2 || h < 2) return; const same = w === rig.W && h === rig.H; rig.W = w; rig.H = h; const changed = st.size(w, h); if (same && !changed) return; markers.rim(); measureHome(); if (M) reframe(0, false); wake(); }
+  function resize() { const w = canvas.clientWidth, h = canvas.clientHeight; if (w < 2 || h < 2) return; const moved = panes && st.panes.measure(canvas), box = panes ? st.panes.list[0] : { w, h }, same = box.w === rig.W && box.h === rig.H && !moved; rig.W = box.w; rig.H = box.h; const changed = st.size(w, h); if (panes) st.panes.size(st.dpr); if (same && !changed) return; markers.rim(); measureHome(); if (M) reframe(0, false); wake(); }
   function setPads(p) {
     const a = { ...rig.pads }, b = { left: p.left || 0, top: p.top || 0, right: p.right || 0, bottom: p.bottom || 0 }; if (padGoal && ['left', 'top', 'right', 'bottom'].every(k => Math.abs(padGoal[k] - b[k]) < .5)) return; const first = !padGoal; padGoal = b;
     const goal = (rig.pads = b, measureHome(), M && !moved ? framing() : null); rig.pads = a; if (first || !M) { rig.pads = b; if (goal) rig.to(goal, 0); wake(); return; }
@@ -321,16 +325,18 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
     [rig.cur, rig.fp] = keep; rig.W = W; rig.H = H; rig.pads = pads; st.dpr = dpr; [fx.visible, st.ground.visible] = vis; st.setLight(lit); wake();
     const k = document.createElement('canvas'); k.width = w; k.height = h; const g = k.getContext('2d'), im = g.createImageData(w, h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const s = ((h - 1 - y) * w + x) * 4, d = (y * w + x) * 4, al = px[s + 3]; for (let i = 0; i < 3; i++) im.data[d + i] = al ? Math.min(255, px[s + i] * 255 / al) : 0; im.data[d + 3] = al; } g.putImageData(im, 0, 0); return k.toDataURL(o.type || 'image/png', o.quality);
   }
-  const lose = e => { e.preventDefault(); lost = true; cancelAnimationFrame(raf); raf = 0; }, back = () => { lost = false; st.makeShadow(); st.w = 0; st.size(rig.W, rig.H); stored?.free(); for (const m of cache.values()) survey(m, env); if (M) { contacts(); st.casters.add(...M.casts); } st.shadowDirty = true; if (fast && M) { M.waves?.forEach(w => w.rebake?.()); effect?.rebake?.(); lightFor().then(ok => { if (ok) { stored.show(); wake(); } }); } wake(); };
+  // Puts one pane in the light of a theme, or k of the way (0..1) from it to another. The sun turns from the direction of the first to that of the second as plain numbers, so 250 to 70 passes 160, and 250 to 430 passes 340.
+  function light(i, a, b = a, k = 1) { st.panes.light(i, lookOf({ ...DARK, ...a }), lookOf({ ...DARK, ...b }), k); if (kept.size > 400) kept.clear(); st.n = 0; if (!raf && alive && !lost) { last = 0; raf = requestAnimationFrame(tick); } }
+  const lose = e => { e.preventDefault(); lost = true; cancelAnimationFrame(raf); raf = 0; }, back = () => { lost = false; if (panes) st.panes.shadows(); else st.makeShadow(); st.w = 0; panes ? resize() : st.size(rig.W, rig.H); stored?.free(); for (const m of cache.values()) survey(m, env); if (M) { contacts(); st.casters.add(...M.casts); } st.shadowDirty = true; if (fast && M) { M.waves?.forEach(w => w.rebake?.()); effect?.rebake?.(); lightFor().then(ok => { if (ok) { stored.show(); wake(); } }); } wake(); };
   canvas.addEventListener('webglcontextlost', lose); canvas.addEventListener('webglcontextrestored', back);
-  const ro = new ResizeObserver(() => resize()); ro.observe(canvas); resize();
+  const ro = new ResizeObserver(() => resize()); for (const e of [canvas, ...panes || []]) ro.observe(e); resize();
 
   return {
-    loadMap, setPads, setView, setLevel, setMarkers, setThrows, setHot, select, replay, stand, zoom: f => zoom(f), setTheme, resize, snapshot,
+    loadMap, setPads, setView, setLevel, setMarkers, setThrows, setHot, select, replay, stand, zoom: f => zoom(f), setTheme, light, resize, snapshot,
     covered: (x, y, z) => { if (!M || M.id !== mapId || !M.hasLower) return false; const p = M.toWorld(x, y, z, tmp); return M.coveredAt(p.x, p.y, p.z); },
     reset() { if (standing) { const v = lastAim(); aimAt(sel, v); wake(); return; } reframe(1000); },
     on(e, f) { (on[e] || (on[e] = [])).push(f); return () => { on[e] = on[e].filter(x => x !== f); }; },
-    dispose() { if (!alive) return; alive = false; cancelAnimationFrame(raf); clearTimeout(markerTimer); for (const t of LOOKS) removeEventListener(t, look, { capture: t !== 'focus' }); document.removeEventListener('visibilitychange', stir); io.disconnect(); ro.disconnect(); detach(); fingers.detach(); canvas.removeEventListener('webglcontextlost', lose); canvas.removeEventListener('webglcontextrestored', back); markers.dispose(); drop(); setThrows([]); for (const a of arcs) a.dispose(); if (foot) foot.dispose(); marks.dispose(); pins.dispose(); sky.geometry.dispose(); sky.material.dispose(); ball.geometry.dispose(); ball.material.dispose(); for (const m of cache.values()) m.dispose(); cache.clear(); st.dispose(); },
+    dispose() { if (!alive) return; alive = false; cancelAnimationFrame(raf); clearTimeout(markerTimer); for (const t of LOOKS) removeEventListener(t, look, { capture: t !== 'focus' }); document.removeEventListener('visibilitychange', stir); io.disconnect(); ro.disconnect(); for (const f of [...detach, ...fingers.map(f => f.detach)]) f(); canvas.removeEventListener('webglcontextlost', lose); canvas.removeEventListener('webglcontextrestored', back); markers.dispose(); drop(); setThrows([]); for (const a of arcs) a.dispose(); if (foot) foot.dispose(); marks.dispose(); pins.dispose(); sky.geometry.dispose(); sky.material.dispose(); ball.geometry.dispose(); ball.material.dispose(); for (const m of cache.values()) m.dispose(); cache.clear(); st.dispose(); },
     get info() { return { frames: st.n, scale: st.scale, dpr: st.dpr, memory: { ...R.info.memory }, calls: R.info.render.calls, programs: R.info.programs?.length, pose: { az: rig.cur.az / RAD, el: rig.cur.el / RAD, h: rig.cur.h }, idle: !raf || !active && st.n >= st.frames && !stored?.busy, moving: st.split && !!raf }; },
     _: { st, rig, tw, surface, beside: ([x, y]) => nearThrow({ x, y }, 99).d, get M() { return M; } },
   };

@@ -20,7 +20,7 @@ Order:
    - A round starts with doors shut and glass whole, but pros have usually been through. Copy `misses.json` to `misses2.json` and `open_all.sh` tries what is left with everything open; `cut_retry.sh` cuts those too.
    - `together.py` writes `data/together.json`: which CT spots are usually one or the other, how often each area is covered, and how many Ts play a spot together. Run it after `contacts.py`.
    - `links.py` writes `data/links/<map>.json`, the faint lines on the map for every kind of buy: where a CT goes when help is needed elsewhere, and T spots often filled at the same moment. Run it after `tracks.py <tar>...` (everyone's place for the whole round), `buys.py` and `together.py --buys`. The top of the file says which moves count.
-   - `holds.py` writes `data/holds/<map>.json`, the small dots: spots held early, later and after the plant that no numbered position covers. Their names are in `data/holdnames/<map>.json`. Run it after `links.py`.
+   - `holds.py` writes `data/holds/<map>.json`, the small dots: spots held early, later and after the plant that no numbered position covers. Their names are in `data/holdnames/<map>.json`. Run it after `links.py`. `holdstats.py`, which it calls, adds the numbers each dot opens with (rounds won, kills, survival, guns, grenades), from the same rounds and players. It needs `kits.py` first.
    - `roles.py`, then `roles.py --colours`, writes `data/roles/<map>.json`: the player colours, which CT spots are one player's. Run it after `links.py`.
    - By buy: `kits.py <tar>...` reads what every player carried, `contact_prep.py --rest` and `contact.mjs` with `DIR=contact_rest` find the first contacts of the rounds that are not full buys, and `buys.py` counts positions and lineups for full buys, half buys, ecos and pistol rounds (`data/buys.json`; `data/buys/<map>.txt` is a list to read). Spots that only matter on another buy are numbered from 100. `spotsheet.py <repo folder>` makes the sheets to name them from; the names go in `data/names2/<map>.json`. Then `together.py --buys`.
 7. `publish.py <site folder>` writes `data.js`. `bybuy.py` adds the numbers for each buy; alone, `bybuy.py <site folder>` brings an existing `data.js` up to date. It leaves out any lineup without a picture, and marks those that never landed in the game with `unsure`. `results.py <site folder>/spots.js` writes the teleport spots.
@@ -51,6 +51,17 @@ To correct a callout, edit `data/names2/<map>.json` (copies are in `names2/` her
 - **Hold W from spawn.** `spawnruns.py` follows each early thrower's real movement and keeps the ones who ran dead straight from their own spawn without turning. `spawnruns_sum.py` groups them by where they land, and `spawnlineups.py` writes each spawn's own version to `next/spawn`. They get `holdw` in `data.js`, and the page names the key (D on Train). `spawnfilm.py` films them from the spawn itself, and corrects the run length from where the grenade really left the hand. A throw from a place anyone in spawn can walk to is not one of these. `spawnface.py` reads which way each spawn faces, for the close-up people tap to pick theirs. A spawn without a throw says so; it never points at another spawn.
 - **Molotovs that stop smokes.** A smoke that touches fire goes off on the spot. `smokeblock.py` and `smokeblock2.py` find smokes that went off short of where they were heading, in a fire. `roofire.py` lists fires burning where no player ever is, and `passrate.py` counts how many of the smokes that came past were stopped. Before calling a throw useless because nobody stands where it lands, check these: pros repeat throws for a reason. The ids are in `data/blocks.json`, the sentence on the page in `data/why.json`, and `blockadd.py` joins the rare ones to the lineups.
 - Their clips show it happening. `blockfilm.py` and `blockfilm2.py` film the molotov and then a real enemy smoke flying into it, and `blockcut.py` cuts the take. `recut.py` leaves those clips alone.
+- `buylineups.py` counts these and the spawn versions from their own throws, because `buys.py` mixes up spots that are close together.
+
+**Doors and glass.** Some throws only land with a door open or a window broken, and the video has to make that obvious.
+
+- `doorfind.py` reads every door and window from the map files and lists the lineups that fly close to one. `doorcheck.py` throws those with the door shut, open, swung each way and gone. With `GLASS=1` it throws twice in a fresh round, first at the whole pane and then through the hole. `doorids.py` lists what has not been checked.
+- `doorintro.py` decides what each one needs and films the door opening from the side you throw from. `doorcut.py` puts that in front of the clip with a caption, and keeps a small label on the rest. Run it after `recut.py`.
+- `publish.py` writes the same need on the page.
+
+**Fire that is already burning.** `late.py` films smokes that land in a fire: it lights the fire as the smoke comes down, or repeats the throw until it lands right.
+
+**Publishing lineups only.** `keepsides.py` puts new lineups into the live `data.js` and leaves positions, dots and their counts as they are, so two people can publish at once.
 
 ## Where the data is kept
 Everything the scripts read or produced is in `F:\cs2-data`. Run the scripts from there, because they use relative paths:

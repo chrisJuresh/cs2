@@ -1,7 +1,7 @@
 // Simplifies and packs the parts that only cast shade, with the sky maps, into models/<map>-light.js.
 import fs from 'fs'; import sharp from 'sharp'; import {MeshoptEncoder as E, MeshoptSimplifier as S} from 'meshoptimizer';
 await E.ready; await S.ready; const [,, mf, outFile] = process.argv, man = JSON.parse(fs.readFileSync(mf)), b64 = a => Buffer.from(a).toString('base64');
-const rd = (f, T) => { const b = fs.readFileSync(f); return new T(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); }, out = {frame: man.frame, parts: [], sky: {}};
+const rd = (f, T) => { const b = fs.readFileSync(f); return new T(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); }, bag = man.bag || 'MAQUETTE_LIGHT', out = {frame: man.frame, parts: [], sky: {}};
 for (const p of man.parts) {
   const pos = rd(p.file + '.v', Float32Array); let idx = rd(p.file + '.i', Uint32Array); if (!idx.length) continue; const from = idx.length / 3; let e = 0;
   // shade is soft, so a few units of error never show; loose crumbs go
@@ -12,4 +12,4 @@ for (const p of man.parts) {
   console.log('   ', p.name, from, '->', idx.length / 3, 'error', e.toFixed(1), 'KB', Math.round((out.parts.at(-1).v.length + out.parts.at(-1).i.length) / 1024));
 }
 for (const lv in man.sky) out.sky[lv] = 'data:image/webp;base64,' + b64(await sharp(man.sky[lv]).webp({quality: 82, effort: 6}).toBuffer());
-fs.writeFileSync(outFile, `(window.MAQUETTE_LIGHT=window.MAQUETTE_LIGHT||{})[${JSON.stringify(man.map)}]=${JSON.stringify(out)};\n`); console.log('   ', man.map, 'light KB', Math.round(fs.statSync(outFile).size / 1024));
+fs.writeFileSync(outFile, `(window.${bag}=window.${bag}||{})[${JSON.stringify(man.map)}]=${JSON.stringify(out)};\n`); console.log('   ', man.map, 'light KB', Math.round(fs.statSync(outFile).size / 1024));
