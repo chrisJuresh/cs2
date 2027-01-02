@@ -54,6 +54,10 @@ test('every CT spot belongs to one or more of the five players', () => {
     for (const p of ct.pos) { const r = ct.roles[p.c]; assert.ok(r?.length, `${m} ${p.name}`); assert.ok(Math.abs(r.reduce((a, [, s]) => a + s, 0) - 1) < .02, `${m} ${p.name}`); for (const [j, s] of r) { assert.ok(j >= 0 && j < 5 && s >= .2, `${m} ${p.name}`); all.add(j); } }
     assert.equal(all.size, 5, m); }
 });
+test('every position says how often it is held, by the same rule as the dots', () => {
+  for (const m of maps) for (const [s, side] of Object.entries(D.maps['de_' + m].sides)) for (const [b, v] of [['full', side], ...Object.entries(side.buys)]) for (const p of v.pos) assert.ok(p.used >= 0 && p.used <= 1, `${m} ${s} ${b} ${p.c}`);
+  const at = n => D.maps.de_mirage.sides.ct.pos.find(p => p.name === n); assert.ok(at('Window').used > .5 && at('Window').pick < .25); // held in most rounds, while the first enemy is often met elsewhere
+});
 test('the held spots have the same numbers as a position, from the rounds their share counts', () => {
   for (const m of maps) { const o = D.maps['de_' + m], ids = new Set(o.lineups.map(l => l.id)); for (const s of ['t', 'ct']) for (const [b, v] of [['full', o.sides[s]], ...Object.entries(o.sides[s].buys)]) for (const h of v.holds || []) { const at = `${m} ${s} ${b} ${h.name}`;
     assert.ok([h.win, h.base, h.surv, ...h.guns.map(g => g[1])].every(x => x >= 0 && x <= 1) && [h.ci, h.kd, h.t75].every(Number.isFinite) && h.t75 >= h.t25, at); assert.ok(h.of >= 8 && h.n_player > 0 && Number.isInteger(h.kills) && h.kills >= h.fk && h.fd <= h.n_player, at);
