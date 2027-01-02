@@ -30,7 +30,7 @@ test('the side sets the light, and dark or light stays as you chose', async ({ p
   await page.reload(); await settled(page); await calm(page); expect(await look()).toEqual(['t', 'light', true]);
 });
 test('every control has a name', async ({ page }) => {
-  await flatOnly(page); await open(page, 'nuke/t');
+  await flatOnly(page); await open(page, 'nuke/t'); await page.addStyleTag({content:'.group{content-visibility:visible!important}'}); // what is far out of sight has no innerText
   for (const view of ['positions', 'lineups']) { await to(page, `nuke/t/${view}/all`); expect(await page.evaluate(() => [...document.querySelectorAll('button,input,a')].filter(e => e.offsetParent && !(e.getAttribute('aria-label') || e.innerText || '').trim()).map(e => e.outerHTML.slice(0, 90))), view).toEqual([]); }
 });
 test('nothing runs off the side at any width', async ({ page }) => {

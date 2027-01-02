@@ -65,7 +65,7 @@ function joins() {
 
 /* ---- small helpers ---- */
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const num = n => n.toLocaleString('en'), pct = v => Math.round(v * 100) + '%', pm = v => '±' + Math.max(1, Math.round(v * 100));
+const num = n => String(n).replace(/\B(?=(\d{3})+$)/g, ','), pct = v => Math.round(v * 100) + '%', pm = v => '±' + Math.max(1, Math.round(v * 100));
 const clock = s => { const r = Math.max(0, 115 - Math.round(s)); return `${Math.floor(r / 60)}:${String(r % 60).padStart(2, '0')}`; };
 const words = s => s.toLowerCase().normalize('NFD').replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter(Boolean);
 const slug = s => words(s).join('-'), cap = s => s[0].toUpperCase() + s.slice(1);
@@ -198,7 +198,7 @@ function foundHTML() {
 }
 function groupHTML(g, max) {
   const more = g.ls.length - max;
-  return `<section class="group" data-g="${g.key}"><h2><button data-place="${g.key}">${esc(g.name)}</button><span>${g.ls.length}</span></h2>
+  return `<section class="group" data-g="${g.key}" style="--tall:${39.5 + 77 * (more > 0 ? max : g.ls.length) + (more > 0 ? 40 : 0)}px"><h2><button data-place="${g.key}">${esc(g.name)}</button><span>${g.ls.length}</span></h2>
   <ul>${g.ls.slice(0, more > 0 ? max : 999).map(l => row(l, 'From ' + low1(l.from), used(l))).join('')}</ul>${more > 0 ? `<button class="more" data-place="${g.key}">${more} more to ${esc(g.name)}</button>` : ''}</section>`;
 }
 function placeHTML(g) {
@@ -398,7 +398,7 @@ const root = document.documentElement, mode = () => root.dataset.theme === 'ligh
 // the page and the 3D turn together: slowly when the sun crosses the sky, quickly for the light switch
 function setLook(side, m = mode()) {
   if (root.dataset.sun === side && mode() === m) return;
-  const ms = root.dataset.sun === side ? 500 : 1400; root.style.setProperty('--turn', ms + 'ms'); root.dataset.sun = side; root.dataset.theme = m; $('meta[name=theme-color]').content = look().ground;
+  const ms = root.dataset.sun === side ? 500 : 1400; root.style.setProperty('--turn', ms + 'ms'); root.style.setProperty('--quick', '0s'); clearTimeout(setLook.t); setLook.t = setTimeout(() => root.style.removeProperty('--quick'), ms + 50); root.dataset.sun = side; root.dataset.theme = m; $('meta[name=theme-color]').content = look().ground;
   if (scene && !flat) scene.setTheme(look(), ms);
   if ($('#still').classList.contains('on')) sketch(st.map, st.cam === 'top');
 }
@@ -419,7 +419,7 @@ function you() {
   return onFloor(me.x, me.y, z) ? [{key:'me', kind:'me', x:me.x, y:me.y, z, yaw:me.yaw ?? undefined, label:'You', minor:true}] : [];
 }
 function markers() {
-  const at = nameSpot.at = spot(); // only the place you opened or are looking at carries its name, so the map stays clear; the rest show which grenades they have
+  const at = nameSpot.at = nameSpot.next = spot(); // only the place you opened or are looking at carries its name, so the map stays clear; the rest show which grenades they have
   const lines = st.view === 'positions' ? joins() : [], faint = st.view === 'positions' ? ties().filter((l, i, all) => !all.slice(0, i).some(k => k[0] === l[1] && k[1] === l[0])) : []; if (st.view === 'positions') return st.id ? ranking().map((i, k) => ({key:String(i), kind:'position', x:S().pos[i].x, y:S().pos[i].y, z:S().pos[i].z, label:S().pos[i].name, n:k + 1, faint:true})).filter(m => onFloor(m.x, m.y, m.z)) : ranking().map((i, k) => [S().pos[i], i, k + 1]).map(([p, i, n]) => ({key:String(i), kind:'position', x:p.x, y:p.y, z:p.z, label:p.name, n, yaw:p.yaw ?? undefined, active:i === st.pos, dim:st.pos != null && i !== st.pos && !either(P()).includes(i) && !ties().some(([a, b]) => a === i && b === st.pos || b === i && a === st.pos), badge:badge(p) || undefined, ring:p.held >= COVERED, paint:painted(p), joins:lines.filter(j => j[0] === i).map(j => String(j[1])), ties:faint.filter(j => j[0] === i).map(j => String(j[1]))})).concat(st.pos != null ? [] : held().map((h, i) => ({key:'h' + i, kind:'hold', x:h.x, y:h.y, z:h.z, label:h.name, minor:true, soft:!FIRM(h.when), active:holding === heldKey(i)}))).filter(m => onFloor(m.x, m.y, m.z));
   const own = st.id && LU(st.id), lead = own ? [{key:slug(own.place), kind:'place', x:own.land[0], y:own.land[1], z:own.land[2], label:own.place, active:true}] : []; // with a lineup open the other places are still there to press, only very faint
   const gs = places().filter(g => g.key !== lead[0]?.key); if (st.place) gs.sort((a, b) => (b.key === st.place) - (a.key === st.place));
@@ -663,7 +663,9 @@ document.addEventListener('click', ev => {
 document.addEventListener('input', ev => { if (ev.target.id === 'q') { st.q = ev.target.value; st.place = null; clearTimeout(refind.t); refind.t = setTimeout(refind, 90); } });
 document.addEventListener('mouseover', ev => { const e = ev.target.closest?.('.row,.nade'), g = ev.target.closest?.('.group')?.dataset.g; if (e) setHot(e.dataset.l, g); else if ((st.hot || st.over || g) && ev.target.closest?.('#slab')) setHot(null, g); });
 document.addEventListener('focusin', ev => { const g = ev.target.closest?.('.group')?.dataset.g; if (ev.target.matches?.('.row:focus-visible')) setHot(ev.target.dataset.l, g); else if (g && ev.target.matches(':focus-visible')) setHot(null, g); });
-document.addEventListener('scroll', () => { nameSpot.f ||= requestAnimationFrame(() => { nameSpot.f = 0; nameSpot(); }); }, {passive:true, capture:true});
+// read where the list is right here, while the page is laid out: a frame later the map has moved its markers, and asking would lay it all out again.
+// The name waits until a place has stayed for a moment, since each new name redraws the map, and in a quick swipe nobody could read them
+document.addEventListener('scroll', () => { const at = scene && !flat ? spot() : nameSpot.next; if (at === nameSpot.next) return; nameSpot.next = at; clearTimeout(nameSpot.f); nameSpot.f = setTimeout(nameSpot, 90); }, {passive:true, capture:true});
 slab.addEventListener('mouseleave', () => setHot(null));
 document.addEventListener('keydown', ev => {
   if (pic.open && ev.target.tagName !== 'VIDEO' && (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight')) { const n = pic.list.length; return openPic(pic.list, pic.caps, (pic.at + (ev.key === 'ArrowRight' ? 1 : n - 1)) % n); }

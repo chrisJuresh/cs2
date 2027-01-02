@@ -86,14 +86,7 @@ vec3 indirect(vec3 wp, vec3 n){
 }
 #endif`;
 
-export const MODEL_VS = /* glsl */`
-attribute vec4 color;
-varying vec3 vW; centroid varying vec3 vN; centroid varying vec4 vC; centroid varying vec2 vUv;
-${GROW}
-uniform mat3 uUvM; uniform float uTime, uAlpha, uFoot;
-void main(){
-  vec4 w = modelMatrix * vec4(position, 1.); w.xyz = grown(w.xyz);
-  // a light wind: gusts pass over the map, and every leaf trembles a little by itself. Not while a storey fades, which is drawn depth first
+const WIND = /* glsl */`  // a light wind: gusts pass over the map, and every leaf trembles a little by itself. Not while a storey fades, which is drawn depth first
 #ifdef LEAVES
   float gust = .55 + .45 * sin(uTime * .47 + w.x * .31 + w.z * .23), q = w.x * 2.1 + w.z * 1.7;
   w.xyz += step(.999, uAlpha) * gust * (vec3(.9, .15, .5) * .017 * sin(uTime * 1.5 + q) + vec3(sin(uTime * 4.1 + w.x * 37.), sin(uTime * 3.7 + w.z * 41.), cos(uTime * 4.4 + w.y * 43.)) * .0055);
@@ -102,7 +95,15 @@ void main(){
   float up = clamp(w.y - uLift - uFoot, 0., 1.3), q = w.x * 1.3 + w.z * 1.1;
   w.xyz += step(.999, uAlpha) * up * up * (vec3(.07, 0., .03) * sin(uTime * .9 + q) + vec3(-.02, .012, .05) * sin(uTime * 1.43 + q * 1.7));
 #endif
-  vW = w.xyz; vN = mat3(modelMatrix) * normal; vC = color; vUv = (uUvM * vec3(uv, 1.)).xy;
+`;
+export const MODEL_VS = /* glsl */`
+attribute vec4 color;
+varying vec3 vW; centroid varying vec3 vN; centroid varying vec4 vC; centroid varying vec2 vUv;
+${GROW}
+uniform mat3 uUvM; uniform float uTime, uAlpha, uFoot;
+void main(){
+  vec4 w = modelMatrix * vec4(position, 1.); w.xyz = grown(w.xyz);
+${WIND}  vW = w.xyz; vN = mat3(modelMatrix) * normal; vC = color; vUv = (uUvM * vec3(uv, 1.)).xy;
   gl_Position = projectionMatrix * viewMatrix * w;
 }`;
 
@@ -116,12 +117,18 @@ varying vec3 vC; varying vec3 vW; uniform float uAlpha; uniform vec3 uLamp;
 void main(){ vec3 c = vC * vC; float l = max(c.r, max(c.g, c.b)); gl_FragColor = vec4(mix(c, vec3(l), .12 * l) * (1.5 + 1.1 * l) * min(1., uLamp.g * 1.6), 1.) * uAlpha; }`;
 
 export const HALO_VS = /* glsl */`
-attribute vec4 color; varying vec3 vC; uniform vec2 uView; uniform float uTime, uFlame;
+attribute vec4 color; varying vec3 vC; varying float vS; uniform vec2 uView; uniform float uTime, uFlame;
 ${GROW}
-void main(){ vec4 w = modelMatrix * vec4(position, 1.); w.xyz = grown(w.xyz); float q = dot(w.xz, vec2(7.1, 11.3)), lick = color.b < .7 ? uFlame * (.6 * sin(uTime * 7.3 + q) * sin(uTime * 2.9 + q * 1.7) + .4 * sin(uTime * 12.7 + q * 2.3)) : 0.; w.xyz += normalize(cameraPosition - w.xyz) * .07; vC = color.rgb * (1. + lick * .5); gl_Position = projectionMatrix * viewMatrix * w; gl_PointSize = min(color.a * (1. + lick * .3) * uView.y * projectionMatrix[1][1] / gl_Position.w, 400.); }`;
+void main(){ vec4 w = modelMatrix * vec4(position, 1.); w.xyz = grown(w.xyz); float q = dot(w.xz, vec2(7.1, 11.3)), lick = color.b < .7 ? uFlame * (.6 * sin(uTime * 7.3 + q) * sin(uTime * 2.9 + q * 1.7) + .4 * sin(uTime * 12.7 + q * 2.3)) : 0.; w.xyz += normalize(cameraPosition - w.xyz) * .07; vC = color.rgb * (1. + lick * .5); gl_Position = projectionMatrix * viewMatrix * w; vS = min(color.a * (1. + lick * .3) * uView.y * projectionMatrix[1][1] / gl_Position.w, 400.); gl_PointSize = vS; }`;
 export const HALO_FS = /* glsl */`
-varying vec3 vC; uniform float uAlpha; uniform vec3 uLamp;
-void main(){ float r = length(gl_PointCoord - .5) * 2., a = max(0., 1. - r); gl_FragColor = vec4(vC * vC * a * a * a * .5 * min(1., uLamp.g * 1.6) * uAlpha, 0.); }`;
+varying vec3 vC; varying float vS; uniform float uAlpha; uniform vec3 uLamp;
+void main(){ float r = length(gl_PointCoord - .5) * 2., a = max(0., 1. - r), s = a * a * a * .5;
+#ifdef FAST // from far away a bulb is smaller than a pixel. The computer's picture still shows its full strength, because it keeps light brighter than white; here the halo carries it
+  float p = r * vS * .5; float q = exp(-p * p / 2.) * 1.5 * (1. - smoothstep(40., 130., vS));
+#else
+  float q = 0.;
+#endif
+  gl_FragColor = vec4((vC * vC * s + (vC * .5 + .5) * q) * min(1., uLamp.g * 1.6) * uAlpha, 0.); }`;
 
 export const MODEL_FS = /* glsl */`
 ${COMMON}
@@ -130,7 +137,11 @@ uniform sampler2D tMap, tHigh; uniform float uHasMap, uAlpha, uPlaster, uSat, uS
 uniform vec3 uTint, uRoom; uniform vec2 uLiftC; uniform sampler2D tSky; uniform vec4 uSkyAt; uniform float uCapped;
 ${INDIRECT}
 void main(){
-  vec3 n = vN; if (dot(n, n) < 1e-6) n = cross(dFdx(vW), dFdy(vW)); n = normalize(n);
+  vec3 n = vN;
+#ifdef STORE
+  if (dot(n, n) < 1e-6) n = vec3(0., 1., 0.); n = normalize(n); vec3 c = vec3(1.); // only the light: the colour is added when the map is drawn
+#else
+  if (dot(n, n) < 1e-6) n = cross(dFdx(vW), dFdy(vW)); n = normalize(n);
   vec3 c = clamp(vC.rgb, 0., 1.);
   if (uHasMap > .5) c = texture2D(tMap, vUv).rgb;
   c = mix(vec3(dot(c, vec3(.2126, .7152, .0722))) * vec3(1.03, 1., .955), c, uSat);
@@ -138,6 +149,7 @@ void main(){
   // but white floors are held back, so white lines still read on them
   if (uPlaster < .01) { float l = dot(c, vec3(.2126, .7152, .0722)); c *= min(1., (.56 + (l - .56) * .45) / max(l, .56)); }
   c = mix(c, uTint, uPlaster);
+#endif
   // a trace of grain so big flat areas read as material
   c *= .985 + .03 * vnoise(vW * 9.);
   // cut tops catch a fine line of light along their edges, so the plan reads
@@ -164,7 +176,117 @@ void main(){
   if (real > .5) fill = mix(indirect(vec3(vW.x, vW.y - uLift, vW.z), n) * mix(1., mix(uLow, 1., smoothstep(-.2, uTall, vW.y - uLift)), uPlaster * (1. - smoothstep(.2, .7, abs(n.y)))), fill, smoothstep(.85, .9, sky));
 #endif
   vec3 L = uSunCol * nl * sh * mix(ao, 1., .6) + fill * ao;
+#ifdef STORE
+  c *= 1. + uRim * rim; gl_FragColor = vec4(max(c * L, 1e-4), c.r * nl * sh * mix(ao, 1., .6)); // a: the part that is straight from the sun, so a smoke can still shade it
+#else
   gl_FragColor = vec4(air(c * L * (1. + uRim * rim), vW, cameraPosition), 1.) * uAlpha;
+#endif
+}`;
+
+/* ---- stored light, for tablets and phones (light.js) ---- */
+export const TILES = 8;
+export const STORE_VS = /* glsl */`
+attribute vec4 color; attribute vec2 aL; varying vec3 vW; centroid varying vec3 vN; centroid varying vec4 vC; centroid varying vec2 vUv; uniform vec2 uSkirt; uniform vec4 uTile; // where the tile starts, width of the atlas, width of the tile
+void main(){ vec4 w = modelMatrix * vec4(position.xyz, 1.); w.y = w.y < uSkirt.x ? 0. : max(w.y, 0.); vW = w.xyz; vN = mat3(modelMatrix) * normal; vC = color; vUv = vec2(0.); gl_Position = vec4((aL * uTile.z * (65535. / 65536.) - uTile.xy) / uTile.w * 2. - 1., 0., 1.); }`;
+// From a tile into the atlas: as square roots, which suit eight bits, with every piece grown by two texels so that nothing dark shows at its edge.
+export const KEEP_FS = /* glsl */`
+precision highp float; uniform highp sampler2D tSrc; uniform vec2 uAt;
+float h(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+void main(){
+  ivec2 p = ivec2(gl_FragCoord.xy - uAt); vec4 c = texelFetch(tSrc, p, 0); bool had = c.r > 0.;
+  // texels no triangle covers take the light of the nearest that has some, ring by ring.
+  for (int r = 1; r <= 4 && c.r <= 0.; r++) { vec4 s = vec4(0.); float n = 0.; for (int y = -r; y <= r; y++) for (int x = -r; x <= r; x += abs(y) == r ? 1 : 2 * r) { vec4 q = texelFetch(tSrc, p + ivec2(x, y), 0); if (q.r > 0.) { float w = 1. / float(x * x + y * y); s += q * w; n += w; } } if (n > 0.) c = s / n; }
+  if (had) { // the grain that is left in soft shadows, smoothed between neighbours that are nearly alike; real edges stay
+    vec4 s = vec4(0.), m = vec4(0.); float n = 0., k = 0.; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec4 q = texelFetch(tSrc, p + ivec2(x, y), 0); if (q.r > 0.) { m += q; k += 1.; } } float l = dot(m.rgb, vec3(1. / k));
+    for (int y = -3; y <= 3; y++) for (int x = -3; x <= 3; x++) { vec4 q = texelFetch(tSrc, p + ivec2(x, y), 0); if (q.r <= 0.) continue; float d = (dot(q.rgb, vec3(1.)) - l) / (l + .05), w = exp(-float(x * x + y * y) / 5. - d * d * 4.); s += q * w; n += w; } if (n > .01) c = s / n; }
+  gl_FragColor = clamp(sqrt(c * vec4(vec3(.25), 1.)) + (h(gl_FragCoord.xy) - .5) / 255., 0., 1.);
+}`;
+// The same for the studio floor, where every spot is used.
+export const KEEP_FLOOR_FS = /* glsl */`
+precision highp float; uniform highp sampler2D tSrc;
+void main(){
+  ivec2 p = ivec2(gl_FragCoord.xy), top = textureSize(tSrc, 0) - 1; vec4 m = vec4(0.), s = vec4(0.); float n = 0.;
+  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) m += texelFetch(tSrc, clamp(p + ivec2(x, y), ivec2(0), top), 0) / 9.;
+  for (int y = -3; y <= 3; y++) for (int x = -3; x <= 3; x++) { vec4 q = texelFetch(tSrc, clamp(p + ivec2(x, y), ivec2(0), top), 0), d = q - m; float w = exp(-float(x * x + y * y) / 5. - dot(d, d) * 9.); s += q * w; n += w; }
+  gl_FragColor = s / n;
+}`;
+// The shadow and the contact shade on the studio floor.
+export const FLOOR_STORE_FS = /* glsl */`
+${COMMON}
+varying vec2 vUv; uniform sampler2D tContact; uniform vec4 uContact, uAt;
+void main(){
+  vec3 w = vec3(uAt.x + (vUv.x - .5) * uAt.z, 0., uAt.y + (vUv.y - .5) * uAt.z); vec2 c = (w.xz - uContact.xy) / uContact.z + .5;
+  vec2 ct = (c.x > 0. && c.y > 0. && c.x < 1. && c.y < 1.) ? texture2D(tContact, vec2(c.x, 1. - c.y)).rg : vec2(0.); float edge = 1. - smoothstep(.75, 1., max(abs(c.x - .5), abs(c.y - .5)) * 2.);
+  gl_FragColor = vec4(sunlight(0., w, vec3(0., 1., 0.), 6., 3.2), 1. - (1. - ct.r * .6 * edge) * (1. - ct.g * .6 * edge), 0., 1.);
+}`;
+// What a drawn part asks for its light. all: everything, sun: the part of it that comes straight from the sun.
+export const LIGHT_AT = /* glsl */`
+uniform sampler2D tLA, tLB; uniform float uLK, uLit; uniform vec3 uSunA, uSunB;
+void lightAt(highp vec2 l, out vec3 all, out vec3 sun){
+  vec4 a = texture2D(tLA, l); a *= a; all = a.rgb * 4.; sun = uSunA * a.a;
+  if (uLK > 0.) { vec4 b = texture2D(tLB, l); b *= b; all = mix(all, b.rgb * 4., uLK); sun = mix(sun, uSunB * b.a, uLK); }
+  all = (all - sun) * uLit; sun *= uLit * uLit; all += sun;
+}
+// A smoke comes and goes, so its shadow is not in the store. It has a small shadow map of its own, and only the ground behind it along the sun pays for it.
+uniform highp sampler2D tCast; uniform highp mat4 uCastM; uniform highp vec2 uCastP; uniform float uCast; // uCastP: width and depth of that map
+float shaded(highp vec3 w){
+  if (uCast < .01) return 1.; highp vec3 s = (uCastM * vec4(w, 1.)).xyz * .5 + .5; if (s.x < 0. || s.y < 0. || s.x > 1. || s.y > 1.) return 1.;
+  highp float r = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) * 6.2831853, z = s.z - .06 / uCastP.y, sum = 0., n = 0.;
+  for (int i = 0; i < 8; i++) { highp float a = float(i) * 2.39996323 + r, d = textureLod(tCast, s.xy + sqrt((float(i) + .5) / 8.) * .6 / uCastP.x * vec2(cos(a), sin(a)), 0.).r; if (d < z) { sum += d; n += 1.; } }
+  if (n < .5) return 1.; highp float R = clamp((z - sum / n) * uCastP.y * .19, .04, .9) / uCastP.x, k = 0.;
+  for (int i = 0; i < 12; i++) { highp float a = float(i) * 2.39996323 + r; k += step(z, textureLod(tCast, s.xy + sqrt((float(i) + .5) / 12.) * R * vec2(cos(a), sin(a)), 0.).r); }
+  return mix(1., k / 12., uCast);
+}`;
+export const DRAW_VS = /* glsl */`
+attribute vec4 color; attribute vec2 aL; varying vec3 vC; varying highp vec3 vW; varying highp vec2 vUv, vL; uniform mat3 uUvM; uniform vec2 uLiftC; uniform float uTime, uAlpha, uFoot;
+${GROW}
+void main(){
+  vec4 w = modelMatrix * vec4(position.xyz, 1.); w.xyz = grown(w.xyz);
+${WIND}  vW = w.xyz; vL = aL * (65535. / 65536.);
+#ifdef MAP
+  vUv = (uUvM * vec3(uv, 1.)).xy; vC = vec3(0.);
+#ifdef WATER
+  vC.r = 1. - color.r; // lamps under it
+#endif
+#else
+  vec3 c = pow(max(color.rgb, 0.), vec3(uLiftC.x)) * uLiftC.y; float l = dot(c, vec3(.2126, .7152, .0722)); vC = c * min(1., (.56 + (l - .56) * .45) / max(l, .56)); vUv = vec2(0.);
+#endif
+  gl_Position = projectionMatrix * viewMatrix * w;
+}`;
+export const DRAW_FS = /* glsl */`
+precision mediump float; varying vec3 vC; varying highp vec3 vW; varying highp vec2 vUv, vL; uniform sampler2D tMap; uniform highp float uAlpha; uniform float uHaze; uniform vec3 uTint, uAir, uAirSun, uSun; uniform vec2 uLiftC;
+${LIGHT_AT}
+void main(){
+  vec3 all, sun; lightAt(vL, all, sun); all -= sun * (1. - shaded(vW));
+#ifdef MAP
+  vec3 c = pow(texture2D(tMap, vUv).rgb, vec3(uLiftC.x)) * uLiftC.y; float l = dot(c, vec3(.2126, .7152, .0722)); c *= min(1., (.56 + (l - .56) * .45) / max(l, .56));
+#elif defined(TINT)
+  vec3 c = uTint;
+#else
+  vec3 c = vC;
+#endif
+  c *= all;
+  if (uHaze > .001) { highp vec3 d = vW - cameraPosition; highp float l = length(d); float s = max(dot(d / l, uSun), 0.); c = mix(c, mix(uAir, uAirSun, s * s), (1. - exp(-max(l - 2., 0.) * .017)) * uHaze); }
+  gl_FragColor = vec4(c, 1.) * uAlpha;
+}`;
+export const FLOOR_FS = /* glsl */`
+precision mediump float; varying highp vec3 vW; uniform sampler2D tGA, tGB; uniform float uLK; uniform vec4 uFloorAt2; uniform vec3 uShadowCol, uPoolCol, uFarCol, uSun; uniform vec4 uFloor;
+void main(){
+  highp vec2 u = (vW.xz - uFloorAt2.xy) / uFloorAt2.z + .5; vec2 f0 = vec2(1., 0.); if (u.x > 0. && u.y > 0. && u.x < 1. && u.y < 1.) { f0 = texture2D(tGA, u).rg; if (uLK > 0.) f0 = mix(f0, texture2D(tGB, u).rg, uLK); }
+  highp float r = length(vW.xz * vec2(.86, 1.)) / uFloor.z; float lit = f0.x, occ = f0.y, f = max(0., 1. - r * r), pool = uFloor.y * f * f * f * mix(.22, 1., lit) * (1. - occ * .8);
+  float s = clamp(1. - (1. - (1. - lit) * uFloor.x) * (1. - occ * uFloor.x * 1.1), 0., 1.), side = clamp(.5 + .8 * dot(vW.xz, normalize(uSun.xz)) / uFloor.z, 0., 1.); side *= side * (3. - 2. * side);
+  vec4 o = vec4(mix(uFarCol, uPoolCol, side), 1.) * min(pool * mix(.75, 1.3, side), 1.); gl_FragColor = (vec4(uShadowCol, 1.) * s + o * (1. - s)) * uFloor.w;
+}`;
+// The last step of OUT_FS, at the end of every shader that draws straight to the page: soft shoulder, sRGB, dither.
+// over: it lies over the map and lets some of it through. That was mixed in linear light, and here the page's own way mixes it, so the share changes to one that gives the same result on a floor of middling brightness.
+export const finish = (fs, over = true) => fs.replace(/void main\(\)\s*\{/, 'void shade(){') + /* glsl */`
+vec3 o_srgb(vec3 c){ return mix(c * 12.92, 1.055 * pow(max(c, vec3(1e-5)), vec3(1. / 2.4)) - .055, step(.0031308, c)); }
+void main(){
+  shade(); vec4 c = gl_FragColor; float a = clamp(c.a, 0., 1.);
+  if (a <= .0005) { gl_FragColor = vec4(o_srgb(c.rgb + vec3(.2, .1, .05)) - o_srgb(vec3(.2, .1, .05)), 0.); return; } // light that is only added, as on a wall in lamplight
+  vec3 k = max(c.rgb / a, 0.); k = mix(k, .72 + .28 * (1. - exp(-(k - .72) / .28)), step(.72, k));${over ? `
+  if (a < .998) { float l = dot(k, vec3(.2126, .7152, .0722)); vec3 m = o_srgb(vec3(.06, l, mix(.06, l, a))); if (abs(m.y - m.x) > .04) a = clamp((m.z - m.x) / (m.y - m.x), 0., 1.); }` : ''}
+  k = o_srgb(k); highp vec3 q = fract(vec3(gl_FragCoord.xyx) * .1031); q += dot(q, q.yzx + 33.33); gl_FragColor = vec4(min(k * a + (fract((q.x + q.y) * q.z) - .5) / 255., a), a);
 }`;
 
 export const DEPTH_VS = /* glsl */`
