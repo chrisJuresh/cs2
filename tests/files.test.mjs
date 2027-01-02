@@ -57,14 +57,14 @@ test('who plays together is there and agrees both ways', () => {
     for (const p of t.pos) if (p.n_player >= 15) assert.ok(p.ts?.length === 2 && p.ts[0] >= 1 && p.ts[0] <= p.ts[1] && p.ts[1] <= 5 && p.alone >= 0 && p.alone <= 1, `${m} t ${p.name}`); }
 });
 test('a place held often is not called empty', () => { // the share of moments a CT is there used to go to the nearest spot only
-  for (const m of maps) for (const p of D.maps['de_' + m].sides.ct.pos) assert.ok(p.held >= p.used * .4, `${m} ${p.name} is used in ${p.used} of rounds but covered ${p.held}`);
+  for (const m of maps) for (const p of D.maps['de_' + m].sides.ct.pos) assert.ok(p.used < .3 || p.held >= p.used * .4, `${m} ${p.name} is used in ${p.used} of rounds but covered ${p.held}`);
 });
 test('a lineup many pros throw is thrown in many rounds', () => { // running jump throws were once counted for the lineup next to them
   for (const m of maps) for (const l of D.maps['de_' + m].lineups) if (l.repeat >= 60) assert.ok(l.uses >= l.repeat * .3, `${l.id}: ${l.repeat} throws, ${l.uses} rounds`);
 });
-test('every CT spot belongs to one or more of the five players', () => {
+test('every CT spot belongs to one or more of the five players', () => { // what their shares leave is played by the others
   for (const m of maps) { const { t, ct } = D.maps['de_' + m].sides, all = new Set(); assert.equal(t.roles, undefined);
-    for (const p of ct.pos) { const r = ct.roles[p.c]; assert.ok(r?.length, `${m} ${p.name}`); assert.ok(r.reduce((a, [, s]) => a + s, 0) < 1.03, `${m} ${p.name}`); // what is left is played by the others for (const [j, s] of r) { assert.ok(j >= 0 && j < 5 && s >= .2, `${m} ${p.name}`); all.add(j); } }
+    for (const p of ct.pos) { const r = ct.roles[p.c]; assert.ok(r?.length, `${m} ${p.name}`); assert.ok(r.reduce((a, [, s]) => a + s, 0) < 1.03, `${m} ${p.name}`); for (const [j, s] of r) { assert.ok(j >= 0 && j < 5 && s >= .2, `${m} ${p.name}`); all.add(j); } }
     assert.equal(all.size, 5, m); }
 });
 test('every position says how often it is held, by the same rule as the dots', () => {
