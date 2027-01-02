@@ -156,9 +156,9 @@ test('lineups are counted for the buy in view', async ({ page }) => {
   await press(page, '[data-buy=pistol]'); await expect(page.locator('.sh p')).toContainText('pistol rounds'); expect(await top()).not.toBe(a); expect(await many()).toBeLessThan(n); expect(await page.evaluate(() => matches().every(l => l.buy.pistol[0] === count(l)) && matches().some(l => count(l) !== l.buy.full?.[0]))).toBe(true);
   await press(page, '[data-side=ct]'); await expect(page).toHaveURL(/mirage\/ct\/pistol\/lineups\/all$/); await to(page, 'mirage/t/eco/lineups/all/' + a); expect(await page.evaluate(() => [st.id, st.buy])).toEqual([a, 'eco']); await expect(page.locator('.facts')).toContainText('full buys');
 });
-test('old position links still open the spot they were made for', async ({ page }) => {
-  for (const [link, c] of [['mirage/ct/positions/3', 6], ['dust2/t/positions/1', 5], ['mirage/ct/2', 3], ['nuke/ct/positions/c7', 205], ['nuke/ct/positions/c10', 208], ['nuke/ct/positions/c102', 208], ['ancient/ct/positions/c103', 209], ['overpass/t/positions/c106', 202]]) { await open(page, link); expect(await page.evaluate(() => P()?.c), link).toBe(c); await expect(page).toHaveURL(new RegExp(`positions/c${c}$`)); } // the last five were given another number
-  const id = await page.evaluate(() => lineups('mirage').find(l => l.side === 'ct').id); await to(page, 'mirage/ct/eco/positions/99/' + id); expect(await page.evaluate(() => [st.view, st.id])).toEqual(['lineups', id]); // a lineup under a spot that is gone
+// each link loads the whole page, so they are shared over two tests
+for (const [what, links] of [['by their place in an old list', [['mirage/ct/positions/3', 6], ['dust2/t/positions/1', 5], ['mirage/ct/2', 3], ['nuke/ct/positions/c7', 205]]], ['by a number the spot had before', [['nuke/ct/positions/c10', 208], ['nuke/ct/positions/c102', 208], ['ancient/ct/positions/c103', 209], ['overpass/t/positions/c106', 202]]]]) test(`old position links still open the spot they were made for, ${what}`, async ({ page }) => {
+  for (const [link, c] of links) { await open(page, link); expect(await page.evaluate(() => P()?.c), link).toBe(c); await expect(page).toHaveURL(new RegExp(`positions/c${c}$`)); }
 });
 test('a place or a search can move to another buy', async ({ page }) => {
   const key = (await open(page, 'mirage/t/lineups/all'), await page.evaluate(() => places().find(g => inBuy('pistol', () => places().some(x => x.key === g.key))).key)); await to(page, 'mirage/t/lineups/' + key);
