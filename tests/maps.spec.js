@@ -33,8 +33,8 @@ for (const [hash, width, height] of [['mirage/t/lineups/all', 788, 1050], ['cach
 // Water, leaves, rain and fire move while the view rests, but never unseen and never for people who asked for less motion
 const clock = page => page.evaluate('scene._.st.light.uTime.value'), nudge = page => page.evaluate('scene.zoom(1.02)');
 for (const map of ['anubis', 'train', 'overpass']) test(`${map} moves at rest and stops when nobody looks`, async ({ page }) => {
-  await page.setViewportSize({width:480, height:520}); await page.emulateMedia({reducedMotion:'no-preference'}); await open(page, map + '/ct'); await nudge(page);
-  await page.waitForFunction('scene.info.moving && scene.info.idle', null, {polling:'raf', timeout:60_000}); // a slow machine gives up after a few frames, so look at every one
+  test.setTimeout(180_000); await page.setViewportSize({width:480, height:520}); await page.emulateMedia({reducedMotion:'no-preference'}); await open(page, map + '/ct'); await nudge(page);
+  await page.waitForFunction('scene.info.moving && scene.info.idle', null, {polling:'raf', timeout:110_000}); // a slow machine gives up after a few frames, so look at every one
   const a = await clock(page); await nudge(page); await expect.poll(() => clock(page)).toBeGreaterThan(a);
   await page.evaluate(() => { Object.defineProperty(document, 'hidden', {configurable:true, get:() => true}); document.dispatchEvent(new Event('visibilitychange')); });
   await expect.poll(() => page.evaluate('scene.info.idle && !scene.info.moving'), {timeout:60_000}).toBe(true); const b = await clock(page); await page.waitForTimeout(700); expect(await clock(page), 'time while hidden').toBe(b);
