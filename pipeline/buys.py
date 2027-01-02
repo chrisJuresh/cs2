@@ -6,13 +6,14 @@ Spots from 200 up come from wide.py: they count whichever way the player looks, 
 import sys; sys.path.insert(0,'code')
 from common import *
 from contacts_places import places
+from credit import RAD, credit, throws
 from scipy.spatial import cKDTree
 import json, glob, math, os
 BUYS=('full','half','eco','pistol'); ECO=2000             # dollars of kit per player: under this nobody but a saver has a main gun
 NEAR,SHARE=190,.07                                 # reach of a spot (as in contacts.py), and the share of rounds a spot needs to be in a list
+PLAYED=dict(ct=.2,t=.05)                           # or a position that is played in this share of the rounds on that buy (played.py), as on full buys in wide.py
 KNOWN,FRESH,FEW=6,12,3                                    # with at least this many rounds: a spot full buys already have, and a new one. A list shorter than FEW says too little to show
 WIDE,NEW=250,320                                          # on the smaller samples a known spot reaches further, and a new one has to be clearly somewhere else, or face somewhere else
-RAD={'smoke':130,'molotov':140,'flash':230,'he':190}
 COL=['map_uid','real_round','steamid','side','t','x','y','z','pitch','yaw','enemy','ex','ey','ez','epitch','eyaw','off']
 def classes(r):
     """one row per team and round: the buy it counts for, or null. A full buy counts against another full buy, a half buy or eco against a team that has guns, so easy wins over an eco count for nobody"""
@@ -80,7 +81,7 @@ def voice(p,kd0,most):   # the same sum as contacts.py: the live tablet weighs s
 def score(p,base,kd,most):   # the order of the file only: the site sorts by use (app.js says why)
     g=(p['win']-base)*.04**2/(.04**2+(p['ci']/1.96)**2); c=lambda v:min(1,max(0,v)); return 50*c(.5+g/.12)+30*c(p['kd']/kd-.5)+20*math.sqrt(p['pick']/most)
 def positions(mk,C2,log):
-    d,K=contacts(mk,C2); out={}; asg=[]
+    d,K=contacts(mk,C2); out={}; asg=[]; F=f'data/played/{mk}.json'; played=json.load(open(F)) if os.path.exists(F) else {}
     d=d.filter(pl.Series([fits(k,a or 0,e,b) for k,a,e,b in d.select('kind','armor','equip','buy').iter_rows()])).sort('map_uid','real_round','slot','t')   # the same order every run: ties are broken by it
     rounds_=C2.filter(pl.col('map_name')==mk).join(K.select('map_uid','real_round'),on=['map_uid','real_round'])
     for side in('ct','t'):
@@ -104,21 +105,28 @@ def positions(mk,C2,log):
             at=np.nonzero(buy==b)[0]; left=at[off(X[at])>WIDE]
             for cen,_ in greedy(X[left],least[b][1]):
                 if off(cen)>=NEW: new.append(cen)
-        had={int(k.split('-')[1]):np.array(v['seed']) for k,v in json.load(open(f'data/names2/{mk[3:]}.json',encoding='utf8'))['positions'].items() if k.startswith(side+'-') and 'seed' in v}; nxt=max([99,*had])+1
+        had={int(k.split('-')[1]):np.array(v['seed']) for k,v in json.load(open(f'data/names2/{mk[3:]}.json',encoding='utf8'))['positions'].items() if k.startswith(side+'-') and 'seed' in v}; byplace={c:v for c,v in had.items() if len(v)==3}; nxt=max([99,*had])+1; had={c:v for c,v in had.items() if len(v)>3}; only={}
         for cen in new:
             c=min(had,key=lambda c:np.linalg.norm(had[c]-cen),default=None)
             if c is None or np.linalg.norm(had[c]-cen)>NEAR: c=nxt; nxt+=1
             had.pop(c,None); seeds[c]=[cen]
+        for q in played.get('held',[]) if side=='ct' else []:      # held on these buys only: counted by place, whichever way they look
+            cen=np.array(q['at'])*[1,1,1.6]
+            put=lambda c:played['ct'].update({b:{**v,str(c):max(q.get(b,0),v.get(str(c),0))} for b,v in played['ct'].items()}); c=min((c for c in seeds if 100<=c<200),key=lambda c:np.linalg.norm(seeds[c][0][:3]-cen),default=None)
+            if c is not None and np.linalg.norm(seeds[c][0][:3]-cen)<=WIDE: put(c); continue      # a number on one of these buys already: it is on the others where it is held too
+            c=min(byplace,key=lambda c:np.linalg.norm(byplace[c]-cen),default=None)
+            if c is None or np.linalg.norm(byplace[c]-cen)>NEAR: c=nxt; nxt+=1
+            byplace.pop(c,None); broad[c]=cen; only[c]=cen; put(c)
         ids=[c for c,vs in seeds.items() for _ in vs]; cens=np.array([v for vs in seeds.values() for v in vs]); round_={**{c:vs[0][:3] for c,vs in seeds.items() if c<100},**broad}; res={}; shown={}
         for b in BUYS:
-            at=np.nonzero(buy==b)[0]; nr=cnt[b]; r=rounds_.filter((pl.col('side')==side)&(pl.col('buy')==b))
+            at=np.nonzero(buy==b)[0]; r=once(rounds_.filter((pl.col('side')==side)&(pl.col('buy')==b))); nr=r.height
             if nr<20: res[b]=dict(rounds=nr,pos=[]); continue
             if b!='full': D=np.linalg.norm(X[at][:,None]-cens[None],axis=2); j=D.argmin(1); lab[at]=np.where(D[np.arange(len(at)),j]<=WIDE,np.array(ids)[j],-1)
             if b!='full' and round_: D=np.linalg.norm(X[at][:,None,:3]-np.array(list(round_.values()))[None],axis=2)/np.array([WIDE if c in broad else PLACE for c in round_]); j=D.argmin(1); lab[at]=np.where((lab[at]<0)&(D[np.arange(len(at)),j]<=1),np.array(list(round_))[j],lab[at])
-            q=g[at.tolist()].with_columns(c=pl.Series(lab[at])); base=(r['winner_side']==side).mean(); kd0=q['k'].sum()/max(1,q['d'].sum()); rows=[]
+            q=once(g[at.tolist()].with_columns(c=pl.Series(lab[at]))); base=(r['winner_side']==side).mean(); kd0=q['k'].sum()/max(1,q['d'].sum()); rows=[]
             for c in sorted(set(lab[at].tolist())-{-1}):
                 z=q.filter(pl.col('c')==c); p=dict(c=int(c),**numbers(z,base,kd0,nr,side))
-                if b=='full' or p['n']>=least[b][100<=c<200]: rows.append(p)
+                if b=='full' or p['n']>=least[b][100<=c<200] or p['n']>=KNOWN and played.get(side,{}).get(b,{}).get(str(c),0)>=PLAYED[side]: rows.append(p)
             rows=sorted(rows,key=lambda p:(-p['pick'],p['c'])) if len(rows)>=FEW else []; most=max([p['pick'] for p in rows],default=1); kd=sum(p['kd']*p['n'] for p in rows)/max(1,sum(p['n'] for p in rows))
             for p in rows: p['best']=score(p,base,kd,most); p['score']=voice(p,kd0,most)
             rows.sort(key=lambda p:(-p['best'],p['c'])); res[b]=dict(rounds=nr,base=base,pos=rows)
@@ -127,22 +135,21 @@ def positions(mk,C2,log):
             asg.append(q.filter(pl.col('c').is_in([p['c'] for p in rows])).select('map_uid','real_round','slot','steamid','side',pl.lit(mk).alias('map_name'),pl.lit(b).alias('buy'),'src',pl.col('c').cast(pl.Int64),'t'))
             print(f'## {mk} {side} {b}: rounds {nr}, moments {len(at)}, in groups {100*sum(p["n_player"] for p in rows)/max(1,len(at)):.0f}%, won {base:.2f}',file=log)
             for p in rows: print('  ',f"{p['best']:.0f}",p['c'],next((o['place'] for o in POS[f'{mk}|{side}']['pos'] if o['c']==p['c']),'NEW'),f"n {p['n']} use {p['pick']:.0%} won {p['win']:.0%} kd {p['kd']:.2f}",'sees',p['sees'][:2],'guns',p['guns'][:3],file=log)
-        out[side]=dict(buys=res,extra=[{**dict(c=int(c),seed=[round(float(v),1) for v in seeds[c][0]]),**example(pl.concat(shown[c])),**{k:v for k,v in WAS.get((mk,side,c),{}).items() if k in('x','y','z','pitch','yaw','enemy','place','ex')}} for c in sorted(shown)])
+        out[side]=dict(buys=res,extra=[{**dict(c=int(c),seed=[round(float(v),1) for v in (only[c] if c in only else seeds[c][0])]),**example(pl.concat(shown[c])),**{k:v for k,v in WAS.get((mk,side,c),{}).items() if k in('x','y','z','pitch','yaw','enemy','place','ex')}} for c in sorted(shown)])
     return out,pl.concat(asg)
 def lineups(mk,C2,A,out):
-    """how often each lineup is thrown on each buy. A throw counts for the nearest lineup by where it left from and where it landed, as in site.py"""
+    """how often each lineup is thrown on each buy. credit.py says which lineup a throw counts for"""
     L=SITE[mk]['lineups']; res={l['id']:{} for l in L}; r=C2.filter((pl.col('map_name')==mk)&pl.col('buy').is_not_null()); nr={(s,b):n for s,b,n in r.group_by('side','buy').len().iter_rows()}
-    U=UT.join(r.select('map_uid','real_round','side','buy','winner_side').lazy(),on=['map_uid','real_round']).collect().join(SL.join(pl.read_parquet(C+'round_slots.parquet',columns=['map_uid','real_round','steamid','side']).rename({'side':'s2'}),on=['map_uid','real_round','steamid']).select('map_uid','real_round','steamid','s2'),on=['map_uid','real_round','steamid']).filter(pl.col('side')==pl.col('s2'))
+    U=throws(mk).join(r.select('map_uid','real_round',pl.col('side').cast(pl.String),'buy','winner_side'),on=['map_uid','real_round','side'])
     link={}
     for sd in('ct','t'):
         base={b:r.filter((pl.col('side')==sd)&(pl.col('buy')==b)).select((pl.col('winner_side')==sd).mean()).item() for b in BUYS}
-        for ty,R in RAD.items():
+        for ty in RAD:
             q=[l for l in L if l['side']==sd and l['type']==ty]; v=U.filter((pl.col('side')==sd)&(pl.col('type')==ty))
             if not q or not v.height: continue
-            V=np.c_[v.select('x0','y0').to_numpy()/70,v.select('x','y').to_numpy()/R,v['z'].to_numpy()/R*.8].astype(float); T=np.array([[*(np.array(l['stand'][:2])/70),l['land'][0]/R,l['land'][1]/R,l['land'][2]/R*.8] for l in q]); dd,i=cKDTree(T).query(V)
-            v=v.with_columns(li=pl.Series(np.where(dd<1.15,i,-1))).filter(pl.col('li')>=0).unique(['map_uid','real_round','li'])
+            v=v.with_columns(li=pl.Series(credit(v,q,ty))).filter(pl.col('li')>=0); all_=v.unique(['map_uid','real_round','li','steamid']); v=v.unique(['map_uid','real_round','li'])      # a lineup counts once a round, and for every player who throws it there
             for (li,b),x in v.group_by(['li','buy']): n=x.height; w=(x['winner_side']==sd).mean(); res[q[li]['id']][b]=[n,round(w,3),round(1.96*math.sqrt(base[b]*(1-base[b])/n),3)]
-            z=v.join(A.filter(pl.col('side')==sd).select('map_uid','real_round','steamid','c','buy'),on=['map_uid','real_round','steamid','buy'])
+            z=all_.join(A.filter(pl.col('side')==sd).select('map_uid','real_round','steamid','c','buy'),on=['map_uid','real_round','steamid','buy'])
             for (b,c,li),x in z.group_by(['buy','c','li']): link.setdefault((sd,b,c),[]).append((x.height,q[li]['id']))
     for sd in('ct','t'):
         for b,v in out[sd]['buys'].items():
@@ -154,13 +161,14 @@ if __name__=='__main__':
     POS=json.load(open('data/positions2.json')); ASG=pl.read_parquet('data/assign2.parquet'); SITE=json.load(open('data/site3.json')); maps=sys.argv[1:] or sorted(SITE)
     EV=pl.read_parquet(C+'events.parquet',columns=['type','post_end','map_uid','real_round','a_slot','v_slot','time']).filter((pl.col('type')=='kill')&~pl.col('post_end')).select('map_uid','real_round','a_slot','v_slot',pl.col('time').cast(pl.Float64))
     SL=pl.read_parquet(C+'round_slots.parquet').select('map_uid','real_round','slot','steamid'); KIT=pl.concat([pl.read_parquet(f,columns=['key','rn','steamid','kind','armor','equip']) for f in sorted(glob.glob('data/kits/*.parquet'))],how='vertical_relaxed').with_columns(pl.col('rn').cast(pl.Int32)).unique(['key','rn','steamid'],keep='first',maintain_order=True)
-    UT=pl.scan_parquet(C+'utility.parquet').drop_nulls(['x','y','z','x0','y0']).select('map_uid','real_round','type','steamid','x0','y0','x','y','z'); C1=classes(rounds()); C2=classes(rounds()); ALL={}; os.makedirs('data/buys',exist_ok=True)
+    C1=classes(rounds()); C2=classes(rounds(True)); ALL={}; os.makedirs('data/buys',exist_ok=True)
     for mk in maps:
         r=[]; log=open(f'data/buys/{mk}.txt','w',encoding='utf8')
         for f in glob.glob(f'data/contact/{mk[3:]}_contacts*.json'): r+=json.load(open(f))
         W=pl.DataFrame([(a['map_uid'],a['real_round']) for a in json.load(open(f'data/contact/{mk}.json'))],schema=['map_uid','real_round'],orient='row')
         ALL[mk]=pl.DataFrame(r,schema=COL,orient='row',infer_schema_length=None).join(W,on=['map_uid','real_round']).join(SL,on=['map_uid','real_round','steamid'])
-        out,a=positions(mk,C2,log); out['lineups']=lineups(mk,C1,a,out); log.close(); json.dump(out,open(f'data/buys/{mk}.json','w')); a.write_parquet(f'data/buys/{mk}.parquet'); print(mk,{s:{b:(v['rounds'],len(v['pos'])) for b,v in out[s]['buys'].items()} for s in('ct','t')},'new spots',[len(out[s]['extra']) for s in('ct','t')],flush=True)
+        out,a=positions(mk,C2,log); out['lineups']=lineups(mk,C1,a,out); log.close(); t=f'data/buys/{mk}.{os.urandom(4).hex()}'; w=open(t,'w'); json.dump(out,w); w.close(); a.write_parquet(t+'p'); os.replace(t,f'data/buys/{mk}.json'); os.replace(t+'p',f'data/buys/{mk}.parquet');      # in one go: maps counted side by side read each other's files
+        print(mk,{s:{b:(v['rounds'],len(v['pos'])) for b,v in out[s]['buys'].items()} for s in('ct','t')},'new spots',[len(out[s]['extra']) for s in('ct','t')],flush=True)
     # every map counted so far, so maps can be done one by one or side by side
     done=[mk for mk in sorted(SITE) if all(os.path.exists(f'data/buys/{mk}.{e}') for e in('json','parquet'))]; t=f'data/buys.{os.urandom(4).hex()}'
     json.dump({mk:json.load(open(f'data/buys/{mk}.json')) for mk in done},open(t+'.json','w')); os.replace(t+'.json','data/buys.json'); pl.concat([pl.read_parquet(f'data/buys/{mk}.parquet') for mk in done]).write_parquet(t+'.parquet'); os.replace(t+'.parquet','data/assign_buys.parquet')

@@ -9,7 +9,7 @@ const basis = (az, el) => {
   return { f, r, u: V().crossVectors(r, f) };
 };
 export const clone = p => ({ t: p.t.clone(), az: p.az, el: p.el, h: p.h, fov: p.fov });
-const mix = (a, b, k) => ({ t: a.t.clone().lerp(b.t, k), az: a.az + wrap(b.az - a.az) * k, el: lerp(a.el, b.el, k), h: Math.exp(lerp(Math.log(a.h), Math.log(b.h), k)), fov: lerp(a.fov, b.fov, k) });
+const mix = (a, b, k) => ({ t: a.t.clone().lerp(b.t, k), az: lerp(a.az, b.az, k), el: lerp(a.el, b.el, k), h: Math.exp(lerp(Math.log(a.h), Math.log(b.h), k)), fov: lerp(a.fov, b.fov, k) });
 
 export class Rig {
   constructor(tweens) {
@@ -38,7 +38,7 @@ export class Rig {
     return { t, az, el, h, fov };
   }
   to(pose, ms, fn = ease.io, done, delay = 0) {
-    const a = clone(this.cur); this.goal = clone(pose);
+    const a = clone(this.cur); this.goal = clone(pose); const d = wrap(pose.az - a.az), half = Math.abs(d) > Math.PI - 1e-3; this.goal.az = a.az + (half ? Math.PI * (this.way = -(this.way || -1)) : d); // the same direction, counted from where the camera is, or it would go on to turn a full circle afterwards. Half turns go there one way and come back the other
     this.tw.run('cam', ms, k => { this.cur = mix(a, this.goal, k); }, { fn, done, delay, real: delay > 0 });
   }
   grab() { if (this.tw.has('cam')) { this.tw.stop('cam'); this.goal = clone(this.cur); } }

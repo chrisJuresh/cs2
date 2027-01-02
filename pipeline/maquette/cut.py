@@ -12,12 +12,11 @@ from shapely.ops import polygonize, unary_union
 from shapely import prepare, contains_xy
 from embreex import rtcore_scene as rtc
 from embreex.mesh_construction import TriangleMesh
-import clip, paint, windows
+import clip, clutter, paint, windows
 from common import *
 from config import cfg
 from plan import Grid, polys, pxbox, vector, mass, tidy_open
 from load import Glb, surfaces
-from material import water
 import leaves
 
 FINE = 2
@@ -281,7 +280,9 @@ def main(m, lv):
             OZ = np.full((N, N), -1e9, np.float32); OI = np.full((N, N), -1, np.int32); clip.top(OP.astype(np.float64), OZ, OI, X0, Y0, px, np.zeros(len(OP)), lie & (np.isin(OM, (3, 4, 5)) == tone)); hit = (OI >= 0) & (np.abs(OZ - ZF) < 12)
             if hit.any(): paint.over(out, paint.picture(S, z, np.where(hit, IO[OI], -1), X0, Y0, px), np.where(hit, OM[OI], 1), hit)
     if len(IG0): print("  plants cover", round(paint.plants(S, z, IG0, out, np.where(ZF > -1e8, ZF, 1e9), X0, Y0, px), 3), "of the floor", flush=True)
-    for mi in np.unique(QM[I[wi]]) if wi.any() else []: k = wi & (QM[I] == mi); out[k] = water(S.p[mi], np.where((own[k] >= 0)[:, None], out[k], .35), deep[k])
+    L = clutter.read(m)     # grass, leaves and rubble that the exported map leaves out
+    if L: print("  clutter covers", round(paint.plants(*L, np.arange(len(L[1]["M"])), out, np.where(ZF > -1e8, ZF, 1e9), X0, Y0, px), 3), "of the floor", flush=True)
+    for mi in np.unique(QM[I[wi]]) if wi.any() else []: k = wi & (QM[I] == mi); out[k & (own < 0)] = .35; paint.waters(S, z, int(mi), k, np.where(k, QS[I], -1), out, deep, X0, Y0, px)
     if c.get("lit") and wi.any(): l = (out[wi] @ np.float32([.2126, .7152, .0722]))[:, None]; l = .30 * np.tanh(l / max(float(np.median(l)), 1e-3) * .8); out[wi] = .12 * out[wi] + .88 * l * (np.float32(c["lit"]) / (np.float32(c["lit"]) @ np.float32([.2126, .7152, .0722])))     # lamps under the water bring out its own colour
     # plants and falling water
     def inside_(x, y, h, up=6.): return at(kr, x, y) & (h < at(cutr, x, y) + up)

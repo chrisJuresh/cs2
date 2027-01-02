@@ -1,5 +1,5 @@
 // Real clicks and taps: Back, keeping your place, search, floors, focus and bad links
-import { test, expect, open, to, settled, state, flatOnly, bare } from './page.js';
+import { test, expect, open, to, settled, state, flatOnly, bare, standstill } from './page.js';
 const press = async (page, sel) => { const e = page.locator(sel).first(); await e.evaluate(e => e.scrollIntoView({block:'center'})); await (page.viewportSize().width < 700 ? e.tap() : e.click()); };
 const back = async (page, focus) => expect.poll(async () => { const v = await state(page); return [v.focus, v.inView]; }).toEqual([focus, true]);
 const last = async page => (await state(page)).hash.split('/').pop();
@@ -14,7 +14,7 @@ test('the on-page Back returns to the row', async ({ page }) => {
 for (const kind of ['3D', 'flat']) test(`pressing the bare map steps out of a lineup, then out of its place (${kind})`, async ({ page }) => {
   if (kind === 'flat') await page.addInitScript(() => { const g = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (t, ...a) { return t === 'webgl2' ? null : g.call(this, t, ...a); }; });
   await open(page, 'mirage/t/lineups/catwalk-entrance/mirage-t-s296'); test.skip(kind === '3D' && await page.evaluate(() => flat), 'no 3D in this browser here');
-  const phone = page.viewportSize().width < 700, out = async () => { if (phone) await page.locator(kind === 'flat' ? '#flat' : '#scene').evaluate(e => e.scrollIntoView({block:'center', behavior:'instant'})); await page.waitForTimeout(1500); let p; await expect.poll(async () => !!(p = await bare(page))).toBe(true); await (phone ? page.touchscreen.tap(...p) : page.mouse.click(...p)); };
+  const phone = page.viewportSize().width < 700, out = async () => { if (phone) await page.locator(kind === 'flat' ? '#flat' : '#scene').evaluate(e => e.scrollIntoView({block:'center', behavior:'instant'})); await standstill(page, 1500); let p; await expect.poll(async () => !!(p = await bare(page))).toBe(true); await (phone ? page.touchscreen.tap(...p) : page.mouse.click(...p)); };
   await out(); await expect(page).toHaveURL(/lineups\/catwalk-entrance$/); if (phone) expect(await page.evaluate(() => scrollY), 'the map is in view').toBe(0); else await back(page, 'mirage-t-s296');
   await out(); await expect(page).toHaveURL(/lineups\/all$/); await out(); await page.waitForTimeout(500); await expect(page).toHaveURL(/lineups\/all$/);
   await page.goBack(); await page.goBack(); await expect(page).toHaveURL(/mirage-t-s296$/);
@@ -25,7 +25,7 @@ test('moving the map, or pressing the name of the lineup, does not close it', as
 });
 test('with a lineup open the rest is faint, and a press switches to it', async ({ page }) => {
   await open(page, 'mirage/t/lineups/stairs/mirage-t-s206'); test.skip(await page.evaluate(() => flat), 'no 3D in this browser here'); const phone = page.viewportSize().width < 700, press = p => phone ? page.touchscreen.tap(...p) : page.mouse.click(...p);
-  const look = async () => { if (phone) await page.locator('#scene').evaluate(e => e.scrollIntoView({block:'center', behavior:'instant'})); await page.waitForTimeout(1800); }; await look();
+  const look = async () => { if (phone) await page.locator('#scene').evaluate(e => e.scrollIntoView({block:'center', behavior:'instant'})); await standstill(page, 1800); }; await look();
   const faint = page.locator('.mk-place.faint').filter({visible:true}); await expect.poll(() => faint.count()).toBeGreaterThan(8); await expect.poll(() => faint.first().evaluate(e => +getComputedStyle(e).opacity)).toBeLessThan(.4);
   // most of the map still leads out, also for a finger
   const room = await page.evaluate(() => { const c = document.querySelector('#scene'), r = c.getBoundingClientRect(), finger = innerWidth < 700, all = [...document.querySelectorAll('.mk.faint')].filter(e => e.style.visibility === 'visible').map(e => e.getBoundingClientRect()); let n = 0, out = 0;
@@ -56,7 +56,7 @@ test('Back keeps the search, Forward and reload keep the lineup', async ({ page 
 });
 test('positions are listed most used first', async ({ page }) => {
   await open(page, 'inferno/t/positions/all');
-  const used = await page.evaluate(() => S().pos.map(p => p.used)); expect(used.length).toBe(10); expect(used).toEqual([...used].sort((a, b) => b - a)); await expect(page.locator('[data-by=used]')).toHaveAttribute('aria-pressed', 'true');
+  const used = await page.evaluate(() => S().pos.map(p => p.used)); expect(used.length).toBe(11); expect(used).toEqual([...used].sort((a, b) => b - a)); await expect(page.locator('[data-by=used]')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('.heads span')).toHaveText(['Used', 'Won']); const column = async n => (await page.locator(`.rank .v:nth-of-type(${n})`).allTextContents()).map(parseFloat); expect([await column(2), await column(3)]).toEqual(await page.evaluate(() => ['used', 'win'].map(k => S().pos.map(p => Math.round(p[k] * 100))))); // how many rounds it is used in, and how many of those are won
 });
 test('positions can be ordered by rounds won, and few rounds count for less', async ({ page }) => {
@@ -91,10 +91,15 @@ test('the numbers of a lineup have the same bars, against others of its kind', a
 test('the setup shows who covers what, for CTs only', async ({ page }) => {
   await open(page, 'mirage/ct/positions/all'); await press(page, '[data-by=setup]'); const [spots, areas] = await page.evaluate(() => { const ps = D.maps.de_mirage.sides.ct.pos, g = ps.map(p => [p.c, ...p.either].sort((a, b) => a - b).join()); return [ps.length, new Set(g).size]; }); await expect(page.locator('.jobs li')).toHaveCount(areas); await expect(page.locator('.jobs .rank')).toHaveCount(spots);
   const held = (await page.locator('.jobs li > .v').allTextContents()).map(parseFloat); expect(held).toEqual([...held].sort((a, b) => b - a));
-  if (!await page.evaluate(() => flat)) { await expect(page.locator('.mk-join:not(.soft)')).toHaveCount(spots - areas); await expect(page.locator('.mk-position.ring').first()).toBeAttached(); }
-  await press(page, '.jobs .rank[data-p="0"]'); await expect(page.locator('.why').first()).toContainText(/rarely (both|two at once)/); const other = page.locator('.why .link').first(), name = await other.textContent(); await press(page, '.why .link'); await expect(page.locator('h1')).toContainText(name);
+  if (!await page.evaluate(() => flat)) { await expect(page.locator('.mk-join:not(.soft)')).toHaveCount(spots - areas); }
+  await press(page, `.jobs .rank[data-p="${await page.evaluate(() => S().pos.findIndex(p => p.either.length))}"]`); await expect(page.locator('.why').first()).toContainText(/rarely (both|two at once)/); const other = page.locator('.why .link').first(), name = await other.textContent(); await press(page, '.why .link'); await expect(page.locator('h1')).toContainText(name);
   if (!await page.evaluate(() => flat)) await expect.poll(() => page.locator('.mk-position.dim').first().evaluate(e => +getComputedStyle(e).opacity)).toBeLessThan(.9);
-  await press(page, '[data-side=t]'); await expect(page.locator('.ranks .with').first()).toBeVisible(); await expect(page.locator('[data-by=setup]')).toHaveCount(0); await expect(page.locator('[data-by=used]')).toHaveAttribute('aria-pressed', 'true');
+  await press(page, '[data-side=t]'); await expect(page.locator('.ranks .rank').first()).toBeVisible(); await expect(page.locator('[data-by=setup]')).toHaveCount(0); await expect(page.locator('[data-by=used]')).toHaveAttribute('aria-pressed', 'true');
+});
+test('a T spot says whether it is played alone, as a pair or together', async ({ page }) => {
+  await open(page, 'mirage/t/positions/all'); const i = await page.evaluate(() => S().pos.findIndex(p => crowd(p)?.[0] === 'alone')); expect(i).toBeGreaterThan(-1);
+  await expect(page.locator(`.ranks .rank[data-p="${i}"] .role`)).toContainText('Often alone'); await expect(page.locator('.key')).toContainText('Often alone');
+  await press(page, `.ranks .rank[data-p="${i}"]`); await expect(page.locator('.why').first()).toContainText(/alone \d+% of the time, with one teammate \d+%, and with two or more \d+%/);
 });
 test('player colours mark the five CTs, and can be turned off', async ({ page }) => {
   await open(page, 'mirage/ct/positions/all'); const has3D = !await page.evaluate(() => flat); await expect(page.locator('.five li')).toHaveCount(5); if (has3D) await expect(page.locator('.mk-position.painted')).toHaveCount(await page.evaluate(() => S().pos.length));
@@ -108,12 +113,12 @@ test('held spots are quiet dots, and the list says how often each is used and wo
 });
 test('a held spot opens with its own numbers, like a position', async ({ page }) => {
   await open(page, 'mirage/ct/positions/all'); const rows = page.locator('#slab [data-hold]'), has3D = !await page.evaluate(() => flat), names = await rows.locator('b').allTextContents(); await press(page, '#slab .held li:nth-child(2) [data-hold]');
-  await expect(page).toHaveURL(/positions\/h-early--?\d+_-?\d+$/); await expect(page.locator('h1')).toHaveText(names[1]); await expect(page.locator(has3D ? '.mk-hold.active .mk-label' : '.pin.dot.on text')).toHaveText(names[1]);
+  await expect(page).toHaveURL(/positions\/h-(early|late)--?\d+_-?\d+$/); await expect(page.locator('h1')).toHaveText(names[1]); await expect(page.locator(has3D ? '.mk-hold.active .mk-label' : '.pin.dot.on text')).toHaveText(names[1]);
   for (const t of ['Rounds won', 'Kills per round', 'Kills per death', 'Survive the round', 'Rounds used in']) await expect(page.locator('.stats')).toContainText(t); await expect(page.locator('.group .row').first()).toBeVisible();
   const at = page.url(); await page.reload(); await settled(page); await expect(page.locator('h1')).toHaveText(names[1]); expect(page.url()).toBe(at); // the address leads back to it
   await press(page, '[aria-label="Next spot"]'); await expect(page.locator('h1')).toHaveText(names[2]); for (const n of [1, 0]) { await press(page, '[aria-label="Previous spot"]'); await expect(page.locator('h1')).toHaveText(names[n]); }
-  await press(page, '[data-buy=half]'); await expect(page).toHaveURL(/ct\/half\/positions\/h-early/); await expect(page.locator('h1')).toHaveText(names[0]); await press(page, '[data-buy=full]'); await expect(page).toHaveURL(/ct\/positions\/h-early/); // it stays open where the other buy has it too
-  await press(page, '.group .row'); await expect(page).toHaveURL(/positions\/h-early-.+\/mirage-ct-/); await expect(page.locator('[data-close]').first()).toContainText(names[0]); await press(page, '[data-close]'); await expect(page.locator('h1')).toHaveText(names[0]);
+  await press(page, '[data-buy=half]'); await expect(page).toHaveURL(/ct\/half\/positions\/h-(early|late)/); await expect(page.locator('h1')).toHaveText(names[0]); await press(page, '[data-buy=full]'); await expect(page).toHaveURL(/ct\/positions\/h-(early|late)/); // it stays open where the other buy has it too
+  await press(page, '.group .row'); await expect(page).toHaveURL(/positions\/h-(early|late)-.+\/mirage-ct-/); await expect(page.locator('[data-close]').first()).toContainText(names[0]); await press(page, '[data-close]'); await expect(page.locator('h1')).toHaveText(names[0]);
   await press(page, '[data-pos]'); await expect(page).toHaveURL(/positions\/all$/); await expect(rows.first()).toBeFocused(); await expect(page.locator('.mk-hold.active, .pin.dot.on')).toHaveCount(0);
   await rows.nth(1).click(); await press(page, '[data-view=lineups]'); await press(page, '[data-view=positions]'); await expect(page).toHaveURL(/positions\/all$/); // it does not come back by itself
 });
@@ -140,10 +145,11 @@ test('positions never hide each other', async ({ page }) => {
     const look = () => page.evaluate(() => [...document.querySelectorAll('.mk-position')].filter(e => e.style.visibility === 'visible').map(e => { const r = e.getBoundingClientRect(); return {mini:e.matches('.mini'), x:r.x + r.width / 2, y:r.y + r.height / 2, r:r.width / 2, see:+getComputedStyle(e).opacity}; }));
     const count = await page.evaluate(() => S().pos.length); await expect.poll(async () => { const all = await look(), big = all.filter(p => !p.mini), gap = Math.min(...big.flatMap((a, i) => big.slice(i + 1).map(b => Math.hypot(a.x - b.x, a.y - b.y) - a.r - b.r))); return all.length === count && gap > (room ? 5 : 0) && (room ? big.length === count : all.some(p => p.mini) && all.every(p => !p.mini || p.see < 1)); }, `${w} wide`).toBe(true); }
 });
-test('faint lines join CT spots players move between and T spots played together', async ({ page }) => {
-  await open(page); for (const [side, words] of [['ct', /help/], ['t', /same time/]]) { await to(page, `mirage/${side}/positions/all`); const n = await page.evaluate(() => new Set(S().links.map(l => l.slice(0, 2).sort().join())).size); expect(n).toBeGreaterThan(1); await expect(page.locator('.key')).toContainText(words);
-    if (!await page.evaluate(() => flat)) await expect(page.locator('.mk-join.soft')).toHaveCount(n); else await expect(page.locator('.join.soft').first()).toBeAttached();
-    const i = await page.evaluate(() => S().pos.findIndex(p => p.c === S().links[0][0])); await press(page, `.rank[data-p="${i}"]`); const why = page.locator('.why').last(); await expect(why).toContainText(words); const link = why.locator('.link').first(), name = await link.textContent(); await link.click(); await expect(page.locator('h1')).toHaveText(name); }
+test('dashed lines: where an open CT spot sends help, and T spots played together', async ({ page }) => {
+  await open(page, 'mirage/t/positions/all'); const has3D = !await page.evaluate(() => flat), lines = page.locator(has3D ? '.mk-join.soft' : '.join.soft'), n = await page.evaluate(() => S().links.length); expect(n).toBeGreaterThan(1); await expect(page.locator('.key')).toContainText('same time'); await expect(lines).toHaveCount(n);
+  const [map, c, to_] = await page.evaluate(() => { for (const [m, o] of Object.entries(D.maps)) for (const [a, b, r] of o.sides.ct.links) if (r >= HELP) return [m.slice(3), a, b]; }); await to(page, `${map}/ct/positions/all`); await expect(lines).toHaveCount(0);
+  await to(page, `${map}/ct/positions/c${c}`); await expect(lines).toHaveCount(await page.evaluate(c => S().links.filter(l => l[0] === c && l[2] >= HELP).length, c)); const why = page.locator('.why').last(); await expect(why).toContainText('help'); // only from the spot they leave
+  const link = why.locator('.link').first(), name = await link.textContent(); await link.click(); await expect(page.locator('h1')).toHaveText(name); expect(await page.evaluate(() => P().c)).toBe(to_);
 });
 test('the buy changes the numbers, and links keep it', async ({ page }) => {
   await open(page, 'mirage/ct/positions/all'); const list = () => page.locator('.rank b').allTextContents(), full = await list(); await expect(page.locator('[data-buy=full]')).toHaveAttribute('aria-pressed', 'true');
@@ -161,9 +167,12 @@ test('lineups are counted for the buy in view', async ({ page }) => {
   await press(page, '[data-buy=pistol]'); await expect(page.locator('.sh p')).toContainText('pistol rounds'); expect(await top()).not.toBe(a); expect(await many()).toBeLessThan(n); expect(await page.evaluate(() => matches().every(l => l.buy.pistol[0] === count(l)) && matches().some(l => count(l) !== l.buy.full?.[0]))).toBe(true);
   await press(page, '[data-side=ct]'); await expect(page).toHaveURL(/mirage\/ct\/pistol\/lineups\/all$/); await to(page, 'mirage/t/eco/lineups/all/' + a); expect(await page.evaluate(() => [st.id, st.buy])).toEqual([a, 'eco']); await expect(page.locator('.facts')).toContainText('full buys');
 });
-test('old position links still open the spot they were made for', async ({ page }) => {
-  for (const [link, c] of [['mirage/ct/positions/3', 6], ['dust2/t/positions/1', 5], ['mirage/ct/2', 3], ['nuke/ct/positions/c7', 205], ['nuke/ct/positions/c10', 102]]) { await open(page, link); expect(await page.evaluate(() => P()?.c), link).toBe(c); await expect(page).toHaveURL(new RegExp(`positions/c${c}$`)); } // the last two were given another number
-  const id = await page.evaluate(() => lineups('mirage').find(l => l.side === 'ct').id); await to(page, 'mirage/ct/eco/positions/99/' + id); expect(await page.evaluate(() => [st.view, st.id])).toEqual(['lineups', id]); // a lineup under a spot that is gone
+// each link loads the whole page, so they are shared over two tests
+for (const [what, links] of [['by their place in an old list', [['mirage/ct/positions/3', 6], ['dust2/t/positions/1', 5], ['mirage/ct/2', 3], ['nuke/ct/positions/c7', 205]]], ['by a number the spot had before', [['nuke/ct/positions/c10', 208], ['nuke/ct/positions/c102', 208], ['ancient/ct/positions/c103', 209], ['overpass/t/positions/c106', 202]]]]) test(`old position links still open the spot they were made for, ${what}`, async ({ page }) => {
+  for (const [link, c] of links) { await open(page, link); expect(await page.evaluate(() => P()?.c), link).toBe(c); await expect(page).toHaveURL(new RegExp(`positions/c${c}$`)); }
+});
+test('a lineup linked under a spot that is gone still opens', async ({ page }) => {
+  await open(page, 'mirage/ct/positions/all'); const id = await page.evaluate(() => lineups('mirage').find(l => l.side === 'ct').id); await to(page, 'mirage/ct/eco/positions/99/' + id); expect(await page.evaluate(() => [st.view, st.id])).toEqual(['lineups', id]); // a lineup under a spot that is gone
 });
 test('a place or a search can move to another buy', async ({ page }) => {
   const key = (await open(page, 'mirage/t/lineups/all'), await page.evaluate(() => places().find(g => inBuy('pistol', () => places().some(x => x.key === g.key))).key)); await to(page, 'mirage/t/lineups/' + key);
@@ -236,7 +245,7 @@ test('small places never cover each other or a label', async ({ page }) => {
     return R.flatMap((a, i) => R.slice(i + 1).filter(b => a.parts.some(p => b.parts.some(q => over(p, q)))).map(b => a.key + ' + ' + b.key)); }, m).toEqual([]); }
 });
 test('pressing a shape opens its own place, also where places crowd together', async ({ page }) => {
-  await page.setViewportSize({ width:390, height:844 }); await open(page, 'mirage/t/lineups/all'); test.skip(await page.evaluate(() => flat), 'no 3D in this browser here'); await expect.poll(async () => (await shapes(page)).length).toBeGreaterThan(15); await page.waitForTimeout(600);
+  await page.setViewportSize({ width:390, height:844 }); await open(page, 'mirage/t/lineups/all'); test.skip(await page.evaluate(() => flat), 'no 3D in this browser here'); await expect.poll(async () => (await shapes(page)).length).toBeGreaterThan(15); await standstill(page, 600);
   const wrong = await page.evaluate(() => { const out = [], real = go; let got; go = c => { got = c.place; };
     try { for (const e of [...document.querySelectorAll('.mk-place.mini')].filter(e => e.style.visibility === 'visible')) for (const p of e.querySelectorAll('path')) { const r = p.getBoundingClientRect(), x = (r.left + r.right) / 2, y = (r.top + r.bottom) / 2, hit = document.elementFromPoint(x, y)?.closest('.mk'); if (!hit) continue; got = null; hit.dispatchEvent(new MouseEvent('click', {bubbles:true, cancelable:true, detail:1, clientX:x, clientY:y})); if (got !== e.dataset.key) out.push(`${e.dataset.key} gave ${got}`); } } finally { go = real; }
     return out; });
@@ -282,6 +291,16 @@ for (const step of ['.s-stand .big', '.s-aim .big']) test(`the large picture of 
   if (step === '.s-aim .big') { await page.locator('.s-throw .big').click(); await expect(big.locator('video')).toBeVisible(); if (hasTouch) await big.locator('video').tap(); else await page.keyboard.press('Escape'); await expect(big).toBeHidden(); expect(await page.evaluate(() => st.id)).toBe(id); }
   expect(await page.evaluate(() => history.length), 'no steps pile up').toBeLessThanOrEqual(depth + 1);
 });
+test('tapping your spawn shows its throws, or says it has none', async ({ page }) => {
+  await open(page, 'cache/t/lineups/all'); await press(page, '[data-spawn]'); await expect(page.locator('#found .row')).toHaveCount(0);
+  const tap = async n => { const e = page.locator(`[data-sp="${n}"]`); await e.evaluate(e => e.scrollIntoView({block:'center'})); const b = await e.boundingBox(), at = [b.x + b.width / 2 + 4, b.y + b.height / 2 + 4]; await (page.viewportSize().width < 700 ? page.touchscreen.tap(...at) : page.mouse.click(...at)); await expect(e).toHaveAttribute('aria-pressed', 'true'); };
+  const [has, none] = await page.evaluate(() => { const s = new Set(lineups().filter(l => l.side === 't' && l.spawn).map(l => l.spawn)), all = M().spawns.t.map((_, i) => i + 1); return [all.find(i => s.has(i)), all.find(i => !s.has(i)) ?? null]; });
+  await tap(has); await expect(page.locator('#found .row').first()).toContainText('Hold W from spawn');
+  if (none) { await tap(none); await expect(page.locator('#spawnsay')).toContainText('repeat a throw from this spawn'); await expect(page.locator('#found .row')).toHaveCount(0); }
+});
+test('molotovs that stop smokes can be listed on their own', async ({ page }) => {
+  await open(page, 'cache/ct/lineups/all'); await press(page, '[data-block]'); await expect(page.locator('#found .row')).toHaveCount(1); await expect(page.locator('#found .row .ic.block')).toHaveCount(1);
+});
 test('a throw that needs an open door says so', async ({ page }) => {
   await open(page, 'mirage/t/lineups/all'); await press(page, '.group:nth-child(2) .row'); await expect(page).toHaveURL(/-t-/); await expect(page.locator('#slab')).not.toContainText('swung away');
   await page.evaluate(() => { LU(st.id).doors = 'away'; drawSlab(); }); await expect(page.locator('#slab .note', {hasText:'swung away from you'})).toBeVisible();
@@ -299,9 +318,60 @@ test('inside another page the map is bigger, and shows you when that page knows 
   await page.route('**/holder.html', r => r.fulfill({contentType:'text/html', body:'<!doctype html><body style="margin:0"><iframe src="/#mirage/ct" style="width:1250px;height:580px;border:0"></iframe>'})); await page.setViewportSize({width:1280, height:620}); await page.goto('/holder.html'); const site = page.frames()[1];
   await expect.poll(() => site.evaluate(() => typeof pads === 'function' && (flat || loaded === st.map)).catch(() => false)).toBe(true); expect(await site.evaluate(() => { const p = pads(); return innerHeight - p.top - p.bottom; })).toBeGreaterThan(480);
   const say = me => page.evaluate(me => frames[0].postMessage({me}, '*'), me), you = site.locator('.mk-me, .you'), here = () => you.evaluate(e => e.getBoundingClientRect().x); await expect(you).toHaveCount(0);
-  await say({map:'mirage', x:-900, y:-1000, z:null, yaw:30}); await expect(you).toBeVisible(); const was = await here(); await say({map:'mirage', x:0, y:-1000, z:null, yaw:null}); await expect.poll(here).toBeGreaterThan(was + 20);
+  await say({map:'mirage', x:-900, y:-1000, z:null, yaw:30}); await expect(you).toBeVisible(); const was = await here(); await say({map:'mirage', x:0, y:-1000, z:null, yaw:null}); await expect.poll(async () => Math.abs(await here() - was)).toBeGreaterThan(20); // to the left or the right, as the map may open from any side
   for (const bad of [{map:'nuke', x:0, y:0}, {map:'mirage', x:'1', y:0}, {map:'toString', x:0, y:0}, null]) { await say({map:'mirage', x:0, y:-1000}); await expect(you).toHaveCount(1); await say(bad); await expect(you).toHaveCount(0); }
 });
 test('a map point that grows stays the size of its words', async ({ page }) => {
   await open(page, 'mirage/t/lineups/all'); expect(await page.locator('#labels .mk').evaluateAll(all => Math.max(...all.map(e => { e.classList.remove('mini'); e.classList.add('big'); return e.offsetWidth; })))).toBeLessThan(320);
+});
+test('the callout under the mouse is named, also when the map moves under it', async ({ page }) => {
+  await open(page, 'mirage/t'); test.skip(page.viewportSize().width < 700 || await page.evaluate(() => flat), 'for a mouse on the 3D map'); await page.waitForTimeout(1500);
+  const box = page.locator('#callout'), at = (x, y, z) => page.evaluate(p => { const q = scene._.M.toWorld(...p), s = scene._.rig.project(q, q.clone()), r = document.querySelector('#scene').getBoundingClientRect(); return [s.x + r.left, s.y + r.top]; }, [x, y, z]);
+  await expect(box).not.toHaveClass(/on/);
+  for (const [name, ...p] of [['A site', -300, -2000, -170], ['B site', -2050, 250, -160], ['T spawn', 1250, -200, -165]]) { await page.mouse.move(...await at(...p)); await expect(box).toHaveText(name); await expect(box).toHaveClass(/on/); }
+  await page.mouse.move(...await at(-656, -432, -162)); await expect(box.locator('i')).toHaveText('Cat'); // the other name players use
+  await page.locator('[data-cam=top]').click(); await page.waitForTimeout(1500); await expect(box).not.toHaveClass(/on/); // on the buttons there is no ground
+  const over = await page.evaluate(() => { const c = document.querySelector('#callout').getBoundingClientRect(); return [...document.querySelectorAll('#tools > *')].some(e => { const r = e.getBoundingClientRect(); return r.left < c.right && r.right > c.left && r.top < c.bottom && r.bottom > c.top; }); }); expect(over, 'covers the buttons').toBe(false);
+  await page.mouse.move(...await at(-300, -2000, -170)); await expect(box).toHaveText('A site'); await page.evaluate(() => { location.hash = 'dust2/t'; }); await settled(page); await expect(box).toHaveText('Blue'); await expect(box).toHaveClass(/on/); // what lies there on the other map
+});
+for (const kind of ['3D', 'flat']) test(`callouts are written on the map once you ask for them (${kind})`, async ({ page }) => {
+  if (kind === 'flat') await page.addInitScript(() => { const g = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (t, ...a) { return t === 'webgl2' ? null : g.call(this, t, ...a); }; });
+  await open(page, 'mirage/t'); test.skip(kind === '3D' && await page.evaluate(() => flat), 'no 3D in this browser here'); const names = page.locator(kind === 'flat' ? '#flat .said' : '.nm .on'), b = page.locator('[data-callouts]');
+  await expect(b).toHaveAttribute('aria-pressed', 'false'); expect(await names.count()).toBe(0);
+  await b.click(); await expect(b).toHaveAttribute('aria-pressed', 'true'); await expect.poll(() => names.count()).toBeGreaterThan(5);
+  const hit = await names.evaluateAll(a => { const r = a.map(e => e.getBoundingClientRect()); return r.some((p, i) => r.slice(0, i).some(q => p.left < q.right - 1 && p.right > q.left + 1 && p.top < q.bottom - 1 && p.bottom > q.top + 1)); }); if (kind === '3D') expect(hit, 'two names overlap').toBe(false);
+  await page.reload(); await settled(page); await expect(b).toHaveAttribute('aria-pressed', 'true'); await expect.poll(() => names.count()).toBeGreaterThan(5); // it is remembered
+  await b.click(); await expect.poll(() => names.count()).toBe(0);
+});
+
+test('a spot often held with an AWP has a small rifle in the colours of who has it, clear of the number, on full buys only', async ({ page }) => {
+  await open(page, 'inferno/ct/positions/all'); test.skip(await page.evaluate(() => flat), 'no 3D in this browser here'); const guns = page.locator('.mk-gun > svg'), want = await page.evaluate(() => S().pos.filter(p => p.awp).length);
+  expect(want).toBeGreaterThan(0); await expect(guns).toHaveCount(want); await expect(page.locator('.key')).toContainText('Often held with an AWP, in the colour of who has it');
+  expect(await page.locator('.mk-position:has(.mk-gun)').first().getAttribute('aria-label')).toContain('often held with an AWP');
+  const look = () => page.evaluate(() => [...document.querySelectorAll('.mk-position:not(.mini) .mk-gun')].map(e => {
+    const mk = e.closest('.mk'), svg = e.firstChild, n = mk.querySelector('.mk-n'), r = mk.getBoundingClientRect(), g = svg.getBoundingClientRect(), t = document.createRange(), css = getComputedStyle(e), near = a => ((a % 360) + 540) % 360 - 180, deg = 180 / Math.PI; t.selectNodeContents(n);
+    const x = g.left + g.width / 2 - r.left - r.width / 2, y = g.top + g.height / 2 - r.top - r.height / 2, at = Math.atan2(y, x) * deg + 90, far = Math.hypot(x, y), w = parseFloat(css.getPropertyValue('--w')), m = new DOMMatrix(getComputedStyle(svg).transform), turn = Math.atan2(m.b, m.a) * deg, up = Math.sign(m.a * m.d - m.b * m.c), c = Math.cos(turn / deg), s = Math.sin(turn / deg);
+    const text = [t.getBoundingClientRect().width / 2, parseFloat(getComputedStyle(n).fontSize) * .36]; let hits = 0; for (let u = -.5; u <= .5; u += .05) for (const v of [-.159, 0, .159]) { const px = x + (u * c - v * s) * w, py = y + (u * s + v * c) * w; if (Math.abs(px) < text[0] && Math.abs(py) < text[1]) hits++; } // the rifle's box against the digits
+    const paint = mk.querySelector('.mk-paint').style.background, from = +(paint.match(/from ([-\d.]+)deg/)?.[1] ?? 0), arcs = [...paint.matchAll(/var\(--p(-?\d)\) ([\d.]+)deg ([\d.]+)deg/g)].map(q => [+q[1], from + +q[2] - 5, from + +q[3] + 5]);
+    const parts = [...svg.querySelectorAll('.cut path')].map(p => +p.style.fill.match(/--p(-?\d)/)[1]), cut = parts.length > 1 ? parseFloat(svg.querySelectorAll('.cut path')[1].getAttribute('d').slice(1)) / 88 : 1, p = S().pos[+mk.dataset.key], way = Math.abs(near(turn - at)) < 90 ? 1 : -1;
+    let off = 0; if (parts.length > 1) { const split = at + way * Math.atan((cut - .5) * w / far) * deg, pair = [...parts].sort() + ''; off = Math.min(...arcs.map((q, i) => [q, arcs[(i + 1) % arcs.length]]).filter(([a, b]) => [a[0], b[0]].sort() + '' === pair).map(([a]) => Math.abs(near(split - a[2])))); } // how far the split is from where the ring changes colour
+    else if (arcs.length) { const a = arcs.find(q => q[0] === parts[0]); off = Math.max(0, Math.abs(near(at - (a[1] + a[2]) / 2)) - (a[2] - a[1]) / 2); } // how far the rifle's middle is off its colour
+    return {name:p.name, middle:far / (r.width / 2), hits, off, up:Math.sin(turn / deg) * 1, upright:Math.cos(turn / deg) * up, got:parts.length > 1 ? {[parts[0]]:+cut.toFixed(2), [parts[1]]:+(1 - cut).toFixed(2)} : {[parts[0]]:1}, want:Object.fromEntries(p.awp)}; }));
+  let split = 0; const far = []; for (const map of ['inferno', 'overpass', 'dust2']) { // one colour and two, numbers of one digit and of two
+    await to(page, map + '/ct/positions/all'); await page.waitForFunction(m => scene?._.M?.id === m, map, {timeout:60_000}); await settled(page); await standstill(page, 1500); await expect(page.locator('.mk-position:not(.mini) .mk-gun > svg').first()).toBeVisible(); // the old map is still up for a moment, and has rifles too
+    await page.waitForFunction(() => [...document.querySelectorAll('.mk-position:not(.mini):has(.mk-gun)')].every(e => e.querySelector('.cut path') && e.querySelector('.mk-paint').style.background.includes('--p'))); // the ring and the rifle get their colours a frame after the marker appears
+    const all = await look(); expect(all.length).toBeGreaterThan(0); for (const o of all) {
+      expect(Object.keys(o.got), o.name).toEqual(Object.keys(o.want)); for (const k in o.want) expect(Math.abs(o.got[k] - o.want[k]), `${o.name}: their share of the rifle`).toBeLessThan(.02); if (Object.keys(o.got).length > 1) split++;
+      expect(o.off, `${o.name}: on its colour, split where the ring is`).toBeLessThan(3); expect(o.hits, `${o.name}: the number stays clear`).toBe(0); expect(o.middle, 'more on the circle than off it').toBeLessThan(1.1); expect(o.up, `${o.name}: barrel up`).toBeLessThan(.25); expect(o.upright, `${o.name}: not upside down`).toBeGreaterThan(-.2); far.push(o.middle); }
+  }
+  expect(split, 'rifles shared by two').toBeGreaterThan(0); expect(Math.max(...far) - Math.min(...far), 'the same distance from the middle for every number').toBeLessThan(.04); // under half a pixel: Safari's engine rounds the rifle's height when it centres it
+  await to(page, 'inferno/ct/eco/positions/all'); await expect(guns).toHaveCount(0); await expect(page.locator('.key')).not.toContainText('AWP');
+});
+
+test('the flat map shows the rifle on the same spots', async ({ page }) => {
+  await flatOnly(page); await open(page, 'inferno/ct/positions/all'); const guns = page.locator('#flat .pin svg.awp'), want = await page.evaluate(() => S().pos.filter(p => p.awp).length);
+  expect(want).toBeGreaterThan(0); await expect(guns).toHaveCount(want); await expect(guns.first()).toBeVisible(); await expect(page.locator('.key')).toContainText('Often held with an AWP');
+  const off = await page.evaluate(() => [...document.querySelectorAll('#flat .pin:has(svg.awp)')].map(p => { const c = p.querySelector('circle').getBoundingClientRect(), g = p.querySelector('svg.awp path').getBoundingClientRect(); return [(g.left + g.width / 2 - c.left) / c.width - .5, (g.top + g.height / 2 - c.top) / c.height - .5]; }));
+  for (const [x, y] of off) { expect(x).toBeGreaterThan(.1); expect(y).toBeGreaterThan(.1); expect(Math.hypot(x, y), 'on its circle').toBeLessThan(.55); }
+  await to(page, 'inferno/ct/eco/positions/all'); await expect(guns).toHaveCount(0);
 });

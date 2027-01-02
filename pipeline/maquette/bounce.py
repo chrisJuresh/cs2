@@ -17,7 +17,6 @@ from passes import glow, through
 VPK = "C:/Program Files (x86)/Steam/steamapps/common/Counter-Strike Global Offensive/game/csgo/maps"
 VRF = f"{ROOT}/vrf/bin/Source2Viewer-CLI.exe"
 UP, SIDE, HEIGHTS = 512, 256, (34, 104)      # pixels of the pictures for floors and for walls, and the heights the walls are sampled at
-SUNS = {"ct": (114, 38.5), "t": (-112, 35.5)}  # as THEMES in looks.js; 0 is south, 90 east
 TERMS = ["sky", "ct", "t", "lamps"]
 RANGE = dict(sky=1.2, ct=.6, t=.6, lamps=3.)   # what white stands for; stored as a square root
 WALLS = np.array([[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0]], np.float32)
@@ -38,9 +37,9 @@ def lamps(m):
     return {k: np.array([l[k] for l in out]) for k in out[0]} if out else None
 
 class Light:
-    def __init__(s, P, C, T, G, L, rng):
+    def __init__(s, P, C, T, G, L, rng, suns):
         v = T > 0; s.S = scene(P); s.hard = scene(P[~v]); s.soft = scene(P[v]) if v.any() else None; s.T = T; s.Ts = T[v]; s.G = G; s.n = normals(P)[0].astype(np.float32); s.C = np.clip(C.astype(np.float32), .02, .8); s.L = L; s.rng = rng
-        s.suns = np.array([[np.sin(a) * np.cos(e), -np.cos(a) * np.cos(e), np.sin(e)] for a, e in (np.radians(x) for x in SUNS.values())], np.float32)
+        s.suns = np.array([[np.sin(a) * np.cos(e), -np.cos(a) * np.cos(e), np.sin(e)] for a, e in (np.radians(x) for x in suns.values())], np.float32)
     def touch(s, o, d): r = s.S.run(o, d, output=1); return r["primID"], r["tfar"]   # the nearest thing, see-through or not
     def first(s, o, d):
         """The first thing a ray does not pass through: its triangle (-1 is the sky) and the distance."""
@@ -128,7 +127,7 @@ def main(m, rays, part=0):
     if c.get("lit"): g[[i["kind"] == "water" for i in info], 1:] = c["lit"]      # lamps under the water
     T, G = through(info, c.get("drop", "$^"))[M], g[M]
     L = {lv: pickle.load(open(f"{WORK}/plan_{m}_{lv}.pkl", "rb")) for lv in lvs}; E = {lv: pickle.load(open(f"{WORK}/final_{m}_{lv}.pkl", "rb")) for lv in lvs}; H, ras = fine(Grid(L[lvs[0]]["ov"])); side = H.n * FINE
-    k = (T >= 0) & (normals(P)[1] > 1.5); P, C, T, G = P[k], C[k], T[k], G[k]; del M, z; J = lamps(m); S = Light(P, C, T, G, J, np.random.default_rng(7 + part)); print(m, "triangles", len(P), "see-through", int((T > 0).sum()), "glowing", int((G.max(1) > 0).sum()), "lamps", len(J["o"]) if J else 0, f"{time.time()-t0:.0f}s", flush=True)
+    k = (T >= 0) & (normals(P)[1] > 1.5); P, C, T, G = P[k], C[k], T[k], G[k]; del M, z; J = lamps(m); S = Light(P, C, T, G, J, np.random.default_rng(7 + part), day(m)); print(m, "triangles", len(P), "see-through", int((T > 0).sum()), "glowing", int((G.max(1) > 0).sum()), "lamps", len(J["o"]) if J else 0, f"{time.time()-t0:.0f}s", flush=True)
     up2 = lambda r: np.repeat(np.repeat(r, CELL // FINE, 0), CELL // FINE, 1); at = lambda r, x, y: r[np.clip(((y - H.y0) / FINE).astype(int), 0, H.n - 1), np.clip(((x - H.x0) / FINE).astype(int), 0, H.n - 1)]
     def spots(lv, n):
         """What one sees from above at every pixel of the open floor: its height, or nothing inside a thing too tall to look over."""

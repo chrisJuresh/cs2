@@ -37,9 +37,10 @@ def split(P, size=160):
         r = P[go]; i = np.arange(len(r)); k = k[go]; a, b, c = r[i, k], r[i, (k + 1) % 3], r[i, (k + 2) % 3]; m = (a + b) / 2; P = np.concatenate([P[~go], np.stack([a, m, c], 1), np.stack([m, b, c], 1)])
     return P
 
-def suns(every=False):
-    """Every way the sun can stand or pass on its way between the two sides (see THEMES in looks.js); 0 is south, 90 east. every: from anywhere, for lighting.html."""
-    d = [(a + e * 7 % 15, e) for e in (9, 14, 20, 27, 35, 44, 54, 65, 78) for a in range(-180, 180, 15)] if every else [(a, e) for a in (-130, -121, -112, -103, 105, 114, 123, 132) for e in (28, 33, 38, 43)] + [(a, e) for a in range(-95, 96, 19) for e in (42, 54, 66)]
+def suns(m=None):
+    """Every way the sun can stand or pass over a map on its way between the two sides (DAY in looks.js), with some room around both ends; 0 is south, 90 east. Without a map: from anywhere, for lighting.html."""
+    if m: d = [(a + i, max(h + j, 8)) for a, h in day(m).values() for i in (-18, -9, 0, 9) for j in (-10, -5, 0, 5)] + day(m, 17)
+    else: d = [(a + e * 7 % 15, e) for e in (9, 14, 20, 27, 35, 44, 54, 65, 78) for a in range(-180, 180, 15)]
     a, e = np.radians(np.array(d)).T; return np.c_[np.sin(a) * np.cos(e), -np.cos(a) * np.cos(e), np.sin(e)].astype(np.float32)
 
 def main(m, around=False):
@@ -68,7 +69,7 @@ def main(m, around=False):
     else:       # over the upper storey its own cut counts; what it hides from the lower one only matters once it is lifted off
         up = solid["upper"]; parts = {"all": np.concatenate([missing("upper", up), missing("lower", ~up)]), "lifted": missing("lower", up & solid["lower"], cut["upper"])}
     # keep what stands between the sun and the play area, and its surroundings
-    D = suns(around); O = []
+    D = suns(None if around else m); O = []
     for lv in lvs:
         jj, ii = np.nonzero(opened[lv][::16, ::16]); x = H.x0 + (ii * 16 + .5) * FINE; y = H.y0 + (jj * 16 + .5) * FINE; f = at(floor[lv], x, y); O += [np.c_[x, y, f + h] for h in (4, 60)]
     O = np.concatenate(O).astype(np.float32); out = []

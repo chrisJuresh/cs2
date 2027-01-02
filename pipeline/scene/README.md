@@ -14,6 +14,7 @@ The 3D map behind the page. `src/` is bundled with three.js into one classic scr
 | File | What it does |
 | --- | --- |
 | `index.js` | The public API, map changes, selection, the frame loop |
+| `sight.js` | Whether there is a map to see in the finished picture |
 | `studio.js` | Theme, key light and shadow map, ground, the frame pipeline |
 | `panes.js` | The same map several times on one canvas, each with its own sun (`lighting.html`) |
 | `model.js`, `glb.js` | Reads a map model, learns floor heights and outline, sets up its materials |
@@ -22,6 +23,7 @@ The 3D map behind the page. `src/` is bundled with three.js into one classic scr
 | `players.js` | The CT and T on every spawn point, lit like the floor they stand on; hidden in first person |
 | `throws.js` | Arcs, marks, footprint, smoke, fire and bursts |
 | `markers.js` | The DOM buttons and how they avoid each other |
+| `names.js` | The callouts written on the map, when they are switched on |
 | `light.js` | For touch screens and slow computers: works the light of a map out once, on the device, and keeps it in a picture |
 | `volumes.js` | For the same devices: smoke and fire worked out once in 3D textures |
 | `shaders.js` | All GLSL, except the water, smoke and fire volumes |
@@ -44,7 +46,17 @@ Drawn as above, every pixel of every frame takes about sixty texture reads, most
 
 A change to the light in `MODEL_FS` shows up in both. A change to what is drawn on top needs a look at both: `create({fast: true})` and `create({fast: false})`. After a new model, run `../maquette/unfold.py` again.
 
-A value used in both halves of a shader needs the same precision in both (`uniform highp`, where the fragment half starts with `precision mediump float`). Graphics cards in computers let a difference pass, a Mali chip refuses the shader and the map is missing. `tests/strict.js` checks it. A device that refuses a shader anyway gets the live light for a day, and `?speed` shows why.
+What a Galaxy Tab S6 Lite taught about staying smooth, measured on the tablet itself:
+
+- The first use of a shader stops the page for 20 to 60 ms, so `warm` and `ready` in `index.js` get all of them (and the map's pictures) done before the map shows. A new kind of thing in the scene belongs there too; `tests/flows-touch.spec.js` fails if a shader is made later.
+- The size of the canvas costs more than what is drawn into it. When frames come late `paceFast` makes the canvas itself smaller while the map moves, and remembers it for that size of map. At rest it is always full size.
+- While the page scrolls (`stored.paged`) the map does nothing, and it only gets a new name afterwards.
+- `--bg` and the other colours reach every element. Animating them restyles the whole page in every frame, so touch screens blend with a view transition instead (`setLook` in `app.js`).
+
+
+A value used in both halves of a shader needs the same precision in both (`uniform highp`, where the fragment half starts with `precision mediump float`). Graphics cards in computers let a difference pass, a Mali chip refuses the shader and the map is missing. `tests/strict.js` checks it. A device that refuses a shader anyway gets the live light for a day, and `?speed` shows why. So does one that stores no light at all (`black` in `light.js`): on an Adreno 750 a driver bug once turned `c *= 1. + uRim * rim` into 0 and every map black, while the same sum in another order was right.
+
+Whatever goes wrong, there is a map in the end. Every way that fails makes room for the next: stored light, live light, the flat map in `app.js` (`goFlat`), which needs no graphics card. `sight.js` looks at the finished picture of each map in each light, so it also catches faults nobody has met yet, a map that is missing but for its shadow among them. A way counts as failed when it refuses a shader, comes out black or empty, throws while drawing, gets no further for half a minute while a map is made ready, or loses the graphics card for 6 seconds or three times in a minute. The first three are remembered for a day (`stored-light-refused`, `3d-failed` in the browser's storage); the flat map has a button to try the 3D again. `tests/maps.spec.js` breaks each of them on purpose.
 
 `?speed` in the address of the page shows the frame rate on any device. `node test/bench.mjs mirage/t [--gpu] [--cpu=6] [--scene=file]` measures turning, zooming and resting at the size of a Galaxy Tab S6 Lite, by default on the processor alone, which is slower than any tablet but shows what each change saves.
 
@@ -54,7 +66,9 @@ A value used in both halves of a shader needs the same precision in both (`unifo
 
 As in the contract, plus:
 
-- `create({theme, models, standCentre, fast})` and `setTheme(theme, ms)`, which moves the light there over `ms`; when the new sun is on the other side of the map it crosses the sky. Theme: `ground, line, shadow, shadowOpacity, exposure, key, fill`, and optionally `room` (the light under a roof), `rim, wall, deck` (plaster colours) `pool` (strength of the light on the floor) and `power` (strength of the sun against the sky). For a low sun: `sun` (`[direction, height]` in degrees, 0 is south, 90 east, 180 north), `glow` (light from the bright horizon around it), `far` (colour of the floor away from it), and for first person `top`, `air` and `airSun` (the sky overhead, at the horizon, and toward the sun). The four looks of the page are `THEMES` in `looks.js`.
+- `create({theme, models, standCentre, fast})` and `setTheme(theme, ms)`, which moves the light there over `ms`; when the new sun is on the other side of the map it crosses the sky. Theme: `ground, line, shadow, shadowOpacity, exposure, key, fill`, and optionally `room` (the light under a roof), `rim, wall, deck` (plaster colours) `pool` (strength of the light on the floor) and `power` (strength of the sun against the sky). For a low sun: `sun` (`[direction, height]` in degrees, 0 is south, 90 east, 180 north), `glow` (light from the bright horizon around it), `far` (colour of the floor away from it), and for first person `top`, `air` and `airSun` (the sky overhead, at the horizon, and toward the sun). The four looks of the page are `THEMES` in `looks.js`; `DAY` there puts the sun over each map, and `lookFor` joins the two. Going from one side to the other, the sun passes through noon.
+- `loadMap(id, {theme})` takes a function that gives the theme of the new map, asked for once the old map is dark.
+- `setFacing(degrees, ms)` turns the map in quarters until that side is nearest to the bottom, `null` turns it back. Every map opens at its own angle, `OWN` in `index.js`. After changing one, run `drawings.mjs`.
 - `create({panes: [element, …]})` shows the map once in each element, which must lie over the canvas, with one camera for all. It always uses the live light, and `models/<map>-suns.js` for shade from any direction. `light(i, theme)` lights one of them, `light(i, a, b, k)` with a moment between two themes. A `view` event tells the camera's `{az, el}`. The light that reaches rooms after a bounce is still worked out for the two suns in `bounce.py`, mixed by how far east or west the sun stands.
 - `standCentre: 'free'` puts the first-person view in the middle of the free area; by default it is the middle of the canvas.
 - `name` and `ground` in `loadMap` are accepted and ignored.
@@ -62,6 +76,8 @@ As in the contract, plus:
 - `state` events also carry `level`.
 - `setLevel('upper')` shows the whole building, the lower storey in its true place under the upper one. `setLevel('lower')` lifts the upper storey off. The skirt of the upper storey is stretched down to the ground so it never floats; both views share the same ground.
 - `covered(x, y, z)` (game units) is true when a point of the lower storey is hidden under the upper one. It reads a height grid made at load. False on maps with one storey and until the model has loaded.
+- `setNames([{name, x, y, z}])` writes callouts on the map (game units), the most important first: one that would overlap a marker or an earlier name is left out until there is room.
+- `at(x, y)` is the point of the map, in game units, that shows at a pixel of the canvas: the first surface there. Null beside the map, in first person and until the model has loaded. `on('view', f)` tells when to ask again, as the map moves under a mouse that rests.
 - A selected landing that walls or the upper storey would hide is drawn through them, and the hidden part of its arc is dashed.
 - With a mouse, dragging turns the map. With fingers it works like a map app: one finger moves it, two pinch, twist and tilt (side by side, up or down), a double tap zooms in, a double tap held and slid zooms with one hand, a two-finger tap zooms out. The spot under the finger stays there. Labels let drags through. The top view never turns, so north stays up.
 - `Maquette.attachTouch(element, labels, cam, calm)` is the same gestures for something else; the page uses it for the flat radar.

@@ -10,7 +10,7 @@ const U = value => ({ value }), TILES = X.TILES, EDGE = 4, QUICK = 1, FINE = 8, 
 
 export class Light {
   constructor(st) {
-    this.st = st; this.R = st.R; this.gl = st.R.getContext(); this.size = Math.min(4096, st.R.capabilities.maxTextureSize); this.slots = []; this.job = null; this.batch = 1; this.calm = this.tried = 0;
+    this.st = st; this.R = st.R; this.gl = st.R.getContext(); this.size = Math.min(4096, st.R.capabilities.maxTextureSize); this.slots = []; this.job = null; this.batch = 1; this.calm = this.paged = this.tried = 0;
     // what the map's materials read: two atlases and how far one has faded into the other
     this.u = { tLA: U(null), tLB: U(null), uLK: U(0), uLit: U(0), uSunA: U(new Color()), uSunB: U(new Color()), tGA: U(null), tGB: U(null), uFloorAt2: U(new Vector4(0, 0, 1, 0)), tCast: U(null), uCastM: U(new Matrix4()), uCastP: U(new Vector2(1, 1)), uCast: U(0) };
     // the light being stored: a whole set of its own, since the one on show stays as it is until this is done
@@ -19,7 +19,7 @@ export class Light {
     this.floorMat = new ShaderMaterial({ vertexShader: X.FULL_VS, fragmentShader: X.FLOOR_STORE_FS, defines: { ...st.defines }, depthTest: false, depthWrite: false, blending: NoBlending, uniforms: { ...this.b, tContact: U(null), uContact: U(new Vector4()), uAt: this.u.uFloorAt2 } });
     this.floor = new Mesh(new PlaneGeometry(2, 2), this.floorMat); this.floor.frustumCulled = false; this.floorScene = new Scene(); this.floorScene.add(this.floor);
     // storing waits while you touch or scroll anything, so it never makes the page stutter
-    this.off = new AbortController(); for (const e of ['pointerdown', 'pointermove', 'touchmove', 'wheel', 'scroll', 'keydown']) addEventListener(e, () => { this.calm = performance.now() + 350; }, { passive: true, capture: true, signal: this.off.signal });
+    this.off = new AbortController(); for (const e of ['pointerdown', 'pointermove', 'touchmove', 'wheel', 'scroll', 'keydown']) addEventListener(e, () => { this.calm = performance.now() + 350; if (e === 'scroll') this.paged = this.calm - 150; }, { passive: true, capture: true, signal: this.off.signal });
   }
   // The material that stores one part of a map.
   material(defines, uniforms) { return new ShaderMaterial({ vertexShader: X.STORE_VS, fragmentShader: X.MODEL_FS, defines: { ...this.st.defines, ...defines, STORE: 1 }, side: 2, depthTest: false, depthWrite: false, blending: NoBlending, uniforms: { ...uniforms, ...this.b } }); }
@@ -94,6 +94,7 @@ export class Light {
     for (let i = Math.max(1, Math.floor(this.batch)); i > 0 && job.at < job.units; i--) this.unit(job);
     this.sent = now; this.fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush();
     if (job.at < job.units) return true; this.blur(job.slot);
+    if (!this.seen) { this.seen = true; if (this.black(job.slot)) this.st.unlit?.(); }
     job.slot.key = job.key; if (!job.shown && job.spent > 9000) { job.slot.fine = job.shown = true; this.job = null; job.done(true); return false; } // nothing here is quick enough for the fine version
     if (!job.shown) { job.shown = true; job.at = 0; job.n = FINE; job.units = (TILES * TILES + 4) * FINE; job.done(true); return true; }
     job.slot.fine = true; this.job = null; return false;
@@ -102,6 +103,11 @@ export class Light {
   shrink(job) { const on = this.on; for (const s of this.slots) { s.a.dispose(); s.g.dispose(); } this.slots = []; this.size = 2048; if (on) this.on = null; const slot = this.slot(); this.slots.push(slot); slot.sun.copy(job.slot.sun); job.slot = this.next = slot; job.at = 0; }
   // one step of half size, for parts that are far away; any smaller and the pieces of the atlas would run into each other
   blur(s) { const gl = this.gl, t = this.R.properties.get(s.a.texture).__webglTexture; this.R.state.bindTexture(gl.TEXTURE_2D, t); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, 1); gl.generateMipmap(gl.TEXTURE_2D); this.R.state.unbindTexture(); }
+  // Did the graphics card store any light at all? One bug in a driver is enough to get a black map. Looks at 32 by 32 spots, once a visit.
+  black(s) {
+    const n = 32, t = new WebGLRenderTarget(n, n, { type: UnsignedByteType, format: RGBAFormat, depthBuffer: false, minFilter: NearestFilter, magFilter: NearestFilter, generateMipmaps: false }), b = new Uint8Array(n * n * 4);
+    this.st.pass(X.COPY_FS, { tSrc: s.a.texture, uW: 1 }, t); this.R.readRenderTargetPixels(t, 0, 0, n, n, b); t.dispose(); let lit = 0; for (let i = 0; i < b.length; i += 4) if (Math.max(b[i], b[i + 1], b[i + 2]) > 8) lit++; return lit < n * n / 50;
+  }
   dispose() { this.off.abort(); this.free(); this.cm?.depthTexture.dispose(); this.cm?.dispose(); this.floorMat.dispose(); this.floor.geometry.dispose(); }
 }
 function blend(m, k) { if (k >= 1) m.blending = NoBlending; else { m.blending = CustomBlending; m.blendEquation = 100; m.blendSrc = m.blendSrcAlpha = 213; m.blendDst = m.blendDstAlpha = 214; m.blendAlpha = k; } } // constant alpha, one minus constant alpha

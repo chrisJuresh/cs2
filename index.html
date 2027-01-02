@@ -6,7 +6,9 @@
 <meta name="description" content="Counter-Strike 2 maps as 3D models, with the positions and grenade lineups pros use most.">
 <meta name="theme-color" content="#2b1c1a">
 <title>CS2 Guide: positions and lineups</title>
-<link rel="icon" href="assets/smokegrenade.svg">
+<link rel="icon" href="assets/icon.svg">
+<link rel="apple-touch-icon" href="icons/apple.png">
+<link rel="manifest" href="manifest.webmanifest">
 <link rel="preload" href="fonts/zalando-sans.woff2" as="font" type="font/woff2" crossorigin>
 <script>{ // CT is a sunrise and T a sunset, each dark or light as you chose, and a drawing of the map to show until the 3D is ready
   let t = 'dark'; try { if (localStorage.getItem('theme') === 'light') t = 'light'; } catch {} 
@@ -33,6 +35,7 @@
   <div id="labels"></div>
   <p id="wait" class="wait" role="status"></p>
   <div id="tools" class="tools"></div>
+  <p id="callout" class="callout" aria-hidden="true"><span></span></p>
 </section>
 <nav id="tray" class="tray" aria-label="Maps"></nav>
 <main id="slab" class="slab" tabindex="-1"></main>
@@ -46,14 +49,17 @@
 }</script>
 <dialog id="pic" aria-label="Picture"></dialog>
 <dialog id="about" aria-labelledby="about-title"></dialog>
+<dialog id="keep" aria-labelledby="keep-title"></dialog>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 <script src="data.js"></script>
 <script>{ // the list has what it needs: now the model, the largest part, can come while the 3D starts up
   for (const end of ['', '-light', ...(matchMedia('(pointer:coarse)').matches ? ['-unfold'] : [])]) { const l = document.createElement('link'); l.rel = 'preload'; l.as = 'script'; l.href = `models/${FIRST}${end}.js`; document.head.append(l); }
 }</script>
 <script src="spots.js"></script>
+<script src="callouts.js"></script>
 <script src="scene.js"></script>
 <script src="looks.js"></script>
+<script src="offline.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

@@ -1,19 +1,19 @@
-"""Which CT spots are one player's job, which jobs teams nearly always fill, and how many Ts play a spot together.
+"""Which CT spots are one player's job, how often a CT is at each, and how many Ts play a spot together.
 Usage (from F:/cs2-data): python code/together.py [maps]  ->  data/together.json, which publish.py puts on the positions.
        python code/together.py --buys [maps]  ->  data/together_buys.json: the same for half buys, ecos and pistol rounds, after buys.py
-CT: everyone's place 15, 20 and 30 seconds into full-buy rounds while all five live. A player counts for the one listed spot nearest to them.
-T: who is near when a player at the spot first sees an enemy."""
+CT: everyone's place 15, 20 and 30 seconds into full-buy rounds while all five live. For who swaps with whom a player counts for the one listed spot nearest to them.
+held: any CT on the spot, or on one it is swapped with, whether or not another listed spot is nearer. Spots can be closer together than their own size, and then the nearest one took nearly all of it.
+T: how often a player at the spot is alone, with one teammate, or with two or more, when he first sees an enemy (mates)."""
 import sys; sys.path.insert(0,'code')
 from common import *
 import json, itertools, os
-NEAR,AT,AREA,PACK=320,450,700,900      # units: on the spot, at it or close by, in its area, close enough to play together
+NEAR,AT=320,450      # units: on the spot, at it or close by
 RARE,BOTH,SWAP,APART=.6,.1,1.3,1300     # held at once under 60% as often as chance and in under 1 in 10 of the moments either is; the same player uses both through a game this many times as often as two players of his team would; not across the map
 KEEP,DRAWS=.8,200               # a pair must pass all of that in this share of the times the matches are drawn again at random, or a few rounds decide it
-MIN,SOLO=15,.25                 # a T spot seen fewer times than this says nothing; solo when even the low end of the margin is over a quarter alone (the usual is a sixth)
 def ct(m,pos,P):
     k=len(pos); X=np.array([[p['x'],p['y'],p['z']*1.6] for p in pos]); g=P.filter(pl.col('map_name')==m)
-    d=np.linalg.norm(g.select('X','Y','Z').to_numpy().astype(float)[:,None]*[1,1,1.6]-X[None],axis=2); n=d.argmin(1); d=d.min(1)
-    on=np.where(d<=NEAR,n,-1); H=np.stack([(on.reshape(-1,5)==i).any(1) for i in range(k)],1); area=np.where(d<=AREA,n,-1).reshape(-1,5)
+    d=np.linalg.norm(g.select('X','Y','Z').to_numpy().astype(float)[:,None]*[1,1,1.6]-X[None],axis=2); full_=(d<=NEAR).reshape(-1,5,k); n=d.argmin(1); d=d.min(1)
+    on=np.where(d<=NEAR,n,-1); H=np.stack([(on.reshape(-1,5)==i).any(1) for i in range(k)],1)
     at=np.where(d<=AT,n,-1).reshape(-1,5); At=np.stack([(at==i).any(1) for i in range(k)],1); both=np.ones((k,k))*9
     for i,j in itertools.combinations(range(k),2): both[i,j]=both[j,i]=(H[:,i]&H[:,j]).mean()/max(1e-9,H[:,i].mean()*H[:,j].mean()) if (At[:,i]&At[:,j]).sum()<BOTH*(At[:,i]|At[:,j]).sum() else 9
     M=np.zeros((g.height,k)); M[on>=0,on[on>=0]]=1; who=g.select(pl.struct('map_uid','team','steamid').rank('dense')).to_series().to_numpy()-1; T=np.zeros((who.max()+1,k)); np.add.at(T,who,M)
@@ -29,9 +29,10 @@ def ct(m,pos,P):
         c=[(max(both[i,j] for i in a for j in b),x,y) for (x,a),(y,b) in itertools.combinations(enumerate(G),2) if all(np.linalg.norm(X[i]-X[j])<APART and swap[i,j]>=SWAP and sure[i,j]>=KEEP for i in a for j in b)]
         if not c or min(c)[0]>RARE: break
         _,x,y=min(c); G[x]+=G.pop(y)
-    G=sorted(([float(np.isin(area,a).any(1).mean()),a] for a in G),key=lambda a:-a[0]); out={}
+    there=lambda a:full_[:,:,a].any(2).sum(1)     # how many CTs are on any spot of the group
+    G=sorted(([float((there(a)>=1).mean()),a] for a in G),key=lambda a:-a[0]); out={}
     for held,a in G:
-        for i in a: out[f"{m}|ct|{pos[i]['c']}"]=dict(held=round(held,3),two=round(float((np.isin(area,a).sum(1)>=2).sum()/np.isin(area,a).any(1).sum()),3),either=[pos[j]['c'] for j in a if j!=i])
+        for i in a: out[f"{m}|ct|{pos[i]['c']}"]=dict(held=round(held,3),two=round(float((there(a)>=2).sum()/max(1,(there(a)>=1).sum())),3),either=[pos[j]['c'] for j in a if j!=i])
     print('\n##',m,'ct rounds',g.select(pl.struct('map_uid','real_round').n_unique()).item())
     for held,a in G: print('  ',f'{held:.2f}',f"two {out[f'{m}|ct|'+str(pos[a[0]]['c'])]['two']:.2f}",' / '.join(pos[i]['place']+' '+str(pos[i]['c']) for i in a),'|',', '.join(f'{both[i,j]:.2f} swap {swap[i,j]:.1f} sure {sure[i,j]:.2f}' for i,j in itertools.combinations(a,2)))
     return out
@@ -39,14 +40,11 @@ def t(m,pos,A,d='contact'):
     meta=json.load(open(f'data/{d}/{m}.json')); B=np.memmap(f'data/{d}/{m}.bin',np.float32,'r').reshape(len(meta),601,10,6); ix={(a['map_uid'],a['real_round']):i for i,a in enumerate(meta)}; out={}
     print('\n##',m,'t')
     for p in pos:
-        n=[]; rest=[]
-        for a in A.filter((pl.col('map_name')==m)&(pl.col('c')==p['c'])).iter_rows(named=True):
-            i=ix[(a['map_uid'],a['real_round'])]; q=B[i,min(600,int(a['t']*8)),5:]; me=meta[i]['ids'].index(a['steamid'])-5; ok=q[:,5]>0; ok[me]=False
-            n.append(int((np.linalg.norm((q[ok,:3]-q[me,:3])*[1,1,1.6],axis=1)<=PACK).sum())); rest.append(int(ok.sum()))
-        n=np.array(n); alone=float((n==0)[np.array(rest)>0].mean())
-        N=len(n); z=1.645; low=(alone+z*z/2/N-z*np.sqrt(alone*(1-alone)/N+z*z/4/N/N))/(1+z*z/N)
-        if len(n)>=MIN: out[f"{m}|t|{p['c']}"]=dict(group=int(1+np.floor(np.median(n)+.5)),alone=round(alone,3),solo=bool(low>=SOLO))
-        print('  ',p['place'],p['c'],'n',len(n),'together',f'{1+n.mean():.1f}','alone',f'{alone:.2f}',out.get(f"{m}|t|{p['c']}"))
+        n=[]
+        for a in once(A).filter((pl.col('map_name')==m)&(pl.col('c')==p['c'])).iter_rows(named=True):
+            i=ix[(a['map_uid'],a['real_round'])]; q=B[i,min(600,int(a['t']*8)),5:]; n.append(near((q[:,:3],q[:,5]>0),meta[i]['ids'].index(a['steamid'])-5))
+        if w:=mates(n): out[f"{m}|t|{p['c']}"]=dict(mates=w)
+        print('  ',p['place'],p['c'],'n',len(n),'alone, pair, more',w)
     return out
 def players(R):
     P=pl.scan_parquet(C+'positions.parquet').filter(pl.col('t').is_in([15,20,30])&(pl.col('side')=='ct')).join(R.lazy(),on=['map_uid','real_round']).collect()

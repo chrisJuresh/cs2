@@ -1,6 +1,7 @@
 // What can be checked without a browser: node --test files.test.mjs
 import { createHash } from 'node:crypto';
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import path from 'node:path'; import vm from 'node:vm'; import { execFileSync } from 'node:child_process';
+import { files, listOf, mediaList } from '../offline.mjs';
 const ROOT = path.resolve(import.meta.dirname, '..'), read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
 const tracked = new Set(execFileSync('git', ['ls-files', '-z', '-c', '-o', '--exclude-standard'], {cwd:ROOT, encoding:'utf8', maxBuffer:1 << 26}).split('\0').filter(Boolean)); // exact capitals, as on the server
 const box = {window:{}}; vm.runInNewContext(read('data.js'), box); const D = box.window.OPENING_BOOK, maps = Object.keys(D.maps).map(k => k.replace('de_', ''));
@@ -19,6 +20,10 @@ test('walls that stand back from the open area show the real wall, not plain bac
     for (const i of g.scenes[0].nodes) { const level = g.nodes[i], n = level.children.map(c => g.nodes[c]).find(c => c.name === 'detail_3'); assert.ok(n, `${m} ${level.name} has no painted walls: run facing.py, then finish.py`);
       const pic = c => g.materials[g.meshes[c.mesh].primitives[0].material].pbrMetallicRoughness.baseColorTexture?.index, floor = level.children.map(c => g.nodes[c]).find(c => c.name === 'detail_1'); assert.ok(pic(n) != null && pic(n) !== pic(floor), `${m} ${level.name}`); } }
 });
+test('the maps with water in the game have it, and no others', () => { // Overpass has been dry since November 2024. pipeline/maquette/missing.py compares everything with the game's own files
+  const wet = maps.filter(m => { const t = read(`models/${m}.js`), b = Buffer.from(t.slice(t.indexOf('="') + 2, t.lastIndexOf('"')), 'base64'), g = JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12))); return g.nodes.some(n => n.name === 'water'); });
+  assert.deepEqual(wet.sort(), ['ancient', 'anubis', 'inferno', 'nuke', 'train']);
+});
 test('every map has its light worked out: sky, bounced light on each level, lamps', () => {
   for (const m of maps) { const b = {window:{}}; vm.runInNewContext(read(`models/${m}-light.js`), b); const l = b.window.MAQUETTE_LIGHT[m], levels = Object.keys(l.sky);
     assert.ok(l.parts.length && l.frame.every(Number.isFinite) && levels.length === (D.maps['de_' + m].ov.low != null ? 2 : 1), m);
@@ -36,10 +41,21 @@ test('a CT and a T stand on every spawn point of every map', () => {
   const b = {window:{}}; vm.runInNewContext(read('models/players.js'), b); const { who, at } = b.window.MAQUETTE_PLAYERS.players; assert.deepEqual(Object.keys(who).sort(), ['ct', 't']); for (const w of Object.values(who)) assert.ok([w.tex, w.ground].every(s => s.startsWith('data:image/webp')), 'no shade on the ground: run players.py and players.mjs'); assert.deepEqual(Object.keys(at).sort(), [...maps].sort());
   for (const m of maps) for (const s of ['ct', 't']) { const all = at[m][s]; assert.ok(all.length >= 5 && all.every(p => p.length === 4 && p.every(Number.isFinite)), `${m} ${s}`); all.forEach((p, i) => all.slice(0, i).forEach(q => assert.ok(Math.hypot(p[0] - q[0], p[1] - q[1]) > 30, `${m} ${s} has two players in one place`))); }
 });
+test('every map has its callouts, under everything a lineup starts from', () => {
+  const b = {window:{}}; vm.runInNewContext(read('callouts.js'), b); const C = b.window.CALLOUTS; assert.deepEqual(Object.keys(C).sort(), [...maps].sort());
+  for (const m of maps) { const c = C[m], g = []; for (let i = 0; i < c.runs.length; i += 2) for (let n = c.runs[i + 1]; n--;) g.push(c.runs[i]);
+    assert.equal(g.length % c.w, 0, m); assert.ok(c.names.length > 25 && c.names.every(n => /^[A-Z][\w -]*$/.test(n) && n.length < 22), m + ': ' + c.names.join()); assert.equal(new Set(c.spots.map(s => s[0])).size, c.names.length, m + ' has a name that is never written on the map');
+    for (const [n, a] of Object.entries(c.also)) assert.ok(c.names.includes(n) && !c.names.includes(a) && a.length < 22, `${m}: ${n} also ${a}`);
+    const bare = D.maps['de_' + m].lineups.filter(l => !c.kinds[g[(Math.floor(l.stand[1] / 32) - c.y) * c.w + Math.floor(l.stand[0] / 32) - c.x]]?.length); assert.deepEqual(Array.from(bare, l => l.id), [], m + ' has lineups on nameless ground: run pipeline/callouts.py'); }
+});
 test('lineups have what the page needs', () => {
   for (const m of maps) { const o = D.maps['de_' + m], ids = new Set(o.lineups.map(l => l.id)); assert.equal(ids.size, o.lineups.length, m + ' has a repeated id');
     for (const l of o.lineups) { assert.ok(['smoke', 'molotov', 'flash', 'he'].includes(l.type) && ['t', 'ct'].includes(l.side), l.id); for (const p of [l.stand, l.land]) assert.ok(p.length === 3 && p.every(Number.isFinite), l.id); assert.ok(l.path.length >= 6 && l.path.length % 3 === 0 && l.path.every(Number.isFinite), l.id + ' path'); }
     for (const s of ['t', 'ct']) for (const p of o.sides[s].pos) for (const l of p.lineups || []) assert.ok(ids.has(typeof l === 'string' ? l : l.id), `${m} ${s} position names a lineup that is not there`); }
+});
+test('a throw from a spawn names one that is there, and only those are held W from', () => {
+  for (const m of maps) { const o = D.maps['de_' + m]; for (const s of ['t', 'ct']) assert.ok(o.spawns?.[s]?.length >= 5 && o.spawns[s].every(p => p.length === 4 && p.every(Number.isFinite)), `${m} ${s} spawns`);
+    for (const l of o.lineups) { if (l.spawn) assert.ok(o.spawns[l.side][l.spawn - 1], l.id + ' names a spawn that is not there'); if (l.holdw) assert.ok(l.spawn && l.move !== 'stand', l.id + ' is marked hold W'); if (l.blocks) assert.ok(l.type === 'molotov' && l.why, l.id + ' stops smokes but does not say how'); } }
 });
 test('positions have the numbers their order is made from', () => {
   for (const m of maps) for (const s of ['t', 'ct']) { const o = D.maps['de_' + m].sides[s]; assert.ok(o.base > 0 && o.pos.length, m + ' ' + s); for (const p of o.pos) assert.ok([p.win, p.kd].every(Number.isFinite) && [p.ci, p.pick, p.n].every(v => v > 0) && Number.isInteger(p.kills) && p.kills >= p.fk, `${m} ${s} ${p.name}`); }
@@ -47,11 +63,18 @@ test('positions have the numbers their order is made from', () => {
 test('who plays together is there and agrees both ways', () => {
   for (const m of maps) { const { t, ct } = D.maps['de_' + m].sides, by = new Map(ct.pos.map(p => [p.c, p]));
     for (const p of ct.pos) { assert.ok(p.held > 0 && p.held <= 1 && p.two >= 0 && Array.isArray(p.either), `${m} ct ${p.name}`); for (const c of p.either) assert.ok(by.get(c)?.either.includes(p.c) && by.get(c).held === p.held, `${m} ct ${p.name} with ${c}`); }
-    for (const p of t.pos) if (p.n_player >= 15) assert.ok(p.group >= 1 && p.group <= 5 && p.alone >= 0 && typeof p.solo === 'boolean', `${m} t ${p.name}`); }
+    for (const p of t.pos) if (p.n_player >= 15) assert.ok(p.mates?.length === 3 && p.mates.every(v => v >= 0) && Math.abs(p.mates[0] + p.mates[1] + p.mates[2] - 1) < .01, `${m} t ${p.name}`);
+    for (const h of D.maps['de_' + m].sides.t.holds.filter(h => h.when === 'wait')) assert.ok(h.mates?.length === 3, `${m} t dot ${h.name}`); }
 });
-test('every CT spot belongs to one or more of the five players', () => {
+test('a place held often is not called empty', () => { // the share of moments a CT is there used to go to the nearest spot only
+  for (const m of maps) for (const p of D.maps['de_' + m].sides.ct.pos) assert.ok(p.used < .3 || p.held >= p.used * .4, `${m} ${p.name} is used in ${p.used} of rounds but covered ${p.held}`);
+});
+test('a lineup many pros throw is thrown in many rounds', () => { // running jump throws were once counted for the lineup next to them
+  for (const m of maps) for (const l of D.maps['de_' + m].lineups) if (l.repeat >= 60) assert.ok(l.uses >= l.repeat * .3, `${l.id}: ${l.repeat} throws, ${l.uses} rounds`);
+});
+test('every CT spot belongs to one or more of the five players', () => { // what their shares leave is played by the others
   for (const m of maps) { const { t, ct } = D.maps['de_' + m].sides, all = new Set(); assert.equal(t.roles, undefined);
-    for (const p of ct.pos) { const r = ct.roles[p.c]; assert.ok(r?.length, `${m} ${p.name}`); assert.ok(Math.abs(r.reduce((a, [, s]) => a + s, 0) - 1) < .02, `${m} ${p.name}`); for (const [j, s] of r) { assert.ok(j >= 0 && j < 5 && s >= .2, `${m} ${p.name}`); all.add(j); } }
+    for (const p of ct.pos) { const r = ct.roles[p.c]; assert.ok(r?.length, `${m} ${p.name}`); if (p.awp) { assert.ok(Array.isArray(p.awp) && p.awp.length < 3 && Math.abs(p.awp.reduce((a, [, s]) => a + s, 0) - 1) < .02, `${m} ${p.name}: who has the AWP`); for (const [j] of p.awp) assert.ok(r.some(q => q[0] === j), `${m} ${p.name}: the colour of who has the AWP is on the ring`); } assert.ok(r.reduce((a, [, s]) => a + s, 0) < 1.03, `${m} ${p.name}`); for (const [j, s] of r) { assert.ok(j >= 0 && j < 5 && (s >= .2 || Array.isArray(p.awp) && p.awp.some(a => a[0] === j)), `${m} ${p.name}`); all.add(j); } }
     assert.equal(all.size, 5, m); }
 });
 test('every position says how often it is held, by the same rule as the dots', () => {
@@ -98,11 +121,30 @@ test('no two spots show the same picture', () => { // a spot filmed under an old
     for (const p of [...M.sides[sd].pos, ...M.sides[sd].extra]) { const id = p.pic || `pos-${sd}-${p.c}`; if (p.pics === false) { assert.ok(!p.clip && !p.pic, `${m} ${id}`); continue; } assert.ok(!seen.has(id), `${m} ${id}`); seen.add(id); }
   }
 });
-test('places held most of the time have a number, not only a dot', () => {
+test('places held most of the time have a number, not only a dot', () => { // numbers go by who stands there (wide.py); the share shown also counts who moves around inside, which is about a sixth more
   const has = (m, name) => D.maps['de_' + m].sides.ct.pos.some(p => p.name === name); for (const [m, n] of [['ancient', 'Cave'], ['anubis', 'A main corner'], ['dust2', 'A cross'], ['dust2', 'Long corner']]) assert.ok(has(m, n), `${m} lost ${n}`); assert.ok(D.maps.de_ancient.sides.ct.pos.find(p => p.name === 'Cave').hold > .4);
   for (const [m, o] of Object.entries(D.maps)) for (const s of ['ct', 't']) for (const p of o.sides[s].pos.filter(p => p.c >= 200)) assert.ok(p.n >= 12 && p.name && p.role && typeof p.pics === 'boolean' && typeof p.clip === 'boolean' && [p.x, p.y, p.z, p.yaw].every(Number.isFinite), `${m} ${s} ${p.c}`);
-  for (const [m, o] of Object.entries(D.maps)) if (o.sides.ct.rounds >= 400) for (const h of o.sides.ct.holds) assert.ok(h.early < .36, `${m} ${h.name} is held in ${h.early} of rounds and is only a dot`);
+  for (const [m, o] of Object.entries(D.maps)) for (const [b, v] of [['full', o.sides.ct], ...Object.entries(o.sides.ct.buys)]) for (const h of v.holds) assert.ok(h.when !== 'early' || h.early < .35, `${m} ${b} ${h.name} is held in ${h.early} of rounds and is only a dot`);
 });
 test('no published file is too heavy', () => {
   const big = [...tracked].filter(f => !f.startsWith('pipeline/') && fs.existsSync(path.join(ROOT, f)) && fs.statSync(path.join(ROOT, f)).size > 5e6); assert.deepEqual(big, []);
+});
+test('the sun over every map can be read by the scripts that work out the light', () => { // pipeline/maquette/common.py takes this line as JSON
+  const day = JSON.parse(fs.readFileSync(path.join(ROOT, 'looks.js'), 'utf8').match(/const DAY = (\{.*\});/)[1]); assert.deepEqual(Object.keys(day).sort(), Object.keys(D.maps).map(m => m.slice(3)).sort());
+  for (const [m, d] of Object.entries(day)) assert.ok(d.time > 12 && d.time < 18 && d.noon > 20 && d.noon < 90 && Math.abs(d.turn) <= 180, m);
+});
+test('a saved map has everything the page asks for', () => {
+  const kept = new Map(files(ROOT).map(([group, f]) => [f, group])); assert.deepEqual(missing([...kept.keys()]), []);
+  const asked = [...read('index.html').matchAll(/(?:src|href)="(?!#|https?:|data:)([^"]+)"/g)].map(m => m[1]), css = [...read('style.css').matchAll(/url\(["']?(?!data:|#)([^"')]+)/g)].map(m => m[1]), icons = JSON.parse(read('manifest.webmanifest')).icons.map(i => i.src);
+  for (const f of [...asked, ...css, ...icons]) assert.equal(kept.get(f), 'page', f + ': add it to PAGE in offline.mjs');
+  for (const m of maps) for (const f of [`models/${m}.js`, `models/${m}-light.js`, `models/${m}-unfold.js`, `assets/${m}-radar.png`, `assets/lines/${m}.svg`, `assets/lines/${m}-top.svg`]) assert.equal(kept.get(f), m, f);
+  for (const l of listOf(ROOT).trim().split('\n')) assert.match(l, /^[0-9a-f]{64} \d+ \S+ [a-z0-9]+ \/\S*$/);
+});
+test('the pictures and clips have a list, with every lineup in it', async () => {
+  const list = await mediaList(D.media), has = new Set(list.trim().split('\n').map(l => l.split(' ')[4])), lack = maps.flatMap(m => D.maps['de_' + m].lineups.flatMap(l => [`img/${m}/${l.id}.webp`, ...(l.clip ? [`clips/${m}/${l.id}.mp4`] : [])])).filter(f => !has.has(D.media + f));
+  assert.deepEqual(lack, [], 'run python code/medialist.py for this version');
+});
+test('the way from the CT spawn to the T spawn is right on every map', () => { // "Turn to my side" goes by it
+  const say = JSON.parse(read('app.js').match(/const T_SPAWN = (\{.*?\});/)[1].replace(/(\w+):/g, '"$1":')), window = {}; new Function('window', read('models/players.js'))(window); const at = window.MAQUETTE_PLAYERS.players.at; assert.deepEqual(Object.keys(say).sort(), [...maps].sort());
+  for (const m of maps) { const [t, ct] = ['t', 'ct'].map(s => [0, 1].map(i => at[m][s].reduce((a, p) => a + p[i], 0) / at[m][s].length)), way = Math.atan2(t[0] - ct[0], ct[1] - t[1]) * 180 / Math.PI; assert.ok(Math.abs(((way - say[m] + 540) % 360) - 180) < 8, `${m}: ${Math.round(way)}, not ${say[m]}`); }
 });

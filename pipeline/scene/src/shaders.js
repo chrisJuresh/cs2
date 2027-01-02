@@ -195,7 +195,8 @@ void main(){
 #endif
   vec3 L = uSunCol * nl * sh * mix(ao, 1., .6) + fill * ao;
 #ifdef STORE
-  c *= 1. + uRim * rim; gl_FragColor = vec4(max(c * L, 1e-4), c.r * nl * sh * mix(ao, 1., .6)); // a: the part that is straight from the sun, so a smoke can still shade it
+  float e = 1. + uRim * rim; gl_FragColor = vec4(max(c * L * e, 1e-4), c.r * e * nl * sh * mix(ao, 1., .6)); // a: the part that is straight from the sun, so a smoke can still shade it
+  // never c *= 1. + uRim * rim: an Adreno 750 (OnePlus 13R) then makes everything 0, and the map is black
 #else
   gl_FragColor = vec4(air(c * L * (1. + uRim * rim), vW, cameraPosition), 1.) * uAlpha;
 #endif
@@ -417,6 +418,7 @@ void main(){
   if (k == 5) { float a = exp(-dot(p, p) / (R * R) * 2.6) * vC.a; if (a < .004) discard; gl_FragColor = vec4(vC.rgb * a, a); return; }
   if (k == 1) d = length(p) - R * .82;
   else if (k == 2) { vec2 q = p / R; q.y -= .02; float w = .74 * sqrt(max(0., 1. - q.y * q.y)) * (1. - smoothstep(-.35, 1.05, q.y) * .85); d = (abs(q.x) - w) * R * .8; d = max(d, abs(p.y) - R); }
+  else if (k == 6) { float u = (p.x - p.y) * .7071, v = (p.x + p.y) * .7071; d = min(max(length(p) - R * 1.02, R * .3 - abs(u)), max(abs(u) - R * .13, abs(v) - R * 1.4)); } // a smoke struck through
   else if (k == 3) d = star(p, R * 1.18, 4., .5);
   else d = star(p, R * 1.1, 8., .72);
   float a = (1. - smoothstep(-.6, .6, d - 1.5)) * vC.a, f = 1. - smoothstep(-.6, .6, d);

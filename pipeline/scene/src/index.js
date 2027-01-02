@@ -1,5 +1,6 @@
 // window.Maquette: the 3D map behind the page. See README.md for the API.
 import { Color, CustomBlending, NoBlending, Group, HalfFloatType, Matrix4, Mesh, PlaneGeometry, ShaderMaterial, SphereGeometry, Vector3, WebGLRenderTarget } from 'three';
+import { sight } from './sight.js';
 import { RAD, S, Tweens, clamp, ease, lerp, wrap } from './util.js';
 import { DARK, Studio } from './studio.js';
 import { Rig, attachInput, clone } from './camera.js';
@@ -7,26 +8,29 @@ import { attachTouch } from './touch.js';
 import { HIDES, MOVES, buildModel, survey } from './model.js';
 import { Arc, COL, Effect, Footprint, Marks, PM, Pins, RADIUS, markKind } from './throws.js';
 import { Markers } from './markers.js';
+import { Names } from './names.js';
 import { addPlayers } from './players.js';
 import { Panes } from './panes.js';
 import * as X from './shaders.js';
 
-const HOME = { az: 11 * RAD, el: 47 * RAD, fov: 23 }, OWN = { nuke: { az: 30 * RAD, el: 58 * RAD, fov: 23 } }, // Nuke is long and thin: turned and seen from higher up it fills the frame
-   TOP = { az: 0, el: 90 * RAD, fov: 4 }, LIFT = 9;
+const HOME = { az: 0, el: 53 * RAD, fov: 23 }, OWN = Object.fromEntries(Object.entries({ mirage: [180, 58], dust2: [-90, 58], inferno: [61, 58], nuke: [30, 58], ancient: [148, 58], anubis: [62, 56], cache: [-38, 58], overpass: [94, 58], train: [103, 58], vertigo: [140, 54] }).map(([m, [az, el]]) => [m, { ...HOME, az: az * RAD, el: el * RAD }])), // the side and the height each map is seen from when it opens, chosen by eye together with its sun (DAY in looks.js). Which way is up on the radar does not count: a radar turns with its player
+  TOP = { az: 0, el: 90 * RAD, fov: 4 }, LIFT = 9;
 const PICTURED = { W: 1116, H: 818, pads: { left: 108, right: 108, top: 79.2, bottom: 79.2 } }; // the window the line drawings were made in, see drawings.mjs
 const base = (() => { const s = document.currentScript && document.currentScript.src; return s ? s.replace(/[^/]*([?#].*)?$/, '') : ''; })();
 
 const wasSlow = () => { try { return !!localStorage.getItem('slow'); } catch { return false; } };
-// A graphics card that refuses one of the shaders for stored light would show no map at all. It gets the other way, and another try a day later, when a newer version may suit it.
+// A graphics card that refuses one of the shaders for stored light would show no map at all, and one that gets the light wrong a black one. It gets the other way, and another try a day later, when a newer version may suit it.
 const REFUSED = 'stored-light-refused', refused = () => { try { const r = JSON.parse(localStorage.getItem(REFUSED)); return r && Date.now() - r.at < 864e5 ? r.why : ''; } catch { return ''; } };
-function refuse(why) { if (refused()) return; try { localStorage.setItem(REFUSED, JSON.stringify({ at: Date.now(), why })); } catch { return; } location.reload(); }
+// false when the browser keeps nothing: the page would load again and again
+function refuse(why) { if (!refused()) try { localStorage.setItem(REFUSED, JSON.stringify({ at: Date.now(), why })); } catch {} if (!refused()) return false; location.reload(); return true; }
 // fast: store the light and look it up (light.js). For anything you touch with a finger, and for a computer that was too slow for the other way last time.
 // panes: elements over the canvas that each show the map in a light of their own (panes.js).
 function create({ canvas, labels, reducedMotion = false, theme, models, standCentre, panes, fast = !panes && (matchMedia('(pointer: coarse)').matches || wasSlow()) && !refused() } = {}) {
   const test = document.createElement('canvas').getContext('webgl2'); if (!test) throw new Error('WebGL2 is unavailable');
   test.getExtension('WEBGL_lose_context')?.loseContext();
   const st = new Studio(canvas, fast), stored = st.stored, tw = new Tweens(wake), rig = new Rig(tw), R = st.R; tw.instant = reducedMotion; rig.freeCentre = standCentre === 'free'; if (theme) st.retheme(theme)(1); if (panes) st.panes = new Panes(st, panes);
-  if (fast) R.debug.onShaderError = (gl, p, v, f) => { const why = [gl.getProgramInfoLog(p), gl.getShaderInfoLog(v), gl.getShaderInfoLog(f)].filter(Boolean).join(' ').trim().slice(0, 300) || 'no reason given'; console.error('This graphics card refuses a shader: ' + why); if (!gl.isContextLost()) refuse(why); };
+  if (!panes) R.debug.onShaderError = (gl, p, v, f) => { const why = [gl.getProgramInfoLog(p), gl.getShaderInfoLog(v), gl.getShaderInfoLog(f)].filter(Boolean).join(' ').trim().slice(0, 300) || 'no reason given'; console.error('This graphics card refuses a shader: ' + why); if (!gl.isContextLost()) fail(why); };
+  if (fast) st.unlit = () => { if (R.getContext().isContextLost()) return; const why = 'the light came out black'; console.error('This graphics card stores no light: ' + why); fail(why); };
   const env = { fast, stored, finish: fast ? X.finish : f => f, renderer: R, u: st.u, defines: st.defines, aniso: st.aniso, white: st.white, pass: st.pass.bind(st), instDepth: st.instDepth, meshDepth: st.meshDepth, toWorld: (...a) => M.toWorld(...a), floorAt: (...a) => M.floorAt(...a), levelAt: (...a) => M.levelAt(...a) };
   const world = new Group(), fx = new Group(), fxCast = new Group(); st.scene.add(world, fx); st.casters.add(fxCast);
   const on = {}, cache = new Map(), loading = new Map();
@@ -34,11 +38,22 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
   let drawn = 0, late = 0, tired = 0, touched = 0, inView = true; // for what moves while the view rests
   let overlay = 0, alive = true, raf = 0, last = 0, lost = false, active = true, busyUntil = 0, stateSig = '', introDone = false, flight = null, hovered = null, markerTimer = 0;
   const marks = new Marks(env), pins = new Pins(env); fx.add(marks.mesh, pins.group);
-  const markers = new Markers(labels, (e, v) => emit(e, v)); markers.onfonts = () => wake();
+  const markers = new Markers(labels, (e, v) => emit(e, v)), names = new Names(labels); markers.onfonts = () => { names.measure(); wake(); };
   const ball = new Mesh(new SphereGeometry(1, 20, 14), new ShaderMaterial({ vertexShader: X.SOLID_VS, fragmentShader: env.finish(X.SOLID_FS), defines: { ...st.defines }, ...PM, uniforms: { ...st.light, uCol: { value: new Color() }, uCol2: { value: new Color() }, uA: { value: 1 }, uFlame: { value: 0 }, uGrowR: { value: 1 } } })); ball.visible = false; ball.frustumCulled = false; ball.renderOrder = 25; fx.add(ball);
   const sky = new Mesh(new PlaneGeometry(2, 2), new ShaderMaterial({ vertexShader: X.FULL_VS, fragmentShader: env.finish(X.SKY_FS, false), ...PM, depthTest: false, depthWrite: false, uniforms: { uTop: st.u.top, uAir: st.light.uAir, uAirSun: st.light.uAirSun, uSun: st.light.uSun, uDisc: st.u.disc, uA: { value: 0 }, uInv: { value: new Matrix4() }, uEye: { value: new Vector3() } } })); sky.frustumCulled = false; sky.renderOrder = -1; st.scene.add(sky);
   const ballPos = new Vector3(), tmp = new Vector3();
 
+  // This way of drawing does not work on this device. Stored light makes way for live light; after that `blind` tells the page, which has a flat map. keep: whether the next visit may skip the attempt too.
+  let failed = false; function fail(why, keep = true) { if (failed || !alive || panes) return; failed = true; console.error('No 3D map: ' + why); if (!(keep && fast && refuse(why))) setTimeout(() => emit('blind', { why, keep })); }
+  // Looks at every map in each light as soon as it is at rest, and again once the finest light is in. One bad look can be a hiccup, two in a row are not. Away from the whole map a single plain wall may fill the view, so there only pitch black counts.
+  const seen = all => sight(canvas, rig.W, rig.H, (x, y) => { const p = surface(x, y); return !!p && M.topAt(p.x, p.z, level === 'lower') >= 0; }, all);
+  // How much the map adds to the picture: draws it once without the map, and then again with it, all before the page shows any of it. 0 when the map is not there.
+  function gap(v) { const o = M.all.filter(o => o.visible), draw = () => { st.n = 0; st.frame(rig, true); }; let u; for (const x of o) x.visible = false; try { draw(); u = seen(true); } finally { for (const x of o) x.visible = true; } draw(); return u && u.v.length === v.v.length ? u.v.reduce((a, b, i) => a + Math.abs(b - v.v[i]), 0) / u.v.length : 99; }
+  let looked = '', bad = 0; function look3() { if (!M || failed || stored?.job && !stored.job.shown || st.lit < .99 || st.n < 2 || st.n >= st.frames || R.getContext().isContextLost()) return; const key = M.id + lookOf(st.theme).key + !!stored?.job; if (looked === key) return;
+    const whole = !moved && !standing && view !== 'top', v = seen(whole), dark = v && v.mid < 2 && v.spread < 1.5, plain = v && !dark && whole && v.spread < PLAIN && gap(v) < 6;
+    if (!dark && !plain) { looked = key; bad = 0; } else if (++bad === 2) fail(dark ? 'the map came out black' : 'the map did not appear'); }
+  // A map that has all it needs, is not there yet and for half a minute got no further never will be. A slow device that still gets on with it has all the time it needs.
+  function patience() { let n = 0, was = ''; const t = setInterval(() => { if (!alive) clearInterval(t); else { const at = [stored.job?.key, stored.job?.at, R.info.programs?.length, R.info.memory.textures, R.info.memory.geometries].join(); if (at !== was) { was = at; n = 0; } if (!document.hidden && !lost && ++n > 60) { clearInterval(t); fail('the map never got ready', false); } } }, 500); return () => clearInterval(t); }
   function emit(e, v) { for (const f of on[e] || []) try { f(v); } catch (x) { console.error(x); } }
   function state() { const s = { standing, playing, moved, view, level }, k = JSON.stringify(s); if (k !== stateSig) { stateSig = k; emit('state', s); } }
   function wake() { active = true; if (!raf && alive && !lost) { last = 0; raf = requestAnimationFrame(tick); } }
@@ -52,20 +67,32 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
   for (const t of LOOKS) addEventListener(t, look, { passive: true, capture: t !== 'focus' }); document.addEventListener('visibilitychange', stir);
   const io = new IntersectionObserver(e => { inView = e[e.length - 1].isIntersecting; stir(); }); io.observe(canvas);
 
+  /* ---- shaders ---- */
+  // A tablet takes 10 to 60 ms for each shader, and the page stops dead when something is drawn with one that is not ready: in the middle of the first turn of a map, say.
+  // So they are all handed over beforehand, and nobody asks after them until the graphics card has passed a mark set behind them. target: a picture they draw into, or none for the page itself.
+  const passed = async () => { const gl = R.getContext(), mark = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), t = performance.now(); gl.flush(); while (mark && alive && !gl.isContextLost() && performance.now() - t < 4000 && gl.getSyncParameter(mark, gl.SYNC_STATUS) !== gl.SIGNALED) await new Promise(r => setTimeout(r, 6)); if (mark) gl.deleteSync(mark); };
+  function warm(list, target = null) { if (!fast || lost) return; const old = R.getRenderTarget(); R.setRenderTarget(target); R.compile({ traverse: f => { for (const o of list) o.traverse(f); }, traverseVisible() {} }, rig.cam, st.scene); R.setRenderTarget(old); }
+  // The first time a shader is used three.js also asks for its messages and inputs, and each answer takes the page 5 to 9 ms to get. Asked here instead, one shader at a time.
+  const asked = new WeakSet(); async function ready() { await passed(); for (const p of [...R.info.programs || []]) { if (!alive || lost) return; if (asked.has(p) || !R.info.programs.includes(p)) continue; asked.add(p); p.getUniforms(); p.getAttributes(); await new Promise(r => setTimeout(r)); } }
+  const warmed = fast ? (() => { const a = new Arc({ id: '', type: 'smoke', path: [0, 0, 0, 64, 0, 32, 128, 0, 0], t: null }, { ...env, toWorld: (x, y, z, v = new Vector3()) => v.set(x, z, y) }), quads = st.quads(); warm([st.scene, a.group, ...quads.page]); warm([stored.floor, ...quads.picture], st.sh); return passed(); })() : null; // the arc stays: three.js throws away a shader nothing uses
+
   /* ---- framing ---- */
+  let facing = null; // what should be at the bottom of the screen, as an angle like that of the camera; null: each map as it opens
+  const QUARTER = Math.PI / 2, usual = () => M && OWN[M.id] || HOME, above = k => ({ ...TOP, az: Math.round(k.az / QUARTER) * QUARTER }); // from above a map stands square, on the side nearest to its usual one
+  const turned = az => facing == null ? az : Math.round(facing / QUARTER) * QUARTER; // square to the map itself, not in quarters from its usual angle: a map that opens at a slant would stay slanted, with the spawn off to a corner
   function framing() {
-    const o = view === 'top' ? TOP : M && OWN[M.id] || HOME;
+    const own = view === 'top' ? above(usual()) : usual(), F = turned(own.az), o = { ...own, az: F };
     if (!M) return null;
     if (sel) {
       const p = selArc.pts, a = p[0], b = p[p.length - 1], r = RADIUS[sel.type] * S, pts = [...p];
       for (const [x, y, z] of [[r, 0, 0], [-r, 0, 0], [0, 0, r], [0, 0, -r], [0, r, 0]]) pts.push(new Vector3(b.x + x, b.y + y, b.z + z));
       pts.push(new Vector3(a.x, a.y - .7, a.z));
-      if (view === 'top') return rig.fit(pts, { ...TOP, fill: .74, level: b.y, minH: 16 });
-      // look across the flight where possible, without turning far from south, and not from behind a wall
-      const dir = Math.atan2(b.x - a.x, b.z - a.z); let side = wrap(dir + Math.PI / 2); if (Math.abs(side) > Math.PI / 2) side = wrap(side + Math.PI);
+      if (view === 'top') return rig.fit(pts, { ...TOP, az: F, fill: .74, level: b.y, minH: 16 });
+      // look across the flight where possible, without turning far from the usual side, and not from behind a wall
+      const dir = Math.atan2(b.x - a.x, b.z - a.z) - F; let side = wrap(dir + Math.PI / 2); if (Math.abs(side) > Math.PI / 2) side = wrap(side + Math.PI);
       let best = -1e9, az = 0, el = 46 * RAD, seen = false;
-      for (let i = -5; i <= 5 && !seen; i++) for (const e of [42, 56, 69]) if (!hidden(b, .8, i * 9 * RAD, e * RAD)) { seen = true; break; } // a landing no angle can show is best seen from above, not painted on an outer wall
-      for (let i = -5; i <= 5; i++) for (const e of [42, 49, 56, 62, 69, 76]) { const A = i * 9 * RAD, E = e * RAD, hb = hidden(b, .8, A, E), v = -hidden(b, .2, A, E) * .5 - hb * .4 - (hb ? 1 : 0) - hidden(a, 0, A, E) * .3 - Math.abs(wrap(A - side)) * .9 - Math.abs(A) * .7 - (e - 42) * (seen ? .03 : -.06); if (v > best) { best = v; az = A; el = E; } }
+      for (let i = -5; i <= 5 && !seen; i++) for (const e of [42, 56, 69]) if (!hidden(b, .8, F + i * 9 * RAD, e * RAD)) { seen = true; break; } // a landing no angle can show is best seen from above, not painted on an outer wall
+      for (let i = -5; i <= 5; i++) for (const e of [42, 49, 56, 62, 69, 76]) { const A = i * 9 * RAD, E = e * RAD, hb = hidden(b, .8, F + A, E), v = -hidden(b, .2, F + A, E) * .5 - hb * .4 - (hb ? 1 : 0) - hidden(a, 0, F + A, E) * .3 - Math.abs(wrap(A - side)) * .9 - Math.abs(A) * .7 - (e - 42) * (seen ? .03 : -.06); if (v > best) { best = v; az = F + A; el = E; } }
       // either a clear close-up of the throw or the whole map with the throw on it, never a map that is only just cut off
       const near = rig.fit(pts, { az, el, fov: 25, fill: .7, level: (a.y + b.y) / 2, minH: 16 }), whole = rig.fit([...M.hull[M.levels[level] ? level : 'upper'], ...pts], { az, el, fov: 25, fill: .985, level: 1 });
       return near.h > whole.h * .66 ? whole : near;
@@ -93,13 +120,13 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
   }
   const trim = () => { for (const [k, m] of cache) { if (cache.size <= 3) break; if (m === M) continue; cache.delete(k); m.dispose(); } };
   const pause = ms => new Promise(r => setTimeout(r, ms));
-  function clearOverlay() { setMarkers([]); setThrows([]); drop(); hot = null; tw.stop('rest'); rest = 1; }
+  function clearOverlay() { setMarkers([]); setNames([]); setThrows([]); drop(); hot = null; tw.stop('rest'); rest = 1; }
   // The opening view from as far away as its line drawing was made from: then the two cover each other exactly, whatever the shape of this window.
   function asDrawn() {
-    const k = view === 'top' ? TOP : OWN[M.id] || HOME, f = { ...k, fill: view === 'top' ? .97 : .985, level: 1 }, { W, H } = rig; rig.W = PICTURED.W; rig.H = PICTURED.H; const d = rig.fit(M.hull.upper, { ...f, pads: PICTURED.pads }).h / 2 / Math.tan(k.fov * RAD / 2); rig.W = W; rig.H = H;
+    const k = view === 'top' ? above(usual()) : usual(), f = { ...k, fill: view === 'top' ? .97 : .985, level: 1 }, { W, H } = rig; rig.W = PICTURED.W; rig.H = PICTURED.H; const d = rig.fit(M.hull.upper, { ...f, pads: PICTURED.pads }).h / 2 / Math.tan(k.fov * RAD / 2); rig.W = W; rig.H = H;
     let p, fov = k.fov; for (let i = 0; i < 6; i++) { p = rig.fit(M.hull.upper, { ...f, fov }); fov = 2 * Math.atan(p.h / 2 / d) / RAD; } return p;
   }
-  // drawn: says, once the model is there, whether its line drawing is on the page. The light then comes up inside the lines, and the camera waits until they are gone.
+  // theme: gives the light of this map, which takes over while the old one is out. drawn: says, once the model is there, whether its line drawing is on the page. The light then comes up inside the lines, and the camera waits until they are gone.
   async function loadMap(id, o = {}) {
     if (id === mapId && (M && M.id === id || loading.has(id))) return loading.get(id);
     const my = ++token, first = !M; mapId = id; clearOverlay(); if (standing) leaveStand(0);
@@ -107,13 +134,13 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
     // the light goes down on the old map while the new one is fetched
     const down = first || reducedMotion ? null : new Promise(r => { const a = st.lit; tw.run('light', 380, k => { st.setLight(a * (1 - k)); fade(1 - k); }, { fn: ease.soft, done: r }); });
     let m; try { m = await fetchModel(id); } catch (e) { if (my === token) { mapId = null; if (M) { mapId = M.id; lightUp(500); } throw e; } return; }
-    if (down) await Promise.race([down, pause(420)]); if (my !== token || !alive) return; if (fast) { lower = inside = false; const ok = lightFor(m); wake(); if (!await ok || my !== token || !alive) return; stored.show(); }
+    if (down) await Promise.race([down, pause(420)]); if (my !== token || !alive) return; if (o.theme) { tw.stop('theme'); tw.stop('relight'); st.retheme(o.theme())(1); goalLook = lookOf(st.theme); } if (fast) { const there = patience(); try { warm(m.all); warm([...m.stores, ...m.casts, ...m.real], st.sh); await warmed; for (const x of new Set(m.all.map(o => o.material.uniforms?.tMap?.value))) if (x?.image && alive && !lost) { R.initTexture(x); await pause(0); } await ready(); if (my !== token || !alive) return; lower = inside = false; const ok = lightFor(m); wake(); if (!await ok || my !== token || !alive) return; stored.show(); } finally { there(); } }
     if (M) { world.remove(...M.all); st.casters.remove(...M.casts); st.reals.clear(); }
     M = m; world.add(...M.all); st.casters.add(...M.casts); if (M.real.length) st.reals.add(...M.real); level = 'upper'; for (const l of Object.values(M.levels)) { l.uLift.value = 0; l.uAlpha.value = 1; l.show = 1; if (l.uSkirt.value.x > 0) l.uSkirt.value.y = 0; } levelLook();
     M.top = Math.max(...Object.values(M.levels).map(l => l.top)); rig.radius = M.rad + 6; st.aim(M);
     const g = st.groundMat.uniforms; contacts(); g.uLower.value = 0; g.uContact.value.set(0, 0, M.size, 0); g.uFloor.value.z = M.rad * 2.5;
     tw.stop('level'); moved = false; measureHome(); const p = home; tw.stop('cam');
-    if (p && !reducedMotion && o.drawn?.()) { rig.cur = asDrawn(); rig.to(p, 650, ease.soft, null, 900); }
+    if (p && !reducedMotion && o.drawn?.()) { rig.cur = asDrawn(); rig.to(p, facing == null ? 650 : 1400, ease.soft, null, 900); }
     else if (p) { rig.cur = clone(p); if (!reducedMotion) { rig.cur.az -= (first ? 9 : 5) * RAD; rig.cur.el -= 3 * RAD; rig.cur.h *= 1.05; } rig.to(p, first ? 1700 : 1100, ease.out); }
     fade(0); lightUp(first ? 1250 : 850); overlay = 0; tw.run('overlay', 500, k => { overlay = k; }, { delay: first ? 750 : 420, fn: ease.soft });
     introDone = true; trim(); state(); wake();
@@ -203,6 +230,9 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
     for (const m of markers.order) if (m.kind === 'place') { const f = M.floorAt(m.world.x, m.world.z, m.world.y); if (f != null && Math.abs(f - m.world.y) < 3) m.world.y = f; }
     markers.changed = true; wake();
   }
+  // A roof that was cut off has no name here: it would hang in the air
+  const stands = n => { const p = M.toWorld(n.x, n.y, n.z), f = M.floorAt(p.x, p.z, p.y); return f == null || p.y - f < 60 * S; };
+  function setNames(list) { if (names.set(M ? (list || []).filter(stands) : [], (x, y, z) => M.toWorld(x, y, z))) wake(); }
   const yawOnScreen = it => { const a = rig.project(it.world, tmp).clone(), y = it.yaw * RAD, b = rig.project(new Vector3(it.world.x + Math.cos(y) * .5, it.world.y, it.world.z - Math.sin(y) * .5), tmp); return Math.atan2(b.y - a.y, b.x - a.x) / RAD; };
 
   /* ---- picking ---- */
@@ -267,9 +297,9 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
       const h = a.heat || 0, b = (a.born ?? 1) * show * (sel && a.id === sel.id ? 0 : 1), q = h < 0 ? 1 + h * .72 : 1; a.head = a.born < 1 ? a.born * 1.02 : 2; a.ahead = 0;
       const calm = st.dark ? .56 : .74; a.style((calm + Math.max(0, h) * (1 - calm)) * q * lerp(Math.max(0, h) * .6, 1, rest), 1.5 + Math.max(0, h) * 1.1, Math.max(0, h) * .5 + .5); a.sync(b, rig.unitPx); a.group.visible = b > .01;
       if (b > .01) { for (let i = 0; i < a.pts.length; i++) { rig.project(a.pts[i], tmp); a.scr[i * 2] = tmp.x; a.scr[i * 2 + 1] = tmp.y; }
-        if (sel) { const i = endOf(a), t = arcs.some(o => o !== a && o.id !== sel.id && arcs.indexOf(o) < arcs.indexOf(a) && Math.hypot(o.scr[endOf(o) * 2] - a.scr[i * 2], o.scr[endOf(o) * 2 + 1] - a.scr[i * 2 + 1]) < 5); if (!t || h > 0) marks.add(a.pts[i], i ? markKind(a.L.type) : 0, ((i ? 5 : 3.2) + Math.max(0, h) * 1.6) * mz, i && (a.L.type !== 'smoke' || st.dark) ? COL[a.L.type] : line, b * (.34 + Math.max(0, h) * .66)); continue; }
+        if (sel) { const i = endOf(a), t = arcs.some(o => o !== a && o.id !== sel.id && arcs.indexOf(o) < arcs.indexOf(a) && Math.hypot(o.scr[endOf(o) * 2] - a.scr[i * 2], o.scr[endOf(o) * 2 + 1] - a.scr[i * 2 + 1]) < 5); if (!t || h > 0) marks.add(a.pts[i], i ? markKind(a.L.blocks ? 'block' : a.L.type) : 0, ((i ? 5 : 3.2) + Math.max(0, h) * 1.6) * mz, i && (a.L.type !== 'smoke' || st.dark) ? COL[a.L.type] : line, b * (.34 + Math.max(0, h) * .66)); continue; }
         const twin = arcs.some(o => o !== a && arcs.indexOf(o) < arcs.indexOf(a) && Math.hypot(o.scr[0] - a.scr[0], o.scr[1] - a.scr[1]) < 9); // throws from one spot share one ring
-        if (!twin) marks.add(a.pts[0], 0, (3.2 + Math.max(0, h) * 1.4) * mz, line, b * q * .9); if (h > 0 || !shown(a.pts[a.pts.length - 1])) marks.add(a.pts[a.pts.length - 1], markKind(a.L.type), (5 + Math.max(0, h) * 2.4) * mz, a.L.type === 'smoke' && !st.dark ? line : COL[a.L.type], b * q * clamp(a.born * 3 - 2, 0, 1)); }
+        if (!twin) marks.add(a.pts[0], 0, (3.2 + Math.max(0, h) * 1.4) * mz, line, b * q * .9); if (h > 0 || !shown(a.pts[a.pts.length - 1])) marks.add(a.pts[a.pts.length - 1], markKind(a.L.blocks ? 'block' : a.L.type), (5 + Math.max(0, h) * 2.4) * mz, a.L.type === 'smoke' && !st.dark ? line : COL[a.L.type], b * q * clamp(a.born * 3 - 2, 0, 1)); }
     }
     if (selArc) {
       selArc.style(1, 2.5, 1); selArc.sync(overlay, rig.unitPx, true); if (effect) { const c = effect.c; const n = standing ? 0 : level === 'upper' && M.coveredAt(c.x, c.y, c.z) ? 9 : hidden(c, sel.type === 'smoke' ? .7 : .25, rig.cur.az, rig.cur.el); effect.through(n > (effect.seen ? 0 : 1)); } marks.add(selArc.pts[0], 0, 5, line, show);
@@ -278,10 +308,11 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
     if (markers.changed) { markers.changed = false; pins.set(markers.order.filter(m => m.kind === 'place' && !m.mini && m.vis).map(m => m.world)); }
     if (!sel) for (const m of markers.order) if (m.kind === 'place' && !m.mini && m.vis) marks.add(m.world, 0, 3 * mz, line, show); // every leader stands on a point
     if (fast) { effect?.prepare?.(); if (!tw.has('out')) stored.cast(effect); }
-    marks.end(); pins.sync(up, sel ? 0 : show); markers.show = show;
+    marks.end(); pins.sync(up, sel ? 0 : show); markers.show = show; markers.coming = overlay < .05 && rig.fp < .1 && !sel && tw.has('overlay');
     if (foot) foot.mesh.visible = !sel && show > .02;
     if (flight) { ball.position.copy(ballPos); ball.material.depthTest = !(level === 'upper' && !standing && M.coveredAt(ballPos.x, ballPos.y, ballPos.z)); const d = rig.project(ballPos, tmp).z; ball.scale.setScalar(Math.max(.05, 4.6 * rig.px * Math.max(.1, d))); ball.material.uniforms.uCol.value.copy(sel.type === 'smoke' ? WHITE : COL[sel.type]); }
-    return M ? markers.update(rig, sel ? Math.max(up, sel.type === 'smoke' ? 3.1 : sel.type === 'molotov' ? 1.1 : .9) * (1 - ease.soft(clamp((rig.cur.el / RAD - 72) / 16, 0, 1))) : up, now, yawOnScreen, reducedMotion) : false;
+    const again = M ? markers.update(rig, sel ? Math.max(up, sel.type === 'smoke' ? 3.1 : sel.type === 'molotov' ? 1.1 : .9) * (1 - ease.soft(clamp((rig.cur.el / RAD - 72) / 16, 0, 1))) : up, now, yawOnScreen, reducedMotion) : false;
+    if (M && names.list.length) names.update(rig, markers.order.flatMap(m => m.vis && !m.gone && m.boxes || [])); return again;
   }
   // ?speed in the address: what this device makes of it, in a corner of the screen, to read out or take a picture of.
   const gauge = /[?&]speed\b/.test(location.search) ? (() => {
@@ -290,18 +321,20 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
     return raw => { if (raw > 1000) return; ms.push(raw); if (ms.length > 120) ms.shift(); const now = performance.now(); if (now - shown < 500 || ms.length < 20) return; shown = now; const s = [...ms].sort((a, b) => a - b), at = q => s[Math.floor(q * (s.length - 1))].toFixed(0);
       el.textContent = `${(1000 / (ms.reduce((a, b) => a + b) / ms.length)).toFixed(0)} frames a second while moving\nmiddle ${at(.5)} ms, slow ones ${at(.95)} ms\n${st.w} x ${st.h}, drawn at ${Math.round(st.scale * 100)}%\n${fast ? `stored light ${stored.size}${stored.busy ? ', still storing' : ''}` : `live light${refused() && `, because the card refused the stored one: ${refused()}`}`}\n${name}`; };
   })() : null;
-  function tick(now) {
+  function tick(now) { try { frame(now); } catch (e) { fail('drawing stopped: ' + e.message, false); throw e; } }
+  function frame(now) {
     raf = 0; if (!alive || lost) return; const resting = !active && !tw.m.size && st.n >= st.frames && !flight;
     // on a tablet it also holds still while you scroll the page, which needs the graphics card itself then
     const page = fast && now < stored.calm; if (resting && st.split && (now - drawn < 30 || page)) { if (page) last = now; if (fast && stored.job && !stored.step()) { st.n = 0; wake(); return; } raf = requestAnimationFrame(tick); return; } const raw = last ? now - last : 16, dt = Math.min(raw, 50); last = now;
+    if (fast && now < stored.paged && M && st.n && !active && !tw.m.size && !flight) { last = now; raf = requestAnimationFrame(tick); return; } // nor does it refine its picture then
     if (!rig.W || rig.W < 2) return; if (!reducedMotion) st.light.uTime.value += dt / 1000;
     raf = 1; for (const f of fingers) f.step(dt); raf = 0; /* it may ask for this very frame, not for another */ let busy = active; active = false; if (tw.tick(dt, raw)) busy = true; if (rig.damp(dt)) busy = true;
     if (flight && sel) { flight.t += dt / 1000; selArc.head = flight.t / selArc.fly; selArc.at(Math.min(flight.t, selArc.fly), ballPos); st.shadowDirty = true; busy = true; if (flight.t >= selArc.fly) finish(); }
     if (busy) { if (raw < 200) st.pace(raw); gauge?.(raw); rig.update(); clearTimeout(markerTimer); if (sync(now)) markerTimer = setTimeout(wake, 280); }
     if (busy) late = 0; else if (!st.n) { st.split = moves() && watched(); if (st.split) fx.traverse(o => o.layers.set(MOVES)); }
     else if (st.n >= st.frames && st.split) { if (raw > (fast ? 55 : 75) && raw < 1000) { if (++late === 8) tired++; } else late = Math.max(0, late - 1); }
-    if (panes) { st.panes.pace(raw); if (busy) emit('view', { az: rig.cur.az / RAD, el: rig.cur.el / RAD }); }
-    if (M || !introDone && !fast) st.frame(rig, !busy); drawn = now; const had = stored?.job, more = fast && !(busy && had?.shown) && stored.step(); if (had?.shown && !stored.job) { st.n = 0; active = true; } // the finer light is there: draw the view afresh
+    if (panes) st.panes.pace(raw); if (busy) emit('view', { az: rig.cur.az / RAD, el: rig.cur.el / RAD });
+    if (M || !introDone && !fast) st.frame(rig, !busy); if (!busy && !panes) look3(); drawn = now; const had = stored?.job, more = fast && !(busy && had?.shown) && stored.step(); if (had?.shown && !stored.job) { st.n = 0; active = true; } // the finer light is there: draw the view afresh
     if (busy || active || more || st.n < st.frames || st.split && watched()) { if (!raf) raf = requestAnimationFrame(tick); }
   }
   function resize() { const w = canvas.clientWidth, h = canvas.clientHeight; if (w < 2 || h < 2) return; const moved = panes && st.panes.measure(canvas), box = panes ? st.panes.list[0] : { w, h }, same = box.w === rig.W && box.h === rig.H && !moved; rig.W = box.w; rig.H = box.h; const changed = st.size(w, h); if (panes) st.panes.size(st.dpr); if (same && !changed) return; markers.rim(); measureHome(); if (M) reframe(0, false); wake(); }
@@ -312,6 +345,8 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
   }
   let padGoal = null;
   function setView(v) { v = v === 'top' ? 'top' : '3d'; if (v === view) return; view = v; if (standing) leaveStand(700); measureHome(); reframe(1000); }
+  // Turns the map by quarters until this side of it is nearest to the bottom: degrees, 0 south, 90 east; null for the usual view. With no time for it, the next map opens that way
+  function setFacing(d, ms = 1400) { const f = d == null ? null : d * RAD; if (f === facing) return; facing = f; if (!M || !ms) return; if (standing) leaveStand(700); measureHome(); reframe(ms); }
   function setTheme(t, ms = 0) { if (Object.keys(t).every(k => String(st.theme[k]) === String(t[k]))) return;
     if (fast) { const turn = st.retheme(t); goalLook = lookOf(st.theme); if (!M) return turn(1); tw.stop('relight'); stored.settle(); return relight(stored.has([M.id, goalLook.key, lower, inside].join()) ? ms : Math.min(ms, 600), turn); }
     tw.run('theme', M ? ms : 0, st.retheme(t)); wake(); }
@@ -327,19 +362,22 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
   }
   // Puts one pane in the light of a theme, or k of the way (0..1) from it to another. The sun turns from the direction of the first to that of the second as plain numbers, so 250 to 70 passes 160, and 250 to 430 passes 340.
   function light(i, a, b = a, k = 1) { st.panes.light(i, lookOf({ ...DARK, ...a }), lookOf({ ...DARK, ...b }), k); if (kept.size > 400) kept.clear(); st.n = 0; if (!raf && alive && !lost) { last = 0; raf = requestAnimationFrame(tick); } }
-  const lose = e => { e.preventDefault(); lost = true; cancelAnimationFrame(raf); raf = 0; }, back = () => { lost = false; if (panes) st.panes.shadows(); else st.makeShadow(); st.w = 0; panes ? resize() : st.size(rig.W, rig.H); stored?.free(); for (const m of cache.values()) survey(m, env); if (M) { contacts(); st.casters.add(...M.casts); } st.shadowDirty = true; if (fast && M) { M.waves?.forEach(w => w.rebake?.()); effect?.rebake?.(); lightFor().then(ok => { if (ok) { stored.show(); wake(); } }); } wake(); };
+  let gone = 0, losses = 0; // a browser may take the graphics card away, mostly while the page is out of sight, and gives it back after
+  const lose = e => { e.preventDefault(); lost = true; looked = ''; losses++; setTimeout(() => losses--, 60000); if (losses > 2) return fail('the graphics card kept stopping', false); clearInterval(gone); let n = 0; gone = setInterval(() => { if (!alive || !lost) clearInterval(gone); else if (!document.hidden && ++n > 12) { clearInterval(gone); fail('the graphics card stopped', false); } }, 500); cancelAnimationFrame(raf); raf = 0; }, back = () => { lost = false; if (panes) st.panes.shadows(); else st.makeShadow(); st.w = 0; panes ? resize() : st.size(rig.W, rig.H); stored?.free(); for (const m of cache.values()) survey(m, env); if (M) { contacts(); st.casters.add(...M.casts); } st.shadowDirty = true; if (fast && M) { M.waves?.forEach(w => w.rebake?.()); effect?.rebake?.(); lightFor().then(ok => { if (ok) { stored.show(); wake(); } }); } wake(); };
   canvas.addEventListener('webglcontextlost', lose); canvas.addEventListener('webglcontextrestored', back);
   const ro = new ResizeObserver(() => resize()); for (const e of [canvas, ...panes || []]) ro.observe(e); resize();
 
   return {
-    loadMap, setPads, setView, setLevel, setMarkers, setThrows, setHot, select, replay, stand, zoom: f => zoom(f), setTheme, light, resize, snapshot,
+    loadMap, setPads, setView, setFacing, setLevel, setMarkers, setNames, setThrows, setHot, select, replay, stand, zoom: f => zoom(f), setTheme, light, resize, snapshot,
     covered: (x, y, z) => { if (!M || M.id !== mapId || !M.hasLower) return false; const p = M.toWorld(x, y, z, tmp); return M.coveredAt(p.x, p.y, p.z); },
+    at(x, y) { if (!M || M.id !== mapId || rig.fp > 0) return null; const p = surface(x, y); return p && M.topAt(p.x, p.z, level === 'lower') >= 0 ? fromWorld(p) : null; },
     reset() { if (standing) { const v = lastAim(); aimAt(sel, v); wake(); return; } reframe(1000); },
     on(e, f) { (on[e] || (on[e] = [])).push(f); return () => { on[e] = on[e].filter(x => x !== f); }; },
-    dispose() { if (!alive) return; alive = false; cancelAnimationFrame(raf); clearTimeout(markerTimer); for (const t of LOOKS) removeEventListener(t, look, { capture: t !== 'focus' }); document.removeEventListener('visibilitychange', stir); io.disconnect(); ro.disconnect(); for (const f of [...detach, ...fingers.map(f => f.detach)]) f(); canvas.removeEventListener('webglcontextlost', lose); canvas.removeEventListener('webglcontextrestored', back); markers.dispose(); drop(); setThrows([]); for (const a of arcs) a.dispose(); if (foot) foot.dispose(); marks.dispose(); pins.dispose(); sky.geometry.dispose(); sky.material.dispose(); ball.geometry.dispose(); ball.material.dispose(); for (const m of cache.values()) m.dispose(); cache.clear(); st.dispose(); },
+    dispose() { if (!alive) return; alive = false; cancelAnimationFrame(raf); clearTimeout(markerTimer); for (const t of LOOKS) removeEventListener(t, look, { capture: t !== 'focus' }); document.removeEventListener('visibilitychange', stir); io.disconnect(); ro.disconnect(); for (const f of [...detach, ...fingers.map(f => f.detach)]) f(); canvas.removeEventListener('webglcontextlost', lose); canvas.removeEventListener('webglcontextrestored', back); markers.dispose(); names.dispose(); drop(); setThrows([]); for (const a of arcs) a.dispose(); if (foot) foot.dispose(); marks.dispose(); pins.dispose(); sky.geometry.dispose(); sky.material.dispose(); ball.geometry.dispose(); ball.material.dispose(); for (const m of cache.values()) m.dispose(); cache.clear(); st.dispose(); },
     get info() { return { frames: st.n, scale: st.scale, dpr: st.dpr, memory: { ...R.info.memory }, calls: R.info.render.calls, programs: R.info.programs?.length, pose: { az: rig.cur.az / RAD, el: rig.cur.el / RAD, h: rig.cur.h }, idle: !raf || !active && st.n >= st.frames && !stored?.busy, moving: st.split && !!raf }; },
-    _: { st, rig, tw, surface, beside: ([x, y]) => nearThrow({ x, y }, 99).d, get M() { return M; } },
+    _: { sight: seen, gap, st, rig, tw, surface, beside: ([x, y]) => nearThrow({ x, y }, 99).d, get M() { return M; } },
   };
 }
+const PLAIN = 36; // less spread than this (sight.js) is worth a closer look. Most maps that are there have 45 and more, a mere shadow 5 to 31
 const WHITE = new Color('#f4f2ee'), BLACK = new Color('#000000');
 window.Maquette = { create, attachTouch };

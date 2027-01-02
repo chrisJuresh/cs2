@@ -1,5 +1,5 @@
 // Every model loads and is really drawn
-import { test, expect, MAPS, open } from './page.js';
+import { test, expect, MAPS, open, to } from './page.js';
 for (const map of MAPS) test(`${map} in 3D`, async ({ page }) => {
   await open(page, map + '/t'); await expect(page.locator('#flat')).toBeHidden(); await expect(page.locator('#scene')).toBeVisible(); await expect(page.locator('.mk').first()).toBeAttached(); await page.waitForTimeout(500);
   // the walls, roofs and ceilings that were cut off still cast shade, and every storey knows where the sky is
@@ -38,6 +38,12 @@ test.describe('on a touch screen', () => {
     await open(page, 'mirage/t'); await expect.poll(() => page.evaluate("typeof scene !== 'undefined' && !!scene?._.M && !scene._.st.fast").catch(() => false), {timeout:90_000}).toBe(true);
     await page.waitForFunction('scene.info.frames > 2', null, {timeout:60_000}); expect(await page.evaluate("JSON.parse(localStorage.getItem('stored-light-refused')).why")).toContain('nonsense');
   });
+  // A OnePlus 13R stored no light at all, through a bug in its driver, and its maps were black
+  test('light that comes out black brings the other drawing', async ({ page }) => { test.setTimeout(120_000);
+    await page.addInitScript(() => { const P = WebGL2RenderingContext.prototype, s = P.shaderSource; P.shaderSource = function (x, t) { return s.call(this, x, t.replace('max(c * L * e, 1e-4)', 'vec3(1e-4)')); }; });
+    await open(page, 'mirage/t'); await expect.poll(() => page.evaluate("typeof scene !== 'undefined' && !!scene?._.M && !scene._.st.fast").catch(() => false), {timeout:90_000}).toBe(true);
+    await page.waitForFunction('scene.info.frames > 2', null, {timeout:60_000}); expect(await page.evaluate("JSON.parse(localStorage.getItem('stored-light-refused')).why")).toContain('black');
+  });
   // The glow is added to a finished picture here. It once came out green on grey walls: red against green 1.1, where a computer shows 1.6
   test('candlelight is warm with stored light', async ({ page }) => { test.setTimeout(120_000); await page.emulateMedia({reducedMotion:'reduce'}); await open(page, 'ancient/t'); await page.addStyleTag({content:'#labels,#tools{visibility:hidden}'});
     const look = async on => { await page.evaluate(on => { const R = scene._.rig, t = scene._.M.toWorld(-1630, -54, 108.7); for (const m of Object.values(scene._.M.levels).flatMap(l => l.meshes)) if (/vS2/.test(m.material.fragmentShader)) m.visible = on; R.cur = {t, az:Math.PI / 2, el:.8, h:1.5, fov:30}; R.goal = {...R.cur, t:t.clone(), h:on ? 1.5002 : 1.5001}; scene.zoom(1.0001); }, on);
@@ -46,6 +52,39 @@ test.describe('on a touch screen', () => {
       const [p, q] = await Promise.all(S.map(px)), a = [0, 0, 0]; for (let k = 0; k < p.length; k++) if (k % 4 < 3) a[k % 4] += q[k] - p[k]; return a; }, [await look(false), await look(true)]);
     expect(g).toBeGreaterThan(0); expect(r / g, 'red against green in the glow').toBeGreaterThan(1.3); expect(b / g, 'blue against green in the glow').toBeLessThan(.8);
   });
+});
+// Whatever goes wrong with the 3D, there is a map: first the other way of drawing, then the flat one. Each of these breaks it for real, in the browser's own graphics functions
+test.describe('a map that cannot be drawn', () => {
+  const isFlat = page => expect.poll(() => page.evaluate("typeof flat !== 'undefined' && flat && !scene").catch(() => false), {timeout:120_000}).toBe(true);
+  const works = async page => { await expect(page.locator('#flat svg image')).toBeVisible(); await expect(page.locator('#scene')).toBeHidden(); expect(await page.locator('#flat .pin').count()).toBeGreaterThan(2); expect(await page.evaluate(() => { const i = new Image(); i.src = document.querySelector('#flat image').getAttribute('href'); return i.decode().then(() => i.naturalWidth); })).toBe(1024); };
+  const nothing = () => { if (sessionStorage.getItem('fine')) return; for (const k of ['drawElements', 'drawElementsInstanced']) WebGL2RenderingContext.prototype[k] = () => {}; };
+  const broken = () => { const P = WebGL2RenderingContext.prototype, s = P.shaderSource; P.shaderSource = function (x, t) { return s.call(this, x, t + '\nnot a shader'); }; };
+  for (const [name, options, what] of [['a computer that draws nothing', {}, nothing], ['a phone that draws nothing', {hasTouch:true, isMobile:true, viewport:{width:412, height:840}}, nothing], ['a computer that refuses the shaders', {}, broken], ['a phone that refuses the shaders', {hasTouch:true, isMobile:true, viewport:{width:412, height:840}}, broken]]) test.describe(name, () => { test.use(options);
+    test('gets the flat map', async ({ page }) => { test.setTimeout(180_000); await page.addInitScript(what); await open(page, 'mirage/t'); await isFlat(page); await works(page);
+      await page.evaluate("location.hash = 'nuke/ct'"); await expect(page.locator('#flat image')).toHaveAttribute('href', /nuke/); await works(page);
+      await page.evaluate("sessionStorage.setItem('fine', 1)"); await page.reload(); await isFlat(page); await works(page); // the next visit does not try again by itself
+      if (what === nothing) { await page.locator('[data-try3d]').click(); await expect.poll(() => page.evaluate("typeof scene !== 'undefined' && !!scene?._.M && scene.info.frames > 2").catch(() => false), {timeout:90_000}).toBe(true); await page.waitForTimeout(1500); expect(await page.evaluate('flat')).toBe(false); }
+    });
+  });
+  // the palest picture of a map there is: this one gets the closer look, and has to pass it
+  test('a pale map is not taken for a missing one', async ({ browser, baseURL }) => { test.setTimeout(180_000); const ctx = await browser.newContext({baseURL, colorScheme:'light', hasTouch:true, isMobile:true, viewport:{width:412, height:840}}), page = await ctx.newPage(); await page.addInitScript(() => localStorage.setItem('theme', 'light'));
+    await open(page, 'train/t'); await page.waitForFunction('scene?._.M && scene.info.frames > 5', null, {timeout:90_000}); await page.waitForTimeout(3000); expect(await page.evaluate("[flat, scene._.st.fast, localStorage.getItem('stored-light-refused'), document.documentElement.dataset.theme]")).toEqual([false, true, null, 'light']); await ctx.close();
+  });
+  test('a graphics card that stops brings the flat map, and one that comes back does not', async ({ page }) => { test.setTimeout(180_000); await open(page, 'mirage/t'); await page.waitForFunction('scene?._.M && scene.info.frames > 2', null, {timeout:60_000});
+    await page.evaluate("(() => { const x = window.x = scene._.st.R.getContext().getExtension('WEBGL_lose_context'); x.loseContext(); setTimeout(() => x.restoreContext(), 700); })()"); await page.waitForTimeout(1500); await page.waitForFunction('scene?.info.frames > 2', null, {timeout:60_000}); await page.waitForTimeout(6500); expect(await page.evaluate('flat')).toBe(false);
+    await page.evaluate('x.loseContext()'); await isFlat(page); await works(page); expect(await page.evaluate("localStorage.getItem('3d-failed')"), 'the next visit may try again').toBe(null);
+  });
+  test('a map that never gets ready brings the flat map', async ({ browser, baseURL }) => { test.setTimeout(180_000); const ctx = await browser.newContext({baseURL, hasTouch:true, isMobile:true, viewport:{width:412, height:840}}), page = await ctx.newPage(); await open(page, 'mirage/t'); await page.waitForFunction('scene?._.M', null, {timeout:60_000});
+    await page.evaluate("scene._.st.stored.want = () => new Promise(() => {}); location.hash = 'dust2/t'"); await isFlat(page); await works(page); await ctx.close();
+  });
+});
+// Green algae floats on the water of Ancient's T spawn. It was missing once, and the evening light turned what green there was amber: green against red .68 then, .82 with the algae and its own colour kept
+for (const side of ['t', 'ct']) test(`the water at Ancient's T spawn is green on the ${side} side`, async ({ page }) => { test.setTimeout(120_000);
+  await page.setViewportSize({width:900, height:600}); await page.emulateMedia({reducedMotion:'reduce'}); await open(page, 'ancient/' + side); await page.addStyleTag({content:'#labels,#tools,#still,.top,.tray{visibility:hidden!important}'});
+  await page.evaluate(() => { const R = scene._.rig, t = scene._.M.toWorld(-450, -1740, -152); R.cur = {t, az:0, el:1.1, h:3, fov:30}; R.goal = {...R.cur, t:t.clone(), h:3.001}; dispatchEvent(new Event('focus')); scene.zoom(1.0001); });
+  await page.waitForTimeout(1500); await page.waitForFunction('scene.info.idle', null, {timeout:60_000}); const b = await page.locator('#scene').boundingBox(), shot = await page.screenshot({clip:{x:b.x + 200, y:220, width:200, height:160}}); if (process.env.KEEP) (await import('node:fs')).writeFileSync(process.env.KEEP + 'algae-' + side + '.png', shot);
+  const [r, g, u] = await page.evaluate(async s => { const i = new Image(); i.src = 'data:image/png;base64,' + s; await i.decode(); const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const x = c.getContext('2d'); x.drawImage(i, 0, 0); const d = x.getImageData(0, 0, c.width, c.height).data, a = [0, 0, 0]; for (let k = 0; k < d.length; k++) if (k % 4 < 3) a[k % 4] += d[k]; return a.map(v => v / (d.length / 4)); }, shot.toString('base64'));
+  expect(g / r, 'green against red').toBeGreaterThan(side === 't' ? .73 : .9); expect(u / g, 'blue against green').toBeLessThan(side === 't' ? .79 : .83); // without the algae: .83 on T, .88 on CT
 });
 // A CT and a T stand on every spawn point, and step aside for the view from a lineup that starts there
 test('players stand on the spawns, but not in the way of a lineup', async ({ page }) => {
@@ -63,7 +102,7 @@ for (const [hash, width, height] of [['mirage/t/lineups/all', 788, 1050], ['cach
       return [...document.querySelectorAll('.mk:not(.mini)')].filter(e => e.checkVisibility({visibilityProperty:true})).filter(e => { const r = e.getBoundingClientRect(); return r.width > 220 || r.top < s.top || r.left < s.left || r.right > right; }).map(e => e.textContent); }); };
   expect(await cut()).toEqual([]);
   const b = await page.locator('#scene').boundingBox(), x = Math.min(b.width, 700) / 2, y = b.y + b.height / 2; // and none when it is zoomed into, which puts places at every edge
-  await page.mouse.move(x, y); for (let i = 0; i < 3; i++) { await page.mouse.wheel(0, -240); await page.waitForTimeout(250); } await page.waitForTimeout(900);
+  await page.mouse.move(x, y); for (let i = 0; i < 3; i++) { await page.mouse.wheel(0, -240); await page.waitForTimeout(250); } await page.mouse.move(2, 2); await page.waitForTimeout(900); // a mouse left on a place has only that one named
   expect(await cut(), 'zoomed in').toEqual([]);
 });
 // Water, leaves, rain and fire move while the view rests, but never unseen and never for people who asked for less motion
@@ -109,4 +148,28 @@ for (const map of MAPS) test(`the drawings of ${map} have the shape of its model
       const p = M.hull.upper.map(v => v.clone().project(rig.cam)), span = (a, n) => (Math.max(...a) - Math.min(...a)) * n / 2; rig.cur = keep; scene.resize();
       const box = /viewBox="([^"]+)"/.exec(await (await fetch(`assets/lines/${st.map}${top ? '-top' : ''}.svg`)).text())[1].split(' ').map(Number); return [span(p.map(v => v.x), 1116) / span(p.map(v => v.y), 818), box[2] / box[3]]; }, view === 'top');
     expect(Math.abs(model / drawing - 1), `${view}: model ${model}, drawing ${drawing}. Run pipeline/scene/drawings.mjs`).toBeLessThan(.004); }
+});
+// "Turn to my side": your own spawn below, the enemy's above, half a turn for the other side and not a step further
+test('the map turns to your side, only when asked', async ({ page }) => {
+  await open(page, 'mirage/t'); test.skip(await page.evaluate(() => flat), 'no 3D in this browser here'); const turn = page.locator('[data-turning]'), deg = () => page.evaluate(() => Math.round(scene._.rig.cur.az * 180 / Math.PI)); await expect(turn).toHaveAttribute('aria-pressed', 'false');
+  const from = await deg(); await page.locator('[data-side=ct]').click(); await page.waitForTimeout(600); expect(await deg()).toBe(from); await page.locator('[data-side=t]').click(); await turn.click(); await expect(turn).toHaveAttribute('aria-pressed', 'true');
+  const rest = () => page.waitForFunction(() => { const r = scene._.rig; return !scene._.tw.has('cam') && Math.abs(r.cur.az - r.goal.az) < 1e-3; }, null, {timeout:30_000}), below = () => page.evaluate(() => { const at = s => { const p = MAQUETTE_PLAYERS.players.at[st.map][s]; return scene._.M.toWorld(...[0, 1, 2].map(i => p.reduce((a, q) => a + q[i], 0) / p.length)).clone().project(scene._.rig.cam).y; }; return at('t') - at('ct'); });
+  await rest(); await expect.poll(below, 'T below on the T side').toBeLessThan(0); // asked again until the new view is drawn, which takes a slow machine a moment
+  for (const s of ['ct', 't', 'ct']) { await page.evaluate(s => { const r = scene._.rig; window.way = 0; let was = r.cur.az; const see = () => { way += Math.abs(r.cur.az - was); was = r.cur.az; window.seeing = requestAnimationFrame(see); }; cancelAnimationFrame(window.seeing); see(); document.querySelector(`[data-side=${s}]`).click(); }, s); await rest(); const turned = () => page.evaluate(() => Math.round(way * 180 / Math.PI)); await expect.poll(turned, 'degrees turned').toBe(180); await page.waitForTimeout(400); expect(await turned(), 'degrees turned in all').toBe(180); await expect.poll(async () => await below() * (s === 't' ? -1 : 1), s + ' below').toBeGreaterThan(0); }
+  await page.reload(); await open(page, 'mirage/t'); await expect(turn).toHaveAttribute('aria-pressed', 'true'); await turn.click(); await rest(); expect(((await deg() - from) % 360 + 360) % 360).toBe(0); await turn.click();
+  for (const m of ['anubis', 'nuke']) for (const s of ['t', 'ct']) { await to(page, `${m}/${s}`); await rest(); expect(Math.abs(await deg() % 90), `${m} on ${s} stands level, though it opens at a slant`).toBe(0); await expect.poll(async () => await below() * (s === 't' ? -1 : 1), `${m}: ${s} below`).toBeGreaterThan(0); }
+});
+// A lineup and the view from above must not spin the map round to some other side
+test('a lineup and the view from above keep the side a map opens on', async ({ page }) => {
+  test.setTimeout(180_000); const rest = () => page.waitForFunction(() => { const r = scene._.rig; return !scene._.tw.has('cam') && Math.abs(r.cur.az - r.goal.az) < 1e-3; }, null, {timeout:30_000}), deg = () => page.evaluate(() => scene._.rig.cur.az * 180 / Math.PI), off = (a, b) => Math.abs(((a - b + 540) % 360 + 360) % 360 - 180);
+  await open(page, 'mirage/t'); test.skip(await page.evaluate(() => flat), 'no 3D in this browser here');
+  for (const m of ['mirage', 'ancient', 'dust2']) {
+    await page.evaluate(m => go({...FRESH, map:m}), m); await page.waitForFunction(m => scene._.M?.id === m && scene._.st.lit > .99, m, {timeout:60_000}); await rest(); const home = await deg();
+    for (const id of await page.evaluate(() => shown().slice(0, 4).map(l => l.id))) { await page.evaluate(id => go({id}), id); await page.waitForTimeout(150); await rest(); expect(off(await deg(), home), `${m} ${id}`).toBeLessThan(61); }
+    await page.evaluate(() => go({id:null})); await rest(); await page.evaluate(() => scene.setView('top')); await page.waitForTimeout(150); await rest(); expect(off(await deg(), home), m + ' from above').toBeLessThan(46); await page.evaluate(() => scene.setView('3d')); await rest();
+  }
+});
+test('every map has its own sun, and CT has it as long before noon as T after', async ({ page }) => {
+  await open(page, 'nuke/t'); const all = await page.evaluate(() => Object.keys(DAY).map(m => ['t', 'ct'].map(s => lookFor(m, s, 'dark').sun))); expect(all.length).toBe(MAPS.length); for (const [t, ct] of all) { expect(ct[1]).toBeCloseTo(t[1], 6); expect(ct[0] - t[0]).toBeGreaterThan(70); } expect(new Set(all.map(String)).size).toBe(MAPS.length);
+  await page.goto('/#mirage/ct'); await page.waitForFunction("scene._.M?.id === 'mirage' && scene._.st.lit > .99", null, {timeout:60_000}); expect(await page.evaluate(() => [scene._.st.az, scene._.st.el])).toEqual(await page.evaluate(() => lookFor('mirage', 'ct', root.dataset.theme).sun));
 });

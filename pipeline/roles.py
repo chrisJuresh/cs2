@@ -8,7 +8,7 @@ Then python code/roles.py --colours [maps] gives each player a colour, so that p
 import sys; sys.path.insert(0,'code')
 from links import *
 from scipy.optimize import linear_sum_assignment as lsa
-AT,STICK,STARTS,SHOW=450,.15,8,.24     # units to count as at the spot; how much the rest of the game counts; random starts, the best one wins; smallest share of a spot that gets a colour
+AT,STICK,STARTS,SHOW=450,.15,8,.24     # units to count as at the spot; how much the rest of the game counts; random starts, the best one wins; smallest share of a spot that gets a colour. What the others have left is not handed to them: app.js shows it in grey
 def times(B,dec,pos):     # rounds x 5 players x spots: half seconds on each, after the run from spawn and until the round is decided
     Q=B[:,:,:5]; d=np.stack([np.linalg.norm((Q[...,:3]-np.array([p['x'],p['y'],p['z']],np.float32))*W,axis=-1) for p in pos],-1); n=np.where((d.min(-1)<=AT)&(Q[...,3]>0),d.argmin(-1),-1)
     n[:,:SKIP]=-1; n[np.arange(N)[None]>=dec[:,None]]=-1; return np.stack([(n==i).sum(1) for i in range(len(pos))],-1).astype(float)
@@ -41,12 +41,12 @@ if __name__=='__main__':
     A=rounds(); S=json.load(open('data/buys.json')); O=json.load(open('data/positions2.json')); os.makedirs('data/roles',exist_ok=True)
     over={(u,r):max(0,int((min(p or e,e)-f)/32)) for u,r,p,e,f in A.select('map_uid','real_round','bomb_plant','end','freeze_end').iter_rows()}
     for m in sys.argv[1:] or sorted(S):
-        meta=json.load(open(f'data/contact/{m}.json')); B,dec=load(m,meta,over); cs=[p['c'] for p in S[m]['ct']['buys']['full']['pos']]; where={p['c']:p for p in O[f'{m}|ct']['pos']+S[m]['ct']['extra']}; pos=[where[c] for c in cs]; N2=json.load(open(f'data/names2/{m[3:]}.json',encoding='utf8'))['positions']
+        meta=meta_('contact',m); B,dec=load(m,meta,over); cs=[p['c'] for p in S[m]['ct']['buys']['full']['pos']]; where={p['c']:p for p in O[f'{m}|ct']['pos']+S[m]['ct']['extra']}; pos=[where[c] for c in cs]; N2=json.load(open(f'data/names2/{m[3:]}.json',encoding='utf8'))['positions']
         T=times(B,dec,pos); ix={}; game=np.array([[ix.setdefault((a['map_uid'],s),len(ix)) for s in a['ids'][:5]] for a in meta]); F=sorted((fit(T/np.maximum(1,T.sum(2,keepdims=True)),game,s) for s in range(STARTS)),key=lambda f:-f[0]); who=F[0][1]; J=np.stack([(T*(who==j)[:,:,None]).sum((0,1)) for j in range(5)])
         same=[]; 
         for f in F[1:4]: c=np.array([[((who==i)&(f[1]==j)).sum() for j in range(5)] for i in range(5)]); a,b=lsa(-c); same.append(c[a,b].sum()/who.size)
         side=np.array([{'A':-1,'mid':0,'B':1}[q] for q in parts(m,pos)]); J=J[np.argsort((J*side).sum(1)/J.sum(1),kind='stable')]; share=J/J.sum(0); out={}     # from A to B, so a colour means about the same on every map
         for i,c in enumerate(cs):
-            keep=[j for j in np.argsort(-share[:,i]) if share[j,i]>=SHOW] or [int(share[:,i].argmax())]; out[c]=[[int(j),round(float(share[j,i]/share[keep,i].sum()),2)] for j in keep]
+            keep=[j for j in np.argsort(-share[:,i]) if share[j,i]>=SHOW] or [int(share[:,i].argmax())]; out[c]=[[int(j),round(float(share[j,i]),2)] for j in keep]
         json.dump(dict(rounds=len(T),same=round(float(np.mean(same)),2),spots=out),open(f'data/roles/{m}.json','w')); print(m,len(T),'rounds, same answer from other starts',np.round(same,2))
         for j in range(5): print('  ',j+1,', '.join(f"{N2.get(f'ct-{cs[i]}',{}).get('name',f'ct-{cs[i]}')} {share[j,i]:.2f}" for i in np.argsort(-J[j]) if share[j,i]>=SHOW))
