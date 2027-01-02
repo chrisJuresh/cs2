@@ -1,6 +1,6 @@
 """Put a clip together from a recording made one pose at a time (capture_pos.py): one frame for every pose, so the movement is perfectly even whatever the PC was doing.
 clip(recording, its start time, log entry, file to write) -> the share of poses whose own picture was found"""
-import subprocess,numpy as np
+import subprocess,keep,numpy as np
 W,H=854,480
 def clip(f,t0,e,o,fps=30):
     P=np.array(e['pose']); a=P[0]-t0-.2; b=P[-1]-t0+.45; n=W*H*3
@@ -13,6 +13,6 @@ def clip(f,t0,e,o,fps=30):
         lo=max(C[n-1]+2,q-3); w=d[lo:q+4]
         if len(w) and w.max()>1 and w.max()>2.5*np.median(w): C[n]=lo+int(w.argmax()); seen+=1
     I=np.maximum.accumulate(np.clip(np.maximum(C[:-1],C[1:]-1),0,len(F)-1)); still=seen/max(1,len(P)-1)
-    p=subprocess.Popen(['ffmpeg','-hide_banner','-loglevel','error','-y','-f','rawvideo','-pix_fmt','rgb24','-s',f'{W}x{H}','-r',str(fps),'-i','-','-vf','format=yuv420p','-an','-c:v','libx264','-preset','slow','-crf','28','-threads','2','-movflags','+faststart',o],stdin=subprocess.PIPE)
+    p=subprocess.Popen(['ffmpeg','-hide_banner','-loglevel','error','-y','-f','rawvideo','-pix_fmt','rgb24','-s',f'{W}x{H}','-r',str(fps),'-i','-','-vf','format=yuv420p','-an',*keep.raw(o)],stdin=subprocess.PIPE)
     for i in I: p.stdin.write(F[i].tobytes())
-    p.stdin.close(); p.wait(); return round(still,2),float(lag),len(I)
+    p.stdin.close(); x=p.wait() or keep.clip(o,['-c:v','libx264','-preset','slow','-crf','28','-threads','2']); assert not x,x; return round(still,2),float(lag),len(I)

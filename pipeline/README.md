@@ -80,8 +80,21 @@ Map pictures, radars and icons come from the local CS2 install and belong to Val
 ## Where the pictures and clips live
 The lineup pictures and clips (about 600 MB) are too big for Vercel's upload limit, so they sit in the Cloudflare R2 bucket `cs2-media` at `https://cs2-media.chrisj.uk`. The page, data and 3D models stay on Vercel.
 
-1. `python code/upload.py site <version>` uploads what changed and prints the `MEDIA` address. Use a new version name when pictures change: browsers keep the old ones for a year. It needs `wrangler login` first.
-2. `MEDIA=<that address> python code/publish.py site` writes a `data.js` that points at them. Without `MEDIA` the page looks for `img/` and `clips/` next to itself, which is handy for a local check.
+1. `~/Desktop/landing/private/venv/Scripts/python.exe code/fingerprint.py mark site` puts the hidden marks in whatever is new (next section). `upload.py` sends nothing without them.
+2. `python code/upload.py site <version>` uploads what changed, prints a line for `commitments.txt` and prints the `MEDIA` address. Use a new version name when pictures change: browsers keep the old ones for a year. It needs `wrangler login` first.
+3. `MEDIA=<that address> python code/publish.py site` writes a `data.js` that points at them. Without `MEDIA` the page looks for `img/` and `clips/` next to itself, which is handy for a local check.
+
+## Whose they are
+Every picture and clip carries two marks nobody can see, by the methods of [landing](https://github.com/chrisJuresh/landing), whose README says what they survive:
+
+- *Pixel Seal*, Meta's open watermark: 256 bits that say whose it is, which anybody can read.
+- *The site pattern*: specks only a key can predict, different in every file, so it also tells which one was copied. The key is made from landing's `private/key`.
+
+`fingerprint.py check site <file>...`, with landing's Python, says whether a picture or clip found somewhere is one of these, and which. A screenshot, a crop or a smaller copy will do. A view from inside a smoke has almost nothing in it to hide a mark in, so those read weakly.
+
+Speed comes first, so they add next to nothing to what has to be loaded: on 109 files from every map, pictures came out 0.2% bigger and clips 0.3%. They can't be seen, and nothing is compressed twice. Whatever cuts a picture or clip saves it through `keep.py`, which keeps an uncompressed twin in `site/clean/`. The marks go into the twin, and that is compressed once, with the settings the unmarked one had. (Giving marked files more room, until they measured as close to the original as unmarked ones, made clips 39% bigger for a difference nobody can see.) `site/marked/state.json` has the numbers for every file. `twins.py site` cuts a twin again from its recording if one is missing.
+
+Each line of `commitments.txt` is the hash of a list of the originals' own hashes, kept in `data/commitments`. The day it was committed proves they existed by then.
 
 ## Saving maps on a device
 "Save offline" at the foot of the page keeps maps on the device, about 1 GB for all ten. `offline.js` fetches them and `sw.js` answers the page from them; in the Android app the app does both (`android/README.md`). Visitors who never ask for it have no service worker.

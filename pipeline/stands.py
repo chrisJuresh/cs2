@@ -4,7 +4,7 @@ Usage (from F:/cs2-data): python code/stands.py <map>            film every spot
 GROUND=1 does the other kind instead: the player's own view straight down, for spots no corner fixes, so you can line up on the ground -> <id>-ground.webp
 Needs data/capture/<map>_stand.json from render/standcams.mjs, and <map>_touch.json from render/touching.mjs for GROUND. IDS=a,b,c does only those (and CAM=1 or 2 takes the second or third viewpoint)."""
 import sys; sys.path.insert(0,'code')
-import json,os,time,subprocess,io,cs2
+import json,os,time,subprocess,io,cs2,keep
 from concurrent.futures import ThreadPoolExecutor
 from PIL import Image
 m=sys.argv[1]; ids=os.environ.get('IDS'); G=bool(os.environ.get('GROUND')); KIND='ground' if G else 'stand'; TAG=os.environ.get('TAG') or KIND+'_'+m; N=int(os.environ.get('CAM',0))
@@ -57,7 +57,7 @@ def cut(out):
             raw=subprocess.run(['ffmpeg','-hide_banner','-loglevel','error','-threads','2','-ss',f"{e['t']-t0-back:.3f}",'-i',src,'-frames:v','1','-vf','scale=1280:720:flags=lanczos','-f','image2pipe','-c:v','png','-'],capture_output=True).stdout
             if raw: break
         else: print('FAILED',e['id'],flush=True); return 0
-        Image.open(io.BytesIO(raw)).convert('RGB').save(f+'.tmp','WEBP',quality=66,method=6); os.replace(f+'.tmp',f); return os.path.getsize(f)
+        keep.picture(Image.open(io.BytesIO(raw)).convert('RGB'),f,66); return os.path.getsize(f)
     with ThreadPoolExecutor(int(os.environ.get('W',3))) as ex: S=list(ex.map(one,log))
     print(m,KIND,sum(x>0 for x in S),'of',len(log),'pictures, KB avg %.0f'%(sum(S)/len(S)/1024))
 if __name__=='__main__' and len(sys.argv)<3:
