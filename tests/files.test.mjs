@@ -40,6 +40,7 @@ test('every map has its callouts, under everything a lineup starts from', () => 
   const b = {window:{}}; vm.runInNewContext(read('callouts.js'), b); const C = b.window.CALLOUTS; assert.deepEqual(Object.keys(C).sort(), [...maps].sort());
   for (const m of maps) { const c = C[m], g = []; for (let i = 0; i < c.runs.length; i += 2) for (let n = c.runs[i + 1]; n--;) g.push(c.runs[i]);
     assert.equal(g.length % c.w, 0, m); assert.ok(c.names.length > 25 && c.names.every(n => /^[A-Z][\w -]*$/.test(n) && n.length < 22), m + ': ' + c.names.join()); assert.equal(new Set(c.spots.map(s => s[0])).size, c.names.length, m + ' has a name that is never written on the map');
+    for (const [n, a] of Object.entries(c.also)) assert.ok(c.names.includes(n) && !c.names.includes(a) && a.length < 22, `${m}: ${n} also ${a}`);
     const bare = D.maps['de_' + m].lineups.filter(l => !c.kinds[g[(Math.floor(l.stand[1] / 32) - c.y) * c.w + Math.floor(l.stand[0] / 32) - c.x]]?.length); assert.deepEqual(Array.from(bare, l => l.id), [], m + ' has lineups on nameless ground: run pipeline/callouts.py'); }
 });
 test('lineups have what the page needs', () => {

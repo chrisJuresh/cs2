@@ -35,6 +35,17 @@ RENAME=dict(
 # spots no lineup or position names, where the game's own area reaches too far: name, x, y, z
 MORE=dict(dust2=[('Outside long doors',1060,180,14),('Outside long doors',1060,360,11),('Outside long doors',980,300,9)],
     overpass=[('Long',-3600,-300,553),('Long',-3350,-250,526),('Long',-3300,0,530),('Long',-3150,200,519)])
+# the other name many players use for the same place, shown fainter beside the first. Only names that at least two callout guides give, and that are no other place on the map
+ALSO=dict(
+    mirage={'Window':"Sniper's nest",'Window room':"Sniper's nest",'Catwalk':'Cat','Market':'Kitchen','B apartments':'Apps','House':'T apartments','Van':'Car','Connector':'Con','Top connector':'Top con','Ticket booth':'Ticket'},
+    dust2={'Catwalk':'Cat'},
+    inferno={'Second mid':'Alt mid','Apartments':'Apps','Underpass':'Mexico','Coffins':'Spools','Truck':'Cart','B quad':'New box','Ruins':'Church'},
+    nuke={'Outside':'Yard','Mini':'Main','Lobby roof':'T roof','Decon':'Single door'},
+    ancient={'Lower mid':'Elbow','Red room':'Red'},
+    anubis={'B connector':'E-box','Palace':'Temple','B main':'B long','T upper':'Carpet','T stairs':'Water stairs','Mid doors':'Double doors'},
+    cache={'Shroud':'Boost boxes','Connector':'Z','Electrical box':'E-box'},
+    overpass={'Toilets':'Bathrooms','Party':'Balloons','Connector':'Con'},
+    train={'Connector':'Z','Popdog':'Underpass','E-box':'Electrical box'})
 def short(n):
     """ 'Back of the van, watching mid' is a place to stand; the callout for that ground is the van """
     n=n.split(',')[0].strip(); m=re.sub(r'^(On top of the|On the|On|By the|Behind|Top of the|Bottom of the|Top of|Bottom of|Deep) ','',n); m=m[:1].upper()+m[1:]
@@ -147,7 +158,7 @@ def one(a):
     for n,l,p in sorted(blobs,key=lambda b:-b[0]):
         same=[s for s in spots if used[s[0]]==l]
         if l and (not same or n>=60 and all(np.hypot(p[0]-s[1],p[1]-s[2])>700 for s in same)): spots.append([used.index(l),*(round(float(v)) for v in p)])
-    out=dict(x=x0,y=y0,w=x1-x0+1,names=used,spots=spots,kinds=[[v for h,l in k for v in((used.index(l),) if h is None else (used.index(l),h))] for k in kinds],runs=[v for r in runs for v in r])
+    out=dict(x=x0,y=y0,w=x1-x0+1,names=used,also={n:a for n,a in ALSO.get(m,{}).items() if n in used},spots=spots,kinds=[[v for h,l in k for v in((used.index(l),) if h is None else (used.index(l),h))] for k in kinds],runs=[v for r in runs for v in r])
     if sheets: sheet(m,M,F,lab,sheets)
     return m,out,collections.Counter(lab)
 def sheet(m,M,F,lab,to):
@@ -170,5 +181,5 @@ def main():
     if a[1:] and os.path.exists(f): t=open(f,encoding='utf-8').read(); done=json.loads(t[t.index('{'):t.rindex('}')+1])
     for m in want: # about 3 seconds each: starting more processes takes longer than the work
         s,o,c=one(('de_'+m,D['de_'+m],C.filter(pl.col('map_name')=='de_'+m),sheets,H[m])); done[s]=o; print(s,len(o['names']),'names,',len(json.dumps(o))//1000,'KB:',', '.join(f'{n} {k}' for n,k in c.most_common()),flush=True)
-    open(f,'w',encoding='utf-8',newline='\n').write('// made by pipeline/callouts.py: the name of every bit of floor, in squares of 32 units. kinds: what a square holds, [name] or [name, height, name, height...] where floors lie above each other; runs: kind, how many squares, row by row from x, y; spots: where to write a name on the map, [name, x, y, z], large areas first\nwindow.CALLOUTS={\n'+',\n'.join(f'"{m}":'+json.dumps(done[m],ensure_ascii=False,separators=(',',':')) for m in [k[3:] for k in D] if m in done)+'\n}\n')
+    open(f,'w',encoding='utf-8',newline='\n').write('// made by pipeline/callouts.py: the name of every bit of floor, in squares of 32 units. kinds: what a square holds, [name] or [name, height, name, height...] where floors lie above each other; runs: kind, how many squares, row by row from x, y; spots: where to write a name on the map, [name, x, y, z], large areas first; also: the other name many players use\nwindow.CALLOUTS={\n'+',\n'.join(f'"{m}":'+json.dumps(done[m],ensure_ascii=False,separators=(',',':')) for m in [k[3:] for k in D] if m in done)+'\n}\n')
 if __name__=='__main__': sys.stdout.reconfigure(encoding='utf-8'); main()

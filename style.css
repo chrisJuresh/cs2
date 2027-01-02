@@ -78,7 +78,7 @@ h1:focus, h2:focus, main:focus { outline:none; }
 .tools .zoom { margin-left:auto; } .tools .act button { color:var(--text); } .tools .act button:hover { background:var(--lift); }
 /* the callout for the ground under the mouse: between the buttons below the map, or above them where they leave no room */
 .callout { position:absolute; z-index:3; left:calc((100% - var(--slab)) / 2); bottom:76px; height:40px; margin:0; overflow:hidden; border-radius:10px; background:color-mix(in srgb, var(--bg) 74%, transparent); color:var(--text); font-size:16px; line-height:40px; white-space:nowrap; text-align:center; pointer-events:none; opacity:0; transform:translate(-50%, 6px); transition:opacity .2s, transform .35s var(--ease), width .3s var(--ease); }
-.callout.on { opacity:1; transform:translate(-50%, 0); } .callout span { display:inline-block; padding:0 18px; }
+.callout.on { opacity:1; transform:translate(-50%, 0); } .callout span { display:inline-block; padding:0 18px; } .callout i { margin-left:10px; color:var(--mute); font-size:14px; font-style:normal; }
 /* the callouts on the map: light words with a dark edge in every look, as they lie on the map and not on the page */
 .nm span, #flat .said { font-size:12.5px; line-height:16px; letter-spacing:.005em; color:#fff6ec; --dark:#1d1110; text-shadow:0 0 2px var(--dark), 0 0 3px var(--dark), 0 0 5px var(--dark), 0 0 8px var(--dark); } :root[data-sun=ct] :is(.nm span, #flat .said) { color:#f1f6ff; --dark:#0c1626; } #flat .said { fill:currentColor; text-anchor:middle; pointer-events:none; paint-order:stroke; stroke:var(--dark); stroke-width:3px; text-shadow:none; }
 /* a fine sight: four short strokes around an open centre, so it never hides the pixel you aim at */

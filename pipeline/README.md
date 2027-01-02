@@ -37,7 +37,7 @@ To recount without disturbing filming, make the new counts in `next/` (a copy of
 
 To correct a callout, edit `data/names2/<map>.json` (copies are in `names2/` here) and rerun `publish.py`.
 
-`callouts.py <site folder>` writes `callouts.js`, the callout for every bit of floor: what the label under the map says for the spot under the mouse, and the names the Callouts button writes on the map. Takes about half a minute. Run it again after names change; to correct one, edit the lists at its top. `--sheets <folder>` draws the result to check.
+`callouts.py <site folder>` writes `callouts.js`, the callout for every bit of floor: what the label under the map says for the spot under the mouse, and the names the Callouts button writes on the map. Takes about half a minute. Run it again after names change; to correct one, edit the lists at its top. `ALSO` holds the second names the label shows beside the first. `--sheets <folder>` draws the result to check.
 
 ### Smokes, fires and the dots
 
