@@ -1,7 +1,7 @@
-// node drawings.mjs [map ...]: a line drawing of every model as it stands when it opens, from the side and from above, shown while the 3D loads -> assets/lines. Run it again when the shape of a model or the opening view changes; the light does not matter.
+// node drawings.mjs [map ...]: a line drawing of every model as it stands when it opens, from the side and from above, and turned to either side (-t, -ct), shown while the 3D loads -> assets/outlines. Run it again when the shape of a model or the opening view changes; the light does not matter.
 // Each edge of the model is kept where it can be seen and the surface really turns or drops. The file holds three layers (0 cut tops, 1 walls, 2 what stands inside) in the colours of the four looks: mirage.svg#t-dark-0.
 import http from 'http'; import fs from 'fs'; import path from 'path'; import { createRequire } from 'module';
-const puppeteer = createRequire(process.env.PUPPETEER || import.meta.dirname + '/package.json')('puppeteer-core'), ROOT = path.resolve(import.meta.dirname, '../..'), OUT = process.env.OUT || ROOT + '/assets/lines'; fs.mkdirSync(OUT, { recursive: true });
+const puppeteer = createRequire(process.env.PUPPETEER || import.meta.dirname + '/package.json')('puppeteer-core'), ROOT = path.resolve(import.meta.dirname, '../..'), OUT = process.env.OUT || ROOT + '/assets/outlines'; fs.mkdirSync(OUT, { recursive: true });
 const ALL = ['mirage', 'dust2', 'inferno', 'nuke', 'ancient', 'anubis', 'cache', 'overpass', 'train', 'vertigo'], maps = process.argv.slice(2).length ? process.argv.slice(2) : ALL;
 const LOOKS = { 't-dark': ['#dccfbc', '#a78f80', '#806a60'], 't-light': ['#6b4436', '#a07a68', '#b8957f'], 'ct-dark': ['#dfe6ea', '#8799ae', '#5f738c'], 'ct-light': ['#34506f', '#7189a6', '#8fa5bd'] }, WIDTH = [2.6, 1.8, 1.5];
 const mt = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
@@ -57,12 +57,12 @@ function draw(W, H, fill) { // runs in the page
     return out; };
   return { box, paths: runs.map(join) };
 }
-for (const m of maps) for (const view of ['', '-top']) {
-  await p.evaluate((m, top) => { st.cam = top ? 'top' : '3d'; go({ ...FRESH, cam: st.cam, map: m, view: 'lineups' }); }, m, !!view);
+for (const m of maps) for (const turn of ['', '-t', '-ct']) for (const view of ['', '-top']) {
+  await p.evaluate((m, top, side) => { turning = !!side; st.cam = top ? 'top' : '3d'; go({ ...FRESH, cam: st.cam, map: m, side: side || 't', view: 'lineups' }); }, m, !!view, turn.slice(1));
   await p.waitForFunction(m => scene._.M?.id === m && !document.querySelector('#wait').textContent, { timeout: 120000, polling: 50 }, m);
-  await p.evaluate(top => { scene.resize(); scene.setPads(pads()); scene.setView(top ? 'top' : '3d'); scene.setLevel('upper'); scene.reset(); }, !!view); await new Promise(k => setTimeout(k, 300));
+  await p.evaluate(top => { scene.resize(); scene.setPads(pads()); scene.setView(top ? 'top' : '3d'); scene.setFacing(facing(), 0); scene.setLevel('upper'); scene.reset(); }, !!view); await new Promise(k => setTimeout(k, 300));
   const r = await p.evaluate(`(${draw})(${W}, ${H}, ${view ? .97 : .985})`), box = r.box.map(v => +v.toFixed(2));
-  fs.writeFileSync(`${OUT}/${m}${view}.svg`, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box.join(' ')}" fill="none" stroke-linejoin="round" stroke-linecap="round"><style>use{display:none}use:target{display:inline}</style><defs>${r.paths.map((d, i) => `<path id="p${i}" stroke-width="${WIDTH[i]}" d="${d}"/>`).join('')}</defs>${Object.entries(LOOKS).flatMap(([k, c]) => c.map((x, i) => `<use id="${k}-${i}" href="#p${i}" stroke="${x}"/>`)).join('')}</svg>\n`);
-  console.log(m + view, Math.round(fs.statSync(`${OUT}/${m}${view}.svg`).size / 1024) + ' KB');
+  fs.writeFileSync(`${OUT}/${m}${view}${turn}.svg`, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box.join(' ')}" fill="none" stroke-linejoin="round" stroke-linecap="round"><style>use{display:none}use:target{display:inline}</style><defs>${r.paths.map((d, i) => `<path id="p${i}" stroke-width="${WIDTH[i]}" d="${d}"/>`).join('')}</defs>${Object.entries(LOOKS).flatMap(([k, c]) => c.map((x, i) => `<use id="${k}-${i}" href="#p${i}" stroke="${x}"/>`)).join('')}</svg>\n`);
+  console.log(m + view + turn, Math.round(fs.statSync(`${OUT}/${m}${view}${turn}.svg`).size / 1024) + ' KB');
 }
 await b.close(); process.exit();

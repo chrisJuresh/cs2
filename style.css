@@ -73,7 +73,7 @@ h1:focus, h2:focus, main:focus { outline:none; }
 #labels { position:absolute; inset:0; overflow:hidden; pointer-events:none; } #labels button { pointer-events:auto; }
 .still { position:absolute; inset:0; overflow:hidden; opacity:0; pointer-events:none; transition:opacity .75s .25s; } .still.quick { transition:opacity .3s; } .still.on { opacity:1; background:var(--bg); transition:none; }
 /* --free is the part of the map the page leaves free, the same as pads() in app.js */
-.still i { position:absolute; inset:var(--free, 78px calc(var(--slab) + 24px) 128px 28px); background:center/contain no-repeat; opacity:0; transform:translateY(14px); } .still.in i { opacity:1; transform:none; transition:opacity .5s calc(var(--n) * 220ms), transform .9s calc(var(--n) * 220ms) var(--ease); } .still i:nth-child(1) { --n:0; } .still i:nth-child(2) { --n:1; } .still i:nth-child(3) { --n:2; }
+.still i { position:absolute; inset:var(--free, 78px calc(var(--slab) + 24px) 128px 28px); background:center/contain no-repeat; opacity:0; } .still.in i { opacity:1; transition:opacity .5s calc(var(--n) * 220ms); } .still i:nth-child(1) { --n:0; } .still i:nth-child(2) { --n:1; } .still i:nth-child(3) { --n:2; }
 .wait { position:absolute; left:var(--gut); top:76px; padding:5px 11px; border-radius:8px; background:var(--chip); color:var(--text); font-size:14px; } .wait:empty { display:none; }
 .tools { position:absolute; left:var(--gut); right:calc(var(--slab) + var(--gut)); bottom:76px; display:flex; gap:8px; flex-wrap:wrap; pointer-events:none; }
 .tools .seg, .types { display:flex; gap:2px; padding:3px; border-radius:10px; background:color-mix(in srgb, var(--bg) 74%, transparent); pointer-events:auto; }
