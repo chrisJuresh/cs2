@@ -17,6 +17,7 @@ def exact(l,v):
     l.update(pitch=x['pitch'],yaw=x['yaw'],stand=(x.get('ground') or l['stand']) if x['keys'] and not x['airrun'] and not x.get('wall') else x['start'],btn=x['btn'],crouch=bool(x['duck']),jump=bool(x['jump']),move='stand' if not x['keys'] or x['airrun'] or x.get('wall') else 'walk' if x['walk'] else 'run',dir='-'.join(x['keys']) or None,air=bool(x['airrun'] or x.get('wall')),land=x['land'],fly=min(x['fly'],l['fly']) if l['type']=='smoke' else x['fly'],path=[c for i in k for c in g[i][1:]])
     if x['ladder']: l['ladder']=True
     if x['jump'] and x['hold']>.28: l['late']='top' if x['hold']<.44 else 'down'
+DOORS=json.load(open('data/capture/doorstate.json')) if os.path.exists('data/capture/doorstate.json') else {}; OPENED={'open','away','toward','gone'}          # doorcheck.py threw these once with the doors and glass in every state
 REL=json.load(open('data/capture/release.json')); flat=moved=0
 NOW=open(OUT+'data.js',encoding='utf8').read(); NOW=json.loads(NOW[NOW.index('=')+1:].rstrip().rstrip(';'))['maps']
 TY=dict(smoke='smoke',molotov='molotov',flash='flash',he='HE'); miss=clips=0
@@ -46,6 +47,9 @@ for mk,M in S.items():
         if v: l['runup']=v['start']
         l['unsure']=not(v and v['ok']); unsure+=l['unsure']
         l['doors']=None if not v or not v['ok'] or 'shut' in v['lands'] else 'open' if {'away','toward'}<=set(v['lands']) else v['doors']          # lands with them shut: nothing to say; lands opened either way: just open
+        if DOORS.get(l['id']) and v and v['ok']:
+            good={s for s,d in DOORS[l['id']].items() if d is not None and d<=(60 if l['type'] in('smoke','molotov') else 100)}
+            if good: l['doors']=None if 'shut' in good and good&OPENED else 'shut' if 'shut' in good else 'open' if {'away','toward'}<=good else next(s for s in('away','toward','open','gone') if s in good)
         for k in('air','unsure','doors'):
             if not l.get(k): l.pop(k,None)
         l['clip']=has(f"clips/{m}/{l['id']}.mp4"); clips+=l['clip']

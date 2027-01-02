@@ -1,7 +1,7 @@
 """Cut a position recording: the view as the first enemy appears, the spot itself, and a clip of the approach. A thin ring marks the enemy, who is often tiny.
 Usage (from F:/cs2-data): python code/cut_pos.py <map> <site folder>"""
 import sys; sys.path.insert(0,'code')
-import json, os, subprocess, sync, io, math
+import json, os, subprocess, sync, io, math, poses
 import numpy as np
 from concurrent.futures import ThreadPoolExecutor
 from PIL import Image, ImageDraw
@@ -28,6 +28,7 @@ def one(e):
     I.save(f"{out}/img/{m}/{base}-view.webp",quality=68,method=6)
     if 'stand' in e: frame(e['stand']).save(f"{out}/img/{m}/{base}-stand.webp",quality=68,method=6)
     a=max(e['start'],e['contact']-3.2); o=f"{out}/clips/{m}/{base}-view.mp4"
+    if 'pose' in e: print(e['id'],'steps found, delay, frames',poses.clip(f,t0,e,o),flush=True); return bool(w and 0<w[0]<1280 and 0<w[1]<720),os.path.getsize(o)
     subprocess.run(['ffmpeg','-hide_banner','-loglevel','error','-y','-ss',f'{a-t0:.3f}','-t',f"{e['end']-a:.3f}",'-i',f,'-vf','fps=30,scale=854:480:flags=lanczos,format=yuv420p','-an','-c:v','libx264','-preset','slow','-crf','30','-threads','2','-movflags','+faststart',o]); return bool(w and 0<w[0]<1280 and 0<w[1]<720),os.path.getsize(o)
 PICK={}
 with ThreadPoolExecutor(1 if '_retake' in tag else 3) as ex: R=list(ex.map(one,L))

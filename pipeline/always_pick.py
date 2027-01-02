@@ -1,7 +1,7 @@
 """Decide which smokes and fires belong in each position's and lineup's picture and clip. Usage (from F:/cs2-data): python code/always_pick.py  ->  data/always/<map>.json  after always.py and render/seenall.mjs
-One belongs there when something of the kind is in view in at least USUAL of the rounds; then the ones most often up together are shown, at most three."""
+One belongs there when something of the kind is in view in more than USUAL of the rounds; then the ones most often up together are shown, at most three."""
 import json,glob,collections
-USUAL,PART,FIRE,LEAST=.6,.2,.4,8          # of the rounds; of the smoke; of the fire, which is low and easily hidden; rounds to go by
+USUAL,PART,FIRE,LEAST=.5,.2,.4,8          # of the rounds; of the smoke; of the fire, which is low and easily hidden; rounds to go by
 def group(v,S):
     w=v['w']; sets=collections.defaultdict(set); G=collections.Counter()
     for k,s in enumerate(S):
@@ -18,7 +18,7 @@ if __name__=='__main__':
             use=[]; why={}
             for part,v in h.items():
                 S=[s for s in v['smokes'] if s['seen']>=(PART if s['kind']=='smoke' else FIRE)]; on={j for s in S for j in s['on']}; sh=sum(v['w'][j] for j in on)/sum(v['w'])
-                if sh<USUAL or v['n']<LEAST: continue
+                if sh<=USUAL or v['n']<LEAST: continue
                 why[part]=round(sh,2)
                 for s in group(v,S):
                     if all(s['kind']!=u['kind'] or sum((a-b)**2 for a,b in zip(s['at'],u['at']))**.5>170 for u in use): use.append(dict(kind=s['kind'],at=s['at']))

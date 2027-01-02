@@ -1,9 +1,10 @@
 """Best game take per lineup over every recording. -> data/capture/results.json {id: tag, miss, ok, start, spot}; a list of misses for the second pass; spots.js if a path is given."""
-import json, glob, os, sys, collections
+import math,json, glob, os, sys, collections
 LIM=dict(smoke=60,molotov=60,flash=100,he=100); D=json.load(open('data/site3.json')); T={l['id']:(m[3:],l) for m,M in D.items() for l in M['lineups']}; best={}; LANDS=collections.defaultdict(set)          # every state of the doors a lineup has landed with
 LIKED=json.load(open('data/capture/liked.json')) if os.path.exists('data/capture/liked.json') else {}          # takes a person looked at and passed although they land further off: id -> how far off
 REDO={i for v in json.load(open('data/capture/reshoot.json')).values() for i in v} if os.path.exists('data/capture/reshoot.json') else set()          # clips whose landing camera was blocked: the new take wins
 PROPS={i:x['why'] for g in glob.glob('data/always/*.json') if not g.endswith('_raw.json') for i,x in json.load(open(g)).items()}; plain={}
+FROMSPAWN={p['id'] for p in json.load(open('next/spawn/plan.json'))} if os.path.exists('next/spawn/plan.json') else set()          # thrown by running straight from your own spawn: a clip that starts there wins over one that starts partway
 EXACT=set(json.load(open('data/capture/exact_use.json'))) if os.path.exists('data/capture/exact_use.json') else set()          # lineups whose older takes were thrown with the wrong stance, a turn at the end, or missed
 ROUGH=json.load(open('data/capture/rough_takes.json')) if os.path.exists('data/capture/rough_takes.json') else {}          # id: {recording: how many uneven frames its clip had}, so the smoothest take that lands wins
 for f in sorted(x for x in glob.glob('data/capture/*_log.json') if not os.path.basename(x).startswith('block_')):
@@ -14,10 +15,11 @@ for f in sorted(x for x in glob.glob('data/capture/*_log.json') if not os.path.b
     for e in json.load(open(f)):
         if e['id'] not in T or 'aim' not in e: continue
         miss=e.get('miss',9999)
+        if e.get('alt') is None and e.get('at') and miss<9000: miss=round(math.dist(e['at'],T[e['id']][1]['land']))          # measured against today's landing spot: a lineup can be given a more typical throw after it was filmed
         if pop and any(e['aim']-t0-1.5<p<e['end']-t0+1.5 for p in pop): miss=9998                    # a Steam pop-up is on screen
         o=dict(tag=tag,miss=miss,ok=miss<=max(LIM[T[e['id']][1]['type']],LIKED.get(e['id'],0)),start=e.get('start'),spot=e['spot'],alt=e.get('alt'),how=e.get('how'),doors=e.get('doors') or 'shut',turned=bool(e.get('start')) and not e.get('held'),props=min(1,e.get('props',0)) if tag=='mirage_retry_props' else e.get('props',0))          # in that recording only the first smoke was ever dropped
         if o['ok']: LANDS[e['id']].add(o['doors'])
-        rank=lambda o:(not o['ok'],e['id'] in EXACT and o['alt']!='x',-o['props'] if e['id'] in PROPS else 0,e['id'] in REDO and '_held' not in o['tag'],o['turned'],{'shut':0,'gone':2}.get(o['doors'],1),ROUGH.get(e['id'],{}).get(o['tag'],0),o['miss'])          # landed first, then thrown the way the pro really moved (exact.py), then with its usual smoke, then the crosshair on the mark for the whole run, then the closest
+        rank=lambda o:(not o['ok'],e['id'] in FROMSPAWN and '_fromspawn' not in o['tag'],e['id'] in EXACT and o['alt']!='x',-o['props'] if e['id'] in PROPS else 0,e['id'] in REDO and '_held' not in o['tag'],o['turned'],{'shut':0,'gone':2}.get(o['doors'],1),ROUGH.get(e['id'],{}).get(o['tag'],0),o['miss'])          # landed first, then thrown the way the pro really moved (exact.py), then with its usual smoke, then the crosshair on the mark for the whole run, then the closest
         if e['id'] in PROPS and 'aim' not in PROPS[e['id']] and not o['props'] and o['ok'] and (e['id'] not in plain or rank(o)<rank(plain[e['id']])): plain[e['id']]=o          # the smoke is usually there only once it lands: the aim picture stays clear (aimback.py)
         if e['id'] not in best or rank(o)<rank(best[e['id']]): best[e['id']]=o
 for i,s in LANDS.items(): best[i]['lands']=sorted(s)
