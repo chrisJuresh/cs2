@@ -293,6 +293,7 @@ dialog .seg { display:flex; gap:2px; } dialog .seg button { min-height:44px; pad
   .strip .game { flex:none; flex-wrap:nowrap; align-items:center; gap:8px; } .strip .btn { min-height:40px; padding:0 16px; font-size:14.5px; white-space:nowrap; } .strip #play { order:-1; flex:0 1 200px; margin-right:6px; font-size:12.5px; line-height:1.3; text-align:right; }
 }
 @media (min-width:900px) and (max-width:1759px) { .strip #play:not(.live) { display:none; } }
+@media (min-width:900px) and (max-width:1365px) { .strip { gap:12px; } .strip .facts { column-gap:11px; } .strip .facts div { column-gap:7px; } .strip .vs { width:26px; } }
 @media (min-width:900px) {
 }
 @media (min-width:1900px) and (min-height:1100px) { :root[data-lineup] { --slab:clamp(520px, 27vw, 680px); } }
