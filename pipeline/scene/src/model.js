@@ -45,7 +45,7 @@ export async function buildModel(id, b64, env, light, fold) {
     if (kind === 'sway' && mat) { g.computeBoundingBox(); mat.uniforms.uFoot.value = g.boundingBox.clone().applyMatrix4(m.matrix).min.y + off.y; }
     if (kind === 'walls') { g.computeBoundingBox(); L.foot = Math.min(L.foot, g.boundingBox.clone().applyMatrix4(m.matrix).min.y + off.y); }
     // where both storeys share an outline, the upper one wins cleanly
-    if (name === 'lower') for (const x of [mat, pre]) if (x) { x.polygonOffset = true; x.polygonOffsetFactor = 1; x.polygonOffsetUnits = 2; }
+    if (name === 'lower') for (const x of [mat, pre]) if (x) { x.polygonOffset = true; x.polygonOffsetFactor = 0; x.polygonOffsetUnits = 4; }
     const mk = (mt, list, order) => { const o = new Mesh(g, mt); o.matrixAutoUpdate = false; o.matrix.copy(m.matrix).premultiply(move); o.matrixWorldNeedsUpdate = true; o.frustumCulled = false; o.renderOrder = order; list.push(o); return o; };
     if (kind === 'falls') { if (env.fast) fallsFast(mat, env); mat.side = 2; mk(mat, L.meshes, name === 'lower' ? 2 : 4).layers.set(MOVES); continue; } // water one sees through casts no shade
     const shown = mat && mk(mat, L.meshes, name === 'lower' ? 2 : 4); if (LIVELY.test(kind)) shown?.layers.set(MOVES); else mk(pre, L.meshes, 0).layers.set(HIDES); mk(pre, L.pre, name === 'lower' ? 1 : 3).visible = false; mk(dep, L.casts, 0).airy = kind === 'leaves' || kind === 'sway';
@@ -58,7 +58,7 @@ export async function buildModel(id, b64, env, light, fold) {
     put('normal', A.normal, typeOf(A.normal), 4); d.deleteAttribute('normal'); d.setIndex(new BufferAttribute(index, 1)); const s = tiles(at, index); b.setIndex(new BufferAttribute(s.index, 1)); for (const k of ['normal', 'color', 'uv']) g.deleteAttribute(k); // what is left of the first copy only casts shade
     const mat = own(new ShaderMaterial({ vertexShader: X.DRAW_VS, fragmentShader: env.finish(water ? WATER_FAST_FS.replace('#include_light', X.LIGHT_AT) : X.DRAW_FS, false), defines: { ...(water && d.attributes.color && { WATER: 1 }), ...(t ? { MAP: 1 } : !/^(detail|leaves|sway)$/.test(kind) && { TINT: 1 }), ...lively }, ...PM, blending: CustomBlending, side, uniforms: { ...env.u.light, ...env.stored.u, ...shared, ...same, uRoom: env.u.room, uFoot: U(0), tMap: U(t || none()), uUvM: U(uv) } }));
     if (water) { const q = new Box3().setFromBufferAttribute(A.position).applyMatrix4(m.matrix.clone().premultiply(move)); const w = own(new Waves(env, q)); Object.assign(mat.uniforms, w.uniforms); (M.waves ||= []).push(w); }
-    if (name === 'lower') { mat.polygonOffset = true; mat.polygonOffsetFactor = 1; mat.polygonOffsetUnits = 2; }
+    if (name === 'lower') { mat.polygonOffset = true; mat.polygonOffsetFactor = 0; mat.polygonOffsetUnits = 4; }
     const o = new Mesh(d, mat), q = new Mesh(b, own(env.stored.material({ ...lively, ...(L.bounce && { BOUNCE: 1 }) }, { ...L.bounce, ...same, uPlaster: U(/^(detail|water|leaves|sway)$/.test(kind) ? 0 : 1), uSat: U(1), uLift: U(0), uSkirt: NOSKIRT, tMap: U(none()), uHasMap: U(0), uAlpha: U(1) }))); q.userData.at = s.at; M.stores.push(q); L.meshes.push(o);
     for (const x of [o, q]) { x.matrixAutoUpdate = false; x.matrix.copy(m.matrix).premultiply(move); x.matrixWorld.copy(x.matrix); x.matrixWorldNeedsUpdate = true; x.frustumCulled = false; } o.renderOrder = name === 'lower' ? 2 : 4; if (LIVELY.test(kind)) o.layers.set(MOVES);
     if (kind === 'sway') { g.computeBoundingBox(); mat.uniforms.uFoot.value = g.boundingBox.clone().applyMatrix4(m.matrix).min.y + off.y; }

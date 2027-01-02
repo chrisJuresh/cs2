@@ -1,4 +1,4 @@
-// node stills.mjs ct|t dark|light: a picture of every model at its opening view, with faded edges, shown while the 3D loads -> assets/still. Run it again when a model or the lighting changes.
+// node stills.mjs ct|t dark|light [map ...]: a picture of every model at its opening view, with faded edges, shown while the 3D loads -> assets/still. Run it again when a model or the lighting changes.
 import http from 'http';import fs from 'fs';import path from 'path';import {createRequire} from 'module';
 const req=createRequire(process.env.PUPPETEER||import.meta.dirname+'/package.json'),puppeteer=req('puppeteer-core');const ROOT=path.resolve(import.meta.dirname,'../..'),OV=process.env.OVER,side=process.argv[2],t=process.argv[3],OUT=process.env.OUT||ROOT+'/assets/still';fs.mkdirSync(OUT,{recursive:true});
 const mt={'.html':'text/html','.js':'text/javascript','.css':'text/css','.webp':'image/webp','.png':'image/png','.svg':'image/svg+xml','.woff2':'font/woff2'};
@@ -7,7 +7,7 @@ const b=await puppeteer.launch({executablePath:'C:/Program Files/Google/Chrome/A
 // a free area of 900 x 660 with 12% of air on every side
 const W=900,H=660,ax=W*.12,ay=H*.12;await p.setViewport({width:Math.round(W+2*ax),height:Math.round(H+2*ay)});await p.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'reduce'}]);await p.evaluateOnNewDocument(t=>localStorage.setItem('theme',t),t);
 await p.goto(`http://127.0.0.1:${s.address().port}/#mirage/${side}`);await p.addStyleTag({content:'body>*:not(.stage),.tools,#labels,.stage::before,.stage::after,.still{display:none!important}.stage{position:fixed!important;inset:0!important;height:auto!important}'});
-for(const m of ['mirage','dust2','inferno','nuke','ancient','anubis','cache','overpass','train','vertigo']){
+const all=['mirage','dust2','inferno','nuke','ancient','anubis','cache','overpass','train','vertigo'],only=process.argv.slice(4);for(const m of only.length?all.filter(m=>only.includes(m)):all){
  await p.evaluate(async(m,ax,ay)=>{window.pads=()=>({left:ax,right:ax,top:ay,bottom:ay});window.throws=()=>[];window.markers=()=>[];if(st.map===m)scene.resize();go({...FRESH,map:m,view:'lineups'});},m,ax,ay);
  await p.waitForFunction(()=>!document.querySelector('#wait').textContent);await p.evaluate(()=>{scene.resize();scene.setPads(pads());scene.reset()});await new Promise(k=>setTimeout(k,2300));await p.waitForFunction(n=>scene._.st.n>=n,{timeout:3e5},20);
  const png=await p.screenshot({encoding:'base64'});
