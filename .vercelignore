@@ -5,6 +5,7 @@
 /helper
 /*.cmd
 /tests
+/docs
 /.github
 /android/*
 !/android/made.json
