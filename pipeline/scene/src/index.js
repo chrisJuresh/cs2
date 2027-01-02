@@ -12,7 +12,7 @@ import { addPlayers } from './players.js';
 import { Panes } from './panes.js';
 import * as X from './shaders.js';
 
-const HOME = { az: 0, el: 53 * RAD, fov: 23 }, OWN = Object.fromEntries(Object.entries({ mirage: [180, 54], dust2: [-90, 53], inferno: [61, 56], nuke: [30, 55], ancient: [148, 55], anubis: [62, 54], cache: [-38, 55], overpass: [94, 56], train: [107, 53], vertigo: [140, 54] }).map(([m, [az, el]]) => [m, { ...HOME, az: az * RAD, el: el * RAD }])), // the side and the height each map is seen from when it opens, chosen by eye together with its sun (DAY in looks.js). Which way is up on the radar does not count: a radar turns with its player
+const HOME = { az: 0, el: 53 * RAD, fov: 23 }, OWN = Object.fromEntries(Object.entries({ mirage: [180, 58], dust2: [-90, 58], inferno: [61, 58], nuke: [30, 58], ancient: [148, 58], anubis: [62, 56], cache: [-38, 58], overpass: [94, 58], train: [103, 58], vertigo: [140, 54] }).map(([m, [az, el]]) => [m, { ...HOME, az: az * RAD, el: el * RAD }])), // the side and the height each map is seen from when it opens, chosen by eye together with its sun (DAY in looks.js). Which way is up on the radar does not count: a radar turns with its player
   TOP = { az: 0, el: 90 * RAD, fov: 4 }, LIFT = 9;
 const PICTURED = { W: 1116, H: 818, pads: { left: 108, right: 108, top: 79.2, bottom: 79.2 } }; // the window the line drawings were made in, see drawings.mjs
 const base = (() => { const s = document.currentScript && document.currentScript.src; return s ? s.replace(/[^/]*([?#].*)?$/, '') : ''; })();

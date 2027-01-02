@@ -71,7 +71,7 @@ for (const [hash, width, height] of [['mirage/t/lineups/all', 788, 1050], ['cach
       return [...document.querySelectorAll('.mk:not(.mini)')].filter(e => e.checkVisibility({visibilityProperty:true})).filter(e => { const r = e.getBoundingClientRect(); return r.width > 220 || r.top < s.top || r.left < s.left || r.right > right; }).map(e => e.textContent); }); };
   expect(await cut()).toEqual([]);
   const b = await page.locator('#scene').boundingBox(), x = Math.min(b.width, 700) / 2, y = b.y + b.height / 2; // and none when it is zoomed into, which puts places at every edge
-  await page.mouse.move(x, y); for (let i = 0; i < 3; i++) { await page.mouse.wheel(0, -240); await page.waitForTimeout(250); } await page.waitForTimeout(900);
+  await page.mouse.move(x, y); for (let i = 0; i < 3; i++) { await page.mouse.wheel(0, -240); await page.waitForTimeout(250); } await page.mouse.move(2, 2); await page.waitForTimeout(900); // a mouse left on a place has only that one named
   expect(await cut(), 'zoomed in').toEqual([]);
 });
 // Water, leaves, rain and fire move while the view rests, but never unseen and never for people who asked for less motion
