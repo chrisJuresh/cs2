@@ -10,6 +10,7 @@ from scipy.spatial import cKDTree
 import json, glob, math, os
 BUYS=('full','half','eco','pistol'); ECO=2000             # dollars of kit per player: under this nobody but a saver has a main gun
 NEAR,SHARE=190,.07                                 # reach of a spot (as in contacts.py), and the share of rounds a spot needs to be in a list
+PLAYED=dict(ct=.2,t=.05)                           # or a position that is played in this share of the rounds on that buy (played.py), as on full buys in wide.py
 KNOWN,FRESH,FEW=6,12,3                                    # with at least this many rounds: a spot full buys already have, and a new one. A list shorter than FEW says too little to show
 WIDE,NEW=250,320                                          # on the smaller samples a known spot reaches further, and a new one has to be clearly somewhere else, or face somewhere else
 RAD={'smoke':130,'molotov':140,'flash':230,'he':190}
@@ -80,7 +81,7 @@ def voice(p,kd0,most):   # the same sum as contacts.py: the live tablet weighs s
 def score(p,base,kd,most):   # the same sum as app.js, which sorts the list
     g=(p['win']-base)*.04**2/(.04**2+(p['ci']/1.96)**2); c=lambda v:min(1,max(0,v)); return 50*c(.5+g/.12)+30*c(p['kd']/kd-.5)+20*math.sqrt(p['pick']/most)
 def positions(mk,C2,log):
-    d,K=contacts(mk,C2); out={}; asg=[]
+    d,K=contacts(mk,C2); out={}; asg=[]; F=f'data/played/{mk}.json'; played=json.load(open(F)) if os.path.exists(F) else {}
     d=d.filter(pl.Series([fits(k,a or 0,e,b) for k,a,e,b in d.select('kind','armor','equip','buy').iter_rows()])).sort('map_uid','real_round','slot','t')   # the same order every run: ties are broken by it
     rounds_=C2.filter(pl.col('map_name')==mk).join(K.select('map_uid','real_round'),on=['map_uid','real_round'])
     for side in('ct','t'):
@@ -104,11 +105,18 @@ def positions(mk,C2,log):
             at=np.nonzero(buy==b)[0]; left=at[off(X[at])>WIDE]
             for cen,_ in greedy(X[left],least[b][1]):
                 if off(cen)>=NEW: new.append(cen)
-        had={int(k.split('-')[1]):np.array(v['seed']) for k,v in json.load(open(f'data/names2/{mk[3:]}.json',encoding='utf8'))['positions'].items() if k.startswith(side+'-') and 'seed' in v}; nxt=max([99,*had])+1
+        had={int(k.split('-')[1]):np.array(v['seed']) for k,v in json.load(open(f'data/names2/{mk[3:]}.json',encoding='utf8'))['positions'].items() if k.startswith(side+'-') and 'seed' in v}; byplace={c:v for c,v in had.items() if len(v)==3}; nxt=max([99,*had])+1; had={c:v for c,v in had.items() if len(v)>3}; only={}
         for cen in new:
             c=min(had,key=lambda c:np.linalg.norm(had[c]-cen),default=None)
             if c is None or np.linalg.norm(had[c]-cen)>NEAR: c=nxt; nxt+=1
             had.pop(c,None); seeds[c]=[cen]
+        for q in played.get('held',[]) if side=='ct' else []:      # held on these buys only: counted by place, whichever way they look
+            cen=np.array(q['at'])*[1,1,1.6]
+            put=lambda c:played['ct'].update({b:{**v,str(c):max(q.get(b,0),v.get(str(c),0))} for b,v in played['ct'].items()}); c=min((c for c in seeds if 100<=c<200),key=lambda c:np.linalg.norm(seeds[c][0][:3]-cen),default=None)
+            if c is not None and np.linalg.norm(seeds[c][0][:3]-cen)<=WIDE: put(c); continue      # a number on one of these buys already: it is on the others where it is held too
+            c=min(byplace,key=lambda c:np.linalg.norm(byplace[c]-cen),default=None)
+            if c is None or np.linalg.norm(byplace[c]-cen)>NEAR: c=nxt; nxt+=1
+            byplace.pop(c,None); broad[c]=cen; only[c]=cen; put(c)
         ids=[c for c,vs in seeds.items() for _ in vs]; cens=np.array([v for vs in seeds.values() for v in vs]); round_={**{c:vs[0][:3] for c,vs in seeds.items() if c<100},**broad}; res={}; shown={}
         for b in BUYS:
             at=np.nonzero(buy==b)[0]; nr=cnt[b]; r=rounds_.filter((pl.col('side')==side)&(pl.col('buy')==b))
@@ -118,7 +126,7 @@ def positions(mk,C2,log):
             q=g[at.tolist()].with_columns(c=pl.Series(lab[at])); base=(r['winner_side']==side).mean(); kd0=q['k'].sum()/max(1,q['d'].sum()); rows=[]
             for c in sorted(set(lab[at].tolist())-{-1}):
                 z=q.filter(pl.col('c')==c); p=dict(c=int(c),**numbers(z,base,kd0,nr,side))
-                if b=='full' or p['n']>=least[b][100<=c<200]: rows.append(p)
+                if b=='full' or p['n']>=least[b][100<=c<200] or p['n']>=KNOWN and played.get(side,{}).get(b,{}).get(str(c),0)>=PLAYED[side]: rows.append(p)
             rows=sorted(rows,key=lambda p:(-p['pick'],p['c'])) if len(rows)>=FEW else []; most=max([p['pick'] for p in rows],default=1); kd=sum(p['kd']*p['n'] for p in rows)/max(1,sum(p['n'] for p in rows))
             for p in rows: p['best']=score(p,base,kd,most); p['score']=voice(p,kd0,most)
             rows.sort(key=lambda p:(-p['best'],p['c'])); res[b]=dict(rounds=nr,base=base,pos=rows)
@@ -127,7 +135,7 @@ def positions(mk,C2,log):
             asg.append(q.filter(pl.col('c').is_in([p['c'] for p in rows])).select('map_uid','real_round','slot','steamid','side',pl.lit(mk).alias('map_name'),pl.lit(b).alias('buy'),'src',pl.col('c').cast(pl.Int64),'t'))
             print(f'## {mk} {side} {b}: rounds {nr}, moments {len(at)}, in groups {100*sum(p["n_player"] for p in rows)/max(1,len(at)):.0f}%, won {base:.2f}',file=log)
             for p in rows: print('  ',f"{p['best']:.0f}",p['c'],next((o['place'] for o in POS[f'{mk}|{side}']['pos'] if o['c']==p['c']),'NEW'),f"n {p['n']} use {p['pick']:.0%} won {p['win']:.0%} kd {p['kd']:.2f}",'sees',p['sees'][:2],'guns',p['guns'][:3],file=log)
-        out[side]=dict(buys=res,extra=[{**dict(c=int(c),seed=[round(float(v),1) for v in seeds[c][0]]),**example(pl.concat(shown[c])),**{k:v for k,v in WAS.get((mk,side,c),{}).items() if k in('x','y','z','pitch','yaw','enemy','place','ex')}} for c in sorted(shown)])
+        out[side]=dict(buys=res,extra=[{**dict(c=int(c),seed=[round(float(v),1) for v in (only[c] if c in only else seeds[c][0])]),**example(pl.concat(shown[c])),**{k:v for k,v in WAS.get((mk,side,c),{}).items() if k in('x','y','z','pitch','yaw','enemy','place','ex')}} for c in sorted(shown)])
     return out,pl.concat(asg)
 def lineups(mk,C2,A,out):
     """how often each lineup is thrown on each buy. A throw counts for the nearest lineup by where it left from and where it landed, as in site.py"""
