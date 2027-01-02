@@ -126,7 +126,7 @@ def wanted(site):
     return medialist.wanted(medialist.read(site / 'data.js')) if (site / 'data.js').exists() else sorted(f.relative_to(site / 'clean').as_posix() for k in ('img', 'clips') for f in (site / 'clean' / k).rglob('*.*') if f.suffix in ('.webp', '.mp4') and '.new.' not in f.name)
 def mark(site, workers=4, part=''):
     import torch, keep
-    torch.set_num_threads(4); torch.cuda.is_available = lambda: False          # CS2 may be filming, and the processor is quick enough
+    torch.set_num_threads(1); cv2.setNumThreads(1); torch.cuda.is_available = lambda: False          # CS2 may be filming. One thread a file: on a busy PC several threads mostly wait for each other
     k = key(); S = marked(site); L = [w for w in wanted(site) if w not in S and part in w]; ready = [w for w in L if keep.fresh(site / w)]; bad = []; t = time.time(); f = site / 'marked' / 'state.json'; f.parent.mkdir(exist_ok=True)
     print(f'marked before {len(S)}, to mark {len(ready)}, no uncompressed twin {len(L) - len(ready)}', flush=True)
     def safe(w):
@@ -140,7 +140,8 @@ def mark(site, workers=4, part=''):
         for n, (w, said, x) in enumerate(ex.map(safe, ready), 1):
             if x: bad.append(w); print('FAILED', w, x, flush=True)
             else: S[w] = said
-            if n % 100 == 0 or n == len(ready): save(); print(f'{n} of {len(ready)}, {time.time() - t:.0f}s, failed {len(bad)}', flush=True)
+            if n % 10 == 0 or n == len(ready): save()          # a job that is ended loses next to nothing
+            if n % 100 == 0 or n == len(ready): print(f'{n} of {len(ready)}, {time.time() - t:.0f}s, failed {len(bad)}', flush=True)
     return not bad and len(ready) == len(L)
 def check(site, files):
     import trace
