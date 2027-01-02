@@ -338,3 +338,33 @@ for (const kind of ['3D', 'flat']) test(`callouts are written on the map once yo
   await page.reload(); await settled(page); await expect(b).toHaveAttribute('aria-pressed', 'true'); await expect.poll(() => names.count()).toBeGreaterThan(5); // it is remembered
   await b.click(); await expect.poll(() => names.count()).toBe(0);
 });
+
+test('a spot often held with an AWP has a small rifle on its circle, clear of the number, on full buys only', async ({ page }) => {
+  await open(page, 'inferno/ct/positions/all'); test.skip(await page.evaluate(() => flat), 'no 3D in this browser here'); const guns = page.locator('.mk-gun svg'), want = await page.evaluate(() => S().pos.filter(p => p.awp).length);
+  expect(want).toBeGreaterThan(0); await expect(guns).toHaveCount(want); await expect(page.locator('.key')).toContainText('Often held with an AWP');
+  expect(await page.locator('.mk-position:has(.mk-gun)').first().getAttribute('aria-label')).toContain('often held with an AWP');
+  const far = []; for (const map of ['inferno', 'overpass']) { // numbers of one digit and of two
+    await to(page, map + '/ct/positions/all'); await expect(page.locator('.mk-position:not(.mini) .mk-gun svg').first()).toBeVisible();
+    const all = await page.evaluate(() => [...document.querySelectorAll('.mk-position:not(.mini) .mk-gun')].map(e => {
+      const mk = e.closest('.mk'), n = mk.querySelector('.mk-n'), r = mk.getBoundingClientRect(), g = e.firstChild.getBoundingClientRect(), t = document.createRange(); t.selectNodeContents(n);
+      const x = g.left + g.width / 2 - r.left - r.width / 2, y = g.top + g.height / 2 - r.top - r.height / 2, half = e.firstChild.clientWidth * 28 / 88 / 2, corner = (t.getBoundingClientRect().width / 2 + parseFloat(getComputedStyle(n).fontSize) * .36) / Math.SQRT2; // the number's lower right corner, towards the rifle
+      return {right:x, down:y, middle:Math.hypot(x, y) / (r.width / 2), gap:Math.hypot(x, y) - half - corner}; }));
+    expect(all.length).toBeGreaterThan(0); for (const o of all) { expect(o.right).toBeGreaterThan(3); expect(o.down).toBeGreaterThan(3); expect(o.middle, 'more on the circle than off it').toBeLessThan(1.1); expect(o.gap, 'the number stays clear').toBeGreaterThan(0); far.push(o.middle); }
+  }
+  expect(Math.max(...far) - Math.min(...far), 'the same distance from the middle for every number').toBeLessThan(.02);
+  const off = await page.evaluate(() => [...document.querySelectorAll('.painted:not(.mini) .mk-gun')].flatMap(e => { // the rifle has the ring's colour at every angle it covers
+    const ring = e.closest('.mk').querySelector('.mk-paint').style.background, from = +(ring.match(/from ([-\d.]+)deg/)?.[1] ?? 0), arcs = [...ring.matchAll(/var\(--p(-?\d)\) ([\d.]+)deg ([\d.]+)deg/g)].map(x => [x[1], +x[2], +x[3]]), one = ring.match(/--p(-?\d)/)[1], cut = e.querySelector('.cut'), s = getComputedStyle(e), at = new DOMMatrix(getComputedStyle(cut).transform);
+    const bad = [], y = 14 - parseFloat(s.getPropertyValue('--o')) * Math.SQRT2 * 88 / parseFloat(s.getPropertyValue('--w')); if (Math.abs(at.e - 44) > .2 || Math.abs(at.f - y) > .2) bad.push(`middle ${at.e} ${at.f}, not 44 ${y}`);
+    for (let a = 95; a <= 175; a += 2) { const q = ((a - from) % 360 + 360) % 360, want = arcs.length ? arcs.find(x => q > x[1] && q < x[2])?.[0] : one; if (want == null) continue; // between two colours
+      const r = (a - 45) * Math.PI / 180, p = new DOMPoint(60 * Math.cos(r), 60 * Math.sin(r)), got = [...cut.children].find(c => c.isPointInFill(p))?.style.fill; if (got !== `var(--p${want})`) bad.push(`${a}: ${got}, not ${want}`); }
+    return bad; })); expect(off, 'the colours of the ring under it').toEqual([]); expect(await page.locator('.painted:not(.mini) .mk-gun .cut path').count()).toBeGreaterThan(0);
+  await to(page, 'inferno/ct/eco/positions/all'); await expect(guns).toHaveCount(0); await expect(page.locator('.key')).not.toContainText('AWP');
+});
+
+test('the flat map shows the rifle on the same spots', async ({ page }) => {
+  await flatOnly(page); await open(page, 'inferno/ct/positions/all'); const guns = page.locator('#flat .pin svg.awp'), want = await page.evaluate(() => S().pos.filter(p => p.awp).length);
+  expect(want).toBeGreaterThan(0); await expect(guns).toHaveCount(want); await expect(guns.first()).toBeVisible(); await expect(page.locator('.key')).toContainText('Often held with an AWP');
+  const off = await page.evaluate(() => [...document.querySelectorAll('#flat .pin:has(svg.awp)')].map(p => { const c = p.querySelector('circle').getBoundingClientRect(), g = p.querySelector('svg.awp path').getBoundingClientRect(); return [(g.left + g.width / 2 - c.left) / c.width - .5, (g.top + g.height / 2 - c.top) / c.height - .5]; }));
+  for (const [x, y] of off) { expect(x).toBeGreaterThan(.1); expect(y).toBeGreaterThan(.1); expect(Math.hypot(x, y), 'on its circle').toBeLessThan(.55); }
+  await to(page, 'inferno/ct/eco/positions/all'); await expect(guns).toHaveCount(0);
+});
