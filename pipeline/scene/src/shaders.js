@@ -186,8 +186,8 @@ void main(){
 /* ---- stored light, for tablets and phones (light.js) ---- */
 export const TILES = 8;
 export const STORE_VS = /* glsl */`
-attribute vec4 color; attribute vec2 aL; varying vec3 vW; centroid varying vec3 vN; centroid varying vec4 vC; centroid varying vec2 vUv; uniform vec4 uTile; // where the tile starts, width of the atlas, width of the tile
-void main(){ vec4 w = modelMatrix * vec4(position.xyz, 1.); w.y = max(w.y, 0.); vW = w.xyz; vN = mat3(modelMatrix) * normal; vC = color; vUv = vec2(0.); gl_Position = vec4((aL * uTile.z * (65535. / 65536.) - uTile.xy) / uTile.w * 2. - 1., 0., 1.); }`;
+attribute vec4 color; attribute vec2 aL; varying vec3 vW; centroid varying vec3 vN; centroid varying vec4 vC; centroid varying vec2 vUv; uniform vec2 uSkirt; uniform vec4 uTile; // where the tile starts, width of the atlas, width of the tile
+void main(){ vec4 w = modelMatrix * vec4(position.xyz, 1.); w.y = w.y < uSkirt.x ? 0. : max(w.y, 0.); vW = w.xyz; vN = mat3(modelMatrix) * normal; vC = color; vUv = vec2(0.); gl_Position = vec4((aL * uTile.z * (65535. / 65536.) - uTile.xy) / uTile.w * 2. - 1., 0., 1.); }`;
 // From a tile into the atlas: as square roots, which suit eight bits, with every piece grown by two texels so that nothing dark shows at its edge.
 export const KEEP_FS = /* glsl */`
 precision highp float; uniform highp sampler2D tSrc; uniform vec2 uAt;
