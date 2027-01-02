@@ -1,5 +1,5 @@
 // Every model loads and is really drawn
-import { test, expect, MAPS, open } from './page.js';
+import { test, expect, MAPS, open, to } from './page.js';
 for (const map of MAPS) test(`${map} in 3D`, async ({ page }) => {
   await open(page, map + '/t'); await expect(page.locator('#flat')).toBeHidden(); await expect(page.locator('#scene')).toBeVisible(); await expect(page.locator('.mk').first()).toBeAttached(); await page.waitForTimeout(500);
   // the walls, roofs and ceilings that were cut off still cast shade, and every storey knows where the sky is
@@ -125,7 +125,8 @@ test('the map turns to your side, only when asked', async ({ page }) => {
   const rest = () => page.waitForFunction(() => { const r = scene._.rig; return !scene._.tw.has('cam') && Math.abs(r.cur.az - r.goal.az) < 1e-3; }, null, {timeout:30_000}), below = () => page.evaluate(() => { const at = s => { const p = MAQUETTE_PLAYERS.players.at[st.map][s]; return scene._.M.toWorld(...[0, 1, 2].map(i => p.reduce((a, q) => a + q[i], 0) / p.length)).clone().project(scene._.rig.cam).y; }; return at('t') - at('ct'); });
   await rest(); await expect.poll(below, 'T below on the T side').toBeLessThan(0); // asked again until the new view is drawn, which takes a slow machine a moment
   for (const s of ['ct', 't', 'ct']) { await page.evaluate(s => { const r = scene._.rig; window.way = 0; let was = r.cur.az; const see = () => { way += Math.abs(r.cur.az - was); was = r.cur.az; window.seeing = requestAnimationFrame(see); }; cancelAnimationFrame(window.seeing); see(); document.querySelector(`[data-side=${s}]`).click(); }, s); await rest(); const turned = () => page.evaluate(() => Math.round(way * 180 / Math.PI)); await expect.poll(turned, 'degrees turned').toBe(180); await page.waitForTimeout(400); expect(await turned(), 'degrees turned in all').toBe(180); await expect.poll(async () => await below() * (s === 't' ? -1 : 1), s + ' below').toBeGreaterThan(0); }
-  await page.reload(); await open(page, 'mirage/t'); await expect(turn).toHaveAttribute('aria-pressed', 'true'); await turn.click(); await rest(); expect(((await deg() - from) % 360 + 360) % 360).toBe(0);
+  await page.reload(); await open(page, 'mirage/t'); await expect(turn).toHaveAttribute('aria-pressed', 'true'); await turn.click(); await rest(); expect(((await deg() - from) % 360 + 360) % 360).toBe(0); await turn.click();
+  for (const m of ['anubis', 'nuke']) for (const s of ['t', 'ct']) { await to(page, `${m}/${s}`); await rest(); expect(Math.abs(await deg() % 90), `${m} on ${s} stands level, though it opens at a slant`).toBe(0); await expect.poll(async () => await below() * (s === 't' ? -1 : 1), `${m}: ${s} below`).toBeGreaterThan(0); }
 });
 test('every map has its own sun, and CT has it as long before noon as T after', async ({ page }) => {
   await open(page, 'nuke/t'); const all = await page.evaluate(() => Object.keys(DAY).map(m => ['t', 'ct'].map(s => lookFor(m, s, 'dark').sun))); expect(all.length).toBe(MAPS.length); for (const [t, ct] of all) { expect(ct[1]).toBeCloseTo(t[1], 6); expect(ct[0] - t[0]).toBeGreaterThan(70); } expect(new Set(all.map(String)).size).toBe(MAPS.length);

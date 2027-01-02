@@ -64,9 +64,9 @@ function create({ canvas, labels, reducedMotion = false, theme, models, standCen
 
   /* ---- framing ---- */
   let facing = null; // what should be at the bottom of the screen, as an angle like that of the camera; null: each map as it opens
-  const usual = () => M && OWN[M.id] || HOME, quarters = () => facing == null ? 0 : Math.round((facing - usual().az) / (Math.PI / 2)) * Math.PI / 2; // whole quarter turns from the usual view, so walls lie on the screen the same way
+  const usual = () => M && OWN[M.id] || HOME, quarters = () => Math.round((facing ?? 0) / (Math.PI / 2)) * Math.PI / 2; // square to the map itself, not in quarters from its usual angle: a map that opens at a slant would stay slanted, with the spawn off to a corner
   function framing() {
-    const F = quarters(), own = view === 'top' ? TOP : usual(), o = { ...own, az: own.az + F };
+    const F = quarters(), own = view === 'top' ? TOP : usual(), o = { ...own, az: facing == null ? own.az : F };
     if (!M) return null;
     if (sel) {
       const p = selArc.pts, a = p[0], b = p[p.length - 1], r = RADIUS[sel.type] * S, pts = [...p];

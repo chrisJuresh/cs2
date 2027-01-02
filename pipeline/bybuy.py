@@ -64,5 +64,6 @@ def dump(D):
     return 'window.OPENING_BOOK='+json.dumps(r(D),ensure_ascii=False,separators=(',',':')).replace('<','\\u003c')+';\n'
 if __name__=='__main__':
     import sys
+    from awps import mark          # join() puts the player colours in afresh, so the rifles come after it
     f=sys.argv[1].rstrip('/\\')+'/data.js'; s=open(f,encoding='utf8').read(); D=json.loads(s[s.index('=')+1:].rstrip().rstrip(';')); assert dump(D).replace('\r','')==s.replace('\r',''),'data.js would change by reading it'
-    bare=join(D['maps']); D['totals'].update(totals(D['maps'])); s2=dump(D); open(f,'w',encoding='utf8',newline='\n').write(s2); print('KB',len(s)//1024,'to',len(s2)//1024,'without a name:',bare)
+    bare=join(D['maps']); mark(D['maps']); D['totals'].update(totals(D['maps'])); s2=dump(D); open(f,'w',encoding='utf8',newline='\n').write(s2); print('KB',len(s)//1024,'to',len(s2)//1024,'without a name:',bare)

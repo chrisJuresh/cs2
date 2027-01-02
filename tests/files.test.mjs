@@ -70,7 +70,7 @@ test('a lineup many pros throw is thrown in many rounds', () => { // running jum
 });
 test('every CT spot belongs to one or more of the five players', () => { // what their shares leave is played by the others
   for (const m of maps) { const { t, ct } = D.maps['de_' + m].sides, all = new Set(); assert.equal(t.roles, undefined);
-    for (const p of ct.pos) { const r = ct.roles[p.c]; assert.ok(r?.length, `${m} ${p.name}`); assert.ok(r.reduce((a, [, s]) => a + s, 0) < 1.03, `${m} ${p.name}`); for (const [j, s] of r) { assert.ok(j >= 0 && j < 5 && s >= .2, `${m} ${p.name}`); all.add(j); } }
+    for (const p of ct.pos) { const r = ct.roles[p.c]; assert.ok(r?.length, `${m} ${p.name}`); if (p.awp) { assert.ok(Array.isArray(p.awp) && p.awp.length < 3 && Math.abs(p.awp.reduce((a, [, s]) => a + s, 0) - 1) < .02, `${m} ${p.name}: who has the AWP`); for (const [j] of p.awp) assert.ok(r.some(q => q[0] === j), `${m} ${p.name}: the colour of who has the AWP is on the ring`); } assert.ok(r.reduce((a, [, s]) => a + s, 0) < 1.03, `${m} ${p.name}`); for (const [j, s] of r) { assert.ok(j >= 0 && j < 5 && (s >= .2 || Array.isArray(p.awp) && p.awp.some(a => a[0] === j)), `${m} ${p.name}`); all.add(j); } }
     assert.equal(all.size, 5, m); }
 });
 test('every position says how often it is held, by the same rule as the dots', () => {
