@@ -32,12 +32,12 @@ const ease = t => t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2; // as on t
 const go = {u:0, dir:1, rest:600, on:!matchMedia('(prefers-reduced-motion: reduce)').matches, last:0, touched:performance.now()};
 
 /* ---- the page ---- */
-const sides = Object.fromEntries(['t', 'ct', 'go'].map(s => { const e = $(`.side[data-side=${s}]`); return [s, {e, map:e.querySelector('.map'), face:e.querySelector('.face'), sky:e.querySelector('.sky'), sun:e.querySelector('.sun')}]; }));
+const sides = Object.fromEntries(['t', 'ct', 'go'].map(s => { const e = $(`.side[data-side=${s}]`); return [s, {e, map:e.querySelector('.map'), face:e.querySelector('.face'), rays:e.querySelector('.rays'), dial:e.querySelector('.dial'), sky:e.querySelector('.sky'), sun:e.querySelector('.sun')}]; }));
 const seg = (k, o, cur, name) => `<div class="seg" role="group" aria-label="${name}">${(Array.isArray(o) ? o : Object.entries(o)).map(([v, n]) => `<button data-${k}="${v}" aria-pressed="${v === String(cur)}">${n}</button>`).join('')}</div>`;
 const press = (k, cur) => document.querySelectorAll(`[data-${k}]`).forEach(b => b.setAttribute('aria-pressed', b.dataset[k] === String(cur)));
 function build() {
   $('#maps').innerHTML = Object.entries(MAPS).map(([m, o]) => `<button data-map="${m}"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7"/><circle class="t" r="2.6"/><circle class="ct" r="2.6"/></svg>${o.name}</button>`).join('');
-  for (const s in SIDES) $('#set-' + s).innerHTML = [['dir', 'Direction', 0, 359], ['up', 'Height', LOW, HIGH]].map(([k, n, a, b]) => `<div class="field"><span class="of">${n}</span><input type="range" min="${a}" max="${b}" data-of="${s}" data-what="${k}" aria-label="${n} of the sun on the ${SIDES[s]} side"><input type="number" inputmode="numeric" min="${a}" max="${b}" data-of="${s}" data-what="${k}" aria-label="${n} in degrees, ${SIDES[s]} side"><span class="word" data-word="${s}-${k}"></span></div>`).join('');
+  for (const s in SIDES) $('#set-' + s).innerHTML = [['dir', 'Light from', 0, 359], ['up', 'Height', LOW, HIGH]].map(([k, n, a, b]) => `<div class="field"><span class="of">${n}</span><input type="range" min="${a}" max="${b}" data-of="${s}" data-what="${k}" aria-label="${k === 'dir' ? 'Direction' : n} of the sun on the ${SIDES[s]} side"><input type="number" inputmode="numeric" min="${a}" max="${b}" data-of="${s}" data-what="${k}" aria-label="${k === 'dir' ? 'Direction' : n} in degrees, ${SIDES[s]} side"><span class="word" data-word="${s}-${k}"></span></div>`).join('');
   $('#set-go').innerHTML = `<div class="play"><button class="plain" data-play></button><input type="range" id="at" min="0" max="1000" aria-label="How far from T to CT"></div>
     <div class="row">${seg('length', LENGTHS.map(l => [String(l), `${l} s`]), ui.length, 'How long it takes')}${seg('back', {true:'There and back', false:'T to CT only'}, ui.back, 'What repeats')}</div>
     <div class="row"><span>Sun passes</span>${seg('way', {south:'South', north:'North'}, '', 'Which way the sun goes')}</div>`;
@@ -55,14 +55,16 @@ function draw() {
   $('[data-link]').setAttribute('aria-checked', !!n.link); $('[aria-label="What opposite means"]').hidden = !n.link;
   for (const b of document.querySelectorAll('[data-map]')) for (const s in SIDES) { const a = all[b.dataset.map][s][0] * RAD, c = b.querySelector('.' + s); c.setAttribute('cx', 8 + 7 * Math.sin(a)); c.setAttribute('cy', 8 - 7 * Math.cos(a)); }
   const g = $('[data-set=game]'); g.textContent = `Direction from the game, ${word(m.sun[0])}`; g.title = m.off ? 'The game has this sun switched off on Train' : `In the game the sun on ${m.name} is ${m.sun[1]}° high. Your height stays as it is.`;
-  $('.hint').textContent = ui.cam === 'top' ? 'Nearer the middle is higher.' : 'Drag a sun, or a map to turn it.';
+  $('.hint').textContent = ui.cam === 'top' ? 'On the dome, nearer the middle is higher.' : 'Drag a sun on its dome, or a map to turn it.';
   $('#view').innerHTML = (FLOORS.includes(ui.map) ? seg('level', {upper:'Upper', lower:'Lower'}, ui.level, 'Floor') : '') + seg('cam', {'3d':'3D', top:'Top down'}, ui.cam, 'Camera') + `<button class="plain" data-reset>Reset view</button>` + seg('mode', {dark:'Dark', light:'Light'}, ui.mode, 'Page');
 }
 const playing = () => { $('[data-play]').textContent = go.on ? 'Pause' : 'Play'; };
 
-/* ---- the sun over each map, on a dome that stands on the ground: round the ring for its direction, up the dome for its height ---- */
+/* ---- the sun on its dome, beside the map rather than on it ---- */
+// The sun is so far off that its light falls the same way everywhere. Drawn over the map it looked like a lamp above one spot, which then was often in the shade of the walls behind it. So it has a dome of its own, with the map small in the middle, and arrows over the real map show which way the light falls while you change it.
 const view = {az:11, el:47};
-function dome(p) { const W = p.map.clientWidth, H = p.map.clientHeight, v = clamp(view.el, 5, 90) * RAD; return {cx:W / 2, cy:H / 2 + 6, r:Math.max(1, Math.min(W / 2 - 24, H / 2 - 12)), up:Math.cos(v), flat:Math.sin(v)}; }
+const tilt = () => { const v = clamp(view.el, 5, 90) * RAD; return {up:Math.cos(v), flat:Math.sin(v)}; };
+function dome(p) { const W = p.dial.clientWidth; return {cx:W / 2, cy:W / 2, r:Math.max(1, W / 2 - 12), ...tilt()}; }
 // A place on the dome, or k of the way out to it: where it is on the page, and how far it is towards you (the near half is above 0). up stands in for the real height.
 function spot(o, a, el, k = 1, up = Math.sin(el * RAD) * k) { const t = (a - view.az) * RAD, c = Math.cos(el * RAD) * k, f = c * Math.cos(t); return {x:o.cx + o.r * c * Math.sin(t), y:o.cy + o.r * (f * o.flat - up * o.up), near:f * o.up + up * o.flat}; }
 // The other way round: the place on the dome under a point of the page. Most points have one on the near half and one on the far half, so a drag starts on the half the sun is on, and past the edge of the dome it goes over to the other.
@@ -73,12 +75,22 @@ function under(o, px, py, near) {
 }
 const line = (...q) => 'M' + q.map(p => p.x.toFixed(1) + ' ' + p.y.toFixed(1)).join('L');
 function place(s, a, el) {
-  const p = sides[s], o = dome(p), at = spot(o, a, el), foot = spot(o, a, 0), below = spot(o, a, el, 1, 0), arc = (from, to) => line(...Array.from({length:25}, (_, i) => spot(o, a, from + (to - from) * i / 24)));
-  p.sun.style.transform = `translate(${at.x}px, ${at.y}px)`; const g = p.sky.children; if (!g.length) return;
-  g[1].setAttribute('d', arc(0, 180)); g[2].setAttribute('d', arc(0, el)); g[3].setAttribute('d', line(at, below) + line({x:o.cx, y:o.cy}, foot)); g[4].setAttribute('cx', below.x); g[4].setAttribute('cy', below.y);
+  const p = sides[s], o = dome(p), at = spot(o, a, el), foot = spot(o, a, 0), arc = (from, to) => line(...Array.from({length:25}, (_, i) => spot(o, a, from + (to - from) * i / 24)));
+  p.sun.style.transform = `translate(${at.x}px, ${at.y}px)`; const q = k => p.sky.querySelector(k); if (!q('.up')) return;
+  q('.over').setAttribute('d', arc(0, 180)); q('.up').setAttribute('d', arc(0, el)); q('.drop').setAttribute('d', line({x:o.cx, y:o.cy}, foot)); q('.fall').setAttribute('d', line(at, {x:o.cx, y:o.cy}));
+  if (s !== 'go') rays(p, a, el);
 }
+function rays(p, a, el) { // side by side over the map, each coming down on the ground
+  const W = p.map.clientWidth, H = p.map.clientHeight, o = {cx:W / 2, cy:H / 2 + 6, r:Math.max(1, Math.min(W / 2 - 24, H / 2 - 12)), ...tilt()}; let d = '';
+  for (const k of [-.66, -.33, 0, .33, .66]) {
+    const g = spot(o, a + 90, 0, k), b = spot(o, a + 180, 0, .25), s = spot(o, a, el, 1.1), to = {x:g.x + b.x - o.cx, y:g.y + b.y - o.cy}, from = {x:to.x + s.x - o.cx, y:to.y + s.y - o.cy}, l = Math.hypot(from.x - to.x, from.y - to.y) || 1, u = (from.x - to.x) / l, v = (from.y - to.y) / l, z = Math.min(9, l / 2), wing = w => ({x:to.x + z * (u - w * v), y:to.y + z * (v + w * u)}); d += line(from, to) + line(wing(.6), to, wing(-.6));
+  }
+  p.rays.innerHTML = `<path class="edge" d="${d}"/><path d="${d}"/>`;
+}
+function shine(ms = 1400) { for (const s in SIDES) { const p = sides[s]; p.rays.classList.add('on'); clearTimeout(p.off); p.off = setTimeout(() => p.rays.classList.remove('on'), ms); } }
 function rings() {
-  for (const p of Object.values(sides)) { const o = dome(p), n = spot(o, 180, 0); p.sky.innerHTML = `<ellipse cx="${o.cx}" cy="${o.cy}" rx="${o.r}" ry="${o.r * o.flat}"/><path class="over"/><path class="up"/><path class="drop"/><circle r="3"/><text x="${n.x}" y="${n.y}" stroke="var(--bg)" stroke-width="5" paint-order="stroke">N</text>`; }
+  const hull = scene?._.M?.hull?.upper?.slice(0, 80).filter((_, i) => i % 2 === 0) || [], far = Math.max(1, ...hull.map(v => Math.hypot(v.x, v.z)));
+  for (const p of Object.values(sides)) { const o = dome(p), n = spot(o, 180, 0), map = hull.map(v => spot(o, Math.atan2(v.x, v.z) / RAD, 0, .42 * Math.hypot(v.x, v.z) / far)); p.sky.innerHTML = `<ellipse cx="${o.cx}" cy="${o.cy}" rx="${o.r}" ry="${o.r * o.flat}"/>${map.length ? `<path class="tiny" d="${line(...map)}Z"/>` : ''}<path class="over"/><path class="drop"/><path class="fall"/><path class="up"/><text x="${n.x}" y="${n.y}" stroke="var(--bg)" stroke-width="5" paint-order="stroke">N</text>`; }
   suns();
 }
 function suns() { for (const s in SIDES) place(s, az(now()[s][0]), now()[s][1]); moment(); }
@@ -91,7 +103,7 @@ function moment() { // the third map, where its sun is right now
 }
 function light() { scene?.light(0, lit('t')); scene?.light(1, lit('ct')); suns(); }
 function changed(s, d, el) { // one side has a new sun, and the other follows unless it is on its own
-  const n = now(); n[s] = [turn(Math.round(d)), clamp(Math.round(el), LOW, HIGH)]; if (n.link) n[other(s)] = [opposite(n[s][0], n.link), n[s][1]]; light(); draw(); save();
+  const n = now(); n[s] = [turn(Math.round(d)), clamp(Math.round(el), LOW, HIGH)]; if (n.link) n[other(s)] = [opposite(n[s][0], n.link), n[s][1]]; shine(); light(); draw(); save();
 }
 function frame(t) {
   requestAnimationFrame(frame); const dt = Math.min(t - go.last, 100); go.last = t; if (!go.on || !scene || !loaded || document.hidden) return;
@@ -103,7 +115,7 @@ let loaded = false, asked = 0;
 async function open(m) {
   const my = ++asked; loaded = false; ui.map = m; ui.level = 'upper'; if (location.hash !== '#' + m) history.replaceState(null, '', '#' + m); document.title = `Lighting on ${MAPS[m].name}: CS2 Guide`; draw(); light(); { const t = $('#maps'), b = $(`[data-map=${m}]`); t.scrollLeft = b.offsetLeft - t.offsetLeft - t.clientWidth / 2 + b.offsetWidth / 2; } if (!scene) return;
   $('#wait').textContent = `Setting up ${MAPS[m].name}`;
-  try { await scene.loadMap(m); if (my !== asked) return; scene.setLevel(ui.level); loaded = true; $('#wait').textContent = ''; } catch (e) { console.error(e); if (my === asked) $('#wait').textContent = `${MAPS[m].name} did not load. Press its name to try again.`; }
+  try { await scene.loadMap(m); if (my !== asked) return; scene.setLevel(ui.level); loaded = true; $('#wait').textContent = ''; rings(); shine(3500); } catch (e) { console.error(e); if (my === asked) $('#wait').textContent = `${MAPS[m].name} did not load. Press its name to try again.`; }
 }
 
 /* ---- presses and drags ---- */
@@ -119,7 +131,7 @@ document.addEventListener('click', async ev => {
   if (d.way) { n.way = d.way; moment(); save(); return draw(); }
   if ('link' in d) { n.link = n.link ? '' : 'across'; if (n.link) changed('t', ...n.t); save(); return draw(); }
   if (d.how) { n.link = d.how; return changed('t', ...n.t); }
-  if (d.set) { const height = n.t[1]; all[ui.map] = d.set === 'site' ? site() : fromGame(ui.map, height); light(); draw(); return save(); }
+  if (d.set) { const height = n.t[1]; all[ui.map] = d.set === 'site' ? site() : fromGame(ui.map, height); shine(); light(); draw(); return save(); }
   if (d.cam) { ui.cam = d.cam; scene?.setView(d.cam); return draw(); }
   if (d.level) { ui.level = d.level; scene?.setLevel(d.level); return draw(); }
   if (d.mode) { ui.mode = root.dataset.theme = d.mode; try { localStorage.setItem('theme', d.mode); } catch {} colours(); light(); return draw(); }
@@ -134,7 +146,7 @@ document.addEventListener('focusout', ev => { if (ev.target.type === 'number') s
 for (const s in SIDES) {
   const p = sides[s]; let held = null;
   p.sun.addEventListener('pointerdown', e => { if (e.button) return; e.preventDefault(); p.sun.setPointerCapture(e.pointerId); const r = p.sun.getBoundingClientRect(); held = {x:e.clientX - r.left - r.width / 2, y:e.clientY - r.top - r.height / 2, near:spot(dome(p), az(now()[s][0]), now()[s][1]).near > 0}; p.sun.classList.add('held'); });
-  p.sun.addEventListener('pointermove', e => { if (!held) return; const b = p.map.getBoundingClientRect(), to = under(dome(p), e.clientX - held.x - b.left, e.clientY - held.y - b.top, held.near); changed(s, 180 - to.a, to.el); });
+  p.sun.addEventListener('pointermove', e => { if (!held) return; const b = p.dial.getBoundingClientRect(), to = under(dome(p), e.clientX - held.x - b.left, e.clientY - held.y - b.top, held.near); changed(s, 180 - to.a, to.el); });
   for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) p.sun.addEventListener(t, () => { held = null; p.sun.classList.remove('held'); });
 }
 addEventListener('hashchange', () => { const m = location.hash.slice(1); if (MAPS[m] && m !== ui.map) open(m); });
