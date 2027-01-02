@@ -1,5 +1,5 @@
 // One map: GPU meshes, height maps for floor lookups, and the soft contact shade under the slab.
-import { Box3, CustomBlending, FloatType, FrontSide, HalfFloatType, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, LinearMipmapLinearFilter, Matrix3, Matrix4, Mesh, NearestFilter, NoColorSpace, OrthographicCamera, RGBAFormat, RedFormat, BufferAttribute, BufferGeometry, SRGBColorSpace, Scene, ShaderMaterial, Texture, Vector2, Vector3, Vector4, WebGLRenderTarget } from 'three';
+import { Box3, CustomBlending, FloatType, FrontSide, HalfFloatType, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, LinearMipmapLinearFilter, Matrix3, Matrix4, Mesh, NearestFilter, NoColorSpace, OneFactor, OneMinusDstColorFactor, OrthographicCamera, RGBAFormat, RedFormat, BufferAttribute, BufferGeometry, SRGBColorSpace, Scene, ShaderMaterial, Texture, Vector2, Vector3, Vector4, WebGLRenderTarget } from 'three';
 import * as X from './shaders.js';
 import { FALLS_FS, WATER_FS, WATER_FAST_FS, Waves, fallsFast } from './water.js';
 import { airborne } from './moving.js';
@@ -75,7 +75,7 @@ export async function buildModel(id, b64, env, light, fold) {
       const m = new Mesh(g, own(mt)); m.matrixAutoUpdate = false; m.frustumCulled = false; m.renderOrder = order; L.meshes.push(m); return m; };
     const lamp = { uLamp: env.u.light.uLamp, uLift: L.uLift, uSkirt: NOSKIRT, uAlpha: L.uAlpha }, H = p.halo || [];
     if (H.length) sprites([['aL', 4, H.flatMap(h => [...at(h), h[3] * S])], ['aC', 3, H.flatMap(h => h.slice(4, 7))], ...[0, 1, 2].map(i => ['aS' + i, 4, H.flatMap(h => { const q = h.slice(7 + i * 4, 11 + i * 4); return q.length ? [q[0], q[2], -q[1], q[3] * S] : [0, 0, 0, 0]; })])],
-      new ShaderMaterial({ vertexShader: X.HALO_VS, fragmentShader: env.finish(X.HALO_FS), defines: env.fast ? { FAST: 1 } : {}, ...PM, blending: CustomBlending, depthWrite: false, uniforms: { ...lamp, uVP: env.u.vp, uView: env.u.view } }), 9);
+      new ShaderMaterial({ vertexShader: X.HALO_VS, fragmentShader: env.finish(X.HALO_FS), defines: env.fast ? { FAST: 1 } : {}, ...PM, blending: CustomBlending, blendSrc: env.fast ? OneMinusDstColorFactor : OneFactor, depthWrite: false, uniforms: { ...lamp, uVP: env.u.vp, uView: env.u.view } }), 9);
     if (p.flames) sprites([['aF', 4, p.flames.flatMap(f => [...at(f), f[3] * S])]], new ShaderMaterial({ vertexShader: X.FLAME_VS, fragmentShader: env.finish(X.FLAME_FS), ...PM, depthWrite: false, uniforms: { ...lamp, uTime: env.u.light.uTime, uView: env.u.view } }), 10).layers.set(MOVES);
   }
   for (const k in (light && light.moves) || {}) {
