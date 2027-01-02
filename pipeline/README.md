@@ -46,6 +46,12 @@ To correct a callout, edit `data/names2/<map>.json` (copies are in `names2/` her
 - The smoke stays in even where it hides the aim point or the landing. Only when it is usually there just for the landing is the aim picture a clear one (`aimback.py`).
 - `smokes.sh` to `smokes5.sh` are the filming queues, in order; `follow4.sh` to `follow6.sh` cut each film as it finishes. `plainpos.py` uses a take as it is, for a position whose first enemy is still just out of sight.
 
+### Throws from your own spawn, and molotovs that stop smokes
+
+- **Hold W from spawn.** `spawnruns.py` follows each early thrower's real movement and keeps the ones who ran dead straight from their own spawn without turning. `spawnruns_sum.py` groups them by where they land, and `spawnlineups.py` writes each spawn's own version to `next/spawn`. They get `holdw` in `data.js`. A throw from a place anyone in spawn can walk to is not one of these. `spawnface.py` reads which way each spawn faces, for the close-up people tap to pick theirs. A spawn without a throw says so; it never points at another spawn.
+- **Molotovs that stop smokes.** A smoke that touches fire goes off on the spot. `smokeblock.py` and `smokeblock2.py` find smokes that went off short of where they were heading, in a fire. `roofire.py` lists fires burning where no player ever is, and `passrate.py` counts how many of the smokes that came past were stopped. Before calling a throw useless because nobody stands where it lands, check these: pros repeat throws for a reason. The ids are in `data/blocks.json`, the sentence on the page in `data/why.json`, and `blockadd.py` joins the rare ones to the lineups.
+- Their clips show it happening. `blockfilm.py` and `blockfilm2.py` film the molotov and then a real enemy smoke flying into it, and `blockcut.py` cuts the take. `recut.py` leaves those clips alone.
+
 ## Where the data is kept
 Everything the scripts read or produced is in `F:\cs2-data`. Run the scripts from there, because they use relative paths:
 - `data/raw`: the raw match archives (about 130 GB). `data/sums_*.txt` has their published checksums.
