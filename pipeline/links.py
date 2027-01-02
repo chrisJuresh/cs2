@@ -25,7 +25,7 @@ def load(m,meta,over):     # rounds x half seconds x 10 players x (x, y, z, hp),
     for f in sorted(glob.glob('data/tracks/*.parquet')):
         d=pl.scan_parquet(f).join(ix.lazy(),on=['key','rn']).join(who.lazy(),on=['i','steamid']).filter(pl.col('f')<N).collect(); B[d['i'].to_numpy(),d['f'].to_numpy(),d['j'].to_numpy()]=d.select('X','Y','Z',pl.col('hp').cast(pl.Float32)).to_numpy()
     assert (B[:,0,:,3]>0).all(1).mean()>.98,f'{m}: rounds without tracks'
-    up=B[...,3]>0; few=(up[:,:,:5].sum(2)<FEW)|(up[:,:,5:].sum(2)<FEW); few[:,LATE]=True; return B,np.minimum(few.argmax(1),[over[a['map_uid'],a['real_round']] for a in meta])
+    up=B[...,3]>0; few=(up[:,:,:5].sum(2)<FEW)|(up[:,:,5:].sum(2)<FEW); few[:,LATE]=True; return B,np.minimum(few.argmax(1),[over.get((a['map_uid'],a['real_round']),0) for a in meta])
 def on(B,o,pos):     # rounds x half seconds x 5 players: which spot each one is on
     Q=B[:,:,o:o+5]; d=np.stack([np.linalg.norm((Q[...,:3]-np.array([p['x'],p['y'],p['z']],np.float32))*W,axis=-1) for p in pos],-1)
     return np.where((d.min(-1)<=NEAR)&(Q[...,3]>0),d.argmin(-1),-1)
@@ -78,7 +78,7 @@ if __name__=='__main__':
     for m in maps:
         out={}
         for d,bs in(('contact',['full']),('contact_rest',['half','eco','pistol'])):
-            meta=json.load(open(f'data/{d}/{m}.json')); B,dec=load(m,meta,over); match=np.array([a['map_uid'] for a in meta])
+            meta=meta_(d,m); B,dec=load(m,meta,over); match=np.array([a['map_uid'] for a in meta])
             for b,sd in itertools.product(bs,('ct','t')):
                 where={p['c']:p for p in O[f'{m}|{sd}']['pos']+S[m][sd]['extra']}; cs=[p['c'] for p in S[m][sd]['buys'][b]['pos']]; pos=[where[c] for c in cs]; L=[]; area=[]; moves=0
                 keep=np.array([i for i,a in enumerate(meta) if b=='full' or K.get((a['map_uid'],a['real_round'],sd))==b],int); N2=json.load(open(f'data/names2/{m[3:]}.json',encoding='utf8'))['positions']; nm=lambda c:N2.get(f'{sd}-{c}',{}).get('name',where[c]['place'])

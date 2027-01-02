@@ -3,14 +3,13 @@ Usage (from F:/cs2-data): python code/together.py [maps]  ->  data/together.json
        python code/together.py --buys [maps]  ->  data/together_buys.json: the same for half buys, ecos and pistol rounds, after buys.py
 CT: everyone's place 15, 20 and 30 seconds into full-buy rounds while all five live. For who swaps with whom a player counts for the one listed spot nearest to them.
 held: any CT on the spot, or on one it is swapped with, whether or not another listed spot is nearer. Spots can be closer together than their own size, and then the nearest one took nearly all of it.
-T: how many are together there when a player at the spot first sees an enemy: the middle half of the rounds, and how often he is alone."""
+T: how often a player at the spot is alone, with one teammate, or with two or more, when he first sees an enemy (mates)."""
 import sys; sys.path.insert(0,'code')
 from common import *
 import json, itertools, os
-NEAR,AT,PACK=320,450,900      # units: on the spot, at it or close by, close enough to play together
+NEAR,AT=320,450      # units: on the spot, at it or close by
 RARE,BOTH,SWAP,APART=.6,.1,1.3,1300     # held at once under 60% as often as chance and in under 1 in 10 of the moments either is; the same player uses both through a game this many times as often as two players of his team would; not across the map
 KEEP,DRAWS=.8,200               # a pair must pass all of that in this share of the times the matches are drawn again at random, or a few rounds decide it
-MIN=15                          # a T spot seen fewer times than this says nothing
 def ct(m,pos,P):
     k=len(pos); X=np.array([[p['x'],p['y'],p['z']*1.6] for p in pos]); g=P.filter(pl.col('map_name')==m)
     d=np.linalg.norm(g.select('X','Y','Z').to_numpy().astype(float)[:,None]*[1,1,1.6]-X[None],axis=2); full_=(d<=NEAR).reshape(-1,5,k); n=d.argmin(1); d=d.min(1)
@@ -41,13 +40,11 @@ def t(m,pos,A,d='contact'):
     meta=json.load(open(f'data/{d}/{m}.json')); B=np.memmap(f'data/{d}/{m}.bin',np.float32,'r').reshape(len(meta),601,10,6); ix={(a['map_uid'],a['real_round']):i for i,a in enumerate(meta)}; out={}
     print('\n##',m,'t')
     for p in pos:
-        n=[]; rest=[]
-        for a in A.filter((pl.col('map_name')==m)&(pl.col('c')==p['c'])).iter_rows(named=True):
-            i=ix[(a['map_uid'],a['real_round'])]; q=B[i,min(600,int(a['t']*8)),5:]; me=meta[i]['ids'].index(a['steamid'])-5; ok=q[:,5]>0; ok[me]=False
-            n.append(int((np.linalg.norm((q[ok,:3]-q[me,:3])*[1,1,1.6],axis=1)<=PACK).sum())); rest.append(int(ok.sum()))
-        n=np.array(n); alone=float((n==0)[np.array(rest)>0].mean())
-        if len(n)>=MIN: out[f"{m}|t|{p['c']}"]=dict(ts=[int(1+np.quantile(n,q,method='nearest')) for q in(.25,.75)],alone=round(alone,3))
-        print('  ',p['place'],p['c'],'n',len(n),'together',f'{1+n.mean():.1f}','alone',f'{alone:.2f}',out.get(f"{m}|t|{p['c']}"))
+        n=[]
+        for a in once(A).filter((pl.col('map_name')==m)&(pl.col('c')==p['c'])).iter_rows(named=True):
+            i=ix[(a['map_uid'],a['real_round'])]; q=B[i,min(600,int(a['t']*8)),5:]; n.append(near((q[:,:3],q[:,5]>0),meta[i]['ids'].index(a['steamid'])-5))
+        if w:=mates(n): out[f"{m}|t|{p['c']}"]=dict(mates=w)
+        print('  ',p['place'],p['c'],'n',len(n),'alone, pair, more',w)
     return out
 def players(R):
     P=pl.scan_parquet(C+'positions.parquet').filter(pl.col('t').is_in([15,20,30])&(pl.col('side')=='ct')).join(R.lazy(),on=['map_uid','real_round']).collect()

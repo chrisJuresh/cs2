@@ -63,7 +63,7 @@ def main():
                     ex=[{k:a[k] for k in('map_uid','real_round','steamid','t','x','y','z','pitch','yaw','enemy','ex','ey','ez','eyaw','off')} for a in ex]))
             mx=max(r['pick'] for r in rows)
             for r in rows: r['score']=round(100*(.5*(r['pick']/mx)**.5+.25*np.clip(.5+r['lift_adj']/.06,0,1)+.25*np.clip(.5+(r['kd']/kd0-1)/.6,0,1)))
-            rows=sorted(rows,key=lambda r:-r['score']); new=renumber(rows,seeds,old,broad,f'{mk}|{side}'); lab=np.array([new.get(v,-1) for v in lab.tolist()]); out[f'{mk}|{side}']=dict(rounds=nr,demos=len({a['map_uid'] for a in meta}),base=base,kd0=kd0,contacts=g.height,pos=rows)
+            rows=sorted(rows,key=lambda r:-r['score']); new=renumber(rows,seeds,old,broad,f'{mk}|{side}'); lab=np.array([new.get(v,-1) for v in lab.tolist()]); out[f'{mk}|{side}']=dict(rounds=nr,demos=len({a['map_uid'] for a in meta_('contact',mk)}),base=base,kd0=kd0,contacts=g.height,pos=rows)
             asg.append(g.with_columns(c=pl.Series(lab)).filter(pl.col('c').is_in([r['c'] for r in rows])).select('map_uid','real_round','slot','steamid','side',pl.lit(mk).alias('map_name'),'c','t'))
             print('##',mk,side,'rounds',nr,'contacts',g.height,'in groups %.0f%%'%(100*sum(r['n_player'] for r in rows)/g.height),'base %.3f'%base)
             for r in rows: print('  ',r['score'],r['place'],(round(r['x']),round(r['y'])),'yaw',round(r['yaw']),'sees',r['sees'][:2],'at %.0fs'%r['t'],'pick %.0f%% win %.0f±%.0f kd %.2f fight %d-%d'%(100*r['pick'],100*r['win'],100*r['ci'],r['kd'],r['fk'],r['fd']))

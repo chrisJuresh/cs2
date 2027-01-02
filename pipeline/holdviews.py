@@ -58,7 +58,7 @@ if __name__=='__main__':
         for d,bs in(('contact',['full']),('contact_rest',['half','eco','pistol'])):
             L=[(b,sd,h) for b in bs for sd in('ct','t') for h in (S[sd] if b=='full' else S.get('buys',{}).get(b,{}).get(sd,{}).get('holds',[])) if (k:=f"{sd}-{h['when']}-{round(h['x'])}_{round(h['y'])}") not in had and not had.add(k)]      # a dot that several buys share is seen on the first of them
             if not L: continue
-            meta=json.load(open(f'data/{d}/{m}.json')); B,dec=load(m,meta,over); V,SM=views(m,meta,len(meta)); K=[(a['map_uid'],a['real_round']) for a in meta]; hs=np.arange(N); up=B[...,3]>0; und=hs[None]<dec[:,None]; jobs=[]; H={}
+            meta=meta_(d,m); B,dec=load(m,meta,over); V,SM=views(m,meta,len(meta)); K=[(a['map_uid'],a['real_round']) for a in meta]; hs=np.arange(N); up=B[...,3]>0; und=hs[None]<dec[:,None]; jobs=[]; H={}
             def held_(sd,w):
                 if (sd,w) in H: return H[sd,w]
                 D,u=(B[:,:,:5],up[:,:,:5]) if sd=='ct' else (B[:,:,5:],up[:,:,5:])
