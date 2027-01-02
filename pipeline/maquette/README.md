@@ -34,7 +34,7 @@ usual place.
 | File | Does |
 | --- | --- |
 | `config.py` | Settings per map: level heights, boxes in radar pixels that part the levels, roofs to ignore, places to keep whole |
-| `material.py` | Works out the colour of the game's materials like its shaders do: blended layers by painted weight and height, colour correction, tints, tint masks, painted vertex colour, water over its bed |
+| `material.py` | Works out the colour of the game's materials like its shaders do: blended layers by painted weight and height, colour correction, tints, tint masks, painted vertex colour, one shared worn picture over all layers, water over its bed with the algae, leaves and foam that float on it. The formulas are those of the shaders in ValveResourceFormat. Mind which colours the game converts to linear light: a texture tint and the water's decay colour are used as they are stored |
 | `load.py` | The exported map as loose triangles: shape `P`, both texture positions `U` and `U2`, blend paint `B`, vertex paint `V`, material `M`, averaged colour `C` |
 | `plan.py` | Open area from the radar mask, floor height from the tracks (`cut.py` tidies it: gaps, islands and ragged edges where one floor lies over another), cut height in steps, wall rims and sunken decks |
 | `cut.py`, `clip.py` | Clips the real map along the plan, drops ceilings, wires, leaves and hidden faces, builds the walls, bakes the top-down colour |

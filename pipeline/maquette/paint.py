@@ -18,14 +18,23 @@ def density(z, t, area):
     """Texture points of the small copies per unit of area."""
     U = z["U"][t]; e, f = U[:, 1] - U[:, 0], U[:, 2] - U[:, 0]; return np.abs(e[:, 0] * f[:, 1] - e[:, 1] * f[:, 0]) / 2 * TEX * TEX / np.maximum(area, 1e-6)
 
+def within(z, t, x, y):
+    """Corner weights of the points x, y in the soup triangles t seen from above, and twice the area of each triangle."""
+    P = z["P"][t]; a, b, c = P[:, 0], P[:, 1], P[:, 2]; D = (b[:, 0] - a[:, 0]) * (c[:, 1] - a[:, 1]) - (c[:, 0] - a[:, 0]) * (b[:, 1] - a[:, 1]); D = np.where(np.abs(D) < 1e-4, 1e-4, D)
+    u = np.clip(((x - a[:, 0]) * (c[:, 1] - a[:, 1]) - (c[:, 0] - a[:, 0]) * (y - a[:, 1])) / D, 0, 1); v = np.clip(((b[:, 0] - a[:, 0]) * (y - a[:, 1]) - (x - a[:, 0]) * (b[:, 1] - a[:, 1])) / D, 0, 1 - u); return np.stack([1 - u - v, u, v], 1), np.abs(D)
+
 def picture(S, z, ids, X0, Y0, px):
     """ids: soup triangle per picture point, -1 for none. Returns (h, w, 4), linear."""
     h, w = ids.shape; out = np.zeros((h * w, 4), np.float32); f = np.nonzero(ids.ravel() >= 0)[0]
     for s in range(0, len(f), 4 * CHUNK):
-        g = f[s:s + 4 * CHUNK]; t = ids.ravel()[g]; P = z["P"][t]; x = X0 + (g % w + .5) * px; y = Y0 + (g // w + .5) * px; a, b, c = P[:, 0], P[:, 1], P[:, 2]; D = (b[:, 0] - a[:, 0]) * (c[:, 1] - a[:, 1]) - (c[:, 0] - a[:, 0]) * (b[:, 1] - a[:, 1]); D = np.where(np.abs(D) < 1e-4, 1e-4, D)
-        u = np.clip(((x - a[:, 0]) * (c[:, 1] - a[:, 1]) - (c[:, 0] - a[:, 0]) * (y - a[:, 1])) / D, 0, 1); v = np.clip(((b[:, 0] - a[:, 0]) * (y - a[:, 1]) - (x - a[:, 0]) * (b[:, 1] - a[:, 1])) / D, 0, 1 - u)
-        out[g] = points(S, z, t, np.stack([1 - u - v, u, v], 1), .5 * np.log2(np.maximum(density(z, t, np.abs(D) / 2) * px * px, 1e-3)))
+        g = f[s:s + 4 * CHUNK]; t = ids.ravel()[g]; W, D = within(z, t, X0 + (g % w + .5) * px, Y0 + (g // w + .5) * px); out[g] = points(S, z, t, W, .5 * np.log2(np.maximum(density(z, t, D / 2) * px * px, 1e-3)))
     return out.reshape(h, w, 4)
+
+def waters(S, z, mi, k, ids, out, deep, X0, Y0, px):
+    """Water of one material where k: the picture of its bed turns into what one sees from above. ids: the water's own soup triangles."""
+    j, i = np.nonzero(k); bed, d = out[k], deep[k]; r = np.empty_like(bed)
+    for s in range(0, len(i), 4 * CHUNK): q = slice(s, s + 4 * CHUNK); x, y = X0 + (i[q] + .5) * px, Y0 + (j[q] + .5) * px; t = ids[k][q]; W, _ = within(z, t, x, y); r[q] = S.afloat(mi, np.c_[x, y].astype(np.float32), np.einsum("nk,nkc->nc", W, z["B"][t].astype(np.float32)) / 255, bed[q], d[q], px)
+    out[k] = r
 
 def over(out, c, mode, mask):
     """Lay marks over the picture the way the game mixes them: plain, doubled, added or multiplied. A doubled picture is read as it is stored: its middle grey changes nothing."""
