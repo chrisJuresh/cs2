@@ -56,7 +56,7 @@ test('Back keeps the search, Forward and reload keep the lineup', async ({ page 
 });
 test('positions are listed most used first', async ({ page }) => {
   await open(page, 'inferno/t/positions/all');
-  const used = await page.evaluate(() => S().pos.map(p => p.used)); expect(used.length).toBe(10); expect(used).toEqual([...used].sort((a, b) => b - a)); await expect(page.locator('[data-by=used]')).toHaveAttribute('aria-pressed', 'true');
+  const used = await page.evaluate(() => S().pos.map(p => p.used)); expect(used.length).toBe(11); expect(used).toEqual([...used].sort((a, b) => b - a)); await expect(page.locator('[data-by=used]')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('.heads span')).toHaveText(['Used', 'Won']); const column = async n => (await page.locator(`.rank .v:nth-of-type(${n})`).allTextContents()).map(parseFloat); expect([await column(2), await column(3)]).toEqual(await page.evaluate(() => ['used', 'win'].map(k => S().pos.map(p => Math.round(p[k] * 100))))); // how many rounds it is used in, and how many of those are won
 });
 test('positions can be ordered by rounds won, and few rounds count for less', async ({ page }) => {
@@ -108,12 +108,12 @@ test('held spots are quiet dots, and the list says how often each is used and wo
 });
 test('a held spot opens with its own numbers, like a position', async ({ page }) => {
   await open(page, 'mirage/ct/positions/all'); const rows = page.locator('#slab [data-hold]'), has3D = !await page.evaluate(() => flat), names = await rows.locator('b').allTextContents(); await press(page, '#slab .held li:nth-child(2) [data-hold]');
-  await expect(page).toHaveURL(/positions\/h-early--?\d+_-?\d+$/); await expect(page.locator('h1')).toHaveText(names[1]); await expect(page.locator(has3D ? '.mk-hold.active .mk-label' : '.pin.dot.on text')).toHaveText(names[1]);
+  await expect(page).toHaveURL(/positions\/h-(early|late)--?\d+_-?\d+$/); await expect(page.locator('h1')).toHaveText(names[1]); await expect(page.locator(has3D ? '.mk-hold.active .mk-label' : '.pin.dot.on text')).toHaveText(names[1]);
   for (const t of ['Rounds won', 'Kills per round', 'Kills per death', 'Survive the round', 'Rounds used in']) await expect(page.locator('.stats')).toContainText(t); await expect(page.locator('.group .row').first()).toBeVisible();
   const at = page.url(); await page.reload(); await settled(page); await expect(page.locator('h1')).toHaveText(names[1]); expect(page.url()).toBe(at); // the address leads back to it
   await press(page, '[aria-label="Next spot"]'); await expect(page.locator('h1')).toHaveText(names[2]); for (const n of [1, 0]) { await press(page, '[aria-label="Previous spot"]'); await expect(page.locator('h1')).toHaveText(names[n]); }
-  await press(page, '[data-buy=half]'); await expect(page).toHaveURL(/ct\/half\/positions\/h-early/); await expect(page.locator('h1')).toHaveText(names[0]); await press(page, '[data-buy=full]'); await expect(page).toHaveURL(/ct\/positions\/h-early/); // it stays open where the other buy has it too
-  await press(page, '.group .row'); await expect(page).toHaveURL(/positions\/h-early-.+\/mirage-ct-/); await expect(page.locator('[data-close]').first()).toContainText(names[0]); await press(page, '[data-close]'); await expect(page.locator('h1')).toHaveText(names[0]);
+  await press(page, '[data-buy=half]'); await expect(page).toHaveURL(/ct\/half\/positions\/h-(early|late)/); await expect(page.locator('h1')).toHaveText(names[0]); await press(page, '[data-buy=full]'); await expect(page).toHaveURL(/ct\/positions\/h-(early|late)/); // it stays open where the other buy has it too
+  await press(page, '.group .row'); await expect(page).toHaveURL(/positions\/h-(early|late)-.+\/mirage-ct-/); await expect(page.locator('[data-close]').first()).toContainText(names[0]); await press(page, '[data-close]'); await expect(page.locator('h1')).toHaveText(names[0]);
   await press(page, '[data-pos]'); await expect(page).toHaveURL(/positions\/all$/); await expect(rows.first()).toBeFocused(); await expect(page.locator('.mk-hold.active, .pin.dot.on')).toHaveCount(0);
   await rows.nth(1).click(); await press(page, '[data-view=lineups]'); await press(page, '[data-view=positions]'); await expect(page).toHaveURL(/positions\/all$/); // it does not come back by itself
 });
@@ -161,9 +161,12 @@ test('lineups are counted for the buy in view', async ({ page }) => {
   await press(page, '[data-buy=pistol]'); await expect(page.locator('.sh p')).toContainText('pistol rounds'); expect(await top()).not.toBe(a); expect(await many()).toBeLessThan(n); expect(await page.evaluate(() => matches().every(l => l.buy.pistol[0] === count(l)) && matches().some(l => count(l) !== l.buy.full?.[0]))).toBe(true);
   await press(page, '[data-side=ct]'); await expect(page).toHaveURL(/mirage\/ct\/pistol\/lineups\/all$/); await to(page, 'mirage/t/eco/lineups/all/' + a); expect(await page.evaluate(() => [st.id, st.buy])).toEqual([a, 'eco']); await expect(page.locator('.facts')).toContainText('full buys');
 });
-test('old position links still open the spot they were made for', async ({ page }) => {
-  for (const [link, c] of [['mirage/ct/positions/3', 6], ['dust2/t/positions/1', 5], ['mirage/ct/2', 3], ['nuke/ct/positions/c7', 205], ['nuke/ct/positions/c10', 102]]) { await open(page, link); expect(await page.evaluate(() => P()?.c), link).toBe(c); await expect(page).toHaveURL(new RegExp(`positions/c${c}$`)); } // the last two were given another number
-  const id = await page.evaluate(() => lineups('mirage').find(l => l.side === 'ct').id); await to(page, 'mirage/ct/eco/positions/99/' + id); expect(await page.evaluate(() => [st.view, st.id])).toEqual(['lineups', id]); // a lineup under a spot that is gone
+// each link loads the whole page, so they are shared over two tests
+for (const [what, links] of [['by their place in an old list', [['mirage/ct/positions/3', 6], ['dust2/t/positions/1', 5], ['mirage/ct/2', 3], ['nuke/ct/positions/c7', 205]]], ['by a number the spot had before', [['nuke/ct/positions/c10', 208], ['nuke/ct/positions/c102', 208], ['ancient/ct/positions/c103', 209], ['overpass/t/positions/c106', 202]]]]) test(`old position links still open the spot they were made for, ${what}`, async ({ page }) => {
+  for (const [link, c] of links) { await open(page, link); expect(await page.evaluate(() => P()?.c), link).toBe(c); await expect(page).toHaveURL(new RegExp(`positions/c${c}$`)); }
+});
+test('a lineup linked under a spot that is gone still opens', async ({ page }) => {
+  await open(page, 'mirage/ct/positions/all'); const id = await page.evaluate(() => lineups('mirage').find(l => l.side === 'ct').id); await to(page, 'mirage/ct/eco/positions/99/' + id); expect(await page.evaluate(() => [st.view, st.id])).toEqual(['lineups', id]); // a lineup under a spot that is gone
 });
 test('a place or a search can move to another buy', async ({ page }) => {
   const key = (await open(page, 'mirage/t/lineups/all'), await page.evaluate(() => places().find(g => inBuy('pistol', () => places().some(x => x.key === g.key))).key)); await to(page, 'mirage/t/lineups/' + key);
