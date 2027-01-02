@@ -47,6 +47,14 @@ test.describe('on a touch screen', () => {
     expect(g).toBeGreaterThan(0); expect(r / g, 'red against green in the glow').toBeGreaterThan(1.3); expect(b / g, 'blue against green in the glow').toBeLessThan(.8);
   });
 });
+// Green algae floats on the water of Ancient's T spawn. It was missing once, and the evening light turned what green there was amber: green against red .68 then, .82 with the algae and its own colour kept
+for (const side of ['t', 'ct']) test(`the water at Ancient's T spawn is green on the ${side} side`, async ({ page }) => { test.setTimeout(120_000);
+  await page.setViewportSize({width:900, height:600}); await page.emulateMedia({reducedMotion:'reduce'}); await open(page, 'ancient/' + side); await page.addStyleTag({content:'#labels,#tools,#still,.top,.tray{visibility:hidden!important}'});
+  await page.evaluate(() => { const R = scene._.rig, t = scene._.M.toWorld(-450, -1740, -152); R.cur = {t, az:0, el:1.1, h:3, fov:30}; R.goal = {...R.cur, t:t.clone(), h:3.001}; dispatchEvent(new Event('focus')); scene.zoom(1.0001); });
+  await page.waitForTimeout(1500); await page.waitForFunction('scene.info.idle', null, {timeout:60_000}); const b = await page.locator('#scene').boundingBox(), shot = await page.screenshot({clip:{x:b.x + 200, y:220, width:200, height:160}}); if (process.env.KEEP) (await import('node:fs')).writeFileSync(process.env.KEEP + 'algae-' + side + '.png', shot);
+  const [r, g, u] = await page.evaluate(async s => { const i = new Image(); i.src = 'data:image/png;base64,' + s; await i.decode(); const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const x = c.getContext('2d'); x.drawImage(i, 0, 0); const d = x.getImageData(0, 0, c.width, c.height).data, a = [0, 0, 0]; for (let k = 0; k < d.length; k++) if (k % 4 < 3) a[k % 4] += d[k]; return a.map(v => v / (d.length / 4)); }, shot.toString('base64'));
+  expect(g / r, 'green against red').toBeGreaterThan(side === 't' ? .73 : .98); expect(u / g, 'blue against green').toBeLessThan(side === 't' ? .8 : 1.1);
+});
 // A CT and a T stand on every spawn point, and step aside for the view from a lineup that starts there
 test('players stand on the spawns, but not in the way of a lineup', async ({ page }) => {
   await open(page, 'mirage/t'); const seen = () => page.evaluate('scene._.M.players.filter(o => o.visible).length'); await expect.poll(seen).toBeGreaterThan(1);
