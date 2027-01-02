@@ -53,7 +53,7 @@ test('every CT spot belongs to one or more of the five players', () => {
 });
 test('the held spots have names and shares, and none sits on a numbered position', () => {
   let all = 0; for (const m of maps) for (const [s, side] of Object.entries(D.maps['de_' + m].sides)) { const names = new Set(); all += side.holds.length;
-    for (const h of side.holds) { const share = s === 't' ? h.share : h.when === 'early' ? h.early : h.late; assert.ok(h.name && share > .1 && share <= 1 && (s === 't' ? ['A', 'B'] : ['early', 'late']).includes(h.when), `${m} ${s} ${h.name}`); assert.ok(!names.has(h.when + h.name), `${m} ${s} ${h.name} twice`); names.add(h.when + h.name);
+    for (const h of side.holds) { const share = s === 't' ? h.share : h.when === 'early' ? h.early : h.late; assert.ok(h.name && share > .1 && share <= 1 && (s === 't' ? ['wait', 'A', 'B'] : ['early', 'late']).includes(h.when), `${m} ${s} ${h.name}`); assert.ok(!names.has(h.when + h.name), `${m} ${s} ${h.name} twice`); names.add(h.when + h.name);
       if (s === 'ct') for (const p of side.pos) assert.ok(Math.hypot(h.x - p.x, h.y - p.y, h.z - p.z) > 200, `${m} ${h.name} is ${p.name}`); } }
   assert.ok(all > 100);
 });
@@ -75,13 +75,21 @@ test('every buy has its own numbers for known spots and lineups', () => {
        `${m} has only ${any} spots on other buys`);
     for (const b of ['full', 'half', 'eco', 'pistol']) assert.ok(o.lineups.filter(l => l.buy[b]?.[0] >= 3).length >= 10, `${m} has hardly any lineups on ${b}`); }
 });
-test('every dot has the view held from it', () => {
-  for (const [m, o] of Object.entries(D.maps)) for (const s of ['ct', 't']) for (const h of o.sides[s].holds) { assert.ok(h.views?.length >= 1 && h.views.length <= 2, `${m} ${s} ${h.name} has no picture`); for (const v of h.views) assert.ok(v.share > 0 && v.share <= 1 && Number.isFinite(v.yaw) && Math.abs(v.pitch) <= 89, `${m} ${s} ${h.name}`); }
+test('the views from the dots can be shown', () => { // a new dot has none until it is filmed
+  let all = 0;
+  for (const [m, o] of Object.entries(D.maps)) for (const s of ['ct', 't']) for (const h of o.sides[s].holds) { assert.ok(h.views?.length <= 2, `${m} ${s} ${h.name}`); all += h.views.length; for (const v of h.views) assert.ok(v.share > 0 && v.share <= 1 && Number.isFinite(v.yaw) && Math.abs(v.pitch) <= 89, `${m} ${s} ${h.name}`); }
+  assert.ok(all > 60, 'most pictures of the dots are gone');
+});
+test('no two spots show the same picture', () => { // a spot filmed under an older number names that picture
+  for (const [m, M] of Object.entries(D.maps)) for (const sd of ['ct', 't']) {
+    const seen = new Set();
+    for (const p of [...M.sides[sd].pos, ...M.sides[sd].extra]) { const id = p.pic || `pos-${sd}-${p.c}`; if (p.pics === false) { assert.ok(!p.clip && !p.pic, `${m} ${id}`); continue; } assert.ok(!seen.has(id), `${m} ${id}`); seen.add(id); }
+  }
 });
 test('places held most of the time have a number, not only a dot', () => {
-  const has = (m, name) => D.maps['de_' + m].sides.ct.pos.some(p => p.name === name); for (const [m, n] of [['ancient', 'Cave'], ['mirage', 'Jungle'], ['nuke', 'Hut roof'], ['anubis', 'A main corner']]) assert.ok(has(m, n), `${m} lost ${n}`); assert.ok(D.maps.de_ancient.sides.ct.pos.find(p => p.name === 'Cave').hold > .4);
+  const has = (m, name) => D.maps['de_' + m].sides.ct.pos.some(p => p.name === name); for (const [m, n] of [['ancient', 'Cave'], ['anubis', 'A main corner'], ['dust2', 'A cross'], ['dust2', 'Long corner']]) assert.ok(has(m, n), `${m} lost ${n}`); assert.ok(D.maps.de_ancient.sides.ct.pos.find(p => p.name === 'Cave').hold > .4);
   for (const [m, o] of Object.entries(D.maps)) for (const s of ['ct', 't']) for (const p of o.sides[s].pos.filter(p => p.c >= 200)) assert.ok(p.n >= 12 && p.name && p.role && typeof p.pics === 'boolean' && typeof p.clip === 'boolean' && [p.x, p.y, p.z, p.yaw].every(Number.isFinite), `${m} ${s} ${p.c}`);
-  for (const [m, o] of Object.entries(D.maps)) if (o.sides.ct.rounds >= 400) for (const h of o.sides.ct.holds) assert.ok(h.early < .4, `${m} ${h.name} is held in ${h.early} of rounds and is only a dot`);
+  for (const [m, o] of Object.entries(D.maps)) if (o.sides.ct.rounds >= 400) for (const h of o.sides.ct.holds) assert.ok(h.early < .36, `${m} ${h.name} is held in ${h.early} of rounds and is only a dot`);
 });
 test('no published file is too heavy', () => {
   const big = [...tracked].filter(f => !f.startsWith('pipeline/') && fs.existsSync(path.join(ROOT, f)) && fs.statSync(path.join(ROOT, f)).size > 5e6); assert.deepEqual(big, []);

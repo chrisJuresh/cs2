@@ -5,10 +5,11 @@ They use fixed paths from the machine they ran on, so edit those before rerunnin
 
 Order:
 1. `extract.py`: raw match archives to throws. `frames.py`: the same archives to player tracks (8 a second, first 75 seconds) and smokes.
-2. Positions: `contact_prep.py`, then `contact.mjs <map>` finds the first enemy each player could see, checked against the map's walls and live smokes. `contacts.py` groups those moments into positions. `paths.py` picks a real player's path for each one.
+2. Matches: `fetch_raw.py` downloads the whole S-tier set and checks every archive. `server/fetch.py` gets the other good matches, `server/trim.py` cuts them down, and `ingest.py <name> <file>...` reads tracks, smokes, kits, throws and rounds from one in a single pass. `tiers.py` tells whether players in a group of matches stand in the same places as at top events; matches with no ranked team do not, so they are left out. `all_tables.py` joins everything and drops games that are there twice. `server/recount.sh` runs all the steps below in order, and `server/views.sh` the views from the dots.
+   Positions: `contact_prep.py`, then `contact.mjs <map>` finds the first enemy each player could see, checked against the map's walls and live smokes. `contact.mjs` remembers the rounds it has looked at, so new matches are quick to add; `seen.py` gathers them. `contacts.py` groups those moments into positions: a place is a number when the first enemy is met from it in 7% of rounds, or when a CT holds it in 30%. There is no limit on how many. A spot that is still there keeps its number. `paths.py` picks a real player's path for each one.
    `wide.py <maps>`, then `wide.py --join`, adds the places that step misses because players there look more than one way, numbered from 200. Run it after `tracks.py`, and again whenever `contacts.py` has run. Their names in `data/names2/<map>.json` hold the place as `at`.
-3. Lineups: `spawns.py`, then `library.py` keeps every grenade that at least 3 pros repeated, with at least 4 throws. Two are merged only when they land in the same place and are thrown from within 45 units.
-4. `site.py` joins the two and `namesheet.py` makes the numbered sheets used to name places in `data/names2/<map>.json`. Names are tied to the numbering, so later steps start from the frozen copy `data/site2.frozen.json`.
+3. Lineups: `spawns.py`, then `library.py` keeps every grenade that at least 3 pros repeated, with at least 4 throws. Two are merged only when they land in the same place and are thrown from within 45 units. `newlineups.py <data.js>` lists lineups pros repeat that the site does not have yet.
+4. `site.py` joins the two and `namesheet.py` makes the numbered sheets used to name places in `data/names2/<map>.json`. `namemap.py <map>` draws and lists the spots that still need a name, and `putnames.py` checks and saves them. Names are tied to the numbering, so later steps start from the frozen copy `data/site2.frozen.json`.
 5. `reps.py` picks the steadiest real example of every lineup and writes `data/site3.json`, the exact release point and speed to copy (`release.json`) and up to three spare examples (`alts.json`). `landcams.mjs` and `standcams.mjs` find camera spots.
 6. Recording, with CS2 open and not minimised. `cs2.py` swaps in high video settings; call its `restore()` once CS2 is closed to put the player's own back.
    - `record_all.sh <maps>` throws every lineup (`capture.py`) and walks every position (`capture_pos.py`). The game logs each release and landing, so each throw is corrected and repeated until it leaves the pro's release point.
@@ -30,24 +31,29 @@ Check: `physics.py` compares aim angles with the flight path.
 
 Needs Python with polars, numpy, scipy and pillow; Node with puppeteer-core, three and three-mesh-bvh; ffmpeg 8 for recording; Source 2 Viewer CLI to export maps and radars from a CS2 install.
 
+Position pictures belong to a place, not to a number: `pictures.py` notes where each one was taken (`data/capture/pos_at.json`, `hold_at.json`), and `bybuy.py` gives a spot the picture taken within 100 units of it that looks the same way, under whatever number it was filmed (`pic` in `data.js`). After filming positions, run `python code/pictures.py filmed <map> pos-ct-3 ...`; until then the site says there is no picture.
+
+To recount without disturbing filming, make the new counts in `next/` (a copy of `code/` and `data/`) and put them in place with `swap_counts.sh` once nothing is filming positions. `bybuy.py <folder with data.js>` can publish from `next/` before that. `usecount.py` counts how often each lineup is thrown on the same matches.
+
 To correct a callout, edit `data/names2/<map>.json` (copies are in `names2/` here) and rerun `publish.py`.
 
 ### Smokes, fires and the dots
 
 - `holdviews.py` works out the view usually held from every dot, and `smokesight.mjs` with `holdsmokes.py` which smokes can really be seen from it. `holdshots.py` films them.
-- `always_pick.py` finds the lineups and positions where a smoke or fire is up in at least 60% of pro rounds at the throw or the landing. `smoke_examples.py` picks real rounds for the positions. With `PROPS=1`, `capture.py`, `capture_pos.py` and `stands.py` film with those up; `props.py` drops them and checks each one landed.
+- `always_pick.py` finds the lineups and positions where a smoke or fire is up in over half of pro rounds at the throw or the landing. `smoke_examples.py` picks real rounds for the positions. With `PROPS=1`, `capture.py`, `capture_pos.py` and `stands.py` film with those up; `props.py` drops them and checks each one landed.
 - `inside.json` lists lineups whose whole view would be smoke: they keep the clip without it. `covered.json` lists those where the smoke hides only the aim point: the aim picture is the clear one (`aimback.py`).
 - `smokes.sh` to `smokes5.sh` are the filming queues, in order; `follow4.sh` to `follow6.sh` cut each film as it finishes. `plainpos.py` uses a take as it is, for a position whose first enemy is still just out of sight.
 
 ## Where the data is kept
 Everything the scripts read or produced is in `F:\cs2-data`. Run the scripts from there, because they use relative paths:
-- `data/raw`: the ten raw match archives (about 17 GB). `data/sums_*.txt` has their published checksums.
+- `data/raw`: the raw match archives (about 130 GB). `data/sums_*.txt` has their published checksums.
 - `data/clean`: the summary tables. The rest of `data` is what the scripts produced.
 - `vrf`: Source 2 Viewer, the ten exported maps (`glb`, about 15 GB) and the radars (`out`).
 - `code`, `render`: working copies of the scripts. `requirements.txt` lists the Python packages.
 
 ## Data and terms
-Match data: weyoung-open-lab/cs2-s-tier-demos on GitHub, 5,477 maps from 65 S-tier events. Its terms allow non-commercial research and teaching only, and not profiling or contacting players.
+
+Match data: weyoung-open-lab/cs2-s-tier-demos on GitHub, 5,477 maps from 65 S-tier events, and 306 more maps from Hugging Face: blanchon/opencs2_dataset_demo, Malekbennabi3/CS2_MAJOR and skkwowee/chimera-cs2. Its terms allow non-commercial research and teaching only, and not profiling or contacting players.
 Map pictures, radars and icons come from the local CS2 install and belong to Valve. Keep this site non-commercial.
 
 ## Where the pictures and clips live
