@@ -35,7 +35,9 @@ for kind, ws in kinds.items():
             began = time.time()
             r = subprocess.run([exe, 'r2', 'bulk', 'put', BUCKET, '--remote', '-f', str(lst), '--content-type', kind, '--cache-control', 'public, max-age=31536000, immutable'], capture_output=True, text=True, encoding='utf8', errors='replace')
             if not r.returncode: break
-            if '429' not in r.stdout + r.stderr or attempt == 3: sys.exit(f'upload stopped at {kind} {i}:\n{r.stdout[-300:]}{r.stderr[-800:]}')
+            said = r.stdout + r.stderr
+            if '401: Unauthorized' in said and not attempt: print('the sign-in ran out on the way, once more with a new one', flush=True); continue          # it lasts an hour, and wrangler only renews it as it starts
+            if '429' not in said or attempt == 3: sys.exit(f'upload stopped at {kind} {i}:\n{r.stdout[-300:]}{r.stderr[-800:]}')
             print('asked to slow down, waiting five minutes', flush=True); time.sleep(300)
         done.update({w: sums[w] for w in part}); state.write_text(json.dumps(done)); print(kind, i + len(part), 'of', len(ws), flush=True)
         time.sleep(max(0, EVERY - (time.time() - began)))
