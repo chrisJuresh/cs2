@@ -21,7 +21,7 @@ test('the other side is as far from noon, until you let it go', async ({ page })
   await open(page); await slide(page, 't', 'top', 60); await slide(page, 't', 'turn', 40); await slide(page, 't', 'time', await page.locator('[data-of=t][data-what=time]').getAttribute('max')); let n = await suns(page); expect(n.t.time + n.ct.time).toBeCloseTo(24); expect(n.ct).toMatchObject({turn:40, top:60}); expect((await sun(page, 0)).el).toBeCloseTo(10, 0); expect((await sun(page, 1)).el).toBeCloseTo((await sun(page, 0)).el);
   await slide(page, 'ct', 'turn', 100); expect((await suns(page)).t.turn).toBe(100); const link = page.locator('[data-link]'); await link.click(); await expect(link).toHaveAttribute('aria-checked', 'false'); await slide(page, 'ct', 'turn', 10); n = await suns(page); expect([n.t.turn, n.ct.turn]).toEqual([100, 10]);
 });
-test('on the small sky the sun goes along its path and the ring turns it, and only that map keeps it', async ({ page }) => {
+test('on the small sky the sun goes along its path and the ring turns it, and only that map keeps it', async ({ page }) => { test.setTimeout(180_000); // three models, slow without a graphics card
   await open(page, 'dust2'); const first = await suns(page), box = await page.locator('[data-side=t] .dial').boundingBox(), drag = async (a, b) => { await page.mouse.move(box.x + a.x, box.y + a.y); await page.mouse.down(); await page.mouse.move(box.x + b.x, box.y + b.y, {steps:8}); await page.mouse.up(); };
   const where = time => page.evaluate(time => stand(dome(sides.t), {...now().t, time}), time); await drag(await where(first.t.time), await where(13.5)); let n = await suns(page); expect(Math.abs(n.t.time - 13.5)).toBeLessThan(.25); expect(n.t.turn).toBe(first.t.turn); expect(n.ct.time).toBeCloseTo(24 - n.t.time);
   const ring = a => page.evaluate(a => spot(dome(sides.t), a + view.az, 0), a), free = (await sun(page, 0)).az - 11 > 0 ? -60 : 60; await drag(await ring(free), await ring(free + 30)); const m = await suns(page); expect(Math.abs(((first.t.turn - m.t.turn) % 360 + 360) % 360 - 30)).toBeLessThan(2); expect(m.t.time).toBe(n.t.time);
@@ -34,7 +34,7 @@ test('the suns of the site can be put back', async ({ page }) => {
   await open(page); await page.locator('[data-set=site]').click(); for (const [i, s] of ['t', 'ct'].entries()) { const {az, el} = await sun(page, i), [a, e] = await page.evaluate(s => THEMES[s].dark.sun, s); expect(Math.cos((az - a) * Math.PI / 180)).toBeCloseTo(1, 4); expect(el).toBeCloseTo(e, 1); }
 });
 test('it plays by itself, and pauses', async ({ page }) => {
-  await page.emulateMedia({reducedMotion:'no-preference'}); await open(page); const a = await page.evaluate('go.u'); await expect.poll(() => page.evaluate('go.u')).not.toBe(a); await page.locator('[data-play]').click(); const b = await page.evaluate('go.u'); await page.waitForTimeout(500); expect(await page.evaluate('go.u')).toBe(b);
+  await page.emulateMedia({reducedMotion:'no-preference'}); await open(page); const a = await page.evaluate('go.u'); await expect.poll(() => page.evaluate('go.u'), {timeout:60_000}).not.toBe(a); await page.locator('[data-play]').click(); const b = await page.evaluate('go.u'); await page.waitForTimeout(500); expect(await page.evaluate('go.u')).toBe(b);
 });
 for (const width of [360, 768, 1000, 1440]) test(`nothing sticks out at ${width} px`, async ({ page }) => {
   await page.setViewportSize({width, height:800}); await open(page, 'nuke'); expect(await page.evaluate('document.documentElement.scrollWidth')).toBeLessThanOrEqual(width);

@@ -95,7 +95,7 @@ function changed(s, to) { // one side has a new sun, and the other follows unles
   n[s] = v; if (n.link) n[other(s)] = {...v, time:24 - v.time}; light(); draw(); save();
 }
 function frame(t) {
-  requestAnimationFrame(frame); const dt = Math.min(t - go.last, 100); go.last = t; if (!go.on || !scene || !loaded || document.hidden) return;
+  requestAnimationFrame(frame); const dt = Math.min(t - go.last, 400); go.last = t; if (!go.on || !scene || !loaded || document.hidden) return;
   if (performance.now() - go.touched > 300000) { go.on = false; return playing(); } // nobody has been here for five minutes
   if (go.rest > 0) { go.rest -= dt; if (go.rest > 0) return; if (go.u >= 1) { if (ui.back) go.dir = -1; else { go.u = 0; go.dir = 1; go.rest = 600; return moment(); } } else if (go.u <= 0) go.dir = 1; }
   go.u = clamp(go.u + go.dir * dt / 1000 / ui.length, 0, 1); if (go.u === 0 || go.u === 1) go.rest = 700; moment();
