@@ -1,4 +1,4 @@
-"""Mark the full-buy spots whose clip shows an AWP, because that is what the players holding them often have (peeks.py decides, capture_pos.py films). The map then draws the rifle instead of an arrow.
+"""Mark the full-buy spots whose clip shows an AWP, because that is what the players holding them often have (peeks.py decides, capture_pos.py films). The map then shows a small rifle next to the number.
 publish.py does this by itself. For a data.js that exists already, from F:/cs2-data: python code/awps.py <data.js>      it can be run again at any time."""
 import json,os,sys
 def mark(maps,peeks='data/capture/paths_peek.json'):

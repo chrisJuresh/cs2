@@ -5,7 +5,7 @@ import { Vector3 } from 'three';
 // The holder also says what lies on top, as the button's own z-index only counts inside it.
 const CSS = '.mk-at{position:absolute;left:0;top:0;will-change:transform;z-index:1}.mk-at.z0{z-index:0}.mk-at.z2{z-index:2}.mk-at.z3{z-index:3}.mk-at.z5{z-index:5}.mk-at:is(:hover,:has(>:focus-visible)){z-index:6}.mk-at>.mk{position:relative}.mk{z-index:1}.mk.mini{z-index:0;min-height:0;width:12px;height:12px;padding:0;border-radius:50%;gap:0}.mk.mini>:not(.mk-paint){display:none}.mk.mini::after{content:"";position:absolute;inset:-8px}' +
   '.mk>.mk-set{display:none}.mk.mini.kinds{width:auto;height:auto;background:none;box-shadow:none}.mk.mini>.mk-set{display:grid}.mk-measure .mk-set{transform:none!important;transition:none!important}' +
-  '.mk-turn{position:absolute;z-index:-1;left:50%;top:50%;width:0;height:0}.mk-turn::before{content:"";position:absolute;left:0;top:0;width:0;height:0;margin:-6px 0 0 0;border:6px solid transparent;border-right:0;border-left:9px solid var(--wedge,#14110f);transform:translateX(15px)}.mk-position.ring .mk-turn::before{transform:translateX(19px)}.mk-gun::before{display:none}.mk-gun>svg{position:absolute;overflow:visible}.mk-joins{position:absolute;inset:0;z-index:-1;pointer-events:none;contain:strict}.mk-join,.mk-leash{position:absolute;left:0;top:0;visibility:hidden}.mk-leash{height:1.5px;margin-top:-.75px;transform-origin:0 50%;background:var(--wedge,#14110f)}.mk-leash::after{content:"";position:absolute;right:-2.5px;top:-1.75px;width:5px;height:5px;border-radius:50%;background:inherit}';
+  '.mk-turn{position:absolute;z-index:-1;left:50%;top:50%;width:0;height:0}.mk-turn::before{content:"";position:absolute;left:0;top:0;width:0;height:0;margin:-6px 0 0 0;border:6px solid transparent;border-right:0;border-left:9px solid var(--wedge,#14110f);transform:translateX(15px)}.mk-position.ring .mk-turn::before{transform:translateX(19px)}.mk-gun{position:absolute;left:50%;top:50%;width:0;height:0;pointer-events:none}.mk-gun>svg{position:absolute;overflow:visible}.mk-joins{position:absolute;inset:0;z-index:-1;pointer-events:none;contain:strict}.mk-join,.mk-leash{position:absolute;left:0;top:0;visibility:hidden}.mk-leash{height:1.5px;margin-top:-.75px;transform-origin:0 50%;background:var(--wedge,#14110f)}.mk-leash::after{content:"";position:absolute;right:-2.5px;top:-1.75px;width:5px;height:5px;border-radius:50%;background:inherit}';
 
 // What a small place shows: a tiny shape for each type of grenade, the same as where it lands (MARK_FS), with a count when there is more than one lineup.
 // The shapes of one place touch, so their edges run together and it reads as one thing. The group is centred on its exact spot.
@@ -52,7 +52,7 @@ export class Markers {
       if (it.html !== html) {
         it.html = html; it.el.textContent = '';
         const add = (c, t) => { const s = document.createElement('span'); s.className = c; s.textContent = t; it.el.append(s); };
-        if (m.kind === 'position') { if (m.paint) { add('mk-paint', ''); it.arcs = null; if (m.paint.length < 2) it.el.lastChild.style.background = `var(--p${m.paint[0][0]})`; } add('mk-n', m.n ?? ''); if (m.badge) add(`mk-badge ${m.badge === 'solo' ? 'solo' : ''}`, m.badge); it.yy = null; if (m.yaw != null) { add('mk-turn', ''); it.turn = it.el.lastChild; if (m.gun) { it.turn.className += ' mk-gun'; it.turn.innerHTML = m.gun; } } it.over = null; } else { add('mk-label', m.label ?? ''); if (m.n != null) add('mk-n', m.n); if (m.kinds) it.el.append(badge(m.kinds)); }
+        if (m.kind === 'position') { if (m.paint) { add('mk-paint', ''); it.arcs = null; if (m.paint.length < 2) it.el.lastChild.style.background = `var(--p${m.paint[0][0]})`; } add('mk-n', m.n ?? ''); if (m.badge) add(`mk-badge ${m.badge === 'solo' ? 'solo' : ''}`, m.badge); it.yy = null; if (m.yaw != null) { add('mk-turn', ''); it.turn = it.el.lastChild; } it.off = it.side = null; if (m.gun) { add('mk-gun', ''); it.rifle = it.el.lastChild; it.rifle.innerHTML = m.gun; } } else { add('mk-label', m.label ?? ''); if (m.n != null) add('mk-n', m.n); if (m.kinds) it.el.append(badge(m.kinds)); }
         it.el.title = m.kind === 'position' ? `${m.label ?? ''}${m.gun ? ', often held with an AWP' : ''}` : ''; it.el.setAttribute('aria-label', m.kind === 'position' ? `${m.n}. ${m.label ?? ''}${m.badge ? `, ${m.badge}` : ''}${m.gun ? ', often held with an AWP' : ''}` : m.n != null ? `${m.label}, ${m.n}` : m.label ?? ''); it.w = 0;
       }
       it.active = !!m.active; it.look = it.active || !!m.look; it.kinds = m.kinds; it.yaw = m.yaw; it.dim = !!m.dim; it.minor = !!m.minor; it.faint = !!m.faint; it.ring = !!m.ring; it.soft = !!m.soft; it.paint = m.paint; it.gun = !!m.gun; toWorld(m.x, m.y, m.z, it.world);
@@ -120,7 +120,7 @@ export class Markers {
       it.boxes = it.mini ? at(it, d.x, d.y, 1) : [full(1)]; if (round) Object.assign(it.boxes[0], it.mini ? { x: d.x, y: d.y, r: 0 } : { x, y, r: it.w / 2 }); if (it.kind === 'place' || !it.mini) done.push(...it.boxes); // a small position is see-through, so nothing makes room for it
       const t = `translate(${(it.mini ? d.x : x).toFixed(1)}px,${(it.mini ? d.y : y).toFixed(1)}px) translate(-50%,${it.mini || up === .5 ? '-50%' : '-100%'})`;
       if (it.t !== t) it.at.style.transform = it.t = t; it.px = it.mini ? d.x : x; it.py = it.mini ? d.y : y; this.fade(it, it.px, it.py, W, H); // where it is drawn, for the lines
-      if (it.yaw != null) { const y = screenYaw(it).toFixed(1) + 'deg'; if (it.yy !== y) { it.yy = y; if (round) { it.turn.style.transform = `rotate(${y})`; if (it.gun) this.upright(it, parseFloat(y)); } else it.el.style.setProperty('--yaw', y); } } // a custom property is slower: everything inside the button could depend on it
+      if (it.yaw != null) { const y = screenYaw(it).toFixed(1) + 'deg'; if (it.yy !== y) { it.yy = y; if (round) { it.turn.style.transform = `rotate(${y})`; if (it.gun) this.aside(it, parseFloat(y)); } else it.el.style.setProperty('--yaw', y); } } // a custom property is slower: everything inside the button could depend on it
     };
     for (const it of this.order) if (it.look) run(it);
     for (const it of this.order) if (!it.look) run(it);
@@ -133,8 +133,14 @@ export class Markers {
     this.face();
     return again;
   }
-  // A spot that is often held with an AWP has the rifle itself for an arrow (m.gun, a drawing from the page). The scope stays on top, whichever way the rifle points. Straight up or down it keeps the side it had, so it never flickers between the two
-  upright(it, deg) { const c = Math.cos(deg * Math.PI / 180), over = it.over == null ? c < 0 : it.over ? c < .1 : c < -.1; if (over !== it.over) { it.over = over; it.turn.firstChild.style.transform = over ? 'scaleY(-1)' : ''; } }
+  // A spot that is often held with an AWP has a small rifle at its lower right (m.gun, a drawing from the page). When the arrow points there too, the rifle slides around the circle until it is clear, always just off the ring.
+  // --d is how far it is from the middle at the lower right; its ends need it a little further out elsewhere, as it never tilts another way
+  aside(it, deg) {
+    const d = ((deg - 45) % 360 + 540) % 360 - 180; if (it.side == null || Math.abs(d) > 6) it.side = d > 0 ? -1 : 1; // the arrow right on the corner: it keeps the side it had, so it never flickers
+    const off = Math.max(0, 58 - Math.abs(d)) ? Math.round((d + it.side * 58) / 3) * 3 : 0; if (off === it.off) return; it.off = off;
+    const q = off * Math.PI / 180, s = Math.abs(Math.sin(q)), L = .5, far = Math.abs(Math.tan(q)) <= L ? 1 / Math.cos(q) : L * s + Math.sqrt(1 - L * L + L * L * s * s), at = v => `calc(var(--d) * ${(far * v).toFixed(3)})`;
+    it.rifle.style.transform = `translate(${at(Math.cos(q + Math.PI / 4))}, ${at(Math.sin(q + Math.PI / 4))})`;
+  }
   // from a marker, x and y further on. Each part is set by itself and only when it changed, which is much quicker than a whole style text
   line(o, on, from, x, y, d) {
     if (o.on !== on) o.el.style.visibility = (o.on = on) ? 'visible' : 'hidden'; if (!on) return;

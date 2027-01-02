@@ -328,10 +328,13 @@ for (const kind of ['3D', 'flat']) test(`callouts are written on the map once yo
   await b.click(); await expect.poll(() => names.count()).toBe(0);
 });
 
-test('a spot often held with an AWP has the rifle for an arrow, scope up, on full buys only', async ({ page }) => {
-  await open(page, 'inferno/ct/positions/all'); const guns = page.locator('.mk-gun svg'), look = () => page.evaluate(() => [...document.querySelectorAll('.mk-gun')].map(e => { const m = new DOMMatrix(getComputedStyle(e).transform), s = new DOMMatrix(getComputedStyle(e.firstChild).transform); return {along:m.a, up:m.a * s.d}; }));
-  const want = await page.evaluate(() => S().pos.filter(p => p.awp).length); expect(want).toBeGreaterThan(0); await expect(guns).toHaveCount(want); await expect(page.locator('.key')).toContainText('Often held with an AWP');
+test('a spot often held with an AWP has a small rifle at its lower right, clear of the arrow, on full buys only', async ({ page }) => {
+  await open(page, 'inferno/ct/positions/all'); const guns = page.locator('.mk-gun svg'), want = await page.evaluate(() => S().pos.filter(p => p.awp).length);
+  expect(want).toBeGreaterThan(0); await expect(guns).toHaveCount(want); await expect(page.locator('.key')).toContainText('Often held with an AWP');
   expect(await page.locator('.mk-position:has(.mk-gun)').first().getAttribute('aria-label')).toContain('often held with an AWP');
-  for (const g of await look()) if (Math.abs(g.along) > .1) expect(g.up, 'the scope is on top').toBeGreaterThan(0);
+  const look = () => page.evaluate(() => [...document.querySelectorAll('.mk-position:not(.mini) .mk-gun')].map(e => { const r = e.closest('.mk').getBoundingClientRect(), g = e.firstChild.getBoundingClientRect(), m = new DOMMatrix(getComputedStyle(e.parentNode.querySelector('.mk-turn')).transform), x = g.left + g.width / 2 - r.left - r.width / 2, y = g.top + g.height / 2 - r.top - r.height / 2; return {d:Math.hypot(x, y) / r.width, size:g.width / r.width, clear:Math.abs(((Math.atan2(y, x) - Math.atan2(m.b, m.a)) * 180 / Math.PI + 540) % 360 - 180)}; }));
+  for (const map of ['inferno', 'cache', 'dust2']) { // on the last two the arrow points to the corner as well
+    await to(page, map + '/ct/positions/all'); await expect.poll(async () => { const all = await look(); return all.length > 0 && all.every(o => o.clear > 50 && o.d > .6 && o.d < 1.15 && o.size < .8); }, `on ${map} it is small, next to its number and clear of the arrow`).toBe(true);
+  }
   await to(page, 'inferno/ct/eco/positions/all'); await expect(guns).toHaveCount(0); await expect(page.locator('.key')).not.toContainText('AWP');
 });
