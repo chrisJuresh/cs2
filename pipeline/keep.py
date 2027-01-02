@@ -15,8 +15,14 @@ def picture(img, f, quality):
 def raw(f):
     """the end of an ffmpeg command: write the clip lossless. Call clip() after it"""
     return [*RAW, clean(f) + '.new.mp4']
+def both(graph, f, enc):
+    """-filter_complex and the rest of an ffmpeg command: the graph's [v] goes lossless and compressed in the same run. Call done() after it.
+    Clips whose parts run at different rates need this: compressed in a second run their times or their sizes come out a little different"""
+    how = ['-an', '-fps_mode', 'vfr']; return ['-filter_complex', graph + ';[v]split[kept][sent]', '-map', '[kept]', *how, *raw(f), '-map', '[sent]', *how, *enc, '-movflags', '+faststart', f + '.new.mp4']
+def done(r, f):
+    """put both in their places once that ffmpeg (r) has ended. Returns what went wrong, empty if nothing did"""
+    if r.returncode: return (r.stderr or '').strip() or f'ffmpeg ended early, code {r.returncode}'          # stopped from outside: it says nothing itself
+    os.replace(f + '.new.mp4', f); os.replace(clean(f) + '.new.mp4', clean(f)); return ''
 def clip(f, enc):
-    """compress what raw() wrote. Returns what ffmpeg had to say, empty if all went well"""
-    new = clean(f) + '.new.mp4'; r = subprocess.run([*FF, '-i', new, '-map', '0:v', '-an', '-fps_mode', 'vfr', *enc, '-movflags', '+faststart', f + '.new.mp4'], capture_output=True, text=True)
-    if r.returncode: return r.stderr.strip() or f'ffmpeg ended early, code {r.returncode}'          # stopped from outside: it says nothing itself
-    os.replace(f + '.new.mp4', f); os.replace(new, clean(f)); return ''
+    """compress what raw() wrote, for clips with one rate throughout. Returns what went wrong, empty if nothing did"""
+    return done(subprocess.run([*FF, '-i', clean(f) + '.new.mp4', '-map', '0:v', '-an', '-fps_mode', 'vfr', '-enc_time_base', 'demux', *enc, '-movflags', '+faststart', f + '.new.mp4'], capture_output=True, text=True), f)

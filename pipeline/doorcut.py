@@ -19,9 +19,8 @@ def one(e,src,t0,site):
     say,tag=(GLASS if e.get('glass') else TEXT)[e['need'] if not e.get('glass') or e['need'] in GLASS else 'open']; a,b=e['cuts'][0]+.25,e['go']+1.45
     sk=away(src,t0,e) if e.get('skip') else None; b+=sk[1]-sk[0] if sk else 0; P=[(a,sk[0]),(sk[1],b)] if sk else [(a,b)]; pre=''.join(f"[0:v]trim={x-a:.3f}:{y-a:.3f},setpts=PTS-STARTPTS,{cut.pace(src,(x,y),t0)}scale=854:480:flags=lanczos,setsar=1[q{k}];" for k,(x,y) in enumerate(P))+''.join(f'[q{k}]' for k in range(len(P)))+f'concat=n={len(P)}:v=1,'
     g=pre+f"{FONT.format(say,'h-56',28,11)}[a];[1:v]fps=30,setsar=1,{FONT.format(tag,'h-44',19,8)}[b];[a][b]concat=n=2:v=1,format=yuv420p[v]"
-    r=subprocess.run(['ffmpeg','-hide_banner','-loglevel','error','-y','-ss',f'{a-t0:.3f}','-t',f'{b-a+.1:.3f}','-i',src,'-i',plain,'-filter_complex',g,'-map','[v]','-an','-fps_mode','vfr',*twin.raw(f)],capture_output=True,text=True)
-    if r.returncode: return i,r.stderr[:300]
-    x=twin.clip(f,cut.ENC)
+    r=subprocess.run(['ffmpeg','-hide_banner','-loglevel','error','-y','-ss',f'{a-t0:.3f}','-t',f'{b-a+.1:.3f}','-i',src,'-i',plain,*twin.both(g,f,cut.ENC)],capture_output=True,text=True)
+    x=twin.done(r,f)
     if x: return i,x[:300]
     json.dump(md(f),open(mark,'w')); return i,'ok'
 if __name__=='__main__':
