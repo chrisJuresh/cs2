@@ -4,7 +4,7 @@
 // The pictures and clips are not here: pipeline/medialist.py puts a list of them next to them, with the same lines.
 import { createHash } from 'node:crypto'; import fs from 'node:fs'; import path from 'node:path'; import vm from 'node:vm';
 const TYPES = {'.html':'text/html', '.js':'text/javascript', '.css':'text/css', '.svg':'image/svg+xml', '.png':'image/png', '.webp':'image/webp', '.woff2':'font/woff2', '.webmanifest':'application/manifest+json', '.cfg':'text/plain'};
-const PAGE = ['index.html', 'style.css', 'data.js', 'spots.js', 'scene.js', 'looks.js', 'offline.js', 'app.js', 'practice.cfg', 'manifest.webmanifest', 'models/players.js'];
+const PAGE = ['index.html', 'style.css', 'data.js', 'spots.js', 'callouts.js', 'scene.js', 'looks.js', 'offline.js', 'app.js', 'practice.cfg', 'manifest.webmanifest', 'models/players.js'];
 
 export const bookOf = root => { const box = {window:{}}; vm.runInNewContext(fs.readFileSync(path.join(root, 'data.js'), 'utf8'), box); return box.window.OPENING_BOOK; };
 

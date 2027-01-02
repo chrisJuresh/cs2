@@ -664,7 +664,7 @@ async function drawKept() {
   const maps = Object.keys(MAPS).filter(m => s.groups[m]), g = m => s.groups[m], here = m => g(m)[0] >= g(m)[1], mine = m => s.wanted.includes(m), left = maps.filter(m => !mine(m)), sum = (ms, n) => ms.reduce((a, m) => a + g(m)[n], 0);
   const shape = JSON.stringify([maps.map(m => [mine(m), here(m)]), s.busy, s.end]);
   if (drawKept.shape !== shape || !$('#kept .kept')) { drawKept.shape = shape; const at = document.activeElement?.dataset?.save ?? document.activeElement?.dataset?.drop;
-    $('#kept').innerHTML = `<p>Saved maps open faster and work with no connection, with every picture and clip.</p>
+    $('#kept').innerHTML = `<p>Saved maps work with no connection, with every picture and clip, and open a little faster.</p>
     <div class="all">${s.busy && s.wanted.length ? `<div class="bar" role="progressbar" aria-label="Saved so far" aria-valuemin="0" aria-valuemax="100"><i></i></div><p class="far"></p><button class="btn" data-quit>Stop</button>` : left.length ? `<button class="btn main" data-save="${left.join()}">${left.length < maps.length ? 'Save the rest' : 'Save every map'}, ${SIZE(sum(left, 1) - sum(left, 0))}</button>` : '<p>Every map is saved.</p>'}</div>
     ${ENDS[s.end] && (s.end === 'FULL' || maps.some(m => mine(m) && !here(m))) ? `<p role="status">${ENDS[s.end]}</p>` : s.busy && s.wanted.length && !Offline.app ? '<p>Keep this page open until it is done.</p>' : ''}
     <ul class="kept">${maps.map(m => `<li><b>${MAPS[m].name}</b><span>${SIZE(g(m)[1])}</span>${mine(m) ? `<span class="is">${here(m) ? 'Saved' : ''}</span><button class="btn" data-drop="${m}">Remove</button>` : `<button class="btn" data-save="${m}">Save</button>`}</li>`).join('')}</ul>`;
