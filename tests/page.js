@@ -14,6 +14,8 @@ export const settled = page => expect(page.locator('#wait')).toHaveText('', {tim
 export async function open(page, hash = 'mirage/t') { await page.goto('/#' + hash); await expect(page.locator('html')).toHaveClass(/ready/); await settled(page); }
 export async function to(page, hash) { await page.evaluate(h => { location.hash = h; }, hash); await settled(page); }
 export const state = page => page.evaluate(() => { const a = document.activeElement, r = a.getBoundingClientRect(); return {hash:location.hash, q:st.q, focus:a.dataset.l || a.dataset.place || a.dataset.p || a.tagName, inView:r.top >= 0 && r.bottom <= innerHeight, h1:document.querySelector('h1')?.innerText}; });
+// The map stands still, so what is measured now is still there for a tap. Not a fixed wait: without a graphics card a single frame can take over a second, and a change is done only after a few of them
+export const standstill = page => { let was; return expect.poll(async () => { const before = was; was = await page.evaluate(async () => { for (let i = 0; i < 4; i++) await new Promise(r => requestAnimationFrame(r)); return [scrollY, !flat && scene._.tw.m.size, ...[...document.querySelectorAll('.mk')].map(e => e.style.visibility + e.parentElement.style.transform)].join(); }); return was === before; }, {message:'the map stands still', timeout:60_000}).toBe(true); };
 // a point of the map, 3D or flat, with no name, number or throw near it
 export const bare = page => page.evaluate(() => {
   const c = document.querySelector(flat ? '#flat' : '#scene'), r = c.getBoundingClientRect(), near = [...document.querySelectorAll('.mk, #flat .pin, #flat .nade')].filter(e => e.style.visibility !== 'hidden').map(e => e.getBoundingClientRect());
