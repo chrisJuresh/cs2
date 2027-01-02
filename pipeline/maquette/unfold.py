@@ -18,6 +18,8 @@ TURN, WIDE, TINY = 30., 40., 1.5                # degrees of bend in one chart, 
 THIN, LOOSE, JOIN = 1.5, 60., 75.               # triangles thinner than this (texels) may bend more; so may charts of a few texels that join a neighbour
 SIDE, DOWN, WET = .8, .35, .5                   # density of walls, undersides and water beside floors
 
+GROUP, GROUPS = {"caps": 1, "decks": 1, "water": 2, "leaves": 3, "detail_3": 4}, 5     # kinds of surface that never share a chart or light; detail_3 stands just behind real walls
+
 def load(m):
     """All triangles of a map: corners in model steps, part, source vertex, and a group that charts never cross (level, kind of surface). Falling water keeps no light."""
     b = f"{WORK}/unfold_{m}"; meta = json.load(open(b + ".in.json"))["parts"]; raw = open(b + ".in.bin", "rb").read(); o = 0; Q, K, V, G = [], [], [], []
@@ -25,7 +27,7 @@ def load(m):
         q = np.frombuffer(raw, np.uint16, p["nv"] * 3, o).reshape(-1, 3); o += p["nv"] * 6; ix = np.frombuffer(raw, np.uint32, p["ni"], o).reshape(-1, 3); o += p["ni"] * 4
         kind = p["path"][1]
         if kind == "falls": continue
-        Q.append(q[ix].astype(np.int64)); V.append(ix.astype(np.int64)); K.append(np.full(len(ix), k)); G.append(np.full(len(ix), 4 * (p["path"][0] == "lower") + {"caps": 1, "decks": 1, "water": 2, "leaves": 3}.get(kind, 0)))
+        Q.append(q[ix].astype(np.int64)); V.append(ix.astype(np.int64)); K.append(np.full(len(ix), k)); G.append(np.full(len(ix), GROUPS * (p["path"][0] == "lower") + GROUP.get(kind, 0)))
     Q, K, V, G = map(np.concatenate, (Q, K, V, G)); n = np.cross(Q[:, 1] - Q[:, 0], Q[:, 2] - Q[:, 0]); k = (n != 0).any(1)        # triangles without any area are dropped
     return meta, Q[k], K[k], V[k], G[k], meta[0]["scale"]
 
@@ -298,16 +300,16 @@ def ranked(W, H, st, tri):
 def run(m, d=0.):
     t0 = time.time(); say = lambda *a: print(f"   {m} {time.time() - t0:.0f}s", *a, flush=True)
     subprocess.run(["node", "unfold.mjs", "dump", m, f"{WORK}/unfold_{m}"], cwd=HERE, check=True)
-    meta, Q, K, V, G, q = load(m); of = json.load(open(f"{WORK}/unfold_{m}.in.json"))["of"]; k = G % 4 == 3; KV = [np.r_[a[~k], a[k]] for a in (K, V)]; leaf = leaflets(V[k], K[k]); Q, K, V, G = (a[~k] for a in (Q, K, V, G)); P = Q * q; N = np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]); A = np.linalg.norm(N, axis=1); N /= A[:, None]; A /= 2; order = np.argsort(-A)
+    meta, Q, K, V, G, q = load(m); of = json.load(open(f"{WORK}/unfold_{m}.in.json"))["of"]; k = G % GROUPS == 3; KV = [np.r_[a[~k], a[k]] for a in (K, V)]; leaf = leaflets(V[k], K[k]); Q, K, V, G = (a[~k] for a in (Q, K, V, G)); P = Q * q; N = np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]); A = np.linalg.norm(N, axis=1); N /= A[:, None]; A /= 2; order = np.argsort(-A)
     at, nb = neighbours(P, Q, G); say("triangles", len(Q), "pairs", len(nb) // 2)
-    down = N[:, 1]; d = d or np.sqrt(.7 * SIZE * SIZE / (A * np.where(G % 4 == 2, WET, np.where(down > .5, 1, np.where(down < -.5, DOWN, SIDE))) ** 2).sum()); high = 2 * A / np.linalg.norm(P - np.roll(P, 1, 1), axis=2).max(1) * d; bend = np.cos(np.radians(np.where(high < THIN, LOOSE, TURN)))
+    down = N[:, 1]; d = d or np.sqrt(.7 * SIZE * SIZE / (A * np.where(G % GROUPS == 2, WET, np.where(down > .5, 1, np.where(down < -.5, DOWN, SIDE))) ** 2).sum()); high = 2 * A / np.linalg.norm(P - np.roll(P, 1, 1), axis=2).max(1) * d; bend = np.cos(np.radians(np.where(high < THIN, LOOSE, TURN)))
     lab = np.full(len(Q), -1); nc = grow(lab, 0, at, nb, N, A, P.min(1), P.max(1), order, bend, WIDE); say("charts", nc)
     for least in (4, 8, 16):        # texels
         small = np.bincount(lab, A, nc) * d * d < least; absorb(lab, at, nb, N, A, means(lab, N, A, nc), small, np.cos(np.radians(JOIN))); _, lab = np.unique(lab, return_inverse=True); nc = lab.max() + 1
     say("after joining small ones", nc)
     thin = np.zeros(len(Q), bool)
     def shape():
-        F, u = flatten(P, lab, N, A, nc); st, tri = listed(lab, nc, A); turned(F, st, tri, nc); wet = np.zeros(nc, bool); wet[lab[G % 4 == 2]] = True
+        F, u = flatten(P, lab, N, A, nc); st, tri = listed(lab, nc, A); turned(F, st, tri, nc); wet = np.zeros(nc, bool); wet[lab[G % GROUPS == 2]] = True
         return F, u, st, tri, np.where(wet, WET, np.where(u[:, 1] > .5, 1, np.where(u[:, 1] < -.5, DOWN, SIDE)))
     def measure(S, d): F, u, st, tri, w = S; I = np.zeros(F.shape, np.int64); W = np.zeros(nc, np.int64); H = W.copy(); none = sized(F, st, tri, nc, w * d, I, W, H); return I, W, H, none
     def apart(d):
@@ -446,7 +448,7 @@ def spaced(P, UV, t, x):
 def mend(m):
     """Thin triangles with a spot too far from any light of their own chart. Those of some width get a free place of their own; the rest become a line without area through lit texels of the surface beside them, so they cover nothing but take its light along their length."""
     t0 = time.time(); meta, back, K, V, UV, lab, P, same, _, of = finished(m); assert same and back.get("of", of) == of, f"{m}: made for another model, run it in full"; d = back["density"]; N = np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]); A = np.linalg.norm(N, axis=1); N /= A[:, None]; side = np.linalg.norm(np.roll(P, -1, 1) - P, axis=2); longest = side.argmax(1); L = side.max(1); H = A / L
-    kind = np.array([{"caps": 1, "decks": 1, "water": 2, "leaves": 3}.get(p["path"][1], 0) + 4 * (p["path"][0] == "lower") for p in meta])[K]; count = [0, 0, 0]; off = []; own = np.full((SIZE, SIZE), -1, np.int32); near = own.copy(); painted(UV, lab, own, near); UV = tucked(UV, lab, near); flat = np.zeros(len(P), bool)
+    kind = np.array([GROUP.get(p["path"][1], 0) + GROUPS * (p["path"][0] == "lower") for p in meta])[K]; count = [0, 0, 0]; off = []; own = np.full((SIZE, SIZE), -1, np.int32); near = own.copy(); painted(UV, lab, own, near); UV = tucked(UV, lab, near); flat = np.zeros(len(P), bool)
     for turn in range(40):
         own[:] = near[:] = -1; painted(UV, lab, own, near); bad = np.flatnonzero(dimmed(UV, lab, own)); print(f"   {m} {time.time() - t0:.0f}s without light of their own: {len(bad)}", flush=True)
         if not len(bad): break
