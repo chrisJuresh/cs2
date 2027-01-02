@@ -13,6 +13,6 @@ const slim = { name: 'slim', setup(b) {
   b.onResolve({ filter: /^three$/ }, () => ({ path: path.join(T, 'Three.js'), sideEffects: false }));
   b.onLoad({ filter: /three[\\/]src[\\/].*\.js$/ }, a => { const k = path.relative(T, a.path).replace(/\\/g, '/'); if (!(k in stubs)) return; return { contents: stubs[k], loader: 'js' }; });
 } };
-const res = await build({ metafile: true, entryPoints: [here + '/src/index.js'], bundle: true, minify: true, format: 'iife', target: ['es2021'], legalComments: 'none', outfile: tmp, plugins: [glsl, slim], banner: { js: '/* Opening Book scene. Source: pipeline/scene. Includes three.js and meshoptimizer (MIT). */' }, logLevel: 'warning' });
+const res = await build({ metafile: true, entryPoints: [here + '/src/index.js'], bundle: true, minify: true, format: 'iife', target: ['es2021'], legalComments: 'none', outfile: tmp, plugins: [glsl, slim], banner: { js: '/* CS2 Guide scene. Source: pipeline/scene. Includes three.js and meshoptimizer (MIT). */' }, logLevel: 'warning' });
 fs.renameSync(tmp, out); const b = fs.readFileSync(out); console.log(out, (b.length / 1024).toFixed(0) + ' KB,', (zlib.gzipSync(b).length / 1024).toFixed(0) + ' KB gzipped');
 if (process.argv.includes('--sizes')) { const o = Object.values(res.metafile.outputs)[0].inputs; for (const [k, v] of Object.entries(o).sort((a, b) => b[1].bytesInOutput - a[1].bytesInOutput).slice(0, 40)) console.log((v.bytesInOutput / 1024).toFixed(1).padStart(7), k); }

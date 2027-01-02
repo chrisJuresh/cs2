@@ -63,7 +63,7 @@ The lineup pictures and clips (about 600 MB) are too big for Vercel's upload lim
 2. `MEDIA=<that address> python code/publish.py site` writes a `data.js` that points at them. Without `MEDIA` the page looks for `img/` and `clips/` next to itself, which is handy for a local check.
 
 ## The "Open in CS2" button
-`Start Opening Book.cmd` runs `helper/opening-book.ps1`, which serves the site at `http://localhost:8377` and passes a lineup to the game. It needs Windows, Steam and CS2, and nothing else installed.
+`Start CS2 Guide.cmd` runs `helper/cs2-guide.ps1`, which serves the site at `http://localhost:8377` and passes a lineup to the game. It needs Windows, Steam and CS2, and nothing else installed.
 
 - It answers this PC only, accepts requests only from its own page, and builds every game command itself from checked numbers.
 - It starts CS2 with `-insecure`, because CS2 opens its command port only in that mode. That copy can't join VAC servers, so restart CS2 before queueing online.
