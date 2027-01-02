@@ -15,8 +15,9 @@ export function files(root, book = bookOf(root)) {
   return [...PAGE.map(f => ['page', f]), ...['fonts', 'icons', 'assets', 'assets/lines'].flatMap(dir).map(f => [of(f), f]), ...maps.flatMap(m => ['', '-light', '-unfold'].map(e => [m, `models/${m}${e}.js`]))];
 }
 
-export function listOf(root, media = '') {
-  const own = files(root).map(([group, f]) => { const b = fs.readFileSync(path.join(root, f)); return [createHash('sha256').update(b).digest('hex'), b.length, TYPES[path.extname(f)], group, f === 'index.html' ? '/' : '/' + f].join(' '); });
+/** `later` has other contents for some of them, for a test. */
+export function listOf(root, media = '', later = {}) {
+  const own = files(root).map(([group, f]) => { const b = Buffer.from(later['/' + f] ?? fs.readFileSync(path.join(root, f))); return [createHash('sha256').update(b).digest('hex'), b.length, TYPES[path.extname(f)], group, f === 'index.html' ? '/' : '/' + f].join(' '); });
   return own.join('\n') + '\n' + media;
 }
 export const buildOf = (root, list) => `${createHash('sha256').update(list).digest('hex').slice(0, 32)} ${JSON.parse(fs.readFileSync(path.join(root, 'android/made.json'), 'utf8')).version}\n`;

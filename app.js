@@ -623,7 +623,7 @@ async function openKeep() {
   keep.showModal(); drawApps(); clearTimeout(openKeep.t); await drawKept();
 }
 async function drawKept() {
-  let s; try { s = await Offline.state(); } catch { $('#kept').innerHTML = '<p>The list of maps could not be reached. Try again with a connection.</p>'; return; }
+  let s; try { s = await Offline.state(); if (!Object.keys(MAPS).some(m => s.groups[m])) throw 0; } catch { $('#kept').innerHTML = '<p>The list of maps could not be reached. Try again with a connection.</p>'; return; }
   if (!keep.open) return;
   const maps = Object.keys(MAPS).filter(m => s.groups[m]), g = m => s.groups[m], here = m => g(m)[0] >= g(m)[1], mine = m => s.wanted.includes(m), left = maps.filter(m => !mine(m)), sum = (ms, n) => ms.reduce((a, m) => a + g(m)[n], 0);
   const shape = JSON.stringify([maps.map(m => [mine(m), here(m)]), s.busy, s.end]);
@@ -640,7 +640,7 @@ async function drawKept() {
 /* the two ways to have the site as an app, for those who don't have it as one */
 async function drawApps() {
   const box = $('#apps'), android = /Android/.test(navigator.userAgent), apple = /iPhone|iPad/.test(navigator.userAgent) || /Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1; if (!box) return;
-  const v = await (Offline.app ? Offline.later() : android ? Offline.newest() : 0).catch(() => 0); if (!box.isConnected) return;
+  const v = Offline.app || android ? await Offline[Offline.app ? 'later' : 'newest']().catch(() => 0) : 0; if (!box.isConnected) return;
   box.innerHTML = Offline.app ? v ? `<h3>A newer app is out</h3><button class="btn" data-update="${v}">Update the app</button>` : ''
     : Offline.installed ? '' : `${android && v ? `<h3>Android app</h3><p>Goes on saving while it is closed, and keeps its maps when you clear the browser. Needs Android 13 or later.</p><a class="btn" href="${MEDIA}../app/cs2-guide-${v}.apk">Download the app</a>` : ''}
     ${Offline.offer ? `<h3>${android ? 'Or as a web app' : 'As an app'}</h3><p>Opens in its own window, and shares what you saved here.</p><button class="btn" data-install>Install</button>` : apple ? '<h3>On your home screen</h3><p>Open the Share menu and choose Add to Home Screen. Save the maps from there, because it has its own storage.</p>' : ''}`;

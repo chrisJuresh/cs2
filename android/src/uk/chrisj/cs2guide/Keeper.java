@@ -23,6 +23,7 @@ final class Keeper {
     static final String LIST = "/offline.txt"; // offline.mjs writes it
     private static final int AT_ONCE = 8; // most files are small, so it is the waiting for each that takes the time
     private static final int TRIES = 5; // in a row, with no file finished in between
+    private static final int MISSES = 16; // files that may fail before the connection is to blame, and not they
 
     private final Kept kept;
     private final File root;
@@ -82,6 +83,8 @@ final class Keeper {
         far.accept(here.get(), all);
         Iterator<Kept.Item> line = owed.iterator();
         AtomicReference<IOException> broken = new AtomicReference<>();
+        AtomicReference<IOException> missed = new AtomicReference<>(); // for the next pass, which has a newer list
+        AtomicInteger misses = new AtomicInteger();
         List<Thread> hands = new ArrayList<>();
         for (int i = 0; i < Math.min(AT_ONCE, owed.size()); i++) {
             Thread hand = new Thread(() -> {
@@ -93,9 +96,16 @@ final class Keeper {
                             item = line.next();
                         }
                         if (root.getUsableSpace() < spare + item.bytes()) throw new NoRoom();
-                        site.fetch(item, kept.part(item), halt, came -> far.accept(here.addAndGet(came), all));
-                        kept.add(item);
-                        finished.incrementAndGet();
+                        try {
+                            site.fetch(item, kept.part(item), halt, came -> far.accept(here.addAndGet(came), all));
+                            kept.add(item);
+                            finished.incrementAndGet();
+                        } catch (Site.NoWifi | Halt.Halted end) {
+                            throw end;
+                        } catch (IOException lost) {
+                            if (halt.halted() || misses.incrementAndGet() > MISSES) throw lost;
+                            missed.set(lost);
+                        }
                     }
                 } catch (IOException lost) {
                     broken.compareAndSet(null, lost);
@@ -113,6 +123,7 @@ final class Keeper {
             }
         }
         if (broken.get() != null) throw broken.get();
+        if (missed.get() != null) throw missed.get();
         kept.settle();
         return End.KEPT;
     }

@@ -62,6 +62,14 @@ The lineup pictures and clips (about 600 MB) are too big for Vercel's upload lim
 1. `python code/upload.py site <version>` uploads what changed and prints the `MEDIA` address. Use a new version name when pictures change: browsers keep the old ones for a year. It needs `wrangler login` first.
 2. `MEDIA=<that address> python code/publish.py site` writes a `data.js` that points at them. Without `MEDIA` the page looks for `img/` and `clips/` next to itself, which is handy for a local check.
 
+## Saving maps on a device
+"Save offline" at the foot of the page keeps maps on the device, about 1 GB for all ten. `offline.js` fetches them and `sw.js` answers the page from them; in the Android app the app does both (`android/README.md`). Visitors who never ask for it have no service worker.
+
+- Vercel runs `node offline.mjs` on each release. It writes `offline.txt`, a line for every file with its digest, size and map, and `build.txt`, which says which list that is.
+- The pictures and clips have a list of their own next to them on Cloudflare, which `upload.py` makes at its end and `offline.mjs` adds. For a version that has none: `python code/medialist.py site <version>`. Without it a release fails and the last one stays up.
+- A new file the page itself needs goes into `PAGE` in `offline.mjs`.
+- The bucket's CORS rule lets only `https://cs2.chrisj.uk` read the files from a script.
+
 ## The "Open in CS2" button
 `Start CS2 Guide.cmd` runs `helper/cs2-guide.ps1`, which serves the site at `http://localhost:8377` and passes a lineup to the game. It needs Windows, Steam and CS2, and nothing else installed.
 

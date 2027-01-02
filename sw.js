@@ -34,6 +34,7 @@ async function answer(request) {
 }
 self.addEventListener('fetch', e => {
   const {request} = e, u = new URL(request.url); if (request.method !== 'GET' || request.mode === 'navigate' && !/^\/(index\.html)?$/.test(u.pathname)) return;
+  if (request.cache === 'no-store') return; // offline.js, fetching what is newer
   if (u.origin === ORIGIN ? /^\/(build|offline)\.txt$|^\/sw\.js$|^\/api\//.test(u.pathname) : !/\.(webp|mp4)$/.test(u.pathname)) return;
   e.respondWith(answer(request));
 });

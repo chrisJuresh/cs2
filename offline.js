@@ -11,9 +11,9 @@ window.Offline = (() => {
   const parse = t => { if (!/^[0-9a-f]{64} /.test(t)) throw Error('not a list'); return t.trim().split('\n').map(l => { const [sum, bytes, type, group, path] = l.split(' '); return {sum, bytes:+bytes, type, group, path}; }); };
   const once = items => [...new Map(items.map(i => [i.sum, i])).values()], sum = items => items.reduce((a, i) => a + i.bytes, 0);
   async function look() { // the site's list, or the one from before without a connection, and what is here already
-    const c = await caches.open(STORE); have ||= new Set((await c.keys()).map(r => r.url.slice(HERE.length)));
+    const c = await caches.has(STORE) ? await caches.open(STORE) : null; have ||= new Set((await c?.keys() || []).map(r => r.url.slice(HERE.length)));
     try { const b = await text('/build.txt'); if (b !== build || !list) { const t = await text('/offline.txt'); list = parse(t); list.text = t; list.build = build = b; } }
-    catch (e) { if (!list) { const r = await c.match(HERE + 'next') || await c.match(HERE + 'now'); if (!r) throw e; list = parse(await r.text()); } }
+    catch (e) { if (!list) { const r = await c?.match(HERE + 'next') || await c?.match(HERE + 'now'); if (!r) throw e; list = parse(await r.text()); } }
   }
   const tell = () => navigator.serviceWorker.ready.then(r => r.active?.postMessage('lists'));
   const shaOf = async b => [...new Uint8Array(await crypto.subtle.digest('SHA-256', b))].map(v => v.toString(16).padStart(2, '0')).join('');
@@ -21,9 +21,9 @@ window.Offline = (() => {
   /** Brings what is here in step with the site. With more than `most` bytes to fetch it fetches nothing. */
   async function run(most = Infinity, hands = 6) {
     if (now.busy) { now.redo = true; now.stop.abort(); return; }
-    now.busy = true; now.end = ''; now.done = now.total = 0; let awake;
+    now.busy = true; now.end = ''; now.done = now.total = 0; let awake, again = true;
     try {
-      do { now.redo = false; now.stop = new AbortController(); now.end = await navigator.locks.request(STORE, {ifAvailable:true}, lock => lock ? pass(most, hands) : 'ELSEWHERE'); } while (now.redo);
+      do { now.redo = false; now.stop = new AbortController(); now.end = await navigator.locks.request(STORE, {ifAvailable:true}, lock => lock ? pass(most, hands).catch(e => { if (e.name !== 'Stale' || !again) throw e; again = false; now.redo = true; }) : 'ELSEWHERE'); } while (now.redo);
     } catch (e) { now.end = e.name === 'QuotaExceededError' ? 'FULL' : 'OFFLINE'; }
     finally { now.busy = false; awake?.release(); }
     async function pass(most, hands) {
@@ -34,7 +34,7 @@ window.Offline = (() => {
       if (missing > LITTLE) awake ||= await navigator.wakeLock?.request('screen').catch(() => null); // a tablet that goes to sleep stops it
       if (owed.some(i => i.group === 'page')) { await c.put(HERE + 'next', new Response(list.text)); await tell(); }
       let n = 0, lost = 0; const ends = await Promise.allSettled(Array.from({length:hands}, async () => { while (n < owed.length && !signal.aborted) { const i = owed[n++];
-        for (let tries = 0; ; tries++) try { await one(c, i, signal); break; } catch (e) { if (signal.aborted) return; if (tries === 3 || e.name === 'QuotaExceededError') { n = Infinity; throw e; } lost++; await new Promise(k => setTimeout(k, 1000 << tries)); } } }));
+        for (let tries = 0; ; tries++) try { await one(c, i, signal); break; } catch (e) { if (signal.aborted) return; if (tries === 3 || /Quota|Stale/.test(e.name)) { n = Infinity; throw e; } lost++; await new Promise(k => setTimeout(k, 1000 << tries)); } } }));
       if (signal.aborted) return 'HALTED'; const bad = ends.find(e => e.status === 'rejected'); if (bad) throw bad.reason;
       await c.put(HERE + 'now', new Response(list.text)); await c.put(HERE + 'build', new Response(list.build)); await c.delete(HERE + 'next'); await tell(); await tidy(c); return 'KEPT';
     }
@@ -42,7 +42,7 @@ window.Offline = (() => {
   async function one(c, i, signal) {
     const r = await fetch(i.path, {cache:'no-store', signal, mode:'cors', credentials:'omit'}); if (!r.ok) throw Error(`${i.path} ${r.status}`); const b = await r.blob();
     // the site may have been released again since the list was read
-    if (i.path[0] === '/' ? await shaOf(await b.arrayBuffer()) !== i.sum : b.size !== i.bytes) throw Error(i.path + ' is not what the list says');
+    if (i.path[0] === '/' ? await shaOf(await b.arrayBuffer()) !== i.sum : b.size !== i.bytes) throw Object.assign(Error(i.path + ' is not what the list says'), {name:'Stale'});
     await c.put(HERE + i.sum, new Response(b, {headers:{'content-type':i.type}})); have.add(i.sum); now.done += i.bytes;
   }
   async function tidy(c) { // what no wanted map has any more
