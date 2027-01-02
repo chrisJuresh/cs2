@@ -327,3 +327,11 @@ for (const kind of ['3D', 'flat']) test(`callouts are written on the map once yo
   await page.reload(); await settled(page); await expect(b).toHaveAttribute('aria-pressed', 'true'); await expect.poll(() => names.count()).toBeGreaterThan(5); // it is remembered
   await b.click(); await expect.poll(() => names.count()).toBe(0);
 });
+
+test('a spot often held with an AWP has the rifle for an arrow, scope up, on full buys only', async ({ page }) => {
+  await open(page, 'inferno/ct/positions/all'); const guns = page.locator('.mk-gun svg'), look = () => page.evaluate(() => [...document.querySelectorAll('.mk-gun')].map(e => { const m = new DOMMatrix(getComputedStyle(e).transform), s = new DOMMatrix(getComputedStyle(e.firstChild).transform); return {along:m.a, up:m.a * s.d}; }));
+  const want = await page.evaluate(() => S().pos.filter(p => p.awp).length); expect(want).toBeGreaterThan(0); await expect(guns).toHaveCount(want); await expect(page.locator('.key')).toContainText('Often held with an AWP');
+  expect(await page.locator('.mk-position:has(.mk-gun)').first().getAttribute('aria-label')).toContain('often held with an AWP');
+  for (const g of await look()) if (Math.abs(g.along) > .1) expect(g.up, 'the scope is on top').toBeGreaterThan(0);
+  await to(page, 'inferno/ct/eco/positions/all'); await expect(guns).toHaveCount(0); await expect(page.locator('.key')).not.toContainText('AWP');
+});

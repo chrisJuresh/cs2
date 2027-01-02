@@ -63,6 +63,8 @@ for M in S.values():
     for side in M['sides'].values():
         for p in side['pos']: p['sees']=[[Z(a),b] for a,b in p['sees']]
 from bybuy import join, totals
+from awps import mark
+mark(S)
 print('spots without a name',join(S,OUT))
 r=lambda o:round(o,3) if isinstance(o,float) else {k:r(v) for k,v in o.items()} if isinstance(o,dict) else [r(v) for v in o] if isinstance(o,list) else o
 demos=sum(max(s['demos'] for s in M['sides'].values()) for M in S.values())
