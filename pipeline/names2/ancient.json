@@ -238,7 +238,7 @@
    ]
   },
   "ct-103": {
-   "name": "B long",
+   "name": "Back of B long",
    "role": "Looks down long from the back alley end; the first enemy is usually on B site.",
    "seed": [
     1242.6,
@@ -348,6 +348,156 @@
     -468.4,
     302.0,
     162.0
+   ]
+  },
+  "ct-9": {
+   "name": "Red room, pushed up",
+   "role": "Plays forward in red room, facing mid; the first enemy may be in mid, red room or T lower.",
+   "at": [
+    140,
+    -779,
+    153
+   ]
+  },
+  "ct-107": {
+   "name": "Top of B ramp",
+   "role": "Holds the corner above B ramp, looking down it; the first enemy is usually on the ramp.",
+   "seed": [
+    1146.5,
+    -255.5,
+    183.9,
+    70.0,
+    -219.1
+   ]
+  },
+  "ct-108": {
+   "name": "Cave, by the B doorway",
+   "role": "Looks back through cave from the B doorway; the first enemy is usually inside cave.",
+   "seed": [
+    461.3,
+    188.4,
+    244.2,
+    9.4,
+    -229.8
+   ]
+  },
+  "ct-110": {
+   "name": "A site, by temple door",
+   "role": "Holds A from beside the temple door; the first enemy is on the site, in main or in donut.",
+   "seed": [
+    -1638.1,
+    1185.2,
+    83.4,
+    -34.4,
+    -227.4
+   ]
+  },
+  "ct-111": {
+   "name": "CT lane",
+   "role": "Holds A from the lane out of CT spawn; the first enemy is usually on the site.",
+   "seed": [
+    -893.1,
+    1121.5,
+    112.4,
+    -152.3,
+    -172.3
+   ]
+  },
+  "ct-112": {
+   "name": "B long, site end",
+   "role": "Looks across B from the end of long; the first enemy is usually in cave or on the site.",
+   "seed": [
+    1278.0,
+    496.8,
+    202.1,
+    -191.1,
+    -128.0
+   ]
+  },
+  "ct-113": {
+   "name": "Red room, mid end",
+   "role": "Looks back into red room from its mid end; the first enemy is usually there or at T lower.",
+   "seed": [
+    -286.2,
+    -775.2,
+    256.4,
+    229.8,
+    -10.0
+   ]
+  },
+  "t-9": {
+   "name": "Red room, T side",
+   "role": "Looks through red room towards mid; the first enemy is usually in red room or out in mid.",
+   "at": [
+    460,
+    -882,
+    134
+   ]
+  },
+  "t-104": {
+   "name": "Cave entrance",
+   "role": "Looks from the T end of cave towards B; the first enemy is usually inside cave.",
+   "seed": [
+    431.9,
+    -413.1,
+    302.4,
+    55.4,
+    223.2
+   ]
+  },
+  "t-105": {
+   "name": "A site, beside donut",
+   "role": "Watches the donut exit from A site; the first enemy is usually coming through donut.",
+   "seed": [
+    -1538.2,
+    603.3,
+    116.8,
+    148.7,
+    -175.4
+   ]
+  },
+  "t-107": {
+   "name": "Ruins doors, facing ramp",
+   "role": "Looks through the ruins doors towards B ramp; the first enemy is usually on the ramp.",
+   "seed": [
+    1067.9,
+    -943.8,
+    5.6,
+    142.1,
+    180.8
+   ]
+  },
+  "t-108": {
+   "name": "Cave, watching B site",
+   "role": "Looks out of cave towards B; the first enemy is usually on the site, sometimes in short.",
+   "seed": [
+    455.9,
+    115.6,
+    244.2,
+    211.1,
+    91.4
+   ]
+  },
+  "t-109": {
+   "name": "B site, watching short",
+   "role": "Looks into short from the cave side of B site; the first enemy is usually in short or behind.",
+   "seed": [
+    722.4,
+    62.3,
+    209.4,
+    75.9,
+    217.1
+   ]
+  },
+  "t-110": {
+   "name": "Donut, watching A",
+   "role": "Looks out of donut towards A; the first enemy is almost always on the site.",
+   "seed": [
+    -1314.9,
+    86.9,
+    169.6,
+    20.7,
+    229.1
    ]
   }
  }

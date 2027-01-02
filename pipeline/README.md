@@ -31,6 +31,10 @@ Check: `physics.py` compares aim angles with the flight path.
 
 Needs Python with polars, numpy, scipy and pillow; Node with puppeteer-core, three and three-mesh-bvh; ffmpeg 8 for recording; Source 2 Viewer CLI to export maps and radars from a CS2 install.
 
+Position pictures belong to a place, not to a number: `pictures.py` notes where each one was taken (`data/capture/pos_at.json`, `hold_at.json`), and `bybuy.py` gives a spot the picture taken within 100 units of it that looks the same way, under whatever number it was filmed (`pic` in `data.js`). After filming positions, run `python code/pictures.py filmed <map> pos-ct-3 ...`; until then the site says there is no picture.
+
+To recount without disturbing filming, make the new counts in `next/` (a copy of `code/` and `data/`) and put them in place with `swap_counts.sh` once nothing is filming positions. `bybuy.py <folder with data.js>` can publish from `next/` before that. `usecount.py` counts how often each lineup is thrown on the same matches.
+
 To correct a callout, edit `data/names2/<map>.json` (copies are in `names2/` here) and rerun `publish.py`.
 
 ### Smokes, fires and the dots

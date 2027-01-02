@@ -69,7 +69,7 @@ def t(B,over,pos,match):
         if not ok or far<GAP or both.sum()<max(LEAST,.1*R): continue
         walk=(stood[...,a]&stood[...,b]).any(1)[both].mean()
         if walk<=WALK and np.mean([fits(x)[0] for x in D])>=KEEP: out.append([pos[a]['c'],pos[b]['c'],round(float(both.mean()),3),round(float(share),3),round(float(lift),1),round(float(walk),2)])
-    return sorted([l for l in out if l[2]>=.01],key=lambda l:(-l[2],l[0],l[1]))[:TOP]
+    return sorted(out,key=lambda l:(-l[2],l[0],l[1]))[:TOP]
 if __name__=='__main__':
     from buys import classes
     S=json.load(open('data/buys.json')); O=json.load(open('data/positions2.json')); T=json.load(open('data/together.json')); TB=json.load(open('data/together_buys.json')); maps=sys.argv[1:] or sorted(S); A=rounds(); os.makedirs('data/links',exist_ok=True)
@@ -85,7 +85,7 @@ if __name__=='__main__':
                 if len(pos)>1 and len(keep)>=ROUNDS:
                     if sd=='t': L=t(B[keep],dec[keep],pos,match[keep])
                     else: L,area,moves=ct(m,B[keep],dec[keep],pos,{c:((T.get(f'{m}|{sd}|{c}') if b=='full' else TB.get(f'{m}|{b}|{sd}|{c}')) or {}).get('either',[]) for c in cs},match[keep])
-                out[f'{b}|{sd}']=dict(of=sorted(cs),rounds=len(keep),links=L)
+                L=[l for l in L if l[2]>=.01]; out[f'{b}|{sd}']=dict(of=sorted(cs),rounds=len(keep),links=L)
                 print('\n##',m,b,sd,'rounds',len(keep),f'moves {moves}' if sd=='ct' else '',' | '.join(q+': '+', '.join(nm(c)+f" ({where[c]['place']})" for c,z in zip(cs,area) if z==q) for q in('A','mid','B')) if b=='full' and area else '')
                 for l in L: print('  ',f'{l[2]:.2f} of rounds held, {l[3]} rounds, x{l[4]}, {l[5]:.2f} sure:' if sd=='ct' else f'in {l[2]:.2f} of rounds, {l[3]:.2f} of the less used, x{l[4]}, one player on both {l[5]:.2f}:',nm(l[0]),'->' if sd=='ct' else '-',nm(l[1]))
         json.dump(out,open(f'data/links/{m}.json','w'))

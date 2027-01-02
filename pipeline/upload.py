@@ -18,10 +18,10 @@ for mk, M in data['maps'].items():
         if l['clip']: want.append(f"clips/{m}/{l['id']}.mp4")
     for sd, side in M['sides'].items():
         for p in side['pos'] + side.get('extra', []):          # the extra spots are numbered too, and come up with the other buys
-            want += [f"img/{m}/pos-{sd}-{p['c']}-{v}.webp" for v in ('view', 'stand') if (site / f"img/{m}/pos-{sd}-{p['c']}-{v}.webp").exists()]
-            if p['clip']: want.append(f"clips/{m}/pos-{sd}-{p['c']}-view.mp4")
-        for h in side.get('holds', []):          # the faded dots: one picture for each usual view
-            want += [f"img/{m}/hold-{sd}-{h['when']}-{h['x']}_{h['y']}-view{k + 1 if k else ''}.webp" for k in range(len(h.get('views', [])))]
+            want += [f"img/{m}/{p.get('pic') or 'pos-%s-%s' % (sd, p['c'])}-{v}.webp" for v in ('view', 'stand') if p.get('pics') is not False]
+            if p['clip']: want.append(f"clips/{m}/{p.get('pic') or 'pos-%s-%s' % (sd, p['c'])}-view.mp4")
+        for h in [h for v in [side, *side.get('buys', {}).values()] for h in v.get('holds', [])]:          # the faded dots: one picture for each usual view
+            want += [f"img/{m}/hold-{h.get('pic') or '%s-%s-%s_%s' % (sd, h['when'], h['x'], h['y'])}-view{k + 1 if k else ''}.webp" for k in range(len(h.get('views', [])))]
 missing = [w for w in want if not (site / w).exists()]
 if missing: sys.exit(f'{len(missing)} files are missing, first: {missing[:5]}')
 state = pathlib.Path('data') / f'uploaded_{ver}.json'

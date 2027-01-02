@@ -71,6 +71,12 @@ test('the views from the dots can be shown', () => { // a new dot has none until
   for (const [m, o] of Object.entries(D.maps)) for (const s of ['ct', 't']) for (const h of o.sides[s].holds) { assert.ok(h.views?.length <= 2, `${m} ${s} ${h.name}`); all += h.views.length; for (const v of h.views) assert.ok(v.share > 0 && v.share <= 1 && Number.isFinite(v.yaw) && Math.abs(v.pitch) <= 89, `${m} ${s} ${h.name}`); }
   assert.ok(all > 60, 'most pictures of the dots are gone');
 });
+test('no two spots show the same picture', () => { // a spot filmed under an older number names that picture
+  for (const [m, M] of Object.entries(D.maps)) for (const sd of ['ct', 't']) {
+    const seen = new Set();
+    for (const p of [...M.sides[sd].pos, ...M.sides[sd].extra]) { const id = p.pic || `pos-${sd}-${p.c}`; if (p.pics === false) { assert.ok(!p.clip && !p.pic, `${m} ${id}`); continue; } assert.ok(!seen.has(id), `${m} ${id}`); seen.add(id); }
+  }
+});
 test('places held most of the time have a number, not only a dot', () => {
   const has = (m, name) => D.maps['de_' + m].sides.ct.pos.some(p => p.name === name); for (const [m, n] of [['ancient', 'Cave'], ['anubis', 'A main corner'], ['dust2', 'A cross'], ['dust2', 'Long corner']]) assert.ok(has(m, n), `${m} lost ${n}`); assert.ok(D.maps.de_ancient.sides.ct.pos.find(p => p.name === 'Cave').hold > .4);
   for (const [m, o] of Object.entries(D.maps)) for (const s of ['ct', 't']) for (const p of o.sides[s].pos.filter(p => p.c >= 200)) assert.ok(p.n >= 12 && p.name && p.role && typeof p.pics === 'boolean' && typeof p.clip === 'boolean' && [p.x, p.y, p.z, p.yaw].every(Number.isFinite), `${m} ${s} ${p.c}`);

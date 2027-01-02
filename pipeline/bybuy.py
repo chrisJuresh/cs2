@@ -14,19 +14,18 @@ def join(maps,out=None):
     K='data/capture/pos_pick.json'; PICK=json.load(open(K)) if os.path.exists(K) else {}          # the real example a picture shows, when the first one hides the enemy
     B=json.load(open('data/buys.json')); T=json.load(open('data/together_buys.json')); TF=json.load(open('data/together.json')); P=json.load(open('data/positions2.json')); bare=[]
     read=lambda f: json.load(open(f)) if os.path.exists(f) else {}
+    assert not out or os.path.exists('data/all') or not os.path.exists('next/data/all'),'the recount on every match waits in next/: run bash code/swap_counts.sh first, or this would publish the old numbers'
+    import pictures; AT,HAT=read(pictures.P),read(pictures.H); assert AT,'run pictures.py start first'
     SM=read('data/capture/pos_smoke.json'); BEST=read('data/capture/results.json')          # pictures with the smoke or fire that is usually in view (smoke_examples.py, always_pick.py)
     for mk,M in maps.items():
-        m=mk[3:]; L=json.load(open(f'data/links/{mk}.json')); N=json.load(open(f'data/names2/{m}.json',encoding='utf8'))['positions']; ids={l['id'] for l in M['lineups']}; has=lambda p:bool(out) and os.path.exists(out+p)
-        def pics(e,f,o):
-            if out: e['pics']=has(f"img/{m}/{f}-view.webp") and has(f"img/{m}/{f}-stand.webp"); e['clip']=has(f"clips/{m}/{f}-view.mp4")
-            else: same=bool(o) and math.dist([o[k] for k in 'xyz'],[e[k] for k in 'xyz'])<1; e['pics'],e['clip']=same and o['pics'],same and o['clip']      # no folder to look in: keep what was known
+        m=mk[3:]; L=json.load(open(f'data/links/{mk}.json')); N=json.load(open(f'data/names2/{m}.json',encoding='utf8'))['positions']; ids={l['id'] for l in M['lineups']}; has=(lambda p:os.path.exists(out+p)) if out else None
         UP=read(f'data/always/{m}.json')
         for l in M['lineups']:
             l.pop('up',None)
             if l['id'] in UP and BEST.get(l['id'],{}).get('props'): l['up']=sorted({u['kind'] for u in UP[l['id']]['use']})
         for l in M['lineups']: v=B[mk]['lineups'].get(l['id'],{}); l['buy']={b:v[b] for b in('full','half','eco','pistol') if b in v}
         for sd,side in M['sides'].items():
-            G=B[mk][sd]; before={p['c']:p for p in side.get('extra',[])}
+            G=B[mk][sd]
             for b in('half','eco','pistol'): assert T.get(f'{mk}|{b}',{}).get(sd)==[[p['c'],p['n']] for p in G['buys'][b]['pos']],f'{mk} {b}: run together.py --buys {mk} again'
             def links(b): l=L[f'{b}|{sd}']; assert l.get('of')==sorted(p['c'] for p in G['buys'][b]['pos']),f'{mk} {b}: run links.py {mk} again'; return [q[:3] for q in l['links']]
             def num(p,b):
@@ -38,28 +37,22 @@ def join(maps,out=None):
             for o in P[f'{mk}|{sd}']['pos']:
                 if o['c'] not in now: continue
                 if o['c']<200 and (b:=was.get(o['c'])) and math.dist([b[k] for k in 'xyz'],[o[k] for k in 'xyz'])<200 and (w:=N.get(f"{sd}-{o['c']}")) and 'at' not in w: b.update(name=w['name'],role=w['role']); side['pos'].append(b); continue      # already on the site
-                if x:=PICK.get(f"{m}|pos-{sd}-{o['c']}"): x=o['ex'][x]; o={**o,**{k:x[k] for k in('x','y','z','pitch','yaw')},'enemy':[x['ex'],x['ey'],x['ez'],x['eyaw']]}
-                w=N.get(f"{sd}-{o['c']}"); at=o.get('at') or [o[k] for k in 'xyz']; f=f"pos-{sd}-{o['c']}"
+                if (x:=PICK.get(k_:=f"{m}|pos-{sd}-{o['c']}")) and k_ not in AT: x=o['ex'][x]; o={**o,**{k:x[k] for k in('x','y','z','pitch','yaw')},'enemy':[x['ex'],x['ey'],x['ez'],x['eyaw']]}
+                w=N.get(f"{sd}-{o['c']}"); at=o.get('at') or [o[k] for k in 'xyz']
                 if not w or math.dist(w.get('at',at),at)>150: bare.append(f"{m} {sd}-{o['c']} {o['place']} {[round(v) for v in at]}"); w=dict(name=Z(o['place']).capitalize(),role='')
-                f=f"pos-{sd}-{o['c']}"; p={k:o[k] for k in('c','x','y','z','pitch','yaw','enemy','place')}|dict(name=w['name'],role=w['role'],**({'hold':o['hold']} if o.get('hold') else {})); pics(p,f,was.get(o['c'],{})); side['pos'].append(p)
+                p={k:o[k] for k in('c','x','y','z','pitch','yaw','enemy','place')}|dict(name=w['name'],role=w['role'],**({'hold':o['hold']} if o.get('hold') else {})); side['pos'].append(p)
             for p in side['pos']: p.update(num(now[p['c']],'full'))
             side['rounds']=G['buys']['full']['rounds']; side['games']=G['buys']['full']['games']; side['base']=P[f'{mk}|{sd}']['base']; side['demos']=P[f'{mk}|{sd}']['demos']; side['links']=links('full'); side['extra']=[]
-            was_={f"{sd}-{h['when']}-{h['x']}_{h['y']}":h.get('views',[]) for s in [side,*side.get('buys',{}).values()] for h in s.get('holds',[])}
             H=json.load(open(f'data/holds/{mk}.json')); W=json.load(open(f'data/holdnames/{mk}.json',encoding='utf8')); dots=lambda L:[{k:(round(v) if k in 'xyz' else v) for k,v in h.items() if k in('when','x','y','z','early','late','share')}|dict(name=held(W[sd],h,bare,f'{m} {sd}')) for h in L]; side['holds']=dots(H[sd]); other={b:dots(H['buys'][b][sd]['holds']) for b in('half','eco','pistol')}
             VW=f'data/holdviews/{mk}.json'; VW=json.load(open(VW)) if os.path.exists(VW) else {}          # the view usually held from each dot, for those with a picture (holdshots.py)
-            for h in side['holds']+[h for v in other.values() for h in v]:
-                k=f"{sd}-{h['when']}-{h['x']}_{h['y']}"; h['views']=[dict(yaw=round(v['me'][4],1),pitch=round(v['me'][3],1),share=round(v['share'],2),**({'smoke':len(v['smokes'])} if v['smokes'] else {})) for n,v in enumerate(VW.get(k,{}).get('views',[])) if has(f"img/{m}/hold-{k}-view{n+1 if n else ''}.webp")] if out else was_.get(k,[])
+            pictures.dots(m,sd,side['holds']+[h for v in other.values() for h in v],HAT,VW,has)
             if sd=='ct': side['roles']=json.load(open(f'data/roles/{mk}.json'))['spots']; assert all(p['c'] in map(int,side['roles']) for p in side['pos']),f'{mk}: run roles.py {mk} again'
             for e in G['extra']:
-                if x:=PICK.get(f"{m}|pos-{sd}-{e['c']}"): x=e['ex'][x]; e={**e,**{k:x[k] for k in('x','y','z','pitch','yaw')},'enemy':[x['ex'],x['ey'],x['ez'],x['eyaw']]}
-                w=N.get(f"{sd}-{e['c']}"); bare+=[] if w else [f"{m} {sd}-{e['c']}"]; assert not w or math.dist(w['seed'],e['seed'])<=190,f"{m} {sd}-{e['c']} is named {w['name']}, but it is another spot now"; e={k:v for k,v in e.items() if k not in('ex','t','dist','seed')}; f=f"pos-{sd}-{e['c']}"
+                if (x:=PICK.get(k_:=f"{m}|pos-{sd}-{e['c']}")) and k_ not in AT: x=e['ex'][x]; e={**e,**{k:x[k] for k in('x','y','z','pitch','yaw')},'enemy':[x['ex'],x['ey'],x['ez'],x['eyaw']]}
+                w=N.get(f"{sd}-{e['c']}"); bare+=[] if w else [f"{m} {sd}-{e['c']}"]; assert not w or math.dist(w['seed'],e['seed'])<=190,f"{m} {sd}-{e['c']} is named {w['name']}, but it is another spot now"; e={k:v for k,v in e.items() if k not in('ex','t','dist','seed')}
                 e.update({k:v for k,v in w.items() if k!='seed'} if w else dict(name=Z(e['place']).capitalize(),role=''))
-                pics(e,f,before.get(e['c'],{}))
                 side['extra'].append(e)
-            for p in side['pos']+side['extra']:
-                p.pop('up',None)
-                if q:=SM.get(f"{m}|pos-{sd}-{p['c']}"): p.update(q)
-                if 'up' in p: p['up']=sorted(set(p['up']))
+            pictures.match(m,sd,side['pos']+side['extra'],AT,SM,has)
             side['buys']={b:dict(rounds=v['rounds'],games=v['games'],base=v.get('base',side['base']),links=links(b),pos=[num(p,b) for p in v['pos']],holds=other[b]) for b,v in G['buys'].items() if b!='full'}
     return bare
 def dump(D):

@@ -239,7 +239,7 @@ const heldShare = h => st.side === 't' ? h.share : h.when === 'early' ? h.early 
 const upWords = up => up.map(k => k === 'smoke' ? 'smoke' : 'fire').join(' and '); // what is usually burning or smoking in view, so the pictures have it too
 // what players on a dot usually look at, and the other angle where they are split
 function holdShot(i) {
-  const h = held()[i], vs = h?.views || [], fs = vs.map((_, k) => file(`hold-${st.side}-${h.when}-${h.x}_${h.y}-view${k ? k + 1 : ''}`)), caps = vs.map((_, k) => k ? 'The other usual view' : 'The usual view');
+  const h = held()[i], vs = h?.views || [], fs = vs.map((_, k) => file(`hold-${h.pic || `${st.side}-${h.when}-${h.x}_${h.y}`}-view${k ? k + 1 : ''}`)), caps = vs.map((_, k) => k ? 'The other usual view' : 'The usual view');
   return vs.map((v, k) => { const o = [k, ...fs.keys()].filter((x, n, a) => a.indexOf(x) === n); return `<button class="shot big" data-pic="${o.map(x => fs[x]).join('|')}" data-cap="${o.map(x => caps[x]).join('|')}" aria-label="Enlarge ${low1(caps[k])} from ${esc(h.name)}"><img loading="lazy" src="${fs[k]}" alt="${caps[k]} from ${esc(h.name)}"></button><p class="cap">${caps[k]}, ${pct(v.share)} of the time${v.smoke ? '. A smoke is nearly always up here' : ''}</p>`; }).join('');
 }
 const held1 = () => { const i = held().findIndex((_, i) => holding === heldKey(i)); return i < 0 ? '' : `<h2>${esc(held()[i].name)}</h2>${holdShot(i) || '<p class="cap">There is no picture of this spot yet. The map shows where it is.</p>'}`; };
@@ -267,7 +267,7 @@ function withHTML(p) {
     : b ? `<p class="why">${p.solo ? `Often played alone: ${pct(p.alone)} of the time no teammate is near.` : `Usually ${p.group} Ts play here together.`}</p>` : '') + also;
 }
 function positionHTML() {
-  const p = P(), id = `pos-${st.side}-${p.c}`, has = k => p.lineups.some(q => LU(q.id).type === k), won = p.fk ?? p.ok, lost = p.fd ?? p.od, duels = won + lost, o = ranking(), next = d => o[(o.indexOf(st.pos) + d + o.length) % o.length];
+  const p = P(), id = p.pic || `pos-${st.side}-${p.c}`, has = k => p.lineups.some(q => LU(q.id).type === k), won = p.fk ?? p.ok, lost = p.fd ?? p.od, duels = won + lost, o = ranking(), next = d => o[(o.indexOf(st.pos) + d + o.length) % o.length];
   if (st.type !== 'all' && !has(st.type)) st.type = 'all';
   return `<nav class="step"><button class="back" data-pos="">All positions</button><span><button data-p="${next(-1)}" aria-label="Previous position">Previous</button><button data-p="${next(1)}" aria-label="Next position">Next</button></span></nav>
   <header class="sh"><h1 tabindex="-1">${esc(p.name)}</h1><p>${esc(p.role)}</p><p class="lead"><b>${pct(p.win)}</b> ${pm(p.ci)} of rounds won from here. The ${SIDES[st.side]} side average is ${pct(S().base)}.${p.n < 40 ? ` That is from only ${num(p.n)} rounds, so take it as a hint.` : ''}</p>${withHTML(p)}${buyTabs(b => M().sides[st.side].on[b].pos.some(q => q.c === p.c))}</header>
