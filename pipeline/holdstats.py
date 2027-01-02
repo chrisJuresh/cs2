@@ -36,7 +36,6 @@ def add(dots,b,sd,B,meta,win):
 def throws(mk,out):
     """what they throw in those rounds, matched to the site's lineups as buys.py does it"""
     f=os.environ.get('SITE','data/site3.json'); s=open(f,encoding='utf8').read(); L=(json.loads(s[s.index('=')+1:].rstrip().rstrip(';'))['maps'] if f.endswith('.js') else json.loads(s))[mk]['lineups']
-    if not hasattr(buys,'UT'): buys.SL=SL; buys.UT=pl.scan_parquet(C+'utility.parquet').drop_nulls(['x','y','z','x0','y0']).select('map_uid','real_round','type','steamid','x0','y0','x','y','z')
     buys.SITE={mk:dict(lineups=L)}; dots=lambda sd,b: out[sd] if b=='full' else out['buys'][b][sd]['holds']
     fake={sd:dict(buys={b:dict(pos=[dict(c=c,n_player=max(1,h['n_player'])) for c,h in enumerate(dots(sd,b))]) for b in('full','half','eco','pistol')}) for sd in('ct','t')}
     buys.lineups(mk,buys.classes(rounds()),pl.concat(WHO),fake); WHO.clear()
