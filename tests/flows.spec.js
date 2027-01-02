@@ -321,6 +321,17 @@ test('inside another page the map is bigger, and shows you when that page knows 
   await say({map:'mirage', x:-900, y:-1000, z:null, yaw:30}); await expect(you).toBeVisible(); const was = await here(); await say({map:'mirage', x:0, y:-1000, z:null, yaw:null}); await expect.poll(async () => Math.abs(await here() - was)).toBeGreaterThan(20); // to the left or the right, as the map may open from any side
   for (const bad of [{map:'nuke', x:0, y:0}, {map:'mirage', x:'1', y:0}, {map:'toString', x:0, y:0}, null]) { await say({map:'mirage', x:0, y:-1000}); await expect(you).toHaveCount(1); await say(bad); await expect(you).toHaveCount(0); }
 });
+test('inside another page the map shows what that page marks, and a light that runs over the floor from there', async ({ page }) => {
+  await page.route('**/holder.html', r => r.fulfill({contentType:'text/html', body:'<!doctype html><body style="margin:0"><iframe src="/#mirage/ct" style="width:1250px;height:580px;border:0"></iframe>'})); await page.setViewportSize({width:1280, height:620}); await page.goto('/holder.html'); const site = page.frames()[1];
+  await expect.poll(() => site.evaluate(() => typeof pads === 'function' && (flat || loaded === st.map)).catch(() => false)).toBe(true); await expect(site.locator('#wait')).toHaveText('', {timeout:60_000});
+  const say = (list, light, map = 'mirage') => page.evaluate(([list, light, map]) => { // a square floor of 20 by 20 pieces, lit from its middle at 250 units a second
+    const n = 21, corners = new Int16Array(n * n * 3), when = new Float32Array(n * n), T = []; for (let i = 0; i < n * n; i++) { const x = i % n * 100 - 1000, y = Math.floor(i / n) * 100 - 1000; corners.set([x - 500, y - 600, -160], i * 3); when[i] = Math.hypot(x, y) / 250; if (i % n < n - 1 && i < n * (n - 1)) T.push(i, i + 1, i + n, i + 1, i + n + 1, i + n); }
+    frames[0].postMessage({marks:{map, list}, light:light && {map, at:Date.now() - 1000, corners, triangles:light === 'bad' ? new Uint16Array(3).fill(9999) : new Uint16Array(T), when, born:new Float32Array(n * n)}}, '*'); }, [list, light, map]);
+  const lit = () => site.evaluate(() => flat ? !!document.querySelector('#flat .lit').getAttribute('href') && light != null : scene._.st.scene.getObjectByName('spread').visible), all = site.locator('.mk-seen, .mk-lost, .mk-old, .who');
+  expect(await lit()).toBe(false); await say([{x:-400, y:-600, state:'seen'}, {x:-500, y:-600, state:'lost'}, {x:0, y:-700, state:'old'}], true); await expect(all).toHaveCount(3); await expect(site.locator('.mk-lost, .who.lost')).toBeVisible(); await expect.poll(lit).toBe(true);
+  await say([{x:'1', y:0, state:'seen'}, {x:0, y:0, state:'toString'}, null], 'bad'); await expect(all).toHaveCount(0); expect(await lit(), 'a floor that does not fit together').toBe(false);
+  await say([{x:0, y:0, state:'seen'}], true, 'nuke'); await expect(all, 'another map').toHaveCount(0); expect(await lit()).toBe(false); await say([], null); await expect(all).toHaveCount(0);
+});
 test('a map point that grows stays the size of its words', async ({ page }) => {
   await open(page, 'mirage/t/lineups/all'); expect(await page.locator('#labels .mk').evaluateAll(all => Math.max(...all.map(e => { e.classList.remove('mini'); e.classList.add('big'); return e.offsetWidth; })))).toBeLessThan(320);
 });
